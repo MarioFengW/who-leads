@@ -2270,8 +2270,9 @@ def test_feature_version_guards_refuse_mismatches(feature_runs, tmp_path):
                   ["--lookahead", "--post-range", "1.0"]):
         r = subprocess.run(base + extra, capture_output=True, text=True, timeout=120)
         assert r.returncode == 2, (extra, r.stderr[-400:])
-    r = subprocess.run(base + ["--post-goal-frame", "--symmetric"], capture_output=True, text=True, timeout=120)
-    assert r.returncode != 0 and "--symmetric cannot be combined with --post-goal-frame" in r.stderr
+    # --symmetric + --post-goal-frame is allowed (tests/carry3d/test_sym_goalframe.py); --lookahead is not
+    r = subprocess.run(base + ["--lookahead", "--symmetric"], capture_output=True, text=True, timeout=120)
+    assert r.returncode != 0 and "--symmetric cannot be combined with --lookahead" in r.stderr
     r = subprocess.run([sys.executable, "scripts/carry3d/sb3_pair.py", "--output-dir", str(tmp_path / "y"),
                         "--lookahead"], capture_output=True, text=True, timeout=120)
     assert r.returncode == 2  # openfloor
