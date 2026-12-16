@@ -33,6 +33,23 @@ Both are the same question: who decides.
 Definitions: [`docs/metrics.md`](docs/metrics.md). What an environment must provide:
 [`docs/env-contract.md`](docs/env-contract.md).
 
+## Source repositories
+
+Each member's earlier work, where the evidence for the two forms comes from. When
+code is reused here, copy it from the commit listed (or a newer one, and update this
+table).
+
+| Member | Testbed | Repository | Branch | Commit (date) | Feeds |
+|---|---|---|---|---|---|
+| Ryan | VMAS 2D rod carry, PPO, leader/follower roles and stubbornness alpha | [uuuu9923/zsc-carry](https://github.com/uuuu9923/zsc-carry) (private) | `g5b-v5` | `831b5fe` (2026-12-16, G5b v7) | Form 1 (authority drift); role design for the 3D env |
+| Lucas | MuJoCo 3D bar carry past a post, IPPO | [MarioFengW/rpl-bimanual-chunk-commitment](https://github.com/MarioFengW/rpl-bimanual-chunk-commitment) (private), package `playbook_zsc` | `crasni/zsc-role-playbook` | `8528499` (2026-12-14) | Form 2 (symmetric convention); candidate 3D env base |
+| Lucas | same, trainer fix | same repository | `crasni/zsc-trainer-fix` | `575af36` (2026-12-14) | |
+| Mario | gym-aloha handover, imitation (StateACT), partner variety | [MarioFengW/rpl-bimanual-chunk-commitment](https://github.com/MarioFengW/rpl-bimanual-chunk-commitment) (private) | `main` | `1751b60` (2026-12-13) | Form 1 (forced pulls, adaptive receiver) |
+| Mario | in-air insertion probe | same repository | `feat/insertion-probe` | `dbcfe31` (2026-12-16) | Second task; findings in `docs/insertion_findings.md` |
+| Mario | sensing ablation | same repository | `feat/sensing-ablation` | `fcc2a6f` (2026-12-16) | Partner observation matters (-19.6 points when blinded) |
+| Mario | team figures and numbers | same repository | `feat/team-synthesis` | `123b3a7` (2026-12-14) | Cross-testbed figures |
+| Sean | robosuite pot carry, BC + residual RL | S3an0211/coop-lift (private, not visible to this repo's owner) | to confirm | to confirm | Form 1 (83% to 73% with the other learned arm) |
+
 ## Setup
 
 ```bash
