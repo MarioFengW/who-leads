@@ -48,6 +48,9 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+# Ported co-carry-lab code is kept byte-identical to its source commit (src/cocarry/README.md),
+# so it follows co-carry-lab's lint settings, not this repo's.
+extend-exclude = ["src/cocarry", "scripts/carry3d", "tests/carry3d"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
