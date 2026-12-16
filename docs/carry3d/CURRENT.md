@@ -3,16 +3,20 @@
 Update this file whenever the direction, live jobs or the next bottleneck change. Keep the top block to 5 lines.
 
 ## Top block
-1. **Direction (user, Dec 17 00:45):** the intent model "Read-and-Insist brain"
-   (`findings/read-and-insist-brain.md`, with the user's Dec 17 decisions at its top). Nothing built yet.
-2. **New step 1:** a base that carries with *strangers*: partner pool (frozen other seeds, mirrored), judged by
-   its pass rate with other seeds, not with itself. Needs a check-in (AGENTS.md) before launch.
-3. **Live (in co-carry-lab, not here):** stranger zoo cross-play (eval only, key 20261999,
-   `runs/stranger-zoo/`), shards on ws3 / ws4 / ws7 / ws8. Live training (Dec 17 ~01:00): OPsym75_s2 on ws8 (8M gate BLOCKED 14/32, passed its bar of >= 12, both sides), OFsac on ws6 (judged at 2M).
-4. **Next bottleneck:** basic joint carrying does not transfer across seeds (cross-follow test, 84–89% of trips
-   never pass the post). The zoo will show whether any recipe (symmetric, pgf, 85%) is a better stranger partner.
-5. **Code still lives in co-carry-lab** (`scripts/doorway/sb3_pair.py`, branch `dev/onepost` @ 53ba837 + corridor
-   5ede500, cross-follow eval on `dev/cross-follow` @ f55c09a). This repo holds the knowledge only.
+1. **Direction (user, Dec 17):** the intent model "Read-and-Insist brain" (`findings/read-and-insist-brain.md`,
+   user decisions at its top). Open: an explicit, learned, self-set leading level 0..1 (Option B: move = level x my
+   plan + (1 - level) x go along with the felt push) vs no explicit level (A); research note pending
+   (`findings/authority-dial-and-ppo-practice.md` in co-carry-lab when done). Nothing built yet.
+2. **Step 1 (awaiting user approval):** a base that carries with *strangers*: symmetric 75% recipe trained against
+   a pool of frozen robots from other runs (half mirrored), 2 seeds, judged with held-out robots (bar >= 50% BLOCKED
+   for both seeds vs best recipe 36.5%). `sb3_pair --partner pool --partner-specs ...` exists on One-Post.
+3. **Live:** no training runs (all Dec 16 runs have verdicts). Zoo final table pending (co-carry-lab).
+4. **Next bottleneck:** strangers cannot carry together: cross-seed 84–89% no-pass; zoo partial: every recipe
+   29–37% BLOCKED with strangers, seed spread (5–21 pts) > recipe gaps (3–8). Symmetric brain most consistent
+   across seeds (23/27/21 of 32 with its twin).
+5. **Code is here now** (`src/cocarry`, `scripts/carry3d`, from co-carry-lab dev/onepost 53ba837). Speed (Dec 17
+   profile): ~85% of a sim step is our Python wrist/motor math; use `--torch-threads 4`, separate cores per run,
+   meow3 is 2.3x faster per core; GPU not worth it before deadlines.
 
 ## Why the direction changed (one paragraph)
 On Dec 16 the direction was "A+B on the One-Post floor": touch through the Bar as the tie-break signal (A) plus
