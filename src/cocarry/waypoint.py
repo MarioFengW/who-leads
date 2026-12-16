@@ -1,0 +1,293 @@
+"""Private waypoint (Post Floor stage 3; plan: docs/carry3d/runs/postfloor/PLAN.md, DIRECTION.md decision 6).
+
+A waypoint ("spot") is a point on the floor beside the post that ONE robot privately wants the Bar centre to
+pass through on the way to the goal. Pure functions and one small tracker; no env, no PPO. Works on any walled
+floor: the wall faces are an argument (onepost.ONEPOST_ARENA, postfloor.POSTFLOOR_ARENA).
+
+Cases per trip (`draw`, shares default 0.25 each): "end0" (only Bar end 0 holds a spot), "end1", "both" (each
+end holds one, on OPPOSITE sides of the post: a real disagreement), "none".
+
+Spot geometry (`place_spot`), in the start->goal frame of the scene (u = unit start->goal, n = left of u):
+    spot = post + along * u + side * lateral * n,  lateral = r + U(0.5, 0.9), along = U(-0.3, 0.3), side = +-1.
+Reachability: the spot must lie at least WALL_MARGIN = 0.68 m (onepost.REACH: a turned pair's Mover edge from the
+Bar centre) inside every wall face, so a pair can hold the Bar centre exactly on the spot at ANY heading (a
+lengthwise pair would get within 0.14 m of a wall; the 0.68 m bound does not depend on which way the pair faces
+relative to the wall). If the drawn spot is too near a wall, the lateral offset is SHRUNK (same side, same along
+offset) to the largest value >= r + 0.5 that fits. The side is never flipped, so the side stays exactly 50/50
+whatever the geometry (no wall-side information leaks into the side), and "both" always gets opposite sides. On
+scenes whose post keeps >= 1.27 m of open floor to every wall (both samplers keep 1.40 m) the shrink always
+succeeds: at lateral r + 0.5 and |along| <= 0.3 the spot is sqrt((r + 0.5)^2 + 0.09) <= r + 0.59 m from the post
+centre for any r >= 0.05, so >= 0.81 m from every wall. Only for other scenes is the last resort used: the spot
+clipped into the margin box (status "clipped"); such a spot can sit by or even inside the post (there is no
+passable gap on that side), so a caller should treat "clipped" as unusable (drop the spot or redraw the scene).
+Measured Dec 17 (20,000 default-mix scenes per sampler, both sides of each: 40,000 spots): shrink needed on 0.68%
+of spots for onepost.sample_scene and 0.59% for postfloor.sample_scene (BLOCKED-only: 0.63% / 0.61%), never
+clipped; through `draw` with default shares 0.60% / 0.50% of spots, and a shrunk spot still sits >= r + 0.69 m
+sideways (median r + 0.78 m) instead of up to r + 0.9. A spot lands within HIT_RADIUS of the start in 0.03%
+(One-Post) / 0.01% (Post Floor) of spots (CLEAR scenes only): a free bonus that rare is left alone.
+
+Determinism: `draw` makes exactly ONE call, rng.random(DRAW_SIZE), whatever the case, so a stream shared with
+anything else shifts by the same amount every trip.
+
+Input slot: obstacle slot 6 of each 120-number frame, WAYPOINT_SLOT = 102:111:
+    [1 (has spot), 0, ahead, sideways, 0, 0, 0, 0, 0]
+ahead / sideways = the spot in the holder's goal-line frame (origin the Bar centre, x axis toward the goal,
+sideways + = left of travel), / env.POSITION_SCALE; all zeros for a robot without a spot. Same convention as
+onepost.post_goal_frame_slot. The y-mirror (cocarry.doorway._MIRROR_INDEX / _MIRROR_SIGN) keeps slot 6 in place
+and flips index 105 (sideways) and 110 (always 0 here), so the slot of the mirrored world is the mirrored slot.
+Row i of the (2, 120) newest frames is Bar end i (the sidetold.write_side convention).
+
+Normalisation: `pin_normalizer` pins mean 0 / var 1 at every slot-6 entry of every frame (sidetold.PinnedSlotRMS),
+so "no spot" reads exactly 0 and a spot reads its raw value. With sb3_symmetric / sb3_mirror_aug, call
+`mirror_normalizer` FIRST and pin AFTER: MirrorRunningMeanStd(base) copies base's arrays, so wrapping an already
+pinned normaliser in a mirror one drops the pin (the pinned values are mirror-consistent, so pin-over-mirror is
+exact).
+
+Bonus (`BonusTracker`): per end, B[end] once per episode, on the first decision the Bar centre is within
+HIT_RADIUS = 0.4 m of that end's spot, only if that decision has no failure outcome (FAILURES, the same tuple as
+doorway_train._FAILURES and sb3_pair.FAILURES; timeout and success are clean). Kept whatever happens later.
+The tracker also records per end: hit, the decision of the hit, and the closest clean distance (eval/logging).
+
+Integration note: how per-end bonuses reach PPO (smallest change; sb3_pair / sb3_pool not edited here)
+------------------------------------------------------------------------------------------------------------
+Facts: PairEnv.step returns ONE team reward; RobotVecEnv.step_wait repeats it for both ends; shm_vec_env's fast
+path only carries a step whose info is empty (otherwise the pickled path carries info exactly); PoolLaneEnv has
+one learner end per lane.
+1. PairEnv: draw the spots in patched_reset right after the scene (own stream, e.g. SeedSequence([seed, 23,
+   n_draws]); 7/11/13/17/19 are taken), so scene and yaw draws do not change; tracker.reset(spots).
+   In recording_step (it runs BEFORE the lane resets into the next scene): b = tracker.step(info.bar_pose[:2],
+   outcome); add b to a per-PairEnv accumulator; when outcome is not None, snapshot tracker.hit (and closest)
+   there, because the lane's reset will clear the tracker before PairEnv.step sees the outcome.
+2. PairEnv.step: keep `reward` the TEAM reward (do not add the bonus). Sum the accumulator over the action hold;
+   only when it is non-zero put info["end_bonus"] = (2,) float array (a running step then returns
+   {"end_bonus": b} instead of {}: at most 2 pickled replies per episode, the fast path is kept otherwise).
+   On an episode end put info["waypoint_hit"] = snapshot (and the case) for logging.
+3. RobotVecEnv.step_wait: rewards = np.repeat(rewards, 2); for lane k with "end_bonus" in infos[k]:
+   rewards[2k + end] += infos[k]["end_bonus"][end].
+4. PoolLaneEnv.step: reward += info["end_bonus"][self.learner] if present, BEFORE the running-step branch,
+   which returns {} and would drop it; also on interior carry ends (block > 1).
+Traps:
+- VecNormalize wraps RobotVecEnv, so the bonus is added before reward normalisation (right): never add it after
+  VecNormalize (wrong scale). The bonus changes the return variance, so the reward scale shifts a little.
+- Team-reward logs and eval scripts (onepost_eval, sb3_stranger_eval, sidetold_eval) read PairEnv's reward /
+  outcome: they keep seeing the team reward; per-end returns, hit rate and B must be logged separately.
+- Frozen partners: sb3_pool.partner_frame copies the partner's row and zeros only the slots IT was not trained
+  with (goal-frame, lookahead, side). It must also zero WAYPOINT_SLOT for partners trained without --waypoint:
+  their normaliser has ~0 variance there, so a spot would normalise to huge numbers. Firm practice partners
+  trained with --waypoint keep their own row's slot (their spot) and need the pinned normaliser on load.
+- Saved VecNormalize files pickle as plain RunningMeanStd: re-apply mirror_normalizer then pin_normalizer on load.
+- Write the slot in _add_features (lane scene build), as the side slot is, so the frame history carries it;
+  bar_xy there is the lane's current Bar centre (env telemetry bar_pose), goal_xy the scene goal.
+- The slot uses the TRUE goal direction: only use it with modes where the holder knows the goal (info "both").
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+import numpy as np
+
+from cocarry.env import FRAME_SIZE, POSITION_SCALE
+from cocarry.onepost import REACH, Scene
+from cocarry.sidetold import PinnedSlotRMS
+
+WAYPOINT_SLOT = slice(102, 111)  # obstacle slot 6
+FLAG_INDEX, AHEAD_INDEX, SIDEWAYS_INDEX = 102, 104, 105
+HIT_RADIUS = 0.4  # m, Bar centre to spot
+LATERAL_EXTRA = (0.5, 0.9)  # sideways distance from the post centre = radius + U(this)
+ALONG_JITTER = 0.3  # +- m along the start->goal line
+WALL_MARGIN = REACH  # 0.68 m: spot inside every wall face by this (a pair can stand on it at any heading)
+CASES = ("end0", "end1", "both", "none")
+DEFAULT_SHARES = (0.25, 0.25, 0.25, 0.25)
+FAILURES = ("detach", "collision", "drop")  # = doorway_train._FAILURES (sb3_pair.FAILURES, same set)
+DRAW_SIZE = 6  # uniforms per draw: case, side, lateral x2, along x2
+_HOLDERS = {"end0": (True, False), "end1": (False, True), "both": (True, True), "none": (False, False)}
+
+
+@dataclass(frozen=True)
+class Waypoints:
+    """One trip's draw. spots[i] is end i's spot (world xy) or None; sides[i] = +1 left / -1 right of travel
+    (start->goal) / 0; status[i] = "ok", "shrunk" (lateral offset reduced to fit the walls), "clipped" (last
+    resort, see module docstring) or "" for no spot."""
+
+    case: str
+    spots: tuple[tuple[float, float] | None, tuple[float, float] | None]
+    sides: tuple[int, int]
+    status: tuple[str, str]
+
+    @property
+    def holders(self) -> tuple[bool, bool]:
+        return _HOLDERS[self.case]
+
+
+def _line_axes(scene: Scene):
+    s, g = np.asarray(scene.start, float), np.asarray(scene.goal, float)
+    d = float(np.linalg.norm(g - s))
+    if d < 1e-9:
+        raise ValueError("waypoint: start and goal coincide (no start->goal line)")
+    u = (g - s) / d
+    return u, np.array([-u[1], u[0]])
+
+
+def _lateral_interval(c, d, bounds, margin) -> tuple[float, float]:
+    """Values L with c + L d inside the margin box (an interval, possibly empty: lo > hi)."""
+    lo, hi = -np.inf, np.inf
+    for k, (a, b) in enumerate(bounds):
+        a, b = a + margin, b - margin
+        if abs(d[k]) < 1e-12:
+            if not a <= c[k] <= b:
+                return np.inf, -np.inf
+            continue
+        t0, t1 = (a - c[k]) / d[k], (b - c[k]) / d[k]
+        lo, hi = max(lo, min(t0, t1)), min(hi, max(t0, t1))
+    return lo, hi
+
+
+def place_spot(scene: Scene, side: int, lateral: float, along: float, bounds,
+               margin: float = WALL_MARGIN) -> tuple[np.ndarray, str]:
+    """Spot = post + along u + side lateral n (u = start->goal unit, n = its left normal), lateral measured from
+    the post centre. If it is closer than `margin` to a wall face of `bounds` ((x0, x1), (y0, y1)), lateral is
+    shrunk to the largest value in [radius + LATERAL_EXTRA[0], lateral] that fits ("shrunk"); if none fits, the
+    spot is clipped into the margin box ("clipped": unusable, see module docstring; never on sampler scenes).
+    Returns (spot xy, status)."""
+    if side not in (1, -1):
+        raise ValueError("side must be +1 (left) or -1 (right)")
+    u, n = _line_axes(scene)
+    c = np.asarray(scene.post, float) + along * u
+    d = side * n
+    spot = c + lateral * d
+    lo, hi = _lateral_interval(c, d, bounds, margin)
+    if lo <= lateral <= hi:
+        return spot, "ok"
+    lmin = scene.radius + LATERAL_EXTRA[0]
+    best = min(lateral, hi)
+    if best >= max(lmin, lo):
+        return c + best * d, "shrunk"
+    (x0, x1), (y0, y1) = bounds
+    return np.array([np.clip(spot[0], x0 + margin, x1 - margin), np.clip(spot[1], y0 + margin, y1 - margin)]), \
+        "clipped"
+
+
+def _thresholds(shares) -> np.ndarray:
+    if isinstance(shares, Mapping):
+        if set(shares) - set(CASES):
+            raise ValueError(f"unknown waypoint cases {set(shares) - set(CASES)}")
+        shares = [float(shares.get(c, 0.0)) for c in CASES]
+    p = np.asarray(shares, float)
+    if p.shape != (4,) or np.any(p < 0) or abs(p.sum() - 1.0) > 1e-9:
+        raise ValueError(f"waypoint shares must be 4 non-negative numbers ({CASES}) summing to 1, got {shares}")
+    t = np.cumsum(p)
+    t[-1] = np.inf  # u in [0, 1) always lands somewhere, whatever the round-off
+    return t
+
+
+def draw(rng: np.random.Generator, scene: Scene, bounds, shares=DEFAULT_SHARES,
+         margin: float = WALL_MARGIN) -> Waypoints:
+    """One trip's waypoints. Exactly one rng call (rng.random(DRAW_SIZE)) whatever the case. shares: 4 numbers in
+    CASES order or a {case: share} mapping. A single holder's side is 50/50; in "both", end 1 takes the side
+    opposite end 0's."""
+    t = _thresholds(shares)
+    v = rng.random(DRAW_SIZE)
+    case = CASES[int(np.argmax(v[0] < t))]
+    side0 = 1 if v[1] < 0.5 else -1
+    holders = _HOLDERS[case]
+    sides = [0, 0]
+    if case == "both":
+        sides = [side0, -side0]
+    elif case != "none":
+        sides[holders.index(True)] = side0
+    spots, status = [None, None], ["", ""]
+    for i in range(2):
+        if sides[i]:
+            lateral = scene.radius + LATERAL_EXTRA[0] + (LATERAL_EXTRA[1] - LATERAL_EXTRA[0]) * v[2 + i]
+            along = ALONG_JITTER * (2 * v[4 + i] - 1)
+            xy, status[i] = place_spot(scene, sides[i], lateral, along, bounds, margin)
+            spots[i] = (float(xy[0]), float(xy[1]))
+    return Waypoints(case, tuple(spots), tuple(sides), tuple(status))
+
+
+def slot_values(bar_xy, goal_xy, spot) -> np.ndarray:
+    """(9,) slot-6 numbers of a holder: [1, 0, ahead, sideways, 0, 0, 0, 0, 0], the spot in the goal-line frame
+    (origin Bar centre, x toward the goal, sideways + = left), / POSITION_SCALE. At the goal itself (no
+    direction) the x axis is world +x. spot None -> zeros."""
+    out = np.zeros(9, np.float32)
+    if spot is None:
+        return out
+    b = np.asarray(bar_xy, np.float64)[:2]
+    g = np.asarray(goal_xy, np.float64)[:2] - b
+    p = np.asarray(spot, np.float64)[:2] - b
+    norm = float(np.hypot(g[0], g[1]))
+    ux, uy = (g[0] / norm, g[1] / norm) if norm > 1e-9 else (1.0, 0.0)
+    out[0] = 1.0
+    out[2] = (p[0] * ux + p[1] * uy) / POSITION_SCALE
+    out[3] = (ux * p[1] - uy * p[0]) / POSITION_SCALE
+    return out
+
+
+def write(latest: np.ndarray, bar_xy, goal_xy, spots) -> None:
+    """In place: newest frames (2, FRAME_SIZE), row i = end i, get slot 6 = slot_values for end i's spot (zeros
+    for an end without one)."""
+    for i in range(2):
+        latest[i, WAYPOINT_SLOT] = slot_values(bar_xy, goal_xy, spots[i])
+
+
+def waypoint_index(width: int) -> np.ndarray:
+    """Indices of every slot-6 entry in every whole frame of a width-wide observation row (a trailing time-left
+    column, if any, is not a frame)."""
+    base = np.arange(WAYPOINT_SLOT.start, WAYPOINT_SLOT.stop)
+    return np.concatenate([f * FRAME_SIZE + base for f in range(width // FRAME_SIZE)])
+
+
+def pin_normalizer(venv) -> None:
+    """Pin slot 6 of every frame at mean 0 / var 1 in a VecNormalize's observation statistics (in place).
+    An already pinned normaliser (e.g. the side slot) gets the union of both index sets. Call after
+    sb3_symmetric.mirror_normalizer, never before (module docstring)."""
+    idx = waypoint_index(venv.obs_rms.mean.shape[0])
+    if isinstance(venv.obs_rms, PinnedSlotRMS):
+        venv.obs_rms.index = np.union1d(venv.obs_rms.index, idx)
+        venv.obs_rms.pin()
+    else:
+        venv.obs_rms = PinnedSlotRMS(venv.obs_rms, idx)
+
+
+class BonusTracker:
+    """Per-end waypoint bonus for one episode at a time (module docstring). step() once per env decision."""
+
+    def __init__(self, bonus=(0.0, 0.0), radius: float = HIT_RADIUS):
+        self.bonus = np.broadcast_to(np.asarray(bonus, np.float64), (2,)).copy()
+        self.radius = float(radius)
+        self.reset((None, None))
+
+    def reset(self, spots, bonus=None) -> None:
+        """New episode: spots[i] (xy or None) per end; bonus (scalar or (2,)) replaces the per-end bonus."""
+        if bonus is not None:
+            self.bonus = np.broadcast_to(np.asarray(bonus, np.float64), (2,)).copy()
+        self.spots = tuple(None if s is None else np.asarray(s, np.float64)[:2].copy() for s in spots)
+        self.hit = np.zeros(2, bool)
+        self.hit_decision = np.full(2, -1)
+        self.closest = np.full(2, np.inf)
+        self.decisions, self.closed = 0, False
+
+    def step(self, bar_xy, outcome=None) -> np.ndarray:
+        """Bonus (2,) paid this decision. outcome: the decision's outcome (None while running). A failure
+        decision pays nothing and is not counted as a hit; after any outcome the tracker pays nothing until
+        reset."""
+        out = np.zeros(2)
+        if self.closed:
+            return out
+        self.decisions += 1
+        if outcome is not None:
+            self.closed = True
+        if outcome in FAILURES:
+            return out
+        b = np.asarray(bar_xy, np.float64)[:2]
+        for i, s in enumerate(self.spots):
+            if s is None:
+                continue
+            d = float(np.hypot(*(b - s)))
+            self.closest[i] = min(self.closest[i], d)
+            if not self.hit[i] and d <= self.radius:
+                self.hit[i], self.hit_decision[i] = True, self.decisions
+                out[i] = self.bonus[i]
+        return out
