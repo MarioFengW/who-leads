@@ -24,8 +24,12 @@ ck = a.run / "checkpoints"
 venv = VecNormalize.load(str(ck / f"model_vecnormalize_{a.steps}_steps.pkl"),
                          RobotVecEnv(DummyVecEnv([lambda: PairEnv(0, 4.8, 0.25, 1.0)])))
 venv.training = False
-from sb3_pair import refuse_post_range  # noqa: E402
+from sb3_pair import refuse_post_range, vecnorm_task, vecnorm_waypoint  # noqa: E402
 refuse_post_range(venv, 'sb3_eval_checkpoint', a.run)
+if vecnorm_waypoint(venv) is not None or vecnorm_task(venv) not in (None, "openfloor"):
+    raise SystemExit(f"sb3_eval_checkpoint: {a.run} was trained on --task {vecnorm_task(venv)} "
+                     f"{'with the waypoint ' if vecnorm_waypoint(venv) else ''}; this tool scores the Open Floor only "
+                     "(use onepost_eval.py)")
 if a.recurrent:
     from sb3_contrib import RecurrentPPO as Algo
 else:

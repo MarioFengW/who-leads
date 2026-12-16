@@ -127,7 +127,8 @@ class PairEnv(gym.Env):
                  route_width=False, post_ladder=False, fail_replay=0.0,
                  side_told_frac=0.0, side_told=None,
                  post_goal_frame=False, lookahead=False, blocked_share_final=0.5, post_radius_max=None, blank_parked=False,
-                 learners_per_lane=2, waypoint_bonus=None, waypoint_shares=waypoint.DEFAULT_SHARES):
+                 learners_per_lane=2, waypoint_bonus=None, waypoint_shares=waypoint.DEFAULT_SHARES,
+                 waypoint_case=None):
         if (post_goal_frame or lookahead) and task not in POST_TASKS:
             raise ValueError("post_goal_frame / lookahead are One-Post options")
         if (post_goal_frame or lookahead) and post_range is not None:
@@ -196,6 +197,17 @@ class PairEnv(gym.Env):
                 raise ValueError("waypoint replaces the told side; not both")
             if not (np.isfinite(waypoint_bonus) and waypoint_bonus >= 0):
                 raise ValueError("waypoint_bonus must be finite and >= 0")
+            # the spot is given in the holder's goal-line frame (from the true goal): every holder must know the
+            # goal, i.e. both ends informed on every trip
+            if not (info_mode == "both" or (info_mode is None and both_informed_frac == 1.0)):
+                raise ValueError("waypoint needs both ends informed of the goal (info_mode 'both', or "
+                                 "both_informed_frac 1.0 with no info_mode)")
+            # eval: waypoint_case forces one case; the lane's spot stream is unchanged, so the same scene and seed
+            # give the same matched spot under every case
+            waypoint_shares = (waypoint.case_shares(waypoint_case) if waypoint_case is not None
+                               else waypoint.validate_shares(waypoint_shares))
+        elif waypoint_case is not None:
+            raise ValueError("waypoint_case needs waypoint_bonus (0 for eval)")
             if self.frame_history is None:
                 self.frame_history = HISTORY_FRAMES
         self.wp_bounds = task_floor(task)["arena"] if self.waypoint_on else None
@@ -304,7 +316,7 @@ class PairEnv(gym.Env):
                         self.wp_draws += 1
                         wrng = np.random.default_rng(np.random.SeedSequence([seed, 23, self.wp_draws]))
                         self.wp = waypoint.draw(wrng, sc, self.wp_bounds, self.wp_shares)
-                        self.wp_tracker.reset(self.wp.spots)
+                        self.wp_tracker.reset(self.wp.spots, probe=self.wp.probe)
                     # no_post: same scenes and finish, post parked outside the walls
                     extra.update(bar_pose=(*map(float, sc.start), yaw), goal_x=float(sc.goal[0]),
                                  goal_y=float(sc.goal[1]),
@@ -345,8 +357,15 @@ class PairEnv(gym.Env):
                 result = self._judge_side(result)
             if self.waypoint_on and self.wp is not None:  # before the lane resets into the next scene
                 self._wp_pending = self.wp_tracker.step(self.last_bar_xy, result[1])
-                if result[1] is not None:
-                    self.wp_last = {"case": self.wp.case, "hit": [bool(h) for h in self.wp_tracker.hit]}
+                if result[1] is not None:  # hits on clean decisions only; decisions = when (-1 never)
+                    tr = self.wp_tracker
+                    # the finished trip's own draw (the lane resets into the next trip right after this)
+                    self.wp_last = {"case": self.wp.case, "hit": [bool(h) for h in tr.hit],
+                                    "hit_decision": [int(d) for d in tr.hit_decision],
+                                    "probe_hit": bool(tr.probe_hit),
+                                    "assigned": [bool(h) for h in self.wp.holders],
+                                    "probe": [float(v) for v in self.wp.probe],
+                                    "spots": [None if p is None else [float(v) for v in p] for p in self.wp.spots]}
             if self.fail_replay:  # before the lane resets into the next scene
                 self._track_replay(result[1])
             return result
@@ -725,9 +744,9 @@ class OutcomeLog(BaseCallback):
         self.pool, self.by_partner = (list(pool) if pool else None), Counter()
         # --side-told: rows also carry wrong_side and told1_n / told1_success (one Mover told), told2_* (both told)
         self.side_told, self.told = bool(side_told), Counter()
-        # --waypoint-bonus: rows also carry "waypoint" = {case: [episodes, successes, hits by end 0, hits by end 1]}
-        # (case end0 / end1 / both / none = who held a spot; with --partner pool also us / partner = the learner's
-        # end held it alone) and progress.csv waypoint/<case>_success, waypoint/<case>_hit
+        # --waypoint-bonus: rows also carry "waypoint" = {case: {count: value}} (_count_waypoint; case end0 / end1 /
+        # both / none = who held a spot; with --partner pool also us / partner = the learner's end held it alone)
+        # and progress.csv waypoint/<case>_n and waypoint/<case>_<count> rates
         self.wp = Counter()
         self.plateau, self.rows, self.best, self.best_step = plateau, [], None, 0
         self.armed_step, self.stop = None, False
@@ -740,20 +759,40 @@ class OutcomeLog(BaseCallback):
                     self.told[f"told{info['side_told']}_n"] += 1
                     self.told[f"told{info['side_told']}_success"] += info["outcome"] == "success"
                 if "waypoint" in info:
-                    wp = info["waypoint"]
-                    cases = [wp["case"]]
-                    if "learner_end" in info and wp["case"] in ("end0", "end1"):
-                        cases.append("us" if wp["case"] == f"end{info['learner_end']}" else "partner")
-                    for c in cases:
-                        self.wp[f"{c}_n"] += 1
-                        self.wp[f"{c}_success"] += info["outcome"] == "success"
-                        self.wp[f"{c}_hit0"] += wp["hit"][0]
-                        self.wp[f"{c}_hit1"] += wp["hit"][1]
+                    self._count_waypoint(info)
                 if self.pool is not None and "partner" in info:
                     for key in (info["partner"], f"mirror{info['mirror']}", f"end{info['learner_end']}"):
                         self.by_partner[f"{key}_n"] += 1
                         self.by_partner[f"{key}_success"] += info["outcome"] == "success"
         return not self.stop
+
+    def _count_waypoint(self, info) -> None:
+        """Per case (and us / partner with --partner pool): n, success, holder hits (single holder), end 0 / end 1 /
+        both / neither hits ("both" case; a hit = passed within 0.4 m on a clean decision, possibly one after the
+        other, so "both" hits are not exclusive), first hitter, the hidden matched probe spot's hits (the chance
+        control, every case), and hits on successful trips."""
+        wp, ok = info["waypoint"], info["outcome"] == "success"
+        h0, h1 = wp["hit"]
+        cases = [wp["case"]]
+        if "learner_end" in info and wp["case"] in ("end0", "end1"):
+            cases.append("us" if wp["case"] == f"end{info['learner_end']}" else "partner")
+        for c in cases:
+            w = self.wp
+            w[f"{c}|n"] += 1
+            w[f"{c}|success"] += ok
+            w[f"{c}|probe_hit"] += wp["probe_hit"]
+            if wp["case"] in ("end0", "end1"):
+                hit = (h0, h1)[int(wp["case"][-1])]
+                w[f"{c}|holder_hit"] += hit
+                w[f"{c}|holder_hit_success"] += hit and ok
+            elif wp["case"] == "both":
+                d0, d1 = wp["hit_decision"]
+                w[f"{c}|hit0"] += h0
+                w[f"{c}|hit1"] += h1
+                w[f"{c}|both_hit"] += h0 and h1
+                w[f"{c}|neither_hit"] += not (h0 or h1)
+                w[f"{c}|first0"] += h0 and (not h1 or d0 < d1)
+                w[f"{c}|first1"] += h1 and (not h0 or d1 < d0)
 
     def _check_plateau(self, row) -> None:
         arm, gain, patience, window = self.plateau
@@ -785,14 +824,16 @@ class OutcomeLog(BaseCallback):
             row.update({"wrong_side": self.counts["wrong_side"],
                         **{k: self.told[k] for k in ("told1_n", "told1_success", "told2_n", "told2_success")}})
             self.told.clear()
-        if self.wp:
-            cases = sorted({k.rsplit("_", 1)[0] for k in self.wp})
-            row["waypoint"] = {c: [self.wp[f"{c}_{x}"] for x in ("n", "success", "hit0", "hit1")] for c in cases}
+        if self.wp:  # raw counts in the row; rates (with n) in progress.csv
+            cases = sorted({k.split("|")[0] for k in self.wp})
+            row["waypoint"] = {c: {k.split("|")[1]: v for k, v in self.wp.items() if k.split("|")[0] == c}
+                               for c in cases}
             for c in cases:
-                n = self.wp[f"{c}_n"]
-                self.logger.record(f"waypoint/{c}_success", self.wp[f"{c}_success"] / n if n else float("nan"))
-                self.logger.record(f"waypoint/{c}_hit", (self.wp[f"{c}_hit0"] + self.wp[f"{c}_hit1"]) / n
-                                   if n else float("nan"))
+                n = self.wp[f"{c}|n"]
+                self.logger.record(f"waypoint/{c}_n", n)
+                for k, v in row["waypoint"][c].items():
+                    if k != "n":
+                        self.logger.record(f"waypoint/{c}_{k}", v / n if n else float("nan"))
             self.wp.clear()
         if self.pool is not None:
             keys = [*self.pool, "mirror0", "mirror1", "end0", "end1"]
@@ -825,53 +866,66 @@ def evaluate(model, vecnorm, args, modes, scenes=16, seed=777) -> list[dict]:
     else:
         cells = [(None, g, None) for g in (args.eval_goals or list(DOORWAY_DOCK_YS))]
     rows = []
-    for mode in modes:
-        for cell, goal, start_goal in cells:
-            out, ok25, forces, arrive = Counter(), 0, [], []
-            for k in range(scenes):
-                sg = start_goal[k] if isinstance(start_goal, list) else start_goal
-                env = PairEnv(seed * 1000 + k, args.width, args.success_radius, 1.0,
-                              goal_y=goal, info_mode=mode, start_goal=sg, task=task,
-                              no_post=getattr(args, "no_post", False),
-                              hold_steps=getattr(args, "hold_steps", None),
-                              time_obs=getattr(args, "time_obs", False),
-                              frame_history=getattr(args, "frame_history", None),
-                              post_range=getattr(args, "post_range", None),
-                              post_fade=getattr(args, "post_fade", 0.0) or 0.0,
-                              action_hold=getattr(args, "action_hold", 1) or 1,
-                              post_goal_frame=getattr(args, "post_goal_frame", False),
-                              lookahead=getattr(args, "lookahead", False),
-                              blank_parked=getattr(args, "blank_parked", False))
-                obs, _ = env.reset()
-                state, start = None, np.ones(2, dtype=bool)
-                steps = 0
-                while True:
-                    norm = vecnorm.normalize_obs(obs)
-                    if args.recurrent:
-                        action, state = model.predict(
-                            norm, state=state, episode_start=start, deterministic=True
-                        )
-                        start = np.zeros(2, dtype=bool)
-                    else:
-                        action, _ = model.predict(norm, deterministic=True)
-                    obs, _, term, trunc, info = env.step(action)
-                    steps += 1
-                    if term or trunc:
-                        break
-                xy, outcome = env.last_bar_xy, info["outcome"]
-                out[outcome] += 1
-                gx, gy = env.lane.env.goal_center
-                dist = float(np.hypot(xy[0] - gx, xy[1] - gy))
-                if outcome not in FAILURES and dist <= 0.25:
-                    ok25 += 1
-                if outcome == "success":
-                    arrive.append(steps)
-                forces.append(float(np.percentile(env.step_forces, 95)))
-            rows.append({
-                "mode": mode, "goal_y": goal, **({"cell": cell} if cell else {}), "trials": scenes, "ok25": ok25, **out,
-                "p95_wrist_force_n": float(np.mean(forces)),
-                "mean_decisions_to_dock": float(np.mean(arrive)) if arrive else None,
-            })
+    # --waypoint-bonus models: every scene under each case (the same matched spot: same env seed, forced case), the
+    # holder's spot shown as in training; scored with bonus 0 (hits recorded, reward unused)
+    wp_cases = list(waypoint.CASES) if getattr(args, "waypoint_bonus", None) is not None else [None]
+    if wp_cases != [None] and set(modes) != {"both"}:
+        raise ValueError(f"waypoint models are evaluated with both ends informed only (eval modes {modes})")
+    for mode, (cell, goal, start_goal), case in ((m, c, w) for m in modes for c in cells for w in wp_cases):
+        out, ok25, forces, arrive, wpc = Counter(), 0, [], [], Counter()
+        for k in range(scenes):
+            sg = start_goal[k] if isinstance(start_goal, list) else start_goal
+            env = PairEnv(seed * 1000 + k, args.width, args.success_radius, 1.0,
+                          goal_y=goal, info_mode=mode, start_goal=sg, task=task,
+                          no_post=getattr(args, "no_post", False),
+                          hold_steps=getattr(args, "hold_steps", None),
+                          time_obs=getattr(args, "time_obs", False),
+                          frame_history=getattr(args, "frame_history", None),
+                          post_range=getattr(args, "post_range", None),
+                          post_fade=getattr(args, "post_fade", 0.0) or 0.0,
+                          action_hold=getattr(args, "action_hold", 1) or 1,
+                          post_goal_frame=getattr(args, "post_goal_frame", False),
+                          lookahead=getattr(args, "lookahead", False),
+                          blank_parked=getattr(args, "blank_parked", False),
+                          **({"waypoint_bonus": 0.0, "waypoint_case": case} if case else {}))
+            obs, _ = env.reset()
+            state, start = None, np.ones(2, dtype=bool)
+            steps = 0
+            while True:
+                norm = vecnorm.normalize_obs(obs)
+                if args.recurrent:
+                    action, state = model.predict(
+                        norm, state=state, episode_start=start, deterministic=True
+                    )
+                    start = np.zeros(2, dtype=bool)
+                else:
+                    action, _ = model.predict(norm, deterministic=True)
+                obs, _, term, trunc, info = env.step(action)
+                steps += 1
+                if term or trunc:
+                    break
+            xy, outcome = env.last_bar_xy, info["outcome"]
+            out[outcome] += 1
+            gx, gy = env.lane.env.goal_center
+            dist = float(np.hypot(xy[0] - gx, xy[1] - gy))
+            if outcome not in FAILURES and dist <= 0.25:
+                ok25 += 1
+            if outcome == "success":
+                arrive.append(steps)
+            forces.append(float(np.percentile(env.step_forces, 95)))
+            if case:
+                w = info["waypoint"]
+                wpc["probe_hit"] += w["probe_hit"]
+                wpc["hit0"] += w["hit"][0]
+                wpc["hit1"] += w["hit"][1]
+                wpc["hit_success0"] += w["hit"][0] and outcome == "success"
+                wpc["hit_success1"] += w["hit"][1] and outcome == "success"
+        rows.append({
+            "mode": mode, "goal_y": goal, **({"cell": cell} if cell else {}), "trials": scenes, "ok25": ok25, **out,
+            **({"waypoint_case": case, "waypoint": dict(wpc)} if case else {}),
+            "p95_wrist_force_n": float(np.mean(forces)),
+            "mean_decisions_to_dock": float(np.mean(arrive)) if arrive else None,
+        })
     return rows
 
 
@@ -912,6 +966,24 @@ def set_obs_features(venv, post_goal_frame: bool, lookahead: bool) -> None:
     vecnormalize file), so evaluators build the same inputs and a resume cannot drop or add them."""
     venv.obs_features = {"post_goal_frame": bool(post_goal_frame), "lookahead": bool(lookahead)}
     venv.obs_features_version = OBS_FEATURES_VERSION
+
+
+def set_task(venv, task: str) -> None:
+    """Record the training task inside the normalizer, so evaluators can refuse a model on the wrong floor (models
+    saved before this read as None = unknown, treated as legacy One-Post / corridor)."""
+    venv.task = str(task)
+
+
+def vecnorm_task(venv) -> str | None:
+    return vars(venv).get("task")
+
+
+def saved_waypoint(run_dir: Path) -> bool:
+    """True if a saved run's normalizer records --waypoint-bonus."""
+    import pickle
+
+    with open(Path(run_dir) / "vecnormalize.pkl", "rb") as f:
+        return vecnorm_waypoint(pickle.load(f)) is not None
 
 
 def set_waypoint(venv, bonus: float, shares) -> None:
@@ -1679,9 +1751,14 @@ def main() -> None:
             and args.init_from is None):
         parser.error("--waypoint-bonus needs --task onepost/postfloor with the post, B >= 0, no --side-told, "
                      "--both-informed-frac 1.0 (the spot is given in the goal-line frame) and a fresh run")
-    if args.waypoint_shares != list(waypoint.DEFAULT_SHARES) and (
-            args.waypoint_bonus is None or min(args.waypoint_shares) < 0 or abs(sum(args.waypoint_shares) - 1) > 1e-6):
-        parser.error("--waypoint-shares needs --waypoint-bonus and 4 shares >= 0 summing to 1")
+    if args.waypoint_shares != list(waypoint.DEFAULT_SHARES) and args.waypoint_bonus is None:
+        parser.error("--waypoint-shares needs --waypoint-bonus")
+    try:
+        waypoint.validate_shares(args.waypoint_shares)
+    except ValueError as e:
+        parser.error(f"--waypoint-shares: {e}")
+    if args.waypoint_bonus is not None and set(args.eval_modes or ["both"]) != {"both"}:
+        parser.error("--waypoint-bonus: the end-of-run eval supports --eval-modes both only")
     if args.near_goal_frac and (args.task != "onepost" or args.no_post):
         parser.error("--near-goal-frac needs --task onepost with the post")
     if args.blocked_share is not None and not 0.0 <= args.blocked_share <= 1.0:
@@ -1797,6 +1874,9 @@ def main() -> None:
             print(f"warning: {args.init_from} predates recorded clearance bands; it cannot be checked",
                   file=sys.stderr)
     check_symmetric_args(args)  # after the argument-only checks, before any worker starts
+    if args.init_from is not None and saved_waypoint(args.init_from):
+        raise SystemExit(f"--init-from {args.init_from} reads the waypoint input (slot 6); warm-starting a waypoint "
+                         "model is not supported yet (it would drop or mis-pin that input)")
     check_side_told_args(args)
     import sb3_pool
     sb3_pool.check_args(args)
@@ -1884,6 +1964,7 @@ def main() -> None:
             set_side_told(venv, args.side_told)
         if args.waypoint_bonus is not None:
             set_waypoint(venv, args.waypoint_bonus, args.waypoint_shares)
+        set_task(venv, args.task)
         # batch_size may be changed on a loaded model (e.g. with more --lanes); it is applied
         # before SB3 rebuilds its rollout buffer. Other update settings are not applied on this
         # branch (dev/openfloor's init_overrides does), so a differing value is refused below.
@@ -1931,6 +2012,7 @@ def main() -> None:
             set_side_told(venv, args.side_told)
         if args.waypoint_bonus is not None:
             set_waypoint(venv, args.waypoint_bonus, args.waypoint_shares)
+        set_task(venv, args.task)
         model = Algo(
             policy, venv,
             n_steps=args.n_steps,  # default 512 x 32 Mover-envs = 16,384 samples/update

@@ -194,6 +194,11 @@ def main(argv=None):
     for name, ag in agents.items():
         if ag.lookahead:
             p.error(f"{name}: --lookahead models are not supported")
+        if getattr(ag, "task", None) not in (None, "onepost"):  # None = legacy model (saved before tasks were recorded)
+            p.error(f"{name}: trained on --task {ag.task}; this tool runs One-Post scenes only")
+        if getattr(ag, "waypoint", False):
+            p.error(f"{name}: reads the private waypoint input; not supported here (use onepost_eval.py "
+                    "--waypoint-cases)")
     scenes = scene_list(a.eval_key, a.n_blocked, a.n_clear)
     a.out.mkdir(parents=True, exist_ok=True)
     rows_path = a.out / "rows.jsonl"

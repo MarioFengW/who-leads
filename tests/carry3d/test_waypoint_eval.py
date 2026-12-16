@@ -1,0 +1,186 @@
+"""Waypoint models in evaluation (audit Dec 17): every evaluator either provides the waypoint input with matched
+spots or refuses the model; env-boundary guards; share validation; training metrics."""
+import json
+import subprocess
+import sys
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "carry3d"))
+
+from cocarry import waypoint as wp  # noqa: E402
+
+TRAIN = [sys.executable, "scripts/carry3d/sb3_pair.py", "--task", "postfloor", "--post-goal-frame", "--trip-progress",
+         "--route-progress", "--eval-modes", "both", "--robot-steps", "2048", "--lanes", "1", "--n-steps", "1024",
+         "--batch-size", "512", "--in-process", "--eval-scenes", "1", "--checkpoint-every", "100000"]
+
+
+def _run(cmd, **kw):
+    return subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT, **kw)
+
+
+@pytest.fixture(scope="module")
+def models(tmp_path_factory):
+    d = tmp_path_factory.mktemp("wpeval")
+    out = {}
+    for name, extra in (("way", ["--waypoint-bonus", "5"]), ("plain", [])):
+        r = _run(TRAIN + ["--output-dir", str(d / name)] + extra)
+        assert r.returncode == 0, r.stderr[-2000:]
+        out[name] = d / name
+    return out
+
+
+def test_end_of_run_eval_scores_every_case(models):
+    rows = json.loads((models["way"] / "eval.json").read_text())
+    assert {r["waypoint_case"] for r in rows} == set(wp.CASES)
+    assert all("probe_hit" in r["waypoint"] for r in rows)
+    plain = json.loads((models["plain"] / "eval.json").read_text())
+    assert all("waypoint_case" not in r for r in plain)
+
+
+def test_onepost_eval_runs_matched_cases_and_reports_who_saw_a_spot(models, tmp_path):
+    out = tmp_path / "e.json"
+    r = _run([sys.executable, "scripts/carry3d/onepost_eval.py", str(models["way"]), str(models["plain"]), str(out),
+              "--task", "postfloor", "--n", "2", "--workers", "1", "--modes", "both"])
+    assert r.returncode == 0, r.stderr[-2000:]
+    d = json.loads(out.read_text())
+    rows = d["rows"]
+    assert d["waypoint_cases"] == list(wp.CASES) and len(rows) == 2 * 4 * 2  # orders x cases x scenes
+    from sb3_pair import PairEnv
+
+    from cocarry import postfloor as pf
+
+    scenes = pf.eval_scenes(2, blocked_share=0.5)
+    for k in (0, 1):  # one matched spot per scene (every case and order), and it is the trip's own initial draw
+        assert len({tuple(x["probe_spot"]) for x in rows if x["k"] == k}) == 1
+        sc = scenes[k]
+        first = PairEnv(pf.POSTFLOOR_EVAL_KEY * 1000 + k, 4.8, 0.25, 1.0, info_mode="both", task="postfloor",
+                        start_goal=sc.as_tuple(), post_goal_frame=True, waypoint_bonus=0.0, waypoint_case="none").wp
+        got = next(x["probe_spot"] for x in rows if x["k"] == k)
+        np.testing.assert_allclose(got, first.probe, atol=1e-6)
+    for x in rows:
+        way_end = 0 if x["order"] == "AB" else 1  # A = the waypoint model
+        holders = wp._HOLDERS[x["waypoint_case"]]
+        assert (x["assigned0"], x["assigned1"]) == tuple(map(int, holders))
+        assert x[f"sees{way_end}"] == int(holders[way_end]) and x[f"sees{1 - way_end}"] == 0
+    assert any(k.endswith("wp_both") for k in d["summary"])
+
+
+def test_onepost_eval_refuses_uninformed_modes_and_wrong_floor(models, tmp_path):
+    base = [sys.executable, "scripts/carry3d/onepost_eval.py", str(models["way"]), str(tmp_path / "x.json"),
+            "--n", "2", "--workers", "1"]
+    assert _run(base + ["--task", "postfloor", "--modes", "informed_minus"]).returncode == 2
+    assert _run(base + ["--task", "onepost", "--modes", "both"]).returncode == 2  # trained on postfloor
+
+
+@pytest.mark.parametrize("tool", ["onepost_cross_eval", "sb3_stranger_eval"])
+def test_one_post_and_open_floor_tools_refuse_post_floor_models(models, tmp_path, tool):
+    if tool == "onepost_cross_eval":
+        cmd = [sys.executable, "scripts/carry3d/onepost_cross_eval.py", str(tmp_path / "c"), f"W={models['way']}",
+               f"P={models['plain']}", "--eval-key", "424242", "--n-blocked", "2", "--n-clear", "0"]
+    else:
+        cmd = [sys.executable, "scripts/carry3d/sb3_stranger_eval.py", str(models["way"]), str(models["plain"]),
+               str(tmp_path / "s.json")]
+    r = _run(cmd)
+    assert r.returncode != 0 and ("waypoint" in r.stderr or "postfloor" in r.stderr), r.stderr[-1500:]
+
+
+def test_seat_refuses_waypoint_models_without_the_input_and_masks_plain_ones(models):
+    from sb3_stranger_eval import Seat, load
+
+    way, plain = load(str(models["way"])), load(str(models["plain"]))
+    with pytest.raises(ValueError):
+        Seat(way)
+    Seat(way, waypoint_ok=True)
+    from sb3_pair import PairEnv
+
+    row = PairEnv(4, 4.8, 0.25, 1.0, task="postfloor", post_goal_frame=True).reset()[0][0]  # a real input row
+    dirty = row.copy()
+    dirty[-120:][wp.WAYPOINT_SLOT] = wp.slot_values((0, 0), (3, 0), (1, 1))
+    a, b = Seat(plain), Seat(plain)
+    np.testing.assert_array_equal(a.act(row, 1.0), b.act(dirty, 1.0))
+
+
+def test_warm_start_of_a_waypoint_model_is_refused_before_workers(models, tmp_path):
+    r = _run([sys.executable, "scripts/carry3d/sb3_pair.py", "--output-dir", str(tmp_path / "w"), "--task",
+              "postfloor", "--post-goal-frame", "--init-from", str(models["way"]), "--robot-steps", "1024",
+              "--in-process", "--eval-modes", "both"], timeout=120)
+    assert r.returncode != 0 and "waypoint" in (r.stderr + r.stdout), (r.stderr + r.stdout)[-1500:]
+
+
+def test_env_refuses_waypoint_for_uninformed_holders():
+    from sb3_pair import PairEnv
+
+    for kw in ({"info_mode": "informed_minus"}, {"info_mode": "both_blind"}):
+        with pytest.raises(ValueError):
+            PairEnv(1, 4.8, 0.25, 1.0, task="postfloor", waypoint_bonus=5.0, **kw)
+    with pytest.raises(ValueError):
+        PairEnv(1, 4.8, 0.25, 0.5, task="postfloor", waypoint_bonus=5.0)
+    PairEnv(1, 4.8, 0.25, 1.0, task="postfloor", waypoint_bonus=5.0, info_mode="both")
+
+
+def test_shares_must_be_finite_everywhere():
+    for bad in ([np.nan, 0.5, 0.25, 0.25], [0.25, 0.25, 0.25, np.inf], [0.3, 0.3, 0.3, 0.3], [-0.1, 0.6, 0.25, 0.25]):
+        with pytest.raises(ValueError):
+            wp.validate_shares(bad)
+        with pytest.raises(ValueError):
+            wp.draw(np.random.default_rng(0), None, None, bad)
+    r = _run([sys.executable, "scripts/carry3d/sb3_pair.py", "--output-dir", "/nonexistent", "--task", "postfloor",
+              "--waypoint-bonus", "5", "--eval-modes", "both", "--waypoint-shares", "nan", "0.5", "0.25", "0.25"])
+    assert r.returncode == 2 and "shares" in r.stderr
+
+
+def test_matched_spot_is_the_same_under_every_forced_case():
+    from sb3_pair import PairEnv
+
+    draws = {c: PairEnv(9, 4.8, 0.25, 1.0, task="postfloor", waypoint_bonus=0.0, waypoint_case=c).wp
+             for c in wp.CASES}
+    probe = draws["none"].probe
+    assert draws["none"].spots == (None, None)
+    assert draws["end0"].spots == (probe, None) and draws["end1"].spots == (None, probe)
+    assert draws["both"].spots[0] == probe and draws["both"].spots[1] != probe
+    assert all(d.probe == probe for d in draws.values())
+
+
+def test_training_metrics_are_rates_with_counts():
+    from sb3_pair import OutcomeLog
+
+    log = OutcomeLog(Path("/dev/null"))
+
+    def info(case, hit, dec, probe, outcome="success", **kw):
+        return {"outcome": outcome, "waypoint": {"case": case, "hit": hit, "hit_decision": dec, "probe_hit": probe},
+                **kw}
+
+    for i in (info("end1", [False, True], [-1, 9], True),
+              info("both", [True, True], [12, 30], True, "timeout"),
+              info("both", [False, False], [-1, -1], False),
+              info("none", [False, False], [-1, -1], True),
+              info("end0", [True, False], [5, -1], True, learner_end=0)):
+        log._count_waypoint(i)
+    w = log.wp
+    assert w["end1|holder_hit"] == 1 and w["end1|holder_hit_success"] == 1
+    assert w["both|n"] == 2 and w["both|both_hit"] == 1 and w["both|neither_hit"] == 1 and w["both|first0"] == 1
+    assert w["both|hit0"] == 1 and w["both|hit1"] == 1  # per end, never summed into one rate above 1
+    assert w["none|probe_hit"] == 1 and w["none|n"] == 1  # the hidden matched spot: the chance control
+    assert w["us|n"] == 1 and w["us|holder_hit"] == 1  # pool: the learner's end held it
+
+
+def test_waypoint_models_saved_without_observation_statistics_load(tmp_path):
+    """--no-obs-norm saves no observation statistics (slot 6 then passes through raw, no pin needed): the loader reads
+    the input width from the saved space (it used to recurse on venv.obs_rms)."""
+    from sb3_stranger_eval import Seat, load
+
+    r = _run(TRAIN + ["--output-dir", str(tmp_path / "raw"), "--no-obs-norm", "--waypoint-bonus", "5"])
+    assert r.returncode == 0, r.stderr[-2000:]
+    agent = load(str(tmp_path / "raw"))
+    assert agent.waypoint and agent.task == "postfloor" and agent.frame_history == 4 and not agent.venv.norm_obs
+    from sb3_pair import PairEnv
+
+    env = PairEnv(4, 4.8, 0.25, 1.0, task="postfloor", post_goal_frame=True, waypoint_bonus=0.0, waypoint_case="end0")
+    row = env.reset()[0][0]
+    assert row[-120:][102] == 1.0  # end 0 sees its spot
+    assert Seat(agent, waypoint_ok=True).act(row, 1.0).shape == (3,)

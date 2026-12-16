@@ -73,6 +73,9 @@ def test_partner_frame_inputs_per_partner():
     rest = np.ones(FRAME_SIZE, bool)
     rest[op.GOAL_FRAME_SLOT] = rest[op.LOOKAHEAD_SLOT] = False
     rest[SIDE_INDEX] = False
+    from cocarry.waypoint import WAYPOINT_SLOT
+    rest[WAYPOINT_SLOT] = False  # slot 6 (always 0 in real frames) is zeroed for partners trained without it
+    assert not pgf[WAYPOINT_SLOT].any() and not plain[WAYPOINT_SLOT].any()
     np.testing.assert_array_equal(pgf[rest], f[rest])
     np.testing.assert_array_equal(plain[rest], f[rest])
     dirty = f.copy()

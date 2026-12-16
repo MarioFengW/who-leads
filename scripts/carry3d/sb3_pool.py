@@ -214,7 +214,7 @@ class PoolLaneEnv(gym.Env):
         from sb3_stranger_eval import Seat
 
         self._pair_obs, _ = self.pair.reset()
-        self.seat = Seat(self.partner)  # fresh history (first frame repeated) and memory, as each eval episode
+        self.seat = Seat(self.partner, waypoint_ok=getattr(self.pair, "waypoint_on", False))  # fresh history (first frame repeated) and memory, as each eval episode
         self.carry += 1
         return np.array(self._pair_obs[self.learner], np.float32, copy=True)
 

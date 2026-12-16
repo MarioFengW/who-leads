@@ -164,11 +164,21 @@ class Seat:
     the env's default observation row, so models with different layouts can share one bar.
     The history starts with the first frame repeated, as the env and PairEnv do."""
 
-    def __init__(self, agent):
+    def __init__(self, agent, waypoint_ok=False):
+        # a model that reads the waypoint (slot 6) needs an evaluator that writes it (waypoint_ok); others would
+        # show it "no spot" on every trip without saying so, so they are refused here
+        if getattr(agent, "waypoint", False) and not waypoint_ok:
+            raise ValueError("this model reads the private waypoint input (slot 6); this evaluator does not provide "
+                             "it (use onepost_eval.py --waypoint-cases)")
         self.agent, self._hist, self._state = agent, None, None
 
     def act(self, row, left):
         latest = np.asarray(row, np.float32).reshape(-1, FRAME_SIZE)[-1]
+        if not getattr(self.agent, "waypoint", False):  # trained without it: slot 6 was always 0
+            from cocarry.waypoint import WAYPOINT_SLOT
+            if latest[WAYPOINT_SLOT].any():
+                latest = latest.copy()
+                latest[WAYPOINT_SLOT] = 0.0
         if self._hist is None:
             self._hist = np.repeat(latest[None], self.agent.frame_history, axis=0)
         else:
@@ -203,6 +213,8 @@ def load(spec: str):
     agent.blank_parked = vecnorm_blank_parked(venv, spec)
     from sb3_pair import vecnorm_waypoint
     agent.waypoint = vecnorm_waypoint(venv) is not None  # reads waypoint slot 6 (cocarry.waypoint)
+    from sb3_pair import vecnorm_task
+    agent.task = vecnorm_task(venv)  # None = saved before tasks were recorded (legacy One-Post / corridor)
     check_sidecar(Path(spec.partition(":")[0]), agent.post_range)
     return agent
 
@@ -219,7 +231,13 @@ def _load(spec: str):
 
     with open(pkl, "rb") as f:
         venv = pickle.load(f)
-    dim = venv.obs_rms.mean.shape[-1]
+    d = vars(venv)  # getattr on an unpickled VecNormalize recurses for a missing attribute
+    if d.get("obs_rms") is not None:
+        dim = d["obs_rms"].mean.shape[-1]
+    elif d.get("observation_space") is not None:  # saved with --no-obs-norm (no statistics)
+        dim = d["observation_space"].shape[-1]
+    else:
+        raise ValueError(f"{pkl}: neither observation statistics nor an observation space; cannot tell the input width")
     if dim % FRAME_SIZE not in (0, 1):
         raise ValueError(f"{pkl}: observation width {dim} is neither frames nor frames + time left")
     time_obs = dim % FRAME_SIZE == 1  # trained with --time-obs
@@ -285,6 +303,10 @@ def main():
                    help="use sb3_pair's 8 compass directions x 0.8/1.6 m cells instead of spots")
     a = p.parse_args()
     models = {"A": load(a.a), "B": load(a.b)}
+    for name, m in models.items():  # this tool runs Open Floor scenes
+        if getattr(m, "task", None) not in (None, "openfloor") or getattr(m, "waypoint", False):
+            p.error(f"{name}: trained on --task {m.task}{' with the waypoint' if m.waypoint else ''}; this tool "
+                    "runs the Open Floor only (use onepost_eval.py / onepost_cross_eval.py)")
     for m in models.values():
         enable_fast_act(m)  # same actions, less per-decision overhead
     rows = []

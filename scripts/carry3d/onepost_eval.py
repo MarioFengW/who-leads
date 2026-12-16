@@ -62,7 +62,8 @@ def set_sampling(agent, std):
 
 
 def run_one(job):
-    order, mode, k, scene, eval_key, seed_k = job
+    order, mode, k, scene, eval_key, seed_k, *rest = job  # optional 7th item: the waypoint case (None = off)
+    case = rest[0] if rest else None
     task = _TASK[0]
     sc = corridor.as_scene(scene) if task == "corridor" else op.Scene(*scene)
     ends = [_AGENTS[order[0]], _AGENTS[order[1]]]
@@ -70,8 +71,11 @@ def run_one(job):
     if len(holds) != 1:
         raise ValueError(f"the two ends were trained with different --action-hold values {holds}")
     from sb3_pair import agreed_obs_features
+    # --waypoint-cases: the same env seed under every case and order, so the same matched spot (cocarry.waypoint
+    # probe); bonus 0 (hits recorded, reward unused)
     env = PairEnv(eval_key * 1000 + seed_k, 4.8, 0.25, 1.0, info_mode=mode,
                   task=task, start_goal=sc.as_tuple(), no_post=_NO_POST[0], action_hold=holds.pop(),
+                  **({"waypoint_bonus": 0.0, "waypoint_case": case} if case else {}),
                   **agreed_obs_features(ends))  # the inputs both ends were trained with (refused if they differ)
     # the env gives the default layout; each Seat builds its own model's (frames, time left)
     if _NOISE[0] is not None:  # one torch stream per (noise seed, episode): order-independent
@@ -80,7 +84,7 @@ def run_one(job):
             [_NOISE[0][1], eval_key, seed_k, ["AB", "BA", "AA"].index(order),
              sum(map(ord, mode))]).generate_state(1)[0]))
     obs, _ = env.reset()
-    seats = [Seat(agent) for agent in ends]
+    seats = [Seat(agent, waypoint_ok=case is not None) for agent in ends]
     path, steps = [list(sc.start)], 0
     while True:
         left = time_left(env)
@@ -95,6 +99,18 @@ def run_one(job):
     d = float(np.linalg.norm(end - np.asarray(sc.goal)))
     clean = outcome not in FAILURES
     extra = {}
+    if case:  # per end (end 0 = order[0]); a hit = within 0.4 m on a clean decision; probe = the hidden matched spot
+        w = info["waypoint"]
+        # assigned_i = case gives end i a spot (nominal; it is scored); sees_i = end i's model actually read it
+        # (a model trained without the waypoint has slot 6 hidden by Seat), so a nominal "both" with one plain
+        # model is really one informed end
+        assigned = w["assigned"]  # the finished trip's draw (env.wp already holds the next trip's)
+        extra = {"waypoint_case": case, "hit0": int(w["hit"][0]), "hit1": int(w["hit"][1]),
+                 "hit_decision": w["hit_decision"], "probe_hit": int(w["probe_hit"]),
+                 "probe_spot": [round(float(v), 6) for v in w["probe"]],
+                 "assigned0": int(assigned[0]), "assigned1": int(assigned[1]),
+                 "sees0": int(assigned[0] and bool(getattr(ends[0], "waypoint", False))),
+                 "sees1": int(assigned[1] and bool(getattr(ends[1], "waypoint", False)))}
     if task == "corridor":
         world = corridor.passing_side_world(sc, np.asarray(path))
         extra = {"direction": sc.direction, "offset_side": sc.offset_side,
@@ -117,6 +133,9 @@ def summary_keys(r):
     offset side, and direction x offset side x passing side (pass_north / pass_south / pass_none = no clean
     passage)."""
     o, m = r["order"], r["mode"]
+    if "waypoint_case" in r:  # every cell split by waypoint case
+        c = "wp_" + r["waypoint_case"]
+        return ((o, m, r["label"], c), (o, m, "ALL", c))
     if "direction" not in r:
         return ((o, m, r["label"]), (o, m, "ALL"))
     d, off = r["direction"], "post_" + r["offset_side"]
@@ -139,6 +158,13 @@ def summarize(rows):
                 t["passage_" + r["passage_side"]] += 1
             if r.get("passage_world"):
                 t["passage_" + r["passage_world"]] += 1
+            if "waypoint_case" in r:  # raw counts: hits per end, both / neither, hits on successful trips, probe
+                for f in ("hit0", "hit1", "probe_hit", "sees0", "sees1"):
+                    t[f] += r[f]
+                t["both_hit"] += r["hit0"] and r["hit1"]
+                t["neither_hit"] += not (r["hit0"] or r["hit1"])
+                t["hit0_success"] += r["hit0"] and r["success"]
+                t["hit1_success"] += r["hit1"] and r["success"]
     return {" ".join(k): dict(v) for k, v in sorted(table.items())}
 
 
@@ -165,6 +191,10 @@ def main():
                    help="eval-only: every scene's post radius set to R m (same starts, goals, post centres and "
                         "labels; e.g. to test a --post-ladder rung). R in (0, 0.45]; a scene whose start or goal "
                         "would then be too close to the post is refused")
+    p.add_argument("--waypoint-cases", nargs="+", choices=["end0", "end1", "both", "none"],
+                   help="run every scene under these private-waypoint cases (cocarry.waypoint; end i = the model "
+                        "at end i of each order). Default: all four if a model reads the waypoint, else off. With "
+                        "plain models the slot is hidden from them and only the probe/hits are scored (chance level)")
     p.add_argument("--time-obs", action="store_true",
                    help="not needed: each model's frames and time-left input are read from its saved files")
     a = p.parse_args()
@@ -206,6 +236,14 @@ def main():
         agreed_obs_features(loaded.values())
     except ValueError as e:
         p.error(str(e))
+    for spec, agent in loaded.items():
+        if getattr(agent, "task", None) not in (None, a.task) and not (a.task == "onepost" and agent.task is None):
+            p.error(f"{spec} was trained on --task {agent.task}, not --task {a.task}")
+    if a.waypoint_cases is None and any(getattr(ag, "waypoint", False) for ag in loaded.values()):
+        a.waypoint_cases = ["end0", "end1", "both", "none"]
+    if a.waypoint_cases and (a.task not in ("onepost", "postfloor") or a.no_post or set(a.modes) != {"both"}):
+        p.error("--waypoint-cases needs --task onepost/postfloor with the post and --modes both (the spot is "
+                "given in the goal-line frame)")
     if a.task == "corridor":
         scenes = corridor.eval_scenes(a.n, key=a.eval_key)
     elif a.task == "postfloor":  # half / half, BLOCKED j = draw 2j, CLEAR j = draw 2j + 1 (as One-Post)
@@ -229,8 +267,8 @@ def main():
     seed_ks = [2 * k if k < half else 2 * (k - half) + 1 for k in range(len(scenes))]
     if a.task == "corridor":  # corridor scene k is already the k-th draw
         seed_ks = list(range(len(scenes)))
-    jobs = [(o, m, k, (sc.start, sc.goal, sc.post, sc.radius, sc.label), a.eval_key, seed_ks[k])
-            for o in orders for m in a.modes for k, sc in enumerate(scenes)]
+    jobs = [(o, m, k, (sc.start, sc.goal, sc.post, sc.radius, sc.label), a.eval_key, seed_ks[k], c)
+            for o in orders for m in a.modes for c in (a.waypoint_cases or [None]) for k, sc in enumerate(scenes)]
     if a.workers == 1:  # in this process (single-process machines)
         _init(specs, a.no_post, a.time_obs, noise, a.task)
         rows = [run_one(job) for job in jobs]
@@ -246,7 +284,9 @@ def main():
               + (f" N{t.get('passage_north', 0)}/S{t.get('passage_south', 0)}" if a.task == "corridor" else ""),
               flush=True)
     Path(out).parent.mkdir(parents=True, exist_ok=True)
-    Path(out).write_text(json.dumps({"models": models, **({"task": a.task} if a.task != "onepost" else {}), "eval_key": a.eval_key, "n": len(scenes),
+    Path(out).write_text(json.dumps({"models": models, **({"task": a.task} if a.task != "onepost" else {}),
+                                     **({"waypoint_cases": a.waypoint_cases} if a.waypoint_cases else {}),
+                                     "eval_key": a.eval_key, "n": len(scenes),
                                      "no_post": a.no_post, "sample_std": a.sample_std,
                                      "post_radius": a.post_radius,
                                      "noise_seed": noise[1] if noise else None,

@@ -61,7 +61,16 @@ Later: varied floors (random length and width per trip, e.g. 8–12 m each; test
   frozen partners without the waypoint read slot 6 as 0; logs `waypoint/<case>_success|_hit`.
 - One-Post unchanged (BITWISE OK). Lab venv has no numba: runs there use the slower numpy physics path.
 
-## Proposed first runs (DRAFT check-in; nothing launched; needs the user's OK)
+## Proposed first runs (DRAFT check-in; GATED: nothing launched; needs the user's OK)
+**Open for the user (audit, Dec 17):** (1) this draft differs from the approved numbers above in two ways: it ramps
+the in-the-way share 12.5% -> 80% (the table says 80% from the start), and it proposes ~3 h runs (Rules say the first
+run is 5–10 min). (2) Reward shortcut (simulator reproduction by the audit,
+`~/agent-workbench/scratch/who-leads/audit_waypoint_returns.py`, fixed BLOCKED scene, gamma 0.998, real physics and
+costs; holder's discounted return): B = 12: idle timeout -2.16, approach then crash +3.95, hit then stall to timeout
++6.23, hit then finish +12.68; B = 5: -2.16 / -0.55 / +1.73 / +8.18. Finishing stays best on that scene, but a hit
+followed by failure pays more than an equally useless trip without the hit, because the bonus is paid at the hit and
+kept. Not evidence that a policy learns it. Options for the user: keep (approved design), pay the bonus only on success,
+or claw it back on failure. The approved reward stays as is until the user decides.
 Recipe R = `--task postfloor --symmetric --post-goal-frame --both-informed-frac 1.0 --gamma 0.998 --trip-progress
 --route-progress --route-margin 0.70 --robot-steps 10000000 --lanes 16 --n-steps 4096 --batch-size 16384
 --eval-modes both --torch-threads 4 --blocked-share 0.125 --blocked-share-ramp 8000000 --blocked-share-final 0.8`

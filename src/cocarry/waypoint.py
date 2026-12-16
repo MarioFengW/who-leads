@@ -115,6 +115,10 @@ class Waypoints:
     spots: tuple[tuple[float, float] | None, tuple[float, float] | None]
     sides: tuple[int, int]
     status: tuple[str, str]
+    # the matched spot: where a single holder's spot is on this trip (side0, first lateral/along draws), drawn in
+    # every case; nobody sees it. With "none" it is the hidden control spot (chance hit rate); with "both" it is
+    # end 0's spot. The same rng state gives the same probe and the same single-holder spot in every case.
+    probe: tuple[float, float] | None = None
 
     @property
     def holders(self) -> tuple[bool, bool]:
@@ -169,14 +173,24 @@ def place_spot(scene: Scene, side: int, lateral: float, along: float, bounds,
         "clipped"
 
 
-def _thresholds(shares) -> np.ndarray:
+SHARES_TOL = 1e-6  # |sum - 1| allowed (CLI and env use this one check)
+
+
+def validate_shares(shares) -> tuple[float, float, float, float]:
+    """The 4 case shares (CASES order, or a {case: share} mapping) as a tuple; refuses unknown cases, non-finite or
+    negative values and sums off 1 by more than SHARES_TOL. The single check used by the CLI and the env."""
     if isinstance(shares, Mapping):
         if set(shares) - set(CASES):
             raise ValueError(f"unknown waypoint cases {set(shares) - set(CASES)}")
         shares = [float(shares.get(c, 0.0)) for c in CASES]
     p = np.asarray(shares, float)
-    if p.shape != (4,) or np.any(p < 0) or abs(p.sum() - 1.0) > 1e-9:
-        raise ValueError(f"waypoint shares must be 4 non-negative numbers ({CASES}) summing to 1, got {shares}")
+    if p.shape != (4,) or not np.all(np.isfinite(p)) or np.any(p < 0) or abs(p.sum() - 1.0) > SHARES_TOL:
+        raise ValueError(f"waypoint shares must be 4 finite non-negative numbers ({CASES}) summing to 1, got {shares}")
+    return tuple(float(x) for x in p)
+
+
+def _thresholds(shares) -> np.ndarray:
+    p = np.asarray(validate_shares(shares), float)
     t = np.cumsum(p)
     t[-1] = np.inf  # u in [0, 1) always lands somewhere, whatever the round-off
     return t
@@ -197,14 +211,28 @@ def draw(rng: np.random.Generator, scene: Scene, bounds, shares=DEFAULT_SHARES,
         sides = [side0, -side0]
     elif case != "none":
         sides[holders.index(True)] = side0
+    def place(side, j):  # j = 0: the matched (first) geometry draws, j = 1: the second spot in "both"
+        lateral = scene.radius + LATERAL_EXTRA[0] + (LATERAL_EXTRA[1] - LATERAL_EXTRA[0]) * v[2 + j]
+        along = ALONG_JITTER * (2 * v[4 + j] - 1)
+        xy, st = place_spot(scene, side, lateral, along, bounds, margin)
+        return (float(xy[0]), float(xy[1])), st
+
+    probe, probe_status = place(side0, 0)
     spots, status = [None, None], ["", ""]
-    for i in range(2):
-        if sides[i]:
-            lateral = scene.radius + LATERAL_EXTRA[0] + (LATERAL_EXTRA[1] - LATERAL_EXTRA[0]) * v[2 + i]
-            along = ALONG_JITTER * (2 * v[4 + i] - 1)
-            xy, status[i] = place_spot(scene, sides[i], lateral, along, bounds, margin)
-            spots[i] = (float(xy[0]), float(xy[1]))
-    return Waypoints(case, tuple(spots), tuple(sides), tuple(status))
+    if case == "both":
+        spots[0], status[0] = probe, probe_status
+        spots[1], status[1] = place(-side0, 1)
+    elif case != "none":  # a single holder gets the matched spot, whichever end holds it
+        h = holders.index(True)
+        spots[h], status[h] = probe, probe_status
+    return Waypoints(case, tuple(spots), tuple(sides), tuple(status), probe)
+
+
+def case_shares(case: str) -> tuple[float, float, float, float]:
+    """Shares that force one case (eval: the same scene and rng state under each case in turn)."""
+    if case not in CASES:
+        raise ValueError(f"unknown waypoint case {case!r} (expected one of {CASES})")
+    return tuple(1.0 if c == case else 0.0 for c in CASES)
 
 
 def slot_values(bar_xy, goal_xy, spot) -> np.ndarray:
@@ -259,11 +287,14 @@ class BonusTracker:
         self.radius = float(radius)
         self.reset((None, None))
 
-    def reset(self, spots, bonus=None) -> None:
-        """New episode: spots[i] (xy or None) per end; bonus (scalar or (2,)) replaces the per-end bonus."""
+    def reset(self, spots, bonus=None, probe=None) -> None:
+        """New episode: spots[i] (xy or None) per end; bonus (scalar or (2,)) replaces the per-end bonus; probe = the
+        matched hidden spot (Waypoints.probe), scored like a spot (probe_hit, probe_closest) but never paid."""
         if bonus is not None:
             self.bonus = np.broadcast_to(np.asarray(bonus, np.float64), (2,)).copy()
         self.spots = tuple(None if s is None else np.asarray(s, np.float64)[:2].copy() for s in spots)
+        self.probe = None if probe is None else np.asarray(probe, np.float64)[:2].copy()
+        self.probe_hit, self.probe_closest = False, np.inf
         self.hit = np.zeros(2, bool)
         self.hit_decision = np.full(2, -1)
         self.closest = np.full(2, np.inf)
@@ -282,6 +313,10 @@ class BonusTracker:
         if outcome in FAILURES:
             return out
         b = np.asarray(bar_xy, np.float64)[:2]
+        if self.probe is not None:
+            d = float(np.hypot(*(b - self.probe)))
+            self.probe_closest = min(self.probe_closest, d)
+            self.probe_hit = self.probe_hit or d <= self.radius
         for i, s in enumerate(self.spots):
             if s is None:
                 continue
