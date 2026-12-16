@@ -4,12 +4,12 @@ Update this file whenever the direction, live jobs or the next bottleneck change
 
 ## Top block
 1. **Direction (user, Dec 17):** the intent model "Read-and-Insist brain" (`findings/read-and-insist-brain.md`,
-   user decisions at its top). Open: an explicit, learned, self-set leading level 0..1 (Option B: move = level x my
+   user decisions at its top). Open: an explicit, learned, self-set leading level 0..1 (Option B, kept for later; user chose A first: move = level x my
    plan + (1 - level) x go along with the felt push) vs no explicit level (A); research note pending
    (`findings/authority-dial-and-ppo-practice.md` in co-carry-lab when done). Nothing built yet.
 2. **Step 1 (awaiting user approval):** a base that carries with *strangers*: symmetric 75% recipe trained against
    a pool of frozen robots from other runs (half mirrored), 2 seeds, judged with held-out robots (bar >= 50% BLOCKED
-   for both seeds vs best recipe 36.5%). `sb3_pair --partner pool --partner-specs ...` exists on One-Post.
+   for both seeds vs best recipe 36.5%). Partner pool exists only in the Open Floor code (co-carry-lab dev/openfloor); porting it to One-Post here is in progress. Rule: `runs/pool-base/PREREG.md`.
 3. **Live:** no training runs (all Dec 16 runs have verdicts). Zoo final table pending (co-carry-lab).
 4. **Next bottleneck:** strangers cannot carry together: cross-seed 84–89% no-pass; zoo partial: every recipe
    29–37% BLOCKED with strangers, seed spread (5–21 pts) > recipe gaps (3–8). Symmetric brain most consistent
