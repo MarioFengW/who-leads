@@ -18,7 +18,10 @@ sys.path.insert(0, str(ROOT / "tests" / "carry3d"))
 
 import bitwise_harness as bh  # noqa: E402
 import sb3_pair  # noqa: E402
-from cocarry import _fastphys  # noqa: E402
+try:
+    from cocarry import _fastphys  # noqa: E402
+except ImportError:  # code from before the speed work
+    _fastphys = None
 
 
 def run(decisions, seed=3):
@@ -39,7 +42,8 @@ def main():
     p.add_argument("--profile", action="store_true")
     a = p.parse_args()
     run(50)  # warm up (numba compile / cache load)
-    print("fast engine:", _fastphys.ENGINE is not None, _fastphys.DISABLED_REASON)
+    print("fast engine:", _fastphys is not None and _fastphys.ENGINE is not None,
+          _fastphys.DISABLED_REASON if _fastphys else "pre-speed code")
     if a.profile:
         prof = cProfile.Profile()
         prof.enable()
