@@ -27,6 +27,8 @@ Both are the same question: who decides.
 | `src/who_leads/probes/` | Probe partners that take the lead at an onset or never do; trial runner | ready | Mario |
 | `src/who_leads/metrics/` | Heading authority, authority span, yield latency and rate, effort share, conflict, bootstrap CIs | ready | Mario |
 | `src/who_leads/partners/` | Training partners: fixed, varied initiative, perturbed (state-coverage control) | empty | TBD |
+| `src/cocarry/` | MuJoCo two-robot bar carry (One-Post, Open Floor, Corridor), from co-carry-lab `dev/onepost` `53ba837`; see its [README](src/cocarry/README.md) | ready | Lucas |
+| `scripts/carry3d/` | Train (`sb3_pair.py`, Stable-Baselines3 PPO) and evaluate (`onepost_eval.py`, `onepost_cross_eval.py`, `sidetold_eval.py`) the bar carry; tests in `tests/carry3d/` | ready | Lucas |
 | `experiments/rigidity/` | Form 1 | plan only | TBD |
 | `experiments/symmetry/` | Form 2 | plan only | TBD |
 
