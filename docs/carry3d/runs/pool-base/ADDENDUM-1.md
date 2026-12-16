@@ -1,4 +1,4 @@
-# Pool base — ADDENDUM-1 (Dec 17 ~02:20, before any POOLsym data; nothing launched yet)
+# Pool base — ADDENDUM-1 (Dec 17 ~01:45, before any POOLsym data; nothing launched yet)
 
 **Why:** the final stranger zoo (co-carry-lab ledger `EVzoo1`) found that the training **seed**, not the recipe,
 sets compatibility: robots from different recipes that share seed 0 succeed together 61% of the time, seed 1 33%,
