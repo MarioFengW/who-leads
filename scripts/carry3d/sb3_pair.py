@@ -407,9 +407,8 @@ class PairEnv(gym.Env):
                 break
         if t.outcome == "wrong_side":  # the time cost of waiting out the clock, as a timeout pays
             reward, self.side_cost = reward - self.side_cost, 0.0
-        t = dataclasses.replace(t, reward=reward)
         if t.outcome is None:
-            return self._obs(t.scene), t.reward, False, False, {}
+            return self._obs(t.scene), reward, False, False, {}
         # the timeout frame continues the old episode's history, so take it before the new one starts
         last = self._obs(t.timeout_scene, 0.0) if t.outcome == "timeout" else None
         self._next = self._obs(t.scene, fresh=True)  # the lane already reset
@@ -420,9 +419,9 @@ class PairEnv(gym.Env):
             info["ladder_rung"] = rung  # the rung the ended episode was drawn at
         if t.outcome == "timeout":
             if self.timeout_terminal:  # deadline test: the time limit is a real end, no bootstrap
-                return last, t.reward, True, False, info
-            return last, t.reward, False, True, info
-        return self._next, t.reward, True, False, info
+                return last, reward, True, False, info
+            return last, reward, False, True, info
+        return self._next, reward, True, False, info
 
 
     def _pass_bonus(self, scene, outcome) -> float:
@@ -1304,6 +1303,9 @@ def main() -> None:
     parser.add_argument("--in-process", action="store_true",
                         help="run all lanes in this process (DummyVecEnv) instead of one subprocess per lane; "
                              "same lanes and seeds (for single-process machines)")
+    parser.add_argument("--pickle-pipes", action="store_true",
+                        help="lane subprocesses talk through SB3's pickled pipes instead of the shared-memory step "
+                             "(scripts/carry3d/shm_vec_env.py); the training data are identical either way")
     parser.add_argument("--hold-steps", type=int,
                         help="with --task onepost: goal hold in 20 ms physics Steps (default 100 = 2 s)")
     parser.add_argument("--route-progress", action="store_true",
@@ -1703,7 +1705,8 @@ def main() -> None:
                                **({"learners_per_lane": 1} if args.partner == "pool" else {}))
 
     from stable_baselines3.common.vec_env import DummyVecEnv as InProcessVecEnv  # (main imports DummyVecEnv locally later)
-    vec_cls = InProcessVecEnv if args.in_process else SubprocVecEnv
+    from shm_vec_env import ShmSubprocVecEnv  # SubprocVecEnv with a shared-memory step; same results
+    vec_cls = InProcessVecEnv if args.in_process else (SubprocVecEnv if args.pickle_pipes else ShmSubprocVecEnv)
     pool_names = None
     if args.partner == "pool":  # one learner per lane; partners load inside each env worker
         pool_names = sb3_pool.prepare(args, out)

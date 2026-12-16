@@ -234,19 +234,22 @@ def route_distance(p, g, center, radius) -> float:
         return float(np.linalg.norm(np.asarray(g, float) - np.asarray(p, float)))
     p, g, c = (np.asarray(v, float) for v in (p, g, center))
     vp, vg = p - c, g - c
-    rp, rg = float(np.linalg.norm(vp)), float(np.linalg.norm(vg))
+    nvp, nvg = np.linalg.norm(vp), np.linalg.norm(vg)  # each norm computed once (same values as before)
+    rp, rg = float(nvp), float(nvg)
     if rp < 1e-9:
         vp, rp = np.array([1.0, 0.0]), 0.0
+        nvp = np.linalg.norm(vp)
     if rg < 1e-9:
         vg, rg = np.array([1.0, 0.0]), 0.0
+        nvg = np.linalg.norm(vg)
     dp, dg = max(rp, radius), max(rg, radius)
     ap, ag = np.arccos(radius / dp), np.arccos(radius / dg)  # tangent angles (0 on the rim)
-    cos = np.clip(vp @ vg / (np.linalg.norm(vp) * np.linalg.norm(vg)), -1.0, 1.0)
+    cos = max(min(vp @ vg / (nvp * nvg), 1.0), -1.0)  # = np.clip(., -1, 1), NaN kept
     angle = float(np.arccos(cos))
     depth = (radius - rp if rp < radius else 0.0) + (radius - rg if rg < radius else 0.0)
     if angle <= ap + ag:  # goal visible from the (rim-projected) start: straight
-        q = c + vp / np.linalg.norm(vp) * dp
-        h = c + vg / np.linalg.norm(vg) * dg
+        q = c + vp / nvp * dp
+        h = c + vg / nvg * dg
         return float(depth + np.linalg.norm(h - q))
     tangents = np.sqrt(dp**2 - radius**2) + np.sqrt(dg**2 - radius**2)
     return float(depth + tangents + radius * (angle - ap - ag))
