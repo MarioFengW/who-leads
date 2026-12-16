@@ -50,7 +50,7 @@ everything below is recoverable there with `git show <commit>:<path>`.
   references only).
 
 ## Unsure (kept or flagged for the orchestrator)
-- ws3 "leave alone" and ws4 "keep empty" rules vs their later use (`COMPUTE.md`).
-- Whether `OPsym75_s2` was ever launched (`CURRENT.md`).
+- Resolved: ws3/ws4 are in use (user approved Dec 16).
+- Resolved: OPsym75_s2 is running on ws8.
 - Whether the Dec 18 poster freeze still binds.
 - `prior-art-hidden-goal.md` is about the dropped doorway task but is cited by `intent-model-structure.md`; kept.

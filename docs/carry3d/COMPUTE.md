@@ -13,8 +13,8 @@ The real values of `$REMOTE_ROOT`, the account name and `$WORKBENCH` live in the
 | Host | Use | Notes |
 |---|---|---|
 | ws2, ws6, ws7, ws8 | training and evals ("hosts in use" in co-carry-lab AGENTS.md) | ws6 was paused for locked test 2 until it was scored Dec 16 21:04 |
-| ws3 | AGENTS.md says "leave alone", but from Dec 16 ~20:45 it ran One-Post trainings and zoo shards (cores 28–29) | **confirm current status with the user** |
-| ws4 | AGENTS.md says "keep empty" (killed twice Dec 16), but it later ran OPpgf_s1, OPpgf_c and zoo shards | **confirm with the user** |
+| ws3 | In use since Dec 16 ~20:45 (user approved): One-Post trainings, evals (cores 24–27 under gate.lock), zoo shards (cores 28–29). The old "leave alone" rule is superseded. | in use |
+| ws4 | In use since Dec 16 evening (user approved): ran OPpgf_s1, OPpgf_c and zoo shards. It was killed twice earlier on Dec 16, so be extra careful with load. The old "keep empty" rule is superseded. | in use, carefully |
 | meow2, meow3 | CPU-only hosts used on Dec 15 (Open Floor runs) | cap 1600% / 30 GB; install CPU-only torch [0051] |
 
 ## Hard rules (lab cap; details and reasons in `LESSONS.md` [0061])

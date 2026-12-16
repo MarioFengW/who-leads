@@ -8,7 +8,7 @@ Update this file whenever the direction, live jobs or the next bottleneck change
 2. **New step 1:** a base that carries with *strangers*: partner pool (frozen other seeds, mirrored), judged by
    its pass rate with other seeds, not with itself. Needs a check-in (AGENTS.md) before launch.
 3. **Live (in co-carry-lab, not here):** stranger zoo cross-play (eval only, key 20261999,
-   `runs/stranger-zoo/`), shards on ws3 / ws4 / ws7 / ws8. No training run is known to be live after 00:37.
+   `runs/stranger-zoo/`), shards on ws3 / ws4 / ws7 / ws8. Live training (Dec 17 ~01:00): OPsym75_s2 on ws8 (8M gate BLOCKED 14/32, passed its bar of >= 12, both sides), OFsac on ws6 (judged at 2M).
 4. **Next bottleneck:** basic joint carrying does not transfer across seeds (cross-follow test, 84–89% of trips
    never pass the post). The zoo will show whether any recipe (symmetric, pgf, 85%) is a better stranger partner.
 5. **Code still lives in co-carry-lab** (`scripts/doorway/sb3_pair.py`, branch `dev/onepost` @ 53ba837 + corridor
@@ -29,7 +29,7 @@ an intent model that reads the partner only through the Bar and asked that the b
 | OPst50_s0 / _s1 | killed at 8M by their side-told bar; removed from the zoo (ADDENDUM-1) |
 | OPstsym_s1 | failed its 8M side-told bar; kill held by the user, ran to 10M (counts as a bar failure) |
 | OPpgf75_s1 | failed its 8M bar (9 < 12); user override let it finish: 14/32 at 10M, still a fail |
-| OPsym75_s2 | planned Dec 16 22:11 as a third sym75 seed; no launch or result in the ledger — **check before counting it** |
+| OPsym75_s2 | third sym75 seed, running on ws8; 8M gate BLOCKED 14/32 (bar >= 12 passed), 8 left / 6 right, CLEAR 32 |
 | OPc85_s0, OPc85_s1, OPpgf_c (16M continuations) | finished; zoo extras (description only) |
 | CR_warm, CR_warm_s1, CR_s0 (corridor) | finished; CR_s1 killed (learned nothing) |
 | EVcrossfollow | scored 00:43: "too few passes" |
