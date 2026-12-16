@@ -17,7 +17,7 @@ set -euo pipefail
 host=${1:?usage: deploy_remote.sh HOST}
 REMOTE_ROOT=${REMOTE_ROOT:-$REMOTE_ROOT}
 VENV_PY=${VENV_PY:-$REMOTE_ROOT/co-carry-lab/.venv/bin/python}
-POOL_MODELS=${POOL_MODELS:-"OPu_big75r OFbig75r_s1 OPu_big75r_s2 OPu_big85 OPu_big85_s1 OPq8_n4096_pgf OPpgf_s1 OPstsym OPstsym_s1"}
+POOL_MODELS=${POOL_MODELS:-"OFbig75r_s1 OPu_big75r_s2 OPu_big85_s1 OPpgf_s1 OPstsym_s1"}  # pool-base ADDENDUM-1
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 dest=$REMOTE_ROOT/who-leads
 mkdir -p "$HOME/.cache/sshcm"
