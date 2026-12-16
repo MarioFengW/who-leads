@@ -27,6 +27,16 @@ from them.
 One physics Step = 20 ms (10 MuJoCo substeps of 2 ms). One decision = 2 physics Steps (40 ms, 25 Hz).
 An episode is at most 800 decisions = 32 s. `--action-hold K` repeats each policy action for K decisions.
 
+## Speed path (`_fastphys.py`)
+
+`env.py` is no longer byte-identical to 53ba837: `CarryingEnv.step` runs the sub-steps of a Step through
+a numba kernel (`_fastphys.py`) that calls MuJoCo's C functions directly and reproduces numpy's
+summation orders (probed per CPU), so results are bit-for-bit the same as the numpy loop
+(`tests/carry3d/test_bitwise_reference.py`, reference recorded before the change). Without numba, or with
+`COCARRY_FAST=0`, the numpy loop runs. On a lab host without numba in the venv, install it beside the code
+(`uv pip install --target <dir>/_deps --no-deps numba==0.68.1 llvmlite==0.50.0`) and put `<dir>/_deps` on
+`PYTHONPATH`; set `NUMBA_CACHE_DIR` to a `/tmp2` folder. Benchmarks: `scripts/carry3d/bench/`.
+
 ## Observation
 
 Each robot sees its own history of 4 frames (oldest first), 120 numbers per frame:
