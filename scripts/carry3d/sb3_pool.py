@@ -36,10 +36,12 @@ import hashlib
 import json
 import random
 import sys
+import types
 from pathlib import Path
 
 import gymnasium as gym
 import numpy as np
+import torch as th
 
 _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
@@ -127,6 +129,46 @@ def partner_frame(agent, frame, lookahead_row=None) -> np.ndarray:
     return f
 
 
+def _fast_act(agent, row) -> np.ndarray:
+    """Exactly sb3_stranger_eval.Agent.act(row) (model.predict(deterministic=True) on agent._in(row)) for a
+    feed-forward, deterministic partner, without predict's per-call overhead: the eval-mode switch (a walk over
+    every torch module; the frozen partner is put in eval mode once, and again only if something switched it
+    back) and the input checks. Same tensor, same forward (policy._predict), same clip, same output."""
+    if agent.model is not agent._fast_model:  # model swapped after install (tests stub predict): SB3's path
+        return type(agent).act(agent, row)
+    policy = agent.model.policy
+    x = agent._in(row)
+    if not (isinstance(x, np.ndarray) and x.shape == policy.observation_space.shape):
+        return agent._out(agent.model.predict(x, deterministic=True)[0])  # anything unusual: SB3's own path
+    if policy.training:
+        policy.set_training_mode(False)
+    obs = th.as_tensor(np.array(x).reshape((-1, *policy.observation_space.shape)), device=agent._fast_device)
+    with th.no_grad():
+        actions = policy._predict(obs, deterministic=True)
+    actions = actions.cpu().numpy().reshape((-1, *policy.action_space.shape))
+    if policy.squash_output:
+        actions = policy.unscale_action(actions)
+    else:
+        actions = np.clip(actions, policy.action_space.low, policy.action_space.high)
+    return agent._out(actions.squeeze(axis=0))
+
+
+def _use_fast_act(agent) -> None:
+    """Give one partner copy the _fast_act path when it is exact (feed-forward, deterministic, Box input and
+    action); others keep Agent.act."""
+    from sb3_stranger_eval import Agent
+
+    if type(agent) is not Agent or getattr(agent, "model", None) is None:
+        return
+    policy = agent.model.policy
+    if (agent.recurrent or agent.stochastic or not isinstance(policy.observation_space, gym.spaces.Box)
+            or not isinstance(policy.action_space, gym.spaces.Box) or len(policy.observation_space.shape) != 1):
+        return
+    policy.set_training_mode(False)
+    agent._fast_device, agent._fast_model = policy.device, agent.model
+    agent.act = types.MethodType(_fast_act, agent)
+
+
 class PoolLaneEnv(gym.Env):
     """One physics lane (a PairEnv) seen as ONE learner environment next to a frozen partner (module docstring)."""
 
@@ -145,6 +187,8 @@ class PoolLaneEnv(gym.Env):
         for a in agents:
             plain, mirrored = copy.copy(a), copy.copy(a)
             plain.mirror, mirrored.mirror = False, True
+            for c in (plain, mirrored):
+                _use_fast_act(c)
             self.agents.append((plain, mirrored))
         self.rng = np.random.default_rng(np.random.SeedSequence([seed, PARTNER_STREAM]))
         dim = pair.observation_space.shape[1]
