@@ -9,6 +9,8 @@ import mujoco
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from cocarry import _fastphys
+
 STEP_SECONDS = 0.020
 PILLAR_OFFSETS = (-0.12, -0.06, 0.0, 0.06, 0.12)
 ARENA_X_BOUNDS = (-0.45, 4.45)
@@ -354,6 +356,7 @@ class CarryingEnv:
         self._pillar_offset: float | None = None
         self._started = False
         self._lateral_force: tuple[int, float, int] | None = None
+        self._fast: tuple | None = None  # compiled sub-step arguments (_fast_args)
 
     @property
     def arena_bounds(self) -> tuple[tuple[float, float], tuple[float, float]]:
@@ -643,7 +646,30 @@ class CarryingEnv:
         pulse = self._lateral_force
         self._peak_load_norms[:] = self._load_norms
         contact_observed = bool(self._data.ncon)
-        for _ in range(self._substeps):
+        if _fastphys.ENGINE is not None:
+            contact_observed = self._fast_substeps(target, pulse, contact_observed)
+        else:
+            contact_observed = self._substep_range(0, target, pulse, contact_observed)
+
+        if pulse is not None:
+            mover, force_y, remaining = pulse
+            self._lateral_force = (mover, force_y, remaining - 1) if remaining > 1 else None
+        self._step_count += 1
+        goal_error = self._data.qpos[6:8] - self._goal_center
+        in_goal = goal_error @ goal_error <= self.goal_radius**2
+        self._dwell_steps = self._dwell_steps + 1 if in_goal else 0
+        if self._outcome is None:
+            if in_goal and self._dwell_steps >= self.goal_dwell_steps:
+                self._outcome = "success"
+            elif self._step_count >= self.max_steps:
+                self._outcome = "timeout"
+        self._history[:, :-1] = self._history[:, 1:]
+        self._history[:, -1] = self._observe()
+        return self._history.copy(), self._outcome, self._telemetry(contact_observed)
+
+    def _substep_range(self, start: int, target, pulse, contact_observed: bool) -> bool:
+        """The numpy sub-step loop from sub-step `start` (sets self._outcome on an early end)."""
+        for _ in range(start, self._substeps):
             if self._data.ncon and np.any(self._data.contact.geom == self._floor_id):
                 self._outcome = "drop"
                 break
@@ -671,22 +697,74 @@ class CarryingEnv:
                 self._outcome = "detach"
             if self._outcome is not None:
                 break
+        return contact_observed
 
-        if pulse is not None:
-            mover, force_y, remaining = pulse
-            self._lateral_force = (mover, force_y, remaining - 1) if remaining > 1 else None
-        self._step_count += 1
-        goal_error = self._data.qpos[6:8] - self._goal_center
-        in_goal = goal_error @ goal_error <= self.goal_radius**2
-        self._dwell_steps = self._dwell_steps + 1 if in_goal else 0
-        if self._outcome is None:
-            if in_goal and self._dwell_steps >= self.goal_dwell_steps:
-                self._outcome = "success"
-            elif self._step_count >= self.max_steps:
-                self._outcome = "timeout"
-        self._history[:, :-1] = self._history[:, 1:]
-        self._history[:, -1] = self._observe()
-        return self._history.copy(), self._outcome, self._telemetry(contact_observed)
+    def _substep_tail(self, after_step1: bool) -> tuple[bool, bool]:
+        """The numpy rest of one sub-step whose mj_step (and, if after_step1, mj_step1) the compiled
+        kernel already ran. Returns (contact seen, episode ended)."""
+        observed = bool(self._data.ncon)
+        collision = False if after_step1 else self._collision()
+        if not after_step1:
+            mujoco.mj_step1(self._model, self._data)
+            observed |= bool(self._data.ncon)
+        self._measure_wrists()
+        np.maximum(self._peak_load_norms, self._load_norms, out=self._peak_load_norms)
+        if self._data.ncon and np.any(self._data.contact.geom == self._floor_id):
+            self._outcome = "drop"
+        elif collision and self.soft_collisions and not self._last_penetration:
+            self.soft_collision_steps += 1
+        elif collision:
+            self._outcome = "collision"
+        elif np.any(self._load_substeps >= self._detach_substeps):
+            self._outcome = "detach"
+        return observed, self._outcome is not None
+
+    def _fast_args(self) -> tuple:
+        """Fixed kernel arguments (MjData views and addresses never move during this env's life)."""
+        if self._fast is None:
+            engine, d = _fastphys.ENGINE, self._data
+            scratch = np.zeros(32)
+            addr = np.array((*engine.functions, self._model._address, d._address,
+                             d.xfrc_applied.ctypes.data, d.xquat.ctypes.data, scratch.ctypes.data), np.int64)
+            idx = np.array((*self._body_ids, self._bar_id, *self._grasp_ids, *self._wrist_ids), np.int64)
+            consts = np.array((DETACH_FORCE, DETACH_MOMENT, 1.5 * self.substep, 2.5 * self.substep,
+                               *WRIST_STIFFNESS, *WRIST_DAMPING, *WRIST_ROT_STIFFNESS, *WRIST_ROT_DAMPING))
+            self._fast = (engine.ncon_view(d), d.qvel, d.xpos, d.xmat, d.xipos, d.site_xpos,
+                          d.xfrc_applied, d.qfrc_applied, idx, scratch, consts, addr, engine.forms)
+        return self._fast
+
+    def _fast_substeps(self, target, pulse, contact_observed: bool) -> bool:
+        """The sub-step loop through the compiled kernel (cocarry._fastphys); same results as
+        _substep_range. Sub-steps with contacts finish in numpy."""
+        ncon, qvel, xpos, xmat, xipos, site_xpos, xfrc, qfrc, idx, scratch, consts, addr, forms = \
+            self._fast_args()
+        mover, force_y = (pulse[0], pulse[1]) if pulse is not None else (-1, 0.0)
+        target = np.ascontiguousarray(target, dtype=np.float64)
+        k, n = 0, self._substeps
+        while k < n:
+            k, status, cleared = _fastphys.kernel(
+                k, n, ncon, qvel, xpos, xmat, xipos, site_xpos, xfrc, qfrc, idx, self._commands,
+                self._motor_effort, self._motor_stiffness, self._wrench, self._midpoint,
+                self._midpoint_moment, self._load_substeps, self._load_norms, self._peak_load_norms,
+                target, scratch, consts, addr, mover, float(force_y), self._detach_substeps, forms)
+            if cleared:
+                self._contacts.clear()
+            if status == _fastphys.DONE:
+                break
+            if status == _fastphys.DETACH:
+                self._outcome = "detach"
+                break
+            if status == _fastphys.CONTACT_AT_START:  # the whole sub-step k in numpy
+                contact_observed = self._substep_range(n - 1, target, pulse, contact_observed)
+                if self._outcome is not None:
+                    break
+            else:
+                observed, ended = self._substep_tail(status == _fastphys.CONTACT_AFTER_STEP1)
+                contact_observed |= observed
+                if ended:
+                    break
+            k += 1
+        return contact_observed
 
     def telemetry(self) -> CarryingInfo:
         """Return a detached copy of the latest privileged simulation telemetry."""
