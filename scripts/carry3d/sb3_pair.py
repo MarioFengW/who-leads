@@ -1077,7 +1077,9 @@ def check_symmetric_args(args) -> None:
     no post-input refit/reinit (they would change the normalizer or weights outside the mirror pair);
     observation normalization on (sb3_symmetric keeps its statistics mirror-consistent; --no-obs-norm
     crashes there, as reproduced on dev/openfloor);
-    with --init-from the saved policy must be symmetric too."""
+    with --init-from the saved policy must be symmetric too.
+    --post-goal-frame is allowed: its slot (along, signed lateral) is mirror-exact under _MIRROR_SIGN
+    (tests/carry3d/test_sym_goalframe.py). --lookahead stays refused (not yet cleared for training)."""
     if args.init_from is not None and not (args.init_from / "model.zip").is_file():
         raise SystemExit(f"--init-from {args.init_from}: no model.zip there")
     if not args.symmetric:
@@ -1088,7 +1090,6 @@ def check_symmetric_args(args) -> None:
                                  ("--refit-post-obs", args.refit_post_obs is not None),
                                  ("--reinit-post-weights", args.reinit_post_weights),
                                  ("--no-obs-norm", args.no_obs_norm),
-                                 ("--post-goal-frame", getattr(args, "post_goal_frame", False)),
                                  ("--lookahead", getattr(args, "lookahead", False))) if on]
     if bad:
         raise SystemExit(f"--symmetric cannot be combined with {', '.join(bad)}")
