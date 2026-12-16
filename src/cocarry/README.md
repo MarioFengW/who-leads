@@ -78,6 +78,7 @@ Run from the repo root. Full list: `uv run python scripts/carry3d/sb3_pair.py --
 | `--checkpoint-every N` | save model + normalizer every N Mover-steps |
 | `--lr`, `--n-steps`, `--batch-size`, `--n-epochs`, `--gamma`, `--ent-coef` | PPO settings |
 | `--torch-threads N` | torch threads per process (default 1) |
+| `--partner pool --partner-specs SPEC ... [--block K]` | every lane: one learner next to a frozen saved robot (own normalizer and inputs, half mirrored, either Bar end; `sb3_pool.py`); success split by partner in `outcomes.jsonl` |
 
 ## Evaluation scripts (`scripts/carry3d/`)
 
@@ -87,3 +88,4 @@ Run from the repo root. Full list: `uv run python scripts/carry3d/sb3_pair.py --
 - `sb3_stranger_eval.py`: loading helpers (`load`, `Seat`) and open-floor stranger pairing.
 - `corridor_check.py`: sanity checks and plots of corridor scene sampling.
 - `onepost_plot.py`, `sb3_paths.py`: 2D trajectory plots; `sb3_eval_checkpoint.py`: score a checkpoint.
+- `deploy_remote.sh HOST`: copy `src/` and `scripts/` to a lab host (reuses the co-carry-lab venv there); `run_remote.sh ID CORES ARGS`: one `sb3_pair` run on the host (nice, taskset, cmd.log).

@@ -12,6 +12,8 @@ Options: `--both-informed-frac` < 1 makes one Mover blind in the remaining episo
 `--any-direction`: bar start and goal both drawn anywhere in the box x in [0, 3.5],
 y in [-0.9, 0.9], 0.75-3.0 m apart (progress reward = straight-line distance).
 `--target-kl` / `--lr-decay`: optional PPO update-size controls (default off).
+`--partner pool --partner-specs SPEC ...`: every lane is one learner next to a frozen saved partner (One-Post;
+scripts/carry3d/sb3_pool.py).
 """
 
 import argparse
@@ -101,7 +103,8 @@ class PairEnv(gym.Env):
                  near_post_frac=0.0, near_post_fade=None, near_goal_fade=None, start_yaw_full=False,
                  route_width=False, post_ladder=False, fail_replay=0.0,
                  side_told_frac=0.0, side_told=None,
-                 post_goal_frame=False, lookahead=False, blocked_share_final=0.5, post_radius_max=None, blank_parked=False):
+                 post_goal_frame=False, lookahead=False, blocked_share_final=0.5, post_radius_max=None, blank_parked=False,
+                 learners_per_lane=2):
         if (post_goal_frame or lookahead) and task not in POST_TASKS:
             raise ValueError("post_goal_frame / lookahead are One-Post options")
         if (post_goal_frame or lookahead) and post_range is not None:
@@ -182,6 +185,9 @@ class PairEnv(gym.Env):
         self.radius_range = (onepost.POST_RADIUS if post_radius_max is None
                              else (onepost.POST_RADIUS[0], float(post_radius_max)))
         self.near_goal_frac, self.lanes, self.decisions = near_goal_frac, lanes, 0
+        # robot-steps per lane decision for the schedules below (ramps / fades): 2 in self-play (both Movers are
+        # learner samples), 1 with --partner pool (one learner per lane, the other end a frozen partner)
+        self.learners_per_lane = int(learners_per_lane)
         # practice starts just before the post: share of BLOCKED tries, fading to 0 over near_post_fade robot-steps
         self.near_post_frac, self.near_post_fade = near_post_frac, near_post_fade
         self.near_post_starts = self.near_post_tries = 0
@@ -311,14 +317,14 @@ class PairEnv(gym.Env):
             return onepost.BLOCKED_FRAC
         if not self.blocked_share_ramp:
             return self.blocked_share
-        done = min(1.0, self.decisions * 2 * self.lanes / self.blocked_share_ramp)
+        done = min(1.0, self.decisions * self.learners_per_lane * self.lanes / self.blocked_share_ramp)
         return self.blocked_share + (self.blocked_share_final - self.blocked_share) * done
 
     def current_near_goal_share(self) -> float:
         """Share of tries that start near the goal (constant, or fading linearly to 0 over near_goal_fade)."""
         if not self.near_goal_fade:
             return self.near_goal_frac
-        done = min(1.0, self.decisions * 2 * self.lanes / self.near_goal_fade)
+        done = min(1.0, self.decisions * self.learners_per_lane * self.lanes / self.near_goal_fade)
         return self.near_goal_frac * (1.0 - done)
     def set_ladder_rung(self, rung: int) -> int:
         """Post ladder: draw later scenes at this rung (from LadderCallback in the main process). The scene
@@ -353,7 +359,7 @@ class PairEnv(gym.Env):
         """Share of BLOCKED tries that start just before the post (fades linearly to 0)."""
         if not self.near_post_frac:
             return 0.0
-        done = min(1.0, self.decisions * 2 * self.lanes / self.near_post_fade)
+        done = min(1.0, self.decisions * self.learners_per_lane * self.lanes / self.near_post_fade)
         return self.near_post_frac * (1.0 - done)
 
     def _frames(self, scene, fresh):
@@ -632,9 +638,12 @@ class OutcomeLog(BaseCallback):
     Mover-steps first passes `arm`, stop when `patience` Mover-steps pass without a new best
     that beats the old best by more than `gain`. The decision is written to plateau.json."""
 
-    def __init__(self, path: Path, plateau=None, side_told=False):
+    def __init__(self, path: Path, plateau=None, side_told=False, pool=None):
         super().__init__()
         self.path, self.counts, self.start = path, Counter(), time.time()
+        # --partner pool: partner names; rows also carry "pool" = {name / mirror0|1 / end0|1: [episodes, successes]}
+        # and progress.csv pool/success_<key> (success rate this update, nan without episodes)
+        self.pool, self.by_partner = (list(pool) if pool else None), Counter()
         # --side-told: rows also carry wrong_side and told1_n / told1_success (one Mover told), told2_* (both told)
         self.side_told, self.told = bool(side_told), Counter()
         self.plateau, self.rows, self.best, self.best_step = plateau, [], None, 0
@@ -647,6 +656,10 @@ class OutcomeLog(BaseCallback):
                 if info.get("side_told"):  # 1 = one Mover told, 2 = both
                     self.told[f"told{info['side_told']}_n"] += 1
                     self.told[f"told{info['side_told']}_success"] += info["outcome"] == "success"
+                if self.pool is not None and "partner" in info:
+                    for key in (info["partner"], f"mirror{info['mirror']}", f"end{info['learner_end']}"):
+                        self.by_partner[f"{key}_n"] += 1
+                        self.by_partner[f"{key}_success"] += info["outcome"] == "success"
         return not self.stop
 
     def _check_plateau(self, row) -> None:
@@ -679,6 +692,14 @@ class OutcomeLog(BaseCallback):
             row.update({"wrong_side": self.counts["wrong_side"],
                         **{k: self.told[k] for k in ("told1_n", "told1_success", "told2_n", "told2_success")}})
             self.told.clear()
+        if self.pool is not None:
+            keys = [*self.pool, "mirror0", "mirror1", "end0", "end1"]
+            row["pool"] = {k: [self.by_partner[f"{k}_n"], self.by_partner[f"{k}_success"]] for k in keys}
+            self.logger.record("pool/success", row["success"] / row["episodes"] if row["episodes"] else float("nan"))
+            for k in keys:
+                n = self.by_partner[f"{k}_n"]
+                self.logger.record(f"pool/success_{k}", self.by_partner[f"{k}_success"] / n if n else float("nan"))
+            self.by_partner.clear()
         with self.path.open("a") as f:
             f.write(json.dumps(row) + "\n")
         self.counts.clear()
@@ -1424,6 +1445,15 @@ def main() -> None:
                         help="mirror-equivariant policy (scripts/carry3d/sb3_symmetric.py): pi(M o) = M pi(o), "
                              "V(M o) = V(o) for the left/right mirror of the @mirror maps; normalizer stats "
                              "kept mirror-consistent. Plain PPO, whole frames only")
+    parser.add_argument("--partner", choices=["self", "pool"], default="self",
+                        help="pool = every lane is one learner next to a frozen saved partner drawn per block "
+                             "(scripts/carry3d/sb3_pool.py): own normalizer and inputs, half mirrored, learner at "
+                             "either Bar end; PPO sees --lanes environments, not 2 x --lanes")
+    parser.add_argument("--partner-specs", nargs="+", metavar="SPEC",
+                        help="with --partner pool: frozen partners, [NAME=]RUN_DIR or [NAME=]RUN_DIR:STEPS")
+    parser.add_argument("--block", type=int, default=1,
+                        help="with --partner pool: carries per partner draw; interior carry ends are hidden from "
+                             "PPO (default 1 = a fresh draw every episode, every episode end shown)")
     parser.add_argument("--set-ent-coef", action="store_true",
                         help="with --init-from: use --ent-coef in place of the loaded model's entropy bonus")
     parser.add_argument("--no-fail-clawback", dest="fail_clawback", action="store_false",
@@ -1630,6 +1660,8 @@ def main() -> None:
                   file=sys.stderr)
     check_symmetric_args(args)  # after the argument-only checks, before any worker starts
     check_side_told_args(args)
+    import sb3_pool
+    sb3_pool.check_args(args)
     torch.set_num_threads(args.torch_threads)
     out = args.output_dir
     out.mkdir(parents=True, exist_ok=True)
@@ -1667,10 +1699,21 @@ def main() -> None:
                                side_told_frac=args.side_told or 0.0,
                                blocked_share_final=args.blocked_share_final,
                                post_radius_max=args.post_radius_max,
-                               blank_parked=args.blank_parked)
+                               blank_parked=args.blank_parked,
+                               **({"learners_per_lane": 1} if args.partner == "pool" else {}))
 
     from stable_baselines3.common.vec_env import DummyVecEnv as InProcessVecEnv  # (main imports DummyVecEnv locally later)
-    robots = RobotVecEnv((InProcessVecEnv if args.in_process else SubprocVecEnv)([make(i) for i in range(args.lanes)]))
+    vec_cls = InProcessVecEnv if args.in_process else SubprocVecEnv
+    pool_names = None
+    if args.partner == "pool":  # one learner per lane; partners load inside each env worker
+        pool_names = sb3_pool.prepare(args, out)
+
+        def make_pool(i):
+            return lambda: sb3_pool.make_lane(make(i), args.seed * 10_000 + i, args.partner_specs, args.block)
+
+        robots = vec_cls([make_pool(i) for i in range(args.lanes)])
+    else:
+        robots = RobotVecEnv(vec_cls([make(i) for i in range(args.lanes)]))
     if args.recurrent:
         from sb3_contrib import RecurrentPPO as Algo
         policy = "MlpLstmPolicy"
@@ -1758,7 +1801,8 @@ def main() -> None:
     # Diagnostics: SB3's own per-update stats (approx_kl, clip_fraction, std, value_loss,
     # explained_variance, ...) to progress.csv. Logging only; learning is unchanged.
     model.set_logger(configure(str(out), ["csv"]))
-    callbacks = [OutcomeLog(out / "outcomes.jsonl", plateau=args.plateau_stop, side_told=bool(args.side_told))]
+    callbacks = [OutcomeLog(out / "outcomes.jsonl", plateau=args.plateau_stop, side_told=bool(args.side_told),
+                            pool=pool_names)]
     if args.min_std is not None:
         callbacks.append(StdFloor(args.min_std))
     if args.kl_adaptive is not None:
