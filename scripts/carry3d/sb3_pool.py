@@ -242,6 +242,9 @@ class PoolLaneEnv(gym.Env):
         acts[self.learner] = np.asarray(action, np.float32).reshape(3)
         acts[1 - self.learner] = self.partner_action()
         obs, reward, term, trunc, info = self.pair.step(acts)
+        if "end_bonus" in info:  # private per-end reward (PairEnv.end_bonus_fn): only the learner's share
+            reward = reward + float(info["end_bonus"][self.learner])
+            info = {k: v for k, v in info.items() if k != "end_bonus"}
         if not (term or trunc):
             self._pair_obs = obs
             return np.array(obs[self.learner], np.float32, copy=True), reward, False, False, {}

@@ -306,6 +306,11 @@ class PairEnv(gym.Env):
         if self.pass_bonus and task not in POST_TASKS:
             raise ValueError("pass_bonus is a One-Post option")
         self.last_bar_xy, self.step_forces = None, []
+        # private per-end rewards (e.g. the waypoint bonus): a callable (scene, lane step result) -> (2,) array or
+        # None, called after every env decision. Paid on top of the shared team reward: PairEnv reports the sum
+        # of the decision(s) as info["end_bonus"] only when it is non-zero (so the shared-memory fast path still
+        # carries every other step), and RobotVecEnv / sb3_pool.PoolLaneEnv add each end's share to that end.
+        self.end_bonus_fn = None
         env_step = self.lane.env.step
 
         def recording_step(actions):
@@ -425,21 +430,28 @@ class PairEnv(gym.Env):
         reward = 0.0
         rung = self.scene_rung
         told = sum(self.side_mask) if self.side_told_frac else None  # the episode in progress
+        end_bonus = None
         for _ in range(self.action_hold):
             scene = self.scene  # the lane resets into a new scene when this step ends the episode
             t = self.lane.step(action, self.width)
             reward += t.reward + self._pass_bonus(scene, t.outcome)
+            if self.end_bonus_fn is not None:
+                b = self.end_bonus_fn(scene, t)
+                if b is not None and np.any(b):
+                    end_bonus = np.asarray(b, np.float64) + (0.0 if end_bonus is None else end_bonus)
             if t.outcome is not None:
                 self.passed_post = False
                 break
         if t.outcome == "wrong_side":  # the time cost of waiting out the clock, as a timeout pays
             reward, self.side_cost = reward - self.side_cost, 0.0
         if t.outcome is None:
-            return self._obs(t.scene), reward, False, False, {}
+            return self._obs(t.scene), reward, False, False, ({} if end_bonus is None else {"end_bonus": end_bonus})
         # the timeout frame continues the old episode's history, so take it before the new one starts
         last = self._obs(t.timeout_scene, 0.0) if t.outcome == "timeout" else None
         self._next = self._obs(t.scene, fresh=True)  # the lane already reset
         info = {"outcome": t.outcome}
+        if end_bonus is not None:
+            info["end_bonus"] = end_bonus
         if told is not None:
             info["side_told"] = told
         if self.post_ladder:
@@ -556,18 +568,23 @@ class RobotVecEnv(VecEnv):
 
     def step_wait(self):
         obs, rewards, dones, infos = self.pairs.step_wait()
+        robot_rewards = np.repeat(rewards, 2)
         robot_infos = []
-        for info in infos:
+        for lane, info in enumerate(infos):
+            bonus = info.get("end_bonus")
             for end in range(2):
-                item = {k: v for k, v in info.items() if k != "terminal_observation"}
+                item = {k: v for k, v in info.items() if k not in ("terminal_observation", "end_bonus")}
                 if "terminal_observation" in info:
                     item["terminal_observation"] = info["terminal_observation"][end]
+                if bonus is not None:  # private per-end reward (PairEnv.end_bonus_fn)
+                    robot_rewards[2 * lane + end] += bonus[end]
+                    item["end_bonus"] = float(bonus[end])
                 if end == 1:
                     item.pop("outcome", None)  # count each episode once
                 robot_infos.append(item)
         return (
             obs.reshape(self.num_envs, -1),
-            np.repeat(rewards, 2),
+            robot_rewards,
             np.repeat(dones, 2),
             robot_infos,
         )
