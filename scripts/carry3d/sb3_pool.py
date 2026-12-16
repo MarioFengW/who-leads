@@ -126,6 +126,9 @@ def partner_frame(agent, frame, lookahead_row=None) -> np.ndarray:
     else:
         f[op.LOOKAHEAD_SLOT] = 0.0
     f[SIDE_INDEX] = 0.0  # untold
+    if not getattr(agent, "waypoint", False):  # trained without the waypoint: its slot 6 was always 0
+        from cocarry.waypoint import WAYPOINT_SLOT
+        f[WAYPOINT_SLOT] = 0.0
     return f
 
 

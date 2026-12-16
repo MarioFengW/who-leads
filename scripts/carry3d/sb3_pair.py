@@ -32,7 +32,7 @@ from stable_baselines3.common.callbacks import BaseCallback, CallbackList, Check
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecEnv, VecNormalize
 
 from cocarry.doorway import DOORWAY_DOCK_YS, POST_PARKED
-from cocarry import corridor, onepost, postfloor
+from cocarry import corridor, onepost, postfloor, waypoint
 from cocarry.env import FRAME_SIZE, HISTORY_FRAMES, POSITION_SCALE
 from cocarry.doorway_train import DoorwayTrainConfig, _PhysicsLane
 
@@ -127,7 +127,7 @@ class PairEnv(gym.Env):
                  route_width=False, post_ladder=False, fail_replay=0.0,
                  side_told_frac=0.0, side_told=None,
                  post_goal_frame=False, lookahead=False, blocked_share_final=0.5, post_radius_max=None, blank_parked=False,
-                 learners_per_lane=2):
+                 learners_per_lane=2, waypoint_bonus=None, waypoint_shares=waypoint.DEFAULT_SHARES):
         if (post_goal_frame or lookahead) and task not in POST_TASKS:
             raise ValueError("post_goal_frame / lookahead are One-Post options")
         if (post_goal_frame or lookahead) and post_range is not None:
@@ -183,12 +183,30 @@ class PairEnv(gym.Env):
         self.post_goal_frame, self.lookahead = bool(post_goal_frame), bool(lookahead)
         if (self.post_goal_frame or self.lookahead) and self.frame_history is None:
             self.frame_history = HISTORY_FRAMES
+        # private waypoint (docs/carry3d/runs/postfloor/PLAN.md stage 3, cocarry.waypoint): per trip a case
+        # (end0 / end1 / both on opposite sides / none) and spots beside the post, drawn from the lane's own stream
+        # SeedSequence([seed, 23, trip]) after the scene (scene and yaw draws unchanged); a holder sees its spot in
+        # obstacle slot 6 and earns waypoint_bonus once when the Bar centre passes within 0.4 m of it (clean trip),
+        # paid as a private per-end reward (end_bonus_fn). None = off.
+        self.waypoint_on = waypoint_bonus is not None
+        if self.waypoint_on:
+            if task not in ("onepost", "postfloor") or no_post:
+                raise ValueError("waypoint needs task onepost or postfloor with the post")
+            if side_told_frac or side_told is not None:
+                raise ValueError("waypoint replaces the told side; not both")
+            if not (np.isfinite(waypoint_bonus) and waypoint_bonus >= 0):
+                raise ValueError("waypoint_bonus must be finite and >= 0")
+            if self.frame_history is None:
+                self.frame_history = HISTORY_FRAMES
+        self.wp_bounds = task_floor(task)["arena"] if self.waypoint_on else None
+        self.wp_shares, self.wp_draws, self.wp, self.wp_last, self._wp_pending = waypoint_shares, 0, None, None, None
+        self.wp_tracker = waypoint.BonusTracker((waypoint_bonus or 0.0, waypoint_bonus or 0.0))
         self._setup_side_told(seed, side_told_frac, side_told, task=task, no_post=no_post, start_goal=start_goal,
                               near_goal_frac=near_goal_frac, near_post_frac=near_post_frac, post_ladder=post_ladder,
                               fail_replay=fail_replay, pass_bonus=pass_bonus)
         self._hist = None
         self.lane = _PhysicsLane(np.random.SeedSequence(seed), config)
-        if self.post_goal_frame or self.lookahead or self.side_on:
+        if self.post_goal_frame or self.lookahead or self.side_on or self.waypoint_on:
             lane_scene = self.lane._scene
 
             def feature_scene(obs):
@@ -282,6 +300,11 @@ class PairEnv(gym.Env):
                     self.scene_rung = self.ladder_rung if self.post_ladder else None
                     if self.side_on:
                         self._draw_side(sc)
+                    if self.waypoint_on:
+                        self.wp_draws += 1
+                        wrng = np.random.default_rng(np.random.SeedSequence([seed, 23, self.wp_draws]))
+                        self.wp = waypoint.draw(wrng, sc, self.wp_bounds, self.wp_shares)
+                        self.wp_tracker.reset(self.wp.spots)
                     # no_post: same scenes and finish, post parked outside the walls
                     extra.update(bar_pose=(*map(float, sc.start), yaw), goal_x=float(sc.goal[0]),
                                  goal_y=float(sc.goal[1]),
@@ -310,7 +333,7 @@ class PairEnv(gym.Env):
         # None, called after every env decision. Paid on top of the shared team reward: PairEnv reports the sum
         # of the decision(s) as info["end_bonus"] only when it is non-zero (so the shared-memory fast path still
         # carries every other step), and RobotVecEnv / sb3_pool.PoolLaneEnv add each end's share to that end.
-        self.end_bonus_fn = None
+        self.end_bonus_fn = self._take_waypoint_bonus if self.waypoint_on else None
         env_step = self.lane.env.step
 
         def recording_step(actions):
@@ -320,6 +343,10 @@ class PairEnv(gym.Env):
             self.step_forces.append(float(np.max(info.peak_wrist_force_norms)))
             if self.side_told_frac:  # training: passing the post on the wrong side ends the episode
                 result = self._judge_side(result)
+            if self.waypoint_on and self.wp is not None:  # before the lane resets into the next scene
+                self._wp_pending = self.wp_tracker.step(self.last_bar_xy, result[1])
+                if result[1] is not None:
+                    self.wp_last = {"case": self.wp.case, "hit": [bool(h) for h in self.wp_tracker.hit]}
             if self.fail_replay:  # before the lane resets into the next scene
                 self._track_replay(result[1])
             return result
@@ -341,7 +368,14 @@ class PairEnv(gym.Env):
                 self.lane.env.telemetry(), post.center, post.radius)
         if self.side_on:
             self._write_side(latest)
+        if self.waypoint_on and self.wp is not None:
+            waypoint.write(latest, self.lane.env.telemetry().bar_pose[:2], self.scene.goal, self.wp.spots)
         return dataclasses.replace(scene, obs=obs)
+
+    def _take_waypoint_bonus(self, scene, t):
+        """end_bonus_fn with the waypoint on: the bonus the tracker paid at this env decision (or None)."""
+        b, self._wp_pending = self._wp_pending, None
+        return b
 
     def current_blocked_share(self) -> float:
         """BLOCKED share for the next training scene (onepost default when not set)."""
@@ -452,6 +486,8 @@ class PairEnv(gym.Env):
         info = {"outcome": t.outcome}
         if end_bonus is not None:
             info["end_bonus"] = end_bonus
+        if self.waypoint_on and self.wp_last is not None:
+            info["waypoint"], self.wp_last = self.wp_last, None
         if told is not None:
             info["side_told"] = told
         if self.post_ladder:
@@ -689,6 +725,10 @@ class OutcomeLog(BaseCallback):
         self.pool, self.by_partner = (list(pool) if pool else None), Counter()
         # --side-told: rows also carry wrong_side and told1_n / told1_success (one Mover told), told2_* (both told)
         self.side_told, self.told = bool(side_told), Counter()
+        # --waypoint-bonus: rows also carry "waypoint" = {case: [episodes, successes, hits by end 0, hits by end 1]}
+        # (case end0 / end1 / both / none = who held a spot; with --partner pool also us / partner = the learner's
+        # end held it alone) and progress.csv waypoint/<case>_success, waypoint/<case>_hit
+        self.wp = Counter()
         self.plateau, self.rows, self.best, self.best_step = plateau, [], None, 0
         self.armed_step, self.stop = None, False
 
@@ -699,6 +739,16 @@ class OutcomeLog(BaseCallback):
                 if info.get("side_told"):  # 1 = one Mover told, 2 = both
                     self.told[f"told{info['side_told']}_n"] += 1
                     self.told[f"told{info['side_told']}_success"] += info["outcome"] == "success"
+                if "waypoint" in info:
+                    wp = info["waypoint"]
+                    cases = [wp["case"]]
+                    if "learner_end" in info and wp["case"] in ("end0", "end1"):
+                        cases.append("us" if wp["case"] == f"end{info['learner_end']}" else "partner")
+                    for c in cases:
+                        self.wp[f"{c}_n"] += 1
+                        self.wp[f"{c}_success"] += info["outcome"] == "success"
+                        self.wp[f"{c}_hit0"] += wp["hit"][0]
+                        self.wp[f"{c}_hit1"] += wp["hit"][1]
                 if self.pool is not None and "partner" in info:
                     for key in (info["partner"], f"mirror{info['mirror']}", f"end{info['learner_end']}"):
                         self.by_partner[f"{key}_n"] += 1
@@ -735,6 +785,15 @@ class OutcomeLog(BaseCallback):
             row.update({"wrong_side": self.counts["wrong_side"],
                         **{k: self.told[k] for k in ("told1_n", "told1_success", "told2_n", "told2_success")}})
             self.told.clear()
+        if self.wp:
+            cases = sorted({k.rsplit("_", 1)[0] for k in self.wp})
+            row["waypoint"] = {c: [self.wp[f"{c}_{x}"] for x in ("n", "success", "hit0", "hit1")] for c in cases}
+            for c in cases:
+                n = self.wp[f"{c}_n"]
+                self.logger.record(f"waypoint/{c}_success", self.wp[f"{c}_success"] / n if n else float("nan"))
+                self.logger.record(f"waypoint/{c}_hit", (self.wp[f"{c}_hit0"] + self.wp[f"{c}_hit1"]) / n
+                                   if n else float("nan"))
+            self.wp.clear()
         if self.pool is not None:
             keys = [*self.pool, "mirror0", "mirror1", "end0", "end1"]
             row["pool"] = {k: [self.by_partner[f"{k}_n"], self.by_partner[f"{k}_success"]] for k in keys}
@@ -853,6 +912,20 @@ def set_obs_features(venv, post_goal_frame: bool, lookahead: bool) -> None:
     vecnormalize file), so evaluators build the same inputs and a resume cannot drop or add them."""
     venv.obs_features = {"post_goal_frame": bool(post_goal_frame), "lookahead": bool(lookahead)}
     venv.obs_features_version = OBS_FEATURES_VERSION
+
+
+def set_waypoint(venv, bonus: float, shares) -> None:
+    """--waypoint-bonus: record it inside the normalizer (pickled with every vecnormalize file, so loaders know the
+    robot reads waypoint slot 6) and pin slot 6 at mean 0 / variance 1 (cocarry.waypoint.pin_normalizer). Call after
+    any mirror normalizer (the pin wraps it)."""
+    venv.waypoint = {"bonus": float(bonus), "shares": [float(x) for x in shares]}
+    if venv.norm_obs:
+        waypoint.pin_normalizer(venv)
+
+
+def vecnorm_waypoint(venv) -> dict | None:
+    """The --waypoint-bonus record of a loaded normalizer ({"bonus", "shares"}), None for models without it."""
+    return vars(venv).get("waypoint")
 
 
 def vecnorm_obs_features(venv, where="") -> tuple[bool, bool]:
@@ -1490,6 +1563,12 @@ def main() -> None:
                              "per-step Gaussian noise")
     parser.add_argument("--sde-sample-freq", type=int, default=-1,
                         help="with --use-sde: draw new noise weights every N decisions (-1 = once per rollout)")
+    parser.add_argument("--waypoint-bonus", type=float, metavar="B",
+                        help="private waypoint (Post Floor plan stage 3, cocarry.waypoint): per trip a spot beside the "
+                             "post for end 0 / end 1 / both (opposite sides) / nobody; a holder sees it in obstacle slot 6 "
+                             "and earns B once when the Bar centre passes within 0.4 m of it (private reward)")
+    parser.add_argument("--waypoint-shares", type=float, nargs=4, default=list(waypoint.DEFAULT_SHARES),
+                        metavar=("END0", "END1", "BOTH", "NONE"), help="case shares with --waypoint-bonus")
     parser.add_argument("--symmetric", action="store_true",
                         help="mirror-equivariant policy (scripts/carry3d/sb3_symmetric.py): pi(M o) = M pi(o), "
                              "V(M o) = V(o) for the left/right mirror of the @mirror maps; normalizer stats "
@@ -1594,6 +1673,15 @@ def main() -> None:
         parser.error("--refit-post-obs supports feed-forward policies only (not --recurrent)")
     if args.blocked_share is not None and (args.task not in ("onepost", "postfloor") or args.no_post):
         parser.error("--blocked-share needs --task onepost or postfloor with the post")
+    if args.waypoint_bonus is not None and not (
+            args.task in ("onepost", "postfloor") and not args.no_post and not args.side_told
+            and np.isfinite(args.waypoint_bonus) and args.waypoint_bonus >= 0 and args.both_informed_frac == 1.0
+            and args.init_from is None):
+        parser.error("--waypoint-bonus needs --task onepost/postfloor with the post, B >= 0, no --side-told, "
+                     "--both-informed-frac 1.0 (the spot is given in the goal-line frame) and a fresh run")
+    if args.waypoint_shares != list(waypoint.DEFAULT_SHARES) and (
+            args.waypoint_bonus is None or min(args.waypoint_shares) < 0 or abs(sum(args.waypoint_shares) - 1) > 1e-6):
+        parser.error("--waypoint-shares needs --waypoint-bonus and 4 shares >= 0 summing to 1")
     if args.near_goal_frac and (args.task != "onepost" or args.no_post):
         parser.error("--near-goal-frac needs --task onepost with the post")
     if args.blocked_share is not None and not 0.0 <= args.blocked_share <= 1.0:
@@ -1750,6 +1838,9 @@ def main() -> None:
                                blocked_share_final=args.blocked_share_final,
                                post_radius_max=args.post_radius_max,
                                blank_parked=args.blank_parked,
+                               **({"waypoint_bonus": args.waypoint_bonus,
+                                   "waypoint_shares": tuple(args.waypoint_shares)}
+                                  if args.waypoint_bonus is not None else {}),
                                **({"learners_per_lane": 1} if args.partner == "pool" else {}))
 
     from stable_baselines3.common.vec_env import DummyVecEnv as InProcessVecEnv  # (main imports DummyVecEnv locally later)
@@ -1791,6 +1882,8 @@ def main() -> None:
             sb3_mirror_aug.mirror_normalizer(venv)
         if args.side_told:
             set_side_told(venv, args.side_told)
+        if args.waypoint_bonus is not None:
+            set_waypoint(venv, args.waypoint_bonus, args.waypoint_shares)
         # batch_size may be changed on a loaded model (e.g. with more --lanes); it is applied
         # before SB3 rebuilds its rollout buffer. Other update settings are not applied on this
         # branch (dev/openfloor's init_overrides does), so a differing value is refused below.
@@ -1836,6 +1929,8 @@ def main() -> None:
             sb3_mirror_aug.mirror_normalizer(venv)
         if args.side_told:
             set_side_told(venv, args.side_told)
+        if args.waypoint_bonus is not None:
+            set_waypoint(venv, args.waypoint_bonus, args.waypoint_shares)
         model = Algo(
             policy, venv,
             n_steps=args.n_steps,  # default 512 x 32 Mover-envs = 16,384 samples/update

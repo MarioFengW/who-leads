@@ -201,6 +201,8 @@ def load(spec: str):
     agent.post_goal_frame, agent.lookahead = vecnorm_obs_features(venv, spec)
     from sb3_pair import vecnorm_blank_parked
     agent.blank_parked = vecnorm_blank_parked(venv, spec)
+    from sb3_pair import vecnorm_waypoint
+    agent.waypoint = vecnorm_waypoint(venv) is not None  # reads waypoint slot 6 (cocarry.waypoint)
     check_sidecar(Path(spec.partition(":")[0]), agent.post_range)
     return agent
 
