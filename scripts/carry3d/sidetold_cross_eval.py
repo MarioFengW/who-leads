@@ -34,7 +34,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sb3_pair import FAILURES, PairEnv, agreed_obs_features, vecnorm_side_told  # noqa: E402
-from sb3_stranger_eval import Seat, load, time_left  # noqa: E402
+from sb3_stranger_eval import Seat, enable_fast_act, load, time_left  # noqa: E402
 
 from cocarry import onepost as op  # noqa: E402
 from cocarry import sidetold  # noqa: E402
@@ -58,6 +58,8 @@ def _init(specs):
 
     torch.set_num_threads(1)
     _AGENT["a"] = [load(s) for s in specs]
+    for ag in _AGENT["a"]:
+        enable_fast_act(ag)  # same actions, less per-decision overhead
     _AGENT["specs"] = list(specs)
 
 
@@ -224,6 +226,13 @@ def main():
     except ValueError as e:
         p.error(str(e))
     specs = (a.spec0, a.spec1)
+    import torch
+
+    # One torch thread BEFORE the parent's first torch op (load builds the policy: orthogonal init runs
+    # multi-threaded LAPACK). Otherwise the parent starts an OpenMP thread team, the forked pool workers
+    # inherit its state without its threads, and their own load deadlocks in orthogonal_ (seen on a
+    # laptop without OMP_NUM_THREADS=1). Lab launches already export OMP_NUM_THREADS=1, so same numbers.
+    torch.set_num_threads(1)
     agents = [load(s) for s in specs]  # fail here, not in every worker
     frac = []
     for s, ag in zip(specs, agents):

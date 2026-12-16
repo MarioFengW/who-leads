@@ -44,7 +44,7 @@ _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 from sb3_pair import FAILURES, PairEnv  # noqa: E402
-from sb3_stranger_eval import Seat, load, time_left  # noqa: E402
+from sb3_stranger_eval import Seat, enable_fast_act, load, time_left  # noqa: E402
 
 from cocarry import onepost as op  # noqa: E402
 from cocarry.env import FRAME_SIZE  # noqa: E402
@@ -189,6 +189,8 @@ def main(argv=None):
         p.error("pick a fresh --eval-key (not the default dev key)")
     specs = dict(r.split("=", 1) for r in a.robots)
     agents = {name: load(spec) for name, spec in specs.items()}
+    for ag in agents.values():
+        enable_fast_act(ag)  # same actions, less per-decision overhead
     for name, ag in agents.items():
         if ag.lookahead:
             p.error(f"{name}: --lookahead models are not supported")

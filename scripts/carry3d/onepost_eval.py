@@ -29,7 +29,7 @@ import numpy as np
 
 sys.path.insert(0, "scripts/carry3d")
 from sb3_pair import FAILURES, PairEnv  # noqa: E402
-from sb3_stranger_eval import Seat, load, time_left  # noqa: E402
+from sb3_stranger_eval import Seat, enable_fast_act, load, time_left  # noqa: E402
 
 from cocarry import corridor  # noqa: E402
 from cocarry import onepost as op  # noqa: E402
@@ -46,6 +46,7 @@ def _init(specs, no_post=False, time_obs=None, noise=None, task="onepost"):
     _NO_POST[0], _NOISE[0], _TASK[0] = no_post, noise, task
     for name, spec in specs.items():
         _AGENTS[name] = load(spec)
+        enable_fast_act(_AGENTS[name])  # same actions, less per-decision overhead
         if noise is not None:
             set_sampling(_AGENTS[name], noise[0])
 
@@ -183,6 +184,14 @@ def main():
     *models, out = a.specs
     specs = {"A": models[0], "B": models[-1]}
     orders = ["AB", "BA"] if len(models) == 2 else ["AA"]
+    if a.workers > 1:
+        import torch
+
+        # One torch thread BEFORE the parent's first torch op (load builds the policy: orthogonal init runs
+        # multi-threaded LAPACK). Otherwise the parent starts an OpenMP thread team, the forked pool workers
+        # inherit its state without its threads, and their own load deadlocks in orthogonal_ (seen on a
+        # laptop without OMP_NUM_THREADS=1). Lab launches already export OMP_NUM_THREADS=1, so same numbers.
+        torch.set_num_threads(1)
     loaded = {}
     for spec in set(specs.values()):
         agent = loaded[spec] = load(spec)  # fail here, not in every pool worker

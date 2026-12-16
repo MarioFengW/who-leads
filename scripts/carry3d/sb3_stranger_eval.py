@@ -38,6 +38,11 @@ class Agent:
         self.post_fade, self.post_geometry = 0.0, "footprint"
         self.post_goal_frame = self.lookahead = False  # extra inputs the model was trained with (its normalizer)
         self.blank_parked = False  # trained with --blank-parked: parked-box slots zeroed here (its normalizer)
+        self.fast = None  # FastActor (enable_fast_act; evaluators only): same actions without predict's overhead
+
+    def _normalize(self, row):
+        fast = getattr(self, "fast", None)  # objects built without __init__ (tests, old pickles) have none
+        return fast.normalize(row) if fast is not None else self.venv.normalize_obs(row)
 
     def _in(self, row):
         from sb3_pair import check_obs_features
@@ -56,7 +61,7 @@ class Agent:
             frames = row[:row.size - extra]
             row = np.concatenate([mirror_doorway_observation(frames.reshape(-1, FRAME_SIZE)).ravel(),
                                   row[row.size - extra:]])
-        return self.venv.normalize_obs(row)
+        return self._normalize(row)
 
     def _out(self, a):
         return a * np.array((1.0, -1.0, -1.0), np.float32) if self.mirror else a
@@ -65,7 +70,13 @@ class Agent:
         """Feed-forward models: one action for the model's own observation layout."""
         if self.recurrent:
             raise ValueError("recurrent model: use act_recurrent (or a Seat), which carries the LSTM state")
-        return self._out(self.model.predict(self._in(row), deterministic=not self.stochastic)[0])
+        obs = self._in(row)
+        fast = getattr(self, "fast", None)
+        if fast is not None and not self.stochastic:
+            a = fast.act(obs)
+            if a is not None:
+                return self._out(a)
+        return self._out(self.model.predict(obs, deterministic=not self.stochastic)[0])
 
     def act_recurrent(self, row, state, episode_start: bool):
         """Recurrent models: (action, next state); episode_start resets the LSTM state."""
@@ -74,6 +85,77 @@ class Agent:
         a, state = self.model.predict(self._in(row)[None], state=state,
                                       episode_start=np.array([episode_start]), deterministic=not self.stochastic)
         return self._out(a[0]), state
+
+
+class FastActor:
+    """Deterministic actions of a feed-forward SB3 MlpPolicy (diagonal Gaussian, no squashing) for one
+    observation row, running the SAME torch ops in the same order as model.predict(obs, deterministic=True):
+    float32 tensor of shape (1, D) -> each layer of mlp_extractor.policy_net -> action_net (the Gaussian mean is
+    the deterministic action) -> clip to the action space -> drop the batch axis. It skips predict's per-call
+    overhead (set_training_mode over every module, autograd, building the distribution object), which was about
+    a fifth of an eval's time. Normalization is VecNormalize.normalize_obs with sqrt(var + eps) computed once.
+    Both are bit-for-bit identical to the slow path (tests/carry3d/test_eval_fast.py). Only evaluators opt in
+    (enable_fast_act); sampled (stochastic) and recurrent agents keep model.predict."""
+
+    def __init__(self, model, venv):
+        import gymnasium as gym
+        import torch
+        from stable_baselines3.common.distributions import DiagGaussianDistribution
+        from stable_baselines3.common.policies import ActorCriticPolicy
+        from stable_baselines3.common.running_mean_std import RunningMeanStd
+        from stable_baselines3.common.torch_layers import FlattenExtractor, MlpExtractor
+
+        policy = model.policy
+        if (type(policy) is not ActorCriticPolicy or type(policy.mlp_extractor) is not MlpExtractor
+                or type(policy.pi_features_extractor) is not FlattenExtractor
+                or type(policy.action_dist) is not DiagGaussianDistribution or policy.squash_output
+                or not isinstance(policy.observation_space, gym.spaces.Box)
+                or len(policy.observation_space.shape) != 1  # 1-D Box: preprocess_obs is just .float()
+                or not isinstance(policy.mlp_extractor.policy_net, torch.nn.Sequential)
+                or policy.device.type != "cpu"):
+            raise ValueError("FastActor: not a plain feed-forward MlpPolicy")
+        policy.set_training_mode(False)  # what every predict call does first
+        layers = [*policy.mlp_extractor.policy_net, policy.action_net]
+        if any(m._forward_hooks or m._forward_pre_hooks or list(m.children()) for m in layers):
+            raise ValueError("FastActor: hooks or nested modules in the policy layers")
+        self._torch, self._layers = torch, [m.forward for m in layers]
+        self._obs_shape = policy.observation_space.shape
+        self._low, self._high = policy.action_space.low, policy.action_space.high
+        self._act_shape = policy.action_space.shape
+        self._norm = None  # None: fall back to venv.normalize_obs
+        if venv.norm_obs and isinstance(venv.obs_rms, RunningMeanStd):
+            self._norm = (venv.obs_rms.mean, np.sqrt(venv.obs_rms.var + venv.epsilon), venv.clip_obs)
+        self._venv = venv
+
+    def normalize(self, row):
+        if self._norm is None:
+            return self._venv.normalize_obs(row)
+        mean, std, clip = self._norm
+        return np.clip((row - mean) / std, -clip, clip).astype(np.float32)
+
+    def act(self, obs):
+        """The deterministic action for one (unbatched) observation; None = shape predict handles itself."""
+        obs = np.array(obs)
+        if obs.shape != self._obs_shape:
+            return None
+        torch = self._torch
+        with torch.no_grad():
+            x = torch.as_tensor(obs.reshape((-1, *self._obs_shape))).float()
+            for f in self._layers:
+                x = f(x)
+        a = x.cpu().numpy().reshape((-1, *self._act_shape))
+        return np.clip(a, self._low, self._high).squeeze(axis=0)
+
+
+def enable_fast_act(agent) -> bool:
+    """Evaluators: give `agent` a FastActor when its model allows one (see FastActor); True if it did."""
+    if not isinstance(agent, Agent) or agent.recurrent or agent.model is None:
+        return False
+    try:
+        agent.fast = FastActor(agent.model, agent.venv)
+    except ValueError:
+        agent.fast = None
+    return agent.fast is not None
 
 
 class Seat:
@@ -201,6 +283,8 @@ def main():
                    help="use sb3_pair's 8 compass directions x 0.8/1.6 m cells instead of spots")
     a = p.parse_args()
     models = {"A": load(a.a), "B": load(a.b)}
+    for m in models.values():
+        enable_fast_act(m)  # same actions, less per-decision overhead
     rows = []
     for order in ("AB", "BA"):
         ends = [models[order[0]], models[order[1]]]
