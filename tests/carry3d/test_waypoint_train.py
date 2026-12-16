@@ -52,14 +52,14 @@ def test_bonus_is_private_and_paid_once():
         env._next = env._obs(env.lane.reset(env.width), fresh=True)
         env.reset()
     holder = int(env.wp.case[-1])
-    env.wp_tracker.radius = 100.0  # every spot counts as passed: paid on the first decision
-    _, r, _, _, info = env.step(np.zeros((2, 3), np.float32))
-    want = np.zeros(2)
-    want[holder] = 5.0
-    np.testing.assert_array_equal(info["end_bonus"], want)
-    for _ in range(3):  # once per trip
+    env.wp_tracker.radius = 100.0  # every spot counts as passed: hit on the first decision
+    for _ in range(4):  # a hit is recorded but not paid while the trip runs (paid at success only)
         _, _, _, _, info = env.step(np.zeros((2, 3), np.float32))
         assert "end_bonus" not in info
+    assert env.wp_tracker.hit[holder] and not env.wp_tracker.hit[1 - holder]
+    want = np.zeros(2)
+    want[holder] = 5.0
+    np.testing.assert_array_equal(env.wp_tracker.step(env.last_bar_xy, "success"), want)  # private, at success
 
 
 def test_episode_end_reports_case_and_hits():

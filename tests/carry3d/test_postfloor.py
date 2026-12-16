@@ -108,3 +108,43 @@ def test_cli_accepts_blocked_share_but_refuses_one_post_only_options():
                   ["--post-radius-max", "0.6"], ["--near-post-frac", "0.3", "--near-post-fade", "1000"]):
         r = subprocess.run(base + extra, capture_output=True, text=True)
         assert r.returncode == 2, (extra, r.stderr[-300:])
+
+
+def _pf_env(seed=7, **kw):
+    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2] / "scripts" / "carry3d"))
+    from sb3_pair import PairEnv
+
+    return PairEnv(seed, 4.8, 0.25, 1.0, task="postfloor", route_progress=True, trip_progress=True,
+                   post_goal_frame=True, **kw)
+
+
+def test_ramp_moves_the_blocked_share_to_80_percent():
+    """Recipe R: 12.5% in the way at the start, 80% after 8M robot steps (counted over all lanes, both Movers)."""
+    env = _pf_env(blocked_share=0.125, blocked_share_ramp=8_000_000, blocked_share_final=0.8, lanes=16)
+    env.decisions = 0
+    assert env.current_blocked_share() == pytest.approx(0.125)
+    env.decisions = 8_000_000 // (2 * 16) // 2  # half way
+    assert env.current_blocked_share() == pytest.approx((0.125 + 0.8) / 2)
+    env.decisions = 8_000_000 // (2 * 16) * 3  # past the ramp
+    assert env.current_blocked_share() == pytest.approx(0.8)
+
+
+def test_finished_trip_reports_its_own_scene_label():
+    """info["scene"] (log only, checks the ramp in progress.csv) is the label of the trip that just ended, not the
+    next one the lane already reset into."""
+    env = _pf_env(blocked_share=0.5)
+    env.reset()
+    rng, ended = np.random.default_rng(0), 0
+    label = env.scene.label
+    for t in range(4000):  # held hard pushes end trips (detach / collision)
+        if t % 20 == 0:
+            held = rng.uniform(-1.3, 1.3, (2, 3)).astype(np.float32)
+        _, _, term, trunc, info = env.step(held)
+        if term or trunc:
+            assert info["scene"] == label
+            label, ended = env.scene.label, ended + 1
+            if ended == 3:
+                break
+        else:
+            assert "scene" not in info
+    assert ended == 3

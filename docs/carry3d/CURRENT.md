@@ -1,18 +1,17 @@
-# carry3d: current truth (Dec 17, 2026 ~03:30 Taipei)
+# carry3d: current truth (Dec 17, 2026 ~04:00 Taipei)
 
 Update this file whenever the direction, live jobs or the next bottleneck change. Keep the top block to 5 lines.
 
 ## Top block
 1. **Direction (user, Dec 17 ~03:00): new task Post Floor + Waypoint** (`runs/postfloor/PLAN.md`; names temporary):
-   10 x 10 m floor, 3-7 m trips, post radius 0.4-0.8 m, 80% in the way, 40 s limit; secret waypoint decides who leads.
-   Prior work: PAINT already shows "intent read through the object" (`findings/paint-overlap.md`); our claim is who
-   leads when nobody is assigned. Orchestrator: the who-leads Claude session (handed over from co-carry-lab ~02:50).
-2. **Live training: POOLsym_s11 (ws7) / POOLsym_s12 (ws8)** (unattended since 02:50; at 3.8M steps 03:15, pool
-   success 63-69%; 10M ~05:00). On finish: final test exactly per `runs/pool-base/PREREG.md` + `ADDENDUM-1.md`
-   (key 20261718); prepared commands in the workbench `poolsym-eval/` folder.
-3. **Building on branch `crasni/carry3d-postfloor`:** stage 1 Post Floor task done (`src/cocarry/postfloor.py`,
-   `--task postfloor`, tests pass, One-Post BITWISE OK); stage 2 (symmetric + goal-line view) and stage 3 (waypoint
-   module) in progress. No Post Floor training yet: each run needs the user's 5-line check-in.
+   10 x 10 m floor, 3-7 m trips, post radius 0.4-0.8 m, 80% in the way (ramped from 12.5%), 40 s limit; a secret
+   waypoint decides who leads; its bonus is paid only when the trip succeeds (user, ~03:45). Prior work: PAINT
+   (`findings/paint-overlap.md`). Orchestrator: the who-leads Claude session.
+2. **Live training: POOLsym_s11 (ws7) / POOLsym_s12 (ws8)** (10M ~05:00). On finish: final test exactly per
+   `runs/pool-base/PREREG.md` + `ADDENDUM-1.md` (key 20261718); prepared commands in the workbench `poolsym-eval/`.
+3. **Post Floor runs (user OK ~03:45):** quick check run PFcheck_wp5 (ws4), then 10 runs per
+   `runs/postfloor/RUNS.md` (bars and guesses written before data): 8 on ws2/3/4/6 now, 2 on ws7/8 after the
+   POOLsym test. Code on branch `crasni/carry3d-postfloor` (stages 1-3 built and audited; BITWISE OK).
 4. **Next bottleneck:** strangers cannot carry together on One-Post (zoo final: no recipe differs, seed family
    dominates; `RESULTS.md` §4). Post Floor needs new partners grown from scratch (old robots never saw it).
 5. **Speed work merged (0c00077),** bitwise identical; ws2 full suite 287 passed / 5 skipped (Dec 17 02:43). Use

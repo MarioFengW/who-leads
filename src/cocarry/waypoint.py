@@ -43,9 +43,12 @@ so "no spot" reads exactly 0 and a spot reads its raw value. With sb3_symmetric 
 pinned normaliser in a mirror one drops the pin (the pinned values are mirror-consistent, so pin-over-mirror is
 exact).
 
-Bonus (`BonusTracker`): per end, B[end] once per episode, on the first decision the Bar centre is within
-HIT_RADIUS = 0.4 m of that end's spot, only if that decision has no failure outcome (FAILURES, the same tuple as
-doorway_train._FAILURES and sb3_pair.FAILURES; timeout and success are clean). Kept whatever happens later.
+Bonus (`BonusTracker`): an end HITS its spot on the first decision the Bar centre is within HIT_RADIUS = 0.4 m of
+it, if that decision has no failure outcome (FAILURES, the same tuple as doorway_train._FAILURES and
+sb3_pair.FAILURES; timeout and success are clean). PAY_ON = "success" (user decision, Dec 17 ~03:45, after the audit
+showed that paying at the hit makes "hit, then fail" pay more than an equally useless trip without the hit): each
+end that hit its spot is paid B[end] once, on the trip's success decision; a trip that fails or times out pays no
+bonus. pay_on="hit" (the first design: paid at the hit, kept whatever happens later) stays available for tests.
 The tracker also records per end: hit, the decision of the hit, and the closest clean distance (eval/logging).
 
 Integration note: how per-end bonuses reach PPO (smallest change; sb3_pair / sb3_pool not edited here)
@@ -102,6 +105,7 @@ CASES = ("end0", "end1", "both", "none")
 DEFAULT_SHARES = (0.25, 0.25, 0.25, 0.25)
 FAILURES = ("detach", "collision", "drop")  # = doorway_train._FAILURES (sb3_pair.FAILURES, same set)
 DRAW_SIZE = 6  # uniforms per draw: case, side, lateral x2, along x2
+PAY_ON = "success"  # the bonus of an end that hit its spot is paid at the trip's success (module docstring)
 _HOLDERS = {"end0": (True, False), "end1": (False, True), "both": (True, True), "none": (False, False)}
 
 
@@ -282,9 +286,11 @@ def pin_normalizer(venv) -> None:
 class BonusTracker:
     """Per-end waypoint bonus for one episode at a time (module docstring). step() once per env decision."""
 
-    def __init__(self, bonus=(0.0, 0.0), radius: float = HIT_RADIUS):
+    def __init__(self, bonus=(0.0, 0.0), radius: float = HIT_RADIUS, pay_on: str = PAY_ON):
+        if pay_on not in ("success", "hit"):
+            raise ValueError(f"pay_on must be 'success' or 'hit', got {pay_on!r}")
         self.bonus = np.broadcast_to(np.asarray(bonus, np.float64), (2,)).copy()
-        self.radius = float(radius)
+        self.radius, self.pay_on = float(radius), pay_on
         self.reset((None, None))
 
     def reset(self, spots, bonus=None, probe=None) -> None:
@@ -303,7 +309,7 @@ class BonusTracker:
     def step(self, bar_xy, outcome=None) -> np.ndarray:
         """Bonus (2,) paid this decision. outcome: the decision's outcome (None while running). A failure
         decision pays nothing and is not counted as a hit; after any outcome the tracker pays nothing until
-        reset."""
+        reset. pay_on "success": the ends that hit are paid on the success decision only; "hit": at the hit."""
         out = np.zeros(2)
         if self.closed:
             return out
@@ -324,5 +330,8 @@ class BonusTracker:
             self.closest[i] = min(self.closest[i], d)
             if not self.hit[i] and d <= self.radius:
                 self.hit[i], self.hit_decision[i] = True, self.decisions
-                out[i] = self.bonus[i]
+                if self.pay_on == "hit":
+                    out[i] = self.bonus[i]
+        if self.pay_on == "success" and outcome == "success":
+            out = np.where(self.hit, self.bonus, 0.0)
         return out

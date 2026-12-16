@@ -247,7 +247,7 @@ def test_slot_of_the_mirrored_world_is_the_mirrored_slot():
 # --- bonus tracker ---------------------------------------------------------------------------------------------
 
 def test_bonus_paid_once_within_radius_per_end():
-    t = wp.BonusTracker(bonus=(5.0, 2.0))
+    t = wp.BonusTracker(bonus=(5.0, 2.0), pay_on="hit")
     t.reset(((2.0, 1.0), (2.0, -1.0)))
     np.testing.assert_array_equal(t.step((0.0, 0.0)), [0, 0])
     np.testing.assert_array_equal(t.step((2.0, 1.41)), [0, 0])  # 0.41 m: outside
@@ -262,20 +262,20 @@ def test_bonus_paid_once_within_radius_per_end():
 
 def test_no_bonus_on_a_failure_decision_and_nothing_after_an_end():
     for outcome in wp.FAILURES:
-        t = wp.BonusTracker(bonus=5.0)
+        t = wp.BonusTracker(bonus=5.0, pay_on="hit")
         t.reset(((2.0, 1.0), None))
         np.testing.assert_array_equal(t.step((2.0, 1.0), outcome), [0, 0])
         assert not t.hit.any() and np.isinf(t.closest).all()
         np.testing.assert_array_equal(t.step((2.0, 1.0)), [0, 0])  # closed until reset
     for outcome in ("success", "timeout"):  # clean ends pay
-        t = wp.BonusTracker(bonus=5.0)
+        t = wp.BonusTracker(bonus=5.0, pay_on="hit")
         t.reset(((2.0, 1.0), None))
         np.testing.assert_array_equal(t.step((2.0, 1.1), outcome), [5, 0])
         np.testing.assert_array_equal(t.step((2.0, 1.0)), [0, 0])
 
 
 def test_tracker_without_spots_reset_and_bonus_override():
-    t = wp.BonusTracker()
+    t = wp.BonusTracker(pay_on="hit")
     t.reset((None, None))
     for _ in range(3):
         np.testing.assert_array_equal(t.step((2.0, 1.0)), [0, 0])
@@ -285,7 +285,7 @@ def test_tracker_without_spots_reset_and_bonus_override():
     np.testing.assert_array_equal(t.step((2.0, 1.0)), [12, 0])
     t.reset(((2.0, 1.0), None))  # keeps the last bonus
     np.testing.assert_array_equal(t.step((2.0, 1.0)), [12, 0])
-    t0 = wp.BonusTracker(bonus=0.0)  # eval partner: no bonus, hit still recorded
+    t0 = wp.BonusTracker(bonus=0.0, pay_on="hit")  # eval partner: no bonus, hit still recorded
     t0.reset(((2.0, 1.0), None))
     np.testing.assert_array_equal(t0.step((2.0, 1.0)), [0, 0])
     assert t0.hit.tolist() == [True, False]
@@ -294,12 +294,32 @@ def test_tracker_without_spots_reset_and_bonus_override():
 def test_tracker_on_drawn_spots_hits_only_the_passed_side():
     sc = op.Scene((0.0, 0.0), (6.0, 0.0), (3.0, 0.0), 0.5, "BLOCKED")
     d = wp.draw(np.random.default_rng(0), sc, op.ONEPOST_ARENA, shares={"both": 1.0})
-    t = wp.BonusTracker(bonus=5.0)
+    t = wp.BonusTracker(bonus=5.0, pay_on="hit")
     t.reset(d.spots)
     left = d.sides.index(1)
     xs = np.linspace(0, 6, 121)  # a path around the post on the left, 1.2 m out at the post
     paid = sum(t.step((x, 1.2 * np.exp(-((x - 3) ** 2)))) for x in xs)
     assert paid[left] == 5 and paid[1 - left] == 0
+
+
+def test_default_pays_only_on_success():
+    """User decision (Dec 17): the bonus of an end that hit its spot is paid on the success decision only."""
+    assert wp.PAY_ON == "success" and wp.BonusTracker().pay_on == "success"
+    t = wp.BonusTracker(bonus=(5.0, 2.0))
+    t.reset(((2.0, 1.0), (2.0, -1.0)))
+    np.testing.assert_array_equal(t.step((2.0, 1.0)), [0, 0])  # hit end 0: recorded, not paid
+    assert t.hit.tolist() == [True, False]
+    np.testing.assert_array_equal(t.step((5.0, 0.0)), [0, 0])
+    np.testing.assert_array_equal(t.step((5.0, 0.0), "success"), [5, 0])  # paid at success, only to the hitter
+    np.testing.assert_array_equal(t.step((5.0, 0.0)), [0, 0])
+    for outcome in ("timeout", *wp.FAILURES):  # a hit followed by any other end pays nothing
+        t.reset(((2.0, 1.0), None))
+        t.step((2.0, 1.0))
+        np.testing.assert_array_equal(t.step((5.0, 0.0), outcome), [0, 0])
+    t.reset(((2.0, 1.0), None))
+    np.testing.assert_array_equal(t.step((2.0, 1.0), "success"), [5, 0])  # hit on the success decision itself
+    with pytest.raises(ValueError):
+        wp.BonusTracker(pay_on="later")
 
 
 # --- pinned normaliser -----------------------------------------------------------------------------------------

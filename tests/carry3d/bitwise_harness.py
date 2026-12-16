@@ -23,6 +23,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "carry3d"))
 
 REFERENCE = ROOT / "tests" / "carry3d" / "data" / "bitwise_reference.npz"
+# info keys that only label what happened for the logs (never read by training), added after the reference was
+# written; left out of the info comparison. Everything the env computes is still compared.
+LOG_ONLY = ("scene",)
 
 # The base One-Post recipe (docs/carry3d/COMPUTE.md "plain75"), as PairEnv keyword arguments.
 PLAIN75 = dict(task="onepost", route_progress=True, trip_progress=True, route_margin=0.70,
@@ -98,7 +101,8 @@ def record_pair(seed: int, decisions: int, policy: str, **kwargs) -> dict[str, n
                "done": np.array([term, trunc], bool), **_lane_state(env)}
         rows.append(row)
         outcomes.append(info.get("outcome", ""))
-        infos.append(repr(sorted(info.items())))
+        # "scene" (the finished trip's label, added Dec 17 for logging the BLOCKED ramp) postdates the reference
+        infos.append(repr(sorted((k, v) for k, v in info.items() if k not in LOG_ONLY)))
         if term or trunc:
             obs, _ = env.reset()
             rows[-1]["reset_obs"] = obs.copy()
@@ -129,7 +133,7 @@ def record_vec(seed: int, steps: int) -> dict[str, np.ndarray]:
         obs, rew, done, info = venv.step(rng.uniform(-1, 1, (venv.num_envs, 3)).astype(np.float32))
         rows.append({"obs": obs.copy(), "raw": venv.get_original_obs().copy(), "reward": rew.copy(),
                      "raw_reward": venv.get_original_reward().copy(), "done": done.copy()})
-        infos.append(repr([sorted((k, repr(v)) for k, v in i.items()) for i in info]))
+        infos.append(repr([sorted((k, repr(v)) for k, v in i.items() if k not in LOG_ONLY) for i in info]))
     out = _stack(rows)
     out["first_obs"] = first
     out["info"] = np.array(infos)

@@ -187,8 +187,9 @@ class PairEnv(gym.Env):
         # private waypoint (docs/carry3d/runs/postfloor/PLAN.md stage 3, cocarry.waypoint): per trip a case
         # (end0 / end1 / both on opposite sides / none) and spots beside the post, drawn from the lane's own stream
         # SeedSequence([seed, 23, trip]) after the scene (scene and yaw draws unchanged); a holder sees its spot in
-        # obstacle slot 6 and earns waypoint_bonus once when the Bar centre passes within 0.4 m of it (clean trip),
-        # paid as a private per-end reward (end_bonus_fn). None = off.
+        # obstacle slot 6 and earns waypoint_bonus if the Bar centre passed within 0.4 m of it (clean decision), paid
+        # at the trip's success only (waypoint.PAY_ON, user decision Dec 17) as a private per-end reward
+        # (end_bonus_fn). None = off.
         self.waypoint_on = waypoint_bonus is not None
         if self.waypoint_on:
             if task not in ("onepost", "postfloor") or no_post:
@@ -341,6 +342,7 @@ class PairEnv(gym.Env):
         if self.pass_bonus and task not in POST_TASKS:
             raise ValueError("pass_bonus is a One-Post option")
         self.last_bar_xy, self.step_forces = None, []
+        self.label_last = None  # post tasks: the finished trip's scene label (BLOCKED / CLEAR), sent as info["scene"]
         # private per-end rewards (e.g. the waypoint bonus): a callable (scene, lane step result) -> (2,) array or
         # None, called after every env decision. Paid on top of the shared team reward: PairEnv reports the sum
         # of the decision(s) as info["end_bonus"] only when it is non-zero (so the shared-memory fast path still
@@ -368,6 +370,8 @@ class PairEnv(gym.Env):
                                     "spots": [None if p is None else [float(v) for v in p] for p in self.wp.spots]}
             if self.fail_replay:  # before the lane resets into the next scene
                 self._track_replay(result[1])
+            if result[1] is not None and self.scene is not None:  # the finished trip's label (log only)
+                self.label_last = self.scene.label
             return result
 
         self.lane.env.step = recording_step
@@ -509,6 +513,8 @@ class PairEnv(gym.Env):
             info["waypoint"], self.wp_last = self.wp_last, None
         if told is not None:
             info["side_told"] = told
+        if self.label_last is not None:
+            info["scene"], self.label_last = self.label_last, None
         if self.post_ladder:
             info["ladder_rung"] = rung  # the rung the ended episode was drawn at
         if t.outcome == "timeout":
@@ -748,6 +754,9 @@ class OutcomeLog(BaseCallback):
         # both / none = who held a spot; with --partner pool also us / partner = the learner's end held it alone)
         # and progress.csv waypoint/<case>_n and waypoint/<case>_<count> rates
         self.wp = Counter()
+        # post tasks: rows also carry "scene" = {BLOCKED|CLEAR: [trips, successes]}; progress.csv scene/blocked_frac
+        # (share of finished trips that were BLOCKED) and scene/<label>_success
+        self.labels = Counter()
         self.plateau, self.rows, self.best, self.best_step = plateau, [], None, 0
         self.armed_step, self.stop = None, False
 
@@ -760,6 +769,9 @@ class OutcomeLog(BaseCallback):
                     self.told[f"told{info['side_told']}_success"] += info["outcome"] == "success"
                 if "waypoint" in info:
                     self._count_waypoint(info)
+                if info.get("scene") in ("BLOCKED", "CLEAR"):  # post tasks: trips and successes by scene label (checks the BLOCKED ramp)
+                    self.labels[f"{info['scene']}_n"] += 1
+                    self.labels[f"{info['scene']}_success"] += info["outcome"] == "success"
                 if self.pool is not None and "partner" in info:
                     for key in (info["partner"], f"mirror{info['mirror']}", f"end{info['learner_end']}"):
                         self.by_partner[f"{key}_n"] += 1
@@ -835,6 +847,14 @@ class OutcomeLog(BaseCallback):
                     if k != "n":
                         self.logger.record(f"waypoint/{c}_{k}", v / n if n else float("nan"))
             self.wp.clear()
+        if self.labels:
+            row["scene"] = {k: [self.labels[f"{k}_n"], self.labels[f"{k}_success"]] for k in ("BLOCKED", "CLEAR")}
+            n_all = self.labels["BLOCKED_n"] + self.labels["CLEAR_n"]
+            self.logger.record("scene/blocked_frac", self.labels["BLOCKED_n"] / n_all)
+            for k in ("BLOCKED", "CLEAR"):
+                n = self.labels[f"{k}_n"]
+                self.logger.record(f"scene/{k.lower()}_success", self.labels[f"{k}_success"] / n if n else float("nan"))
+            self.labels.clear()
         if self.pool is not None:
             keys = [*self.pool, "mirror0", "mirror1", "end0", "end1"]
             row["pool"] = {k: [self.by_partner[f"{k}_n"], self.by_partner[f"{k}_success"]] for k in keys}
@@ -990,7 +1010,7 @@ def set_waypoint(venv, bonus: float, shares) -> None:
     """--waypoint-bonus: record it inside the normalizer (pickled with every vecnormalize file, so loaders know the
     robot reads waypoint slot 6) and pin slot 6 at mean 0 / variance 1 (cocarry.waypoint.pin_normalizer). Call after
     any mirror normalizer (the pin wraps it)."""
-    venv.waypoint = {"bonus": float(bonus), "shares": [float(x) for x in shares]}
+    venv.waypoint = {"bonus": float(bonus), "shares": [float(x) for x in shares], "pay_on": waypoint.PAY_ON}
     if venv.norm_obs:
         waypoint.pin_normalizer(venv)
 
@@ -1638,7 +1658,8 @@ def main() -> None:
     parser.add_argument("--waypoint-bonus", type=float, metavar="B",
                         help="private waypoint (Post Floor plan stage 3, cocarry.waypoint): per trip a spot beside the "
                              "post for end 0 / end 1 / both (opposite sides) / nobody; a holder sees it in obstacle slot 6 "
-                             "and earns B once when the Bar centre passes within 0.4 m of it (private reward)")
+                             "and earns B (private reward, paid at the trip's success) if the Bar centre passed within "
+                             "0.4 m of it")
     parser.add_argument("--waypoint-shares", type=float, nargs=4, default=list(waypoint.DEFAULT_SHARES),
                         metavar=("END0", "END1", "BOTH", "NONE"), help="case shares with --waypoint-bonus")
     parser.add_argument("--symmetric", action="store_true",
