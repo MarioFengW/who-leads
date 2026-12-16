@@ -7,11 +7,19 @@ Update this file whenever the direction, live jobs or the next bottleneck change
    (mirror symmetry, goal-line view, varied partners); knowledge decides who leads (private waypoint, firmness only in
    practice partners), Read-and-Insist brain Option A. Next build (needs a check-in before training): sym + goal-line
    view, long-trip scene mix, private waypoint, firmness partners, Reader with/without memory.
-2. **Live training: POOLsym_s11 (ws7, tmux, cores 0-19) and POOLsym_s12 (ws8), launched 01:48/01:49 from bc930f0**,
-   rules `runs/pool-base/PREREG.md` + `ADDENDUM-1.md` (seed-family split; judged only with the unseen seed-0 family,
-   key 20261718). Watched by the previous orchestrator (co-carry-lab session) until handed over.
-3. **Other live work:** speed builder (branch `crasni/carry3d-speed`, worktree `../who-leads-speed`; bitwise-checked
-   speedups), watched by the previous orchestrator.
+2. **Live training (laptop shut down Dec 17 ~02:50; nobody is watching):** POOLsym_s11 (ws7, tmux POOLsym_s11,
+   cores 0-19) and POOLsym_s12 (ws8), launched 01:48/01:49 from bc930f0, output `$REMOTE_ROOT/runs/who-leads/<ID>`.
+   At ~2.5–2.75M steps: pool training success 66–77%, ~850–900 steps/s, past the 2M stop line; 10M expected ~05:00.
+   **To do on resume:** check they finished (progress.csv, run.out, paths of 4 random rollouts at 5M/10M), then run the
+   final test exactly as `runs/pool-base/PREREG.md` + `ADDENDUM-1.md` say (onepost_cross_eval, key 20261718, learner vs
+   7 unseen-family + 3 seen-family robots + 2 plain75 baselines, both orders, 64 BLOCKED + 32 CLEAR) and apply the rule.
+   Log launches/verdicts in co-carry-lab `docs/runs/ledger.jsonl` (ledger `POOLsym_s11/s12`).
+3. **Speed work merged (0c00077), all bitwise identical:** numba physics sub-steps (5x per lane), shared-memory lanes
+   (default; `--pickle-pipes` reverts), fast eval actor, forked-Pool deadlock fix. Whole training only ~1.13x faster:
+   the network update (51%) and inter-process waiting (27%) now dominate; use `--torch-threads 4`. Bitwise harness
+   passes on AMD (laptop) and Intel (ws2). A full-suite run of 0c00077 was left running on ws2 at shutdown (single
+   process, finishes by itself): result in `$REMOTE_ROOT/who-leads-fast/out/` on ws2 (pytest log + pytest.time); read it.
+   Not yet deployed to ws7/ws8 (they run bc930f0; don't redeploy under running jobs).
 4. **Next bottleneck:** strangers cannot carry together; zoo final: no recipe differs, seed family dominates
    (`RESULTS.md` §4, `runs/stranger-zoo/`). Rule: test partners must come from seed families the learner never met.
 5. **Ledger:** runs up to now are in co-carry-lab `docs/runs/ledger.jsonl` (archive copy `runs/ledger-co-carry-lab.jsonl`);

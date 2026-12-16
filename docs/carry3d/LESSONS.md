@@ -84,6 +84,9 @@ the run table [0053]. To correct a lesson, add a new line that says what it supe
   physical integration through the Bar (findings/intent-model-structure.md).
 
 ## Infra (local and remote)
+- **Forked Pool deadlock (Dec 17):** building a policy in the parent (orthogonal init -> multithreaded LAPACK/OpenMP) before forking eval workers deadlocks them; set one torch thread before the first load (remote hosts already export OMP_NUM_THREADS=1, so it only showed locally).
+- **After the numba physics speedup, physics is ~7% of a training cycle:** further speed must come from the network update (`--torch-threads 4`) or learning-changing settings (epochs, batch, lanes), not the simulator.
+- **Launch timing:** never start remote jobs at minutes ending 1/2/6/7 (the admin cap check runs at x2/x7); check load first.
 - **Kill only verified PIDs.** `pkill -f` matches its own shell [0001]; `pgrep -f` inside `bash -c` or over ssh
   matches its own command line [0054]; `$!` after `setsid` is the wrapper, not Python [0013]. Check with
   `ps -p <pid> -o args=` before acting.
