@@ -10,7 +10,11 @@ Update this file whenever the direction, live jobs or the next bottleneck change
 2. **Step 1 (awaiting user approval):** a base that carries with *strangers*: symmetric 75% recipe trained against
    a pool of frozen robots from other runs (half mirrored), 2 seeds, judged with held-out robots (bar >= 50% BLOCKED
    for both seeds vs best recipe 36.5%). Partner pool exists only in the Open Floor code (co-carry-lab dev/openfloor); porting it to One-Post here is in progress. Rule: `runs/pool-base/PREREG.md`.
-3. **Live:** no training runs (all Dec 16 runs have verdicts). Zoo final table pending (co-carry-lab).
+3. **Live (Dec 17 ~02:00):** no training runs. Background workers of the previous orchestrator (Claude session in
+   co-carry-lab): (a) pool-port builder editing `scripts/carry3d/sb3_pair.py` + pool tests + `deploy_remote.sh` on
+   `crasni/carry3d` in this checkout (no launch); (b) speed builder in worktree `../who-leads-speed`, branch
+   `crasni/carry3d-speed` (numba/overhead speedups with a bitwise trajectory harness; one short ws7 benchmark);
+   (c) zoo runner finishing the final table in co-carry-lab. Do not edit those files until they report.
 4. **Next bottleneck:** strangers cannot carry together: cross-seed 84–89% no-pass; zoo partial: every recipe
    29–37% BLOCKED with strangers, seed spread (5–21 pts) > recipe gaps (3–8). Symmetric brain most consistent
    across seeds (23/27/21 of 32 with its twin).
