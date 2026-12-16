@@ -32,7 +32,7 @@ from stable_baselines3.common.callbacks import BaseCallback, CallbackList, Check
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecEnv, VecNormalize
 
 from cocarry.doorway import DOORWAY_DOCK_YS, POST_PARKED
-from cocarry import corridor, onepost
+from cocarry import corridor, onepost, postfloor
 from cocarry.env import FRAME_SIZE, HISTORY_FRAMES, POSITION_SCALE
 from cocarry.doorway_train import DoorwayTrainConfig, _PhysicsLane
 
@@ -42,8 +42,22 @@ PRACTICE_RADIUS_CAP = 0.70  # --post-radius-max upper bound (post edge still 1.4
 BOX_X, BOX_Y, PAIR_DIST = (0.0, 3.5), (-0.9, 0.9), (0.75, 3.0)
 # Tasks with one round post (the One-Post machinery: post slot, 2 s hold, 32 s limit, route rewards):
 # onepost = One-Post Floor (8 x 8 m); corridor = 8 x 2.2 m corridor, post near the centre line, trips both ways
-# (src/cocarry/corridor.py). Scene-mix options that sample on the open floor stay onepost-only.
-POST_TASKS = ("onepost", "corridor")
+# (src/cocarry/corridor.py); postfloor = Post Floor (10 x 10 m, 3-7 m trips, post radius 0.4-0.8 m, 80% BLOCKED,
+# 40 s limit; src/cocarry/postfloor.py). Scene-mix options that sample on the open floor stay onepost-only.
+POST_TASKS = ("onepost", "corridor", "postfloor")
+
+
+def task_floor(task: str) -> dict:
+    """Per post task: inner wall faces, decision limit, parked doorway width, post radius range, default BLOCKED
+    share and eval key."""
+    if task == "postfloor":
+        return {"arena": postfloor.POSTFLOOR_ARENA, "max_decisions": postfloor.MAX_DECISIONS,
+                "parked_width": postfloor.PARKED_DOORWAY_WIDTH, "radius": postfloor.POST_RADIUS,
+                "blocked_frac": postfloor.BLOCKED_FRAC, "eval_key": postfloor.POSTFLOOR_EVAL_KEY}
+    return {"arena": corridor.CORRIDOR_ARENA if task == "corridor" else onepost.ONEPOST_ARENA,
+            "max_decisions": onepost.MAX_DECISIONS, "parked_width": onepost.PARKED_DOORWAY_WIDTH,
+            "radius": onepost.POST_RADIUS, "blocked_frac": onepost.BLOCKED_FRAC,
+            "eval_key": onepost.ONEPOST_EVAL_KEY}
 
 
 def sample_start_goal(rng):
@@ -61,6 +75,15 @@ def onepost_eval_scenes(per_band):
     -> {label: [(sx, sy, gx, gy, px, py, r)]}. Seeds SeedSequence([20261216, k])."""
     out = {"BLOCKED": [], "CLEAR": []}
     for sc in onepost.eval_scenes(2 * per_band):
+        out[sc.label].append(sc.as_tuple())
+    return out
+
+
+def postfloor_eval_scenes(per_band):
+    """Eval-only Post Floor scenes: per_band scenes in each label -> {label: [(sx, sy, gx, gy, px, py, r)]}.
+    Seeds SeedSequence([postfloor.POSTFLOOR_EVAL_KEY, k])."""
+    out = {"BLOCKED": [], "CLEAR": []}
+    for sc in postfloor.eval_scenes(2 * per_band, blocked_share=0.5):
         out[sc.label].append(sc.as_tuple())
     return out
 
@@ -119,18 +142,19 @@ class PairEnv(gym.Env):
                                    or fail_replay or post_radius_max is not None):
             raise ValueError("blocked_share / near_goal_frac / near_post_frac / post_ladder / fail_replay / "
                              "post_radius_max sample on the One-Post floor: not with task corridor")
+        floor = task_floor(task) if task in POST_TASKS else None
         if task in POST_TASKS:
-            width = onepost.PARKED_DOORWAY_WIDTH  # doorway boxes outside the 8 x 8 m walls
+            width = floor["parked_width"]  # doorway boxes outside the walls
         config = DoorwayTrainConfig(
             fixed_width=width,
             both_informed_frac=None if info_mode else both_informed_frac,
             success_radius=success_radius,
             clean_self_play=True,
             straight_line_progress=any_direction or start_goal is not None or task in POST_TASKS,
-            **({"post_radius": float(np.mean(onepost.POST_RADIUS)),
+            **({"post_radius": float(np.mean(floor["radius"])),
                 "goal_dwell_steps": onepost.HOLD_STEPS if hold_steps is None else hold_steps,
-                "max_decision_steps": onepost.MAX_DECISIONS,
-                "arena_bounds": corridor.CORRIDOR_ARENA if task == "corridor" else onepost.ONEPOST_ARENA,
+                "max_decision_steps": floor["max_decisions"],
+                "arena_bounds": floor["arena"],
                 "route_progress": route_progress, "trip_progress": trip_progress,
                 "route_margin": route_margin, "collision_cost": collision_cost,
                 "route_clamp": route_clamp, "route_body": route_body, "route_width": route_width,
@@ -182,8 +206,9 @@ class PairEnv(gym.Env):
                                                  and onepost.POST_RADIUS[1] <= post_radius_max <= PRACTICE_RADIUS_CAP):
             raise ValueError(f"post_radius_max needs One-Post training with the post, no ladder, and a value in "
                              f"[{onepost.POST_RADIUS[1]}, {PRACTICE_RADIUS_CAP}]")
-        self.radius_range = (onepost.POST_RADIUS if post_radius_max is None
-                             else (onepost.POST_RADIUS[0], float(post_radius_max)))
+        self.task = task
+        self.radius_range = ((postfloor.POST_RADIUS if task == "postfloor" else onepost.POST_RADIUS)
+                             if post_radius_max is None else (onepost.POST_RADIUS[0], float(post_radius_max)))
         self.near_goal_frac, self.lanes, self.decisions = near_goal_frac, lanes, 0
         # robot-steps per lane decision for the schedules below (ramps / fades): 2 in self-play (both Movers are
         # learner samples), 1 with --partner pool (one learner per lane, the other end a frozen partner)
@@ -220,6 +245,8 @@ class PairEnv(gym.Env):
                             sc = corridor.as_scene((sc.start, sc.goal, sc.post, sc.radius, "BLOCKED"))
                     elif task == "corridor":
                         sc = corridor.sample_scene(goal_rng)
+                    elif task == "postfloor":
+                        sc = postfloor.sample_scene(goal_rng, self.current_blocked_share(), self.radius_range)
                     elif self.post_ladder:
                         sc = onepost.sample_scene(goal_rng, 1.0, onepost.ladder_radius_range(self.ladder_rung))
                     else:
@@ -314,7 +341,7 @@ class PairEnv(gym.Env):
     def current_blocked_share(self) -> float:
         """BLOCKED share for the next training scene (onepost default when not set)."""
         if self.blocked_share is None:
-            return onepost.BLOCKED_FRAC
+            return postfloor.BLOCKED_FRAC if self.task == "postfloor" else onepost.BLOCKED_FRAC
         if not self.blocked_share_ramp:
             return self.blocked_share
         done = min(1.0, self.decisions * self.learners_per_lane * self.lanes / self.blocked_share_ramp)
@@ -715,6 +742,8 @@ def evaluate(model, vecnorm, args, modes, scenes=16, seed=777) -> list[dict]:
         cells = [(band, None, sgs) for band, sgs in corridor_eval_scenes(scenes).items()]
     elif task == "onepost":
         cells = [(band, None, sgs) for band, sgs in onepost_eval_scenes(scenes).items()]
+    elif task == "postfloor":
+        cells = [(band, None, sgs) for band, sgs in postfloor_eval_scenes(scenes).items()]
     elif getattr(args, "any_direction", False):
         cells = [(name, None, sg) for name, sg in compass_cells()]
     else:
@@ -1545,9 +1574,10 @@ def main() -> None:
                      "and a feed-forward policy")
     if args.refit_post_obs is not None and args.recurrent:
         parser.error("--refit-post-obs supports feed-forward policies only (not --recurrent)")
-    if (args.blocked_share is not None or args.near_goal_frac) and (
-            args.task != "onepost" or args.no_post):
-        parser.error("--blocked-share / --near-goal-frac need --task onepost with the post")
+    if args.blocked_share is not None and (args.task not in ("onepost", "postfloor") or args.no_post):
+        parser.error("--blocked-share needs --task onepost or postfloor with the post")
+    if args.near_goal_frac and (args.task != "onepost" or args.no_post):
+        parser.error("--near-goal-frac needs --task onepost with the post")
     if args.blocked_share is not None and not 0.0 <= args.blocked_share <= 1.0:
         parser.error("--blocked-share must be in [0, 1]")
     if args.blocked_share_ramp is not None and (args.blocked_share is None or args.blocked_share_ramp < 1):
@@ -1589,9 +1619,9 @@ def main() -> None:
         parser.error("--batch-size must be >= 1")
     if args.hold_steps is not None and args.hold_steps < 1:
         parser.error("--hold-steps must be >= 1")
-    if args.task in POST_TASKS and args.collision_cost < onepost.MAX_DECISIONS * 0.005 \
+    if args.task in POST_TASKS and args.collision_cost < task_floor(args.task)["max_decisions"] * 0.005 \
             and not args.allow_cheap_crash:
-        parser.error(f"--collision-cost {args.collision_cost} < {onepost.MAX_DECISIONS * 0.005}: "
+        parser.error(f"--collision-cost {args.collision_cost} < {task_floor(args.task)['max_decisions'] * 0.005}: "
                      "crashing would be cheaper than a timeout (lesson 0055); "
                      "pass --allow-cheap-crash for a diagnostic")
     if args.post_range is not None and (args.task not in POST_TASKS or args.no_post

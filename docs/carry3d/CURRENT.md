@@ -1,8 +1,24 @@
-# carry3d: current truth (Dec 17, 2026 ~00:45 Taipei)
+# carry3d: current truth (Dec 17, 2026 ~03:30 Taipei)
 
 Update this file whenever the direction, live jobs or the next bottleneck change. Keep the top block to 5 lines.
 
 ## Top block
+1. **Direction (user, Dec 17 ~03:00): new task Post Floor + Waypoint** (`runs/postfloor/PLAN.md`; names temporary):
+   10 x 10 m floor, 3-7 m trips, post radius 0.4-0.8 m, 80% in the way, 40 s limit; secret waypoint decides who leads.
+   Prior work: PAINT already shows "intent read through the object" (`findings/paint-overlap.md`); our claim is who
+   leads when nobody is assigned. Orchestrator: the who-leads Claude session (handed over from co-carry-lab ~02:50).
+2. **Live training: POOLsym_s11 (ws7) / POOLsym_s12 (ws8)** (unattended since 02:50; at 3.8M steps 03:15, pool
+   success 63-69%; 10M ~05:00). On finish: final test exactly per `runs/pool-base/PREREG.md` + `ADDENDUM-1.md`
+   (key 20261718); prepared commands in the workbench `poolsym-eval/` folder.
+3. **Building on branch `crasni/carry3d-postfloor`:** stage 1 Post Floor task done (`src/cocarry/postfloor.py`,
+   `--task postfloor`, tests pass, One-Post BITWISE OK); stage 2 (symmetric + goal-line view) and stage 3 (waypoint
+   module) in progress. No Post Floor training yet: each run needs the user's 5-line check-in.
+4. **Next bottleneck:** strangers cannot carry together on One-Post (zoo final: no recipe differs, seed family
+   dominates; `RESULTS.md` §4). Post Floor needs new partners grown from scratch (old robots never saw it).
+5. **Speed work merged (0c00077),** bitwise identical; ws2 full suite 287 passed / 5 skipped (Dec 17 02:43). Use
+   `--torch-threads 4`. Ledger: co-carry-lab `docs/runs/ledger.jsonl` (archive copy `runs/ledger-co-carry-lab.jsonl`).
+
+## Earlier top block (Dec 17 ~02:50, before the Post Floor plan)
 1. **Direction (agreed Dec 17 ~02:00): `DIRECTION.md`** — strangers cannot carry; remove arbitrary choices
    (mirror symmetry, goal-line view, varied partners); knowledge decides who leads (private waypoint, firmness only in
    practice partners), Read-and-Insist brain Option A. Next build (needs a check-in before training): sym + goal-line
