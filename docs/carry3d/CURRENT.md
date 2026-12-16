@@ -9,9 +9,10 @@ Update this file whenever the direction, live jobs or the next bottleneck change
    (`findings/paint-overlap.md`). Orchestrator: the who-leads Claude session.
 2. **Live training: POOLsym_s11 (ws7) / POOLsym_s12 (ws8)** (10M ~05:00). On finish: final test exactly per
    `runs/pool-base/PREREG.md` + `ADDENDUM-1.md` (key 20261718); prepared commands in the workbench `poolsym-eval/`.
-3. **Post Floor runs (user OK ~03:45):** quick check run PFcheck_wp5 (ws4), then 10 runs per
-   `runs/postfloor/RUNS.md` (bars and guesses written before data): 8 on ws2/3/4/6 now, 2 on ws7/8 after the
-   POOLsym test. Code on branch `crasni/carry3d-postfloor` (stages 1-3 built and audited; BITWISE OK).
+3. **Post Floor runs LIVE (launched 04:05/04:10, ~1.7 h each, ends ~06:00):** PF_base_s21 (ws2), s22 (ws3), s23 (ws4),
+   s24 (ws6); PF_wp5_s25 (ws2), s26 (ws3); PF_wp12_s27 (ws4), s28 (ws6); tmux = run name, 15 cores each. Check run
+   PFcheck_wp5: ramp logged 0.30 -> 0.54 -> 0.83 -> 0.81; its end-of-run test unchecked. Not yet launched: PF_wp1_s29/s30
+   (ws7/ws8, after the POOLsym test). Table and bars: `runs/postfloor/RUNS.md`. Laptop closed ~04:11: nobody watching.
 4. **Next bottleneck:** strangers cannot carry together on One-Post (zoo final: no recipe differs, seed family
    dominates; `RESULTS.md` §4). Post Floor needs new partners grown from scratch (old robots never saw it).
 5. **Speed work merged (0c00077),** bitwise identical; ws2 full suite 287 passed / 5 skipped (Dec 17 02:43). Use
