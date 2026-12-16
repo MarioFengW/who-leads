@@ -33,6 +33,7 @@ from sb3_stranger_eval import Seat, enable_fast_act, load, time_left  # noqa: E4
 
 from cocarry import corridor  # noqa: E402
 from cocarry import onepost as op  # noqa: E402
+from cocarry import postfloor as pf  # noqa: E402
 
 _AGENTS = {}
 _NO_POST = [False]
@@ -148,11 +149,13 @@ def main():
                    default=["both", "informed_minus", "informed_plus", "both_blind"])
     p.add_argument("--n", type=int, default=100,
                    help="scenes (onepost: half BLOCKED, half CLEAR; corridor: a multiple of 4)")
-    p.add_argument("--task", choices=["onepost", "corridor"], default="onepost",
-                   help="corridor = the corridor scenes of src/cocarry/corridor.py (the model's training task is "
+    p.add_argument("--task", choices=["onepost", "corridor", "postfloor"], default="onepost",
+                   help="corridor = the corridor scenes of src/cocarry/corridor.py; postfloor = Post Floor "
+                        "(src/cocarry/postfloor.py, half BLOCKED / half CLEAR here) (the model's training task is "
                         "not checked)")
     p.add_argument("--eval-key", type=int,
-                   help=f"default {op.ONEPOST_EVAL_KEY} (onepost) / {corridor.CORRIDOR_EVAL_KEY} (corridor)")
+                   help=f"default {op.ONEPOST_EVAL_KEY} (onepost) / {corridor.CORRIDOR_EVAL_KEY} (corridor) / "
+                        f"{pf.POSTFLOOR_EVAL_KEY} (postfloor)")
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--no-post", action="store_true", help="post parked outside the walls")
     p.add_argument("--sample-std", type=float,
@@ -169,10 +172,11 @@ def main():
         p.error("--n must be even (half BLOCKED, half CLEAR)")
     if a.task == "corridor" and a.n % 4:
         p.error("--task corridor: --n must be a multiple of 4 (direction x post offset side)")
-    if a.task == "corridor" and a.post_radius is not None:
+    if a.task != "onepost" and a.post_radius is not None:
         p.error("--post-radius is a One-Post option (its scene check is for the open floor)")
     if a.eval_key is None:
-        a.eval_key = corridor.CORRIDOR_EVAL_KEY if a.task == "corridor" else op.ONEPOST_EVAL_KEY
+        a.eval_key = {"corridor": corridor.CORRIDOR_EVAL_KEY, "postfloor": pf.POSTFLOOR_EVAL_KEY}.get(
+            a.task, op.ONEPOST_EVAL_KEY)
     if a.sample_std is not None and not (np.isfinite(a.sample_std) and a.sample_std > 0):
         p.error("--sample-std must be finite and > 0")
     if a.noise_seed is not None and (a.sample_std is None or a.noise_seed < 0):
@@ -202,8 +206,12 @@ def main():
         agreed_obs_features(loaded.values())
     except ValueError as e:
         p.error(str(e))
-    scenes = (corridor.eval_scenes(a.n, key=a.eval_key) if a.task == "corridor"
-              else op.eval_scenes(a.n, key=a.eval_key))
+    if a.task == "corridor":
+        scenes = corridor.eval_scenes(a.n, key=a.eval_key)
+    elif a.task == "postfloor":  # half / half, BLOCKED j = draw 2j, CLEAR j = draw 2j + 1 (as One-Post)
+        scenes = pf.eval_scenes(a.n, key=a.eval_key, blocked_share=0.5)
+    else:
+        scenes = op.eval_scenes(a.n, key=a.eval_key)
     if a.post_radius is not None:
         if not (np.isfinite(a.post_radius) and 0 < a.post_radius <= op.POST_RADIUS[1]):
             p.error(f"--post-radius must be in (0, {op.POST_RADIUS[1]}]")
@@ -238,7 +246,7 @@ def main():
               + (f" N{t.get('passage_north', 0)}/S{t.get('passage_south', 0)}" if a.task == "corridor" else ""),
               flush=True)
     Path(out).parent.mkdir(parents=True, exist_ok=True)
-    Path(out).write_text(json.dumps({"models": models, **({"task": a.task} if a.task == "corridor" else {}), "eval_key": a.eval_key, "n": len(scenes),
+    Path(out).write_text(json.dumps({"models": models, **({"task": a.task} if a.task != "onepost" else {}), "eval_key": a.eval_key, "n": len(scenes),
                                      "no_post": a.no_post, "sample_std": a.sample_std,
                                      "post_radius": a.post_radius,
                                      "noise_seed": noise[1] if noise else None,
