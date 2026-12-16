@@ -30,6 +30,7 @@ the run table [0053]. To correct a lesson, add a new line that says what it supe
 - **Do not edit `src/` while a long test suite or run is importing it** — subprocesses mix old and new code [0002].
 
 ## Evaluation
+- **Seed families (Dec 17, zoo `EVzoo1`):** robots that share a training seed share a habit even across recipes (seed-0 pairs 61% vs ~20% for different seeds): same seed = identical initial weights and early randomness. Every stranger test must use partners whose seed family the learner never practised with; give new learners unused seeds.
 - **Score the coordination segment separately from docking.** An 8 cm docking criterion hid a 60/60 passage
   result (and a 0/60 vs 19/60 cross-play gap) [0009-dock; 0010 is its duplicate].
 - **Scripted strangers can be circular**: stubborn scripted partners that share the classical controller's route

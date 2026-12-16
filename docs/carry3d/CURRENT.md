@@ -3,24 +3,19 @@
 Update this file whenever the direction, live jobs or the next bottleneck change. Keep the top block to 5 lines.
 
 ## Top block
-1. **Direction (user, Dec 17):** the intent model "Read-and-Insist brain" (`findings/read-and-insist-brain.md`,
-   user decisions at its top). Open: an explicit, learned, self-set leading level 0..1 (Option B, kept for later; user chose A first: move = level x my
-   plan + (1 - level) x go along with the felt push) vs no explicit level (A); research note pending
-   (`findings/authority-dial-and-ppo-practice.md` in co-carry-lab when done). Nothing built yet.
-2. **Step 1 (awaiting user approval):** a base that carries with *strangers*: symmetric 75% recipe trained against
-   a pool of frozen robots from other runs (half mirrored), 2 seeds, judged with held-out robots (bar >= 50% BLOCKED
-   for both seeds vs best recipe 36.5%). Partner pool exists only in the Open Floor code (co-carry-lab dev/openfloor); porting it to One-Post here is in progress. Rule: `runs/pool-base/PREREG.md`.
-3. **Live (Dec 17 ~02:00):** no training runs. Background workers of the previous orchestrator (Claude session in
-   co-carry-lab): (a) pool-port builder editing `scripts/carry3d/sb3_pair.py` + pool tests + `deploy_remote.sh` on
-   `crasni/carry3d` in this checkout (no launch); (b) speed builder in worktree `../who-leads-speed`, branch
-   `crasni/carry3d-speed` (numba/overhead speedups with a bitwise trajectory harness; one short ws7 benchmark);
-   (c) zoo runner finishing the final table in co-carry-lab. Do not edit those files until they report.
-4. **Next bottleneck:** strangers cannot carry together: cross-seed 84–89% no-pass; zoo partial: every recipe
-   29–37% BLOCKED with strangers, seed spread (5–21 pts) > recipe gaps (3–8). Symmetric brain most consistent
-   across seeds (23/27/21 of 32 with its twin).
-5. **Code is here now** (`src/cocarry`, `scripts/carry3d`, from co-carry-lab dev/onepost 53ba837). Speed (Dec 17
-   profile): ~85% of a sim step is our Python wrist/motor math; use `--torch-threads 4`, separate cores per run,
-   meow3 is 2.3x faster per core; GPU not worth it before deadlines.
+1. **Direction (agreed Dec 17 ~02:00): `DIRECTION.md`** — strangers cannot carry; remove arbitrary choices
+   (mirror symmetry, goal-line view, varied partners); knowledge decides who leads (private waypoint, firmness only in
+   practice partners), Read-and-Insist brain Option A. Next build (needs a check-in before training): sym + goal-line
+   view, long-trip scene mix, private waypoint, firmness partners, Reader with/without memory.
+2. **Live training: POOLsym_s11 (ws7, tmux, cores 0-19) and POOLsym_s12 (ws8), launched 01:48/01:49 from bc930f0**,
+   rules `runs/pool-base/PREREG.md` + `ADDENDUM-1.md` (seed-family split; judged only with the unseen seed-0 family,
+   key 20261718). Watched by the previous orchestrator (co-carry-lab session) until handed over.
+3. **Other live work:** speed builder (branch `crasni/carry3d-speed`, worktree `../who-leads-speed`; bitwise-checked
+   speedups), watched by the previous orchestrator.
+4. **Next bottleneck:** strangers cannot carry together; zoo final: no recipe differs, seed family dominates
+   (`RESULTS.md` §4, `runs/stranger-zoo/`). Rule: test partners must come from seed families the learner never met.
+5. **Ledger:** runs up to now are in co-carry-lab `docs/runs/ledger.jsonl` (archive copy `runs/ledger-co-carry-lab.jsonl`);
+   new runs may get a who-leads ledger (port `scripts/board/log.py` from co-carry-lab if wanted).
 
 ## Why the direction changed (one paragraph)
 On Dec 16 the direction was "A+B on the One-Post floor": touch through the Bar as the tie-break signal (A) plus

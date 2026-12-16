@@ -24,6 +24,8 @@ so the base must first carry with strangers.
    seeds, mirrored) and judge it by its pass rate with *other seeds*, not with itself. Self-play scores no longer
    count as evidence that the base works.
 
+**Later decisions (Dec 17 ~02:00) are in `../DIRECTION.md` (Option A, private waypoint definition, sym + goal-line view approved, scene mix, seed-family rule); they override this file too.**
+
 Step 0 of the ladder below is done: the cross-seed follow test ended "too few passes" (see `../RESULTS.md` §5).
 
 **Crux (one sentence):** a robot can tell, from bar forces over the last 1–2 s, *which side* its partner wants and

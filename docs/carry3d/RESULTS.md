@@ -98,6 +98,14 @@ All [dev]: dev gate at 10M robot-steps unless noted, one seed per row; side = wh
 Reading: basic joint carrying does not transfer across seeds of the same recipe, before any side question.
 This is why the user made "carry with strangers" step 1 of the new design (`findings/read-and-insist-brain.md`).
 
+
+**Stranger zoo FINAL (Dec 17 01:38, `EVzoo1`, key 20261999, 14 robots, ~30,500 trips; rule as pre-registered):**
+every recipe "no clear difference" vs plain75. Recipe scores (BLOCKED with strangers): pgf75 31.8, pgf 31.4, big85
+30.0, stsym 29.6, sym75 28.6, plain75 27.4; seed spread inside recipes 6–24 points >> recipe gaps 1–4. Self-play
+38–100% vs strangers 14–40%. **Seed family dominates:** different recipes sharing seed 0 score 61% together, seed 1
+33%, different seeds ~20%, same recipe different seeds 24.5%. Stranger BLOCKED failures are mostly crashes (53–75%),
+half before the post. Tables and plots: `runs/stranger-zoo/` (`tables.md`, `pair_matrix.png`, `recipe_ranking.png`). [dev, eval only]
+
 ## 5. Touch as a signal (push tests and side-told training)
 | Result | Numbers | Tag |
 |---|---|---|

@@ -5,7 +5,7 @@ his co-carry-lab repo. Teammates and their agents may follow them; they do not o
 `README.md` (pinned upstream commits, paired trials, bootstrap intervals over seeds), which apply to everyone.
 
 ## Start here
-1. Read `docs/carry3d/CURRENT.md` (top 5-line block first): active direction, live jobs, deadlines.
+1. Read `docs/carry3d/DIRECTION.md` (research question, principles, design decisions), then `docs/carry3d/CURRENT.md` (top 5-line block first): active direction, live jobs, deadlines.
 2. Then `docs/carry3d/RESULTS.md` for numbers and `docs/carry3d/findings/IDEAS.md` for what is alive or dead.
 3. Before debugging, launching runs, or changing training/eval code: grep `docs/carry3d/LESSONS.md` by symptom.
 4. Terms and run names: `docs/carry3d/GLOSSARY.md`. Hosts and launching: `docs/carry3d/COMPUTE.md`.
