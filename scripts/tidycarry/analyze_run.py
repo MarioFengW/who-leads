@@ -1,6 +1,10 @@
 """Replay a trained run on its held-out scenes and describe every trip.
 
     python scripts/tidycarry/analyze_run.py RUN_DIR [--n 64] [--kind empty-long] [--model PATH]
+        [--out NAME] [--no-replays]
+
+--model checkpoints/model_<N>_steps.zip loads the matching vecnormalize_<N>_steps.pkl. --out names
+the folder under RUN_DIR (default analysis) so several models can be compared side by side.
 
 Writes RUN_DIR/analysis/: replays/<kind>_<i>.json (top-down replays, 50 Hz frames), trips.jsonl
 (one row per trip: outcome, scenario, distances, speeds, stalls, bumps, grip loss, carry angle,
@@ -113,6 +117,8 @@ def main() -> None:
     ap.add_argument("--n", type=int, default=64)
     ap.add_argument("--kind")
     ap.add_argument("--model")
+    ap.add_argument("--out", default="analysis")
+    ap.add_argument("--no-replays", action="store_true")
     a = ap.parse_args()
     from stable_baselines3 import PPO
     from stable_baselines3.common.vec_env import VecNormalize
@@ -122,11 +128,15 @@ def main() -> None:
     params = Params(twist_mode=cfg["twist_mode"], contact_ends_episode=cfg["contact_ends"])
     kinds = [a.kind] if a.kind else list(dict.fromkeys(parse_scenes(cfg["scenes"])[0]))
     model = PPO.load(a.model or run / "model.zip", device="cpu")
-    with open(run / "vecnormalize.pkl", "rb") as f:
+    vn_path = run / "vecnormalize.pkl"
+    if a.model and "model_" in Path(a.model).name:
+        vn_path = Path(a.model).with_name(Path(a.model).name.replace("model_", "vecnormalize_")
+                                          ).with_suffix(".pkl")
+    with open(vn_path, "rb") as f:
         import pickle
         vn: VecNormalize = pickle.load(f)
     vn.training = False
-    out = run / "analysis"
+    out = run / a.out
     (out / "replays").mkdir(parents=True, exist_ok=True)
     rows = []
     for kind in kinds:
@@ -142,8 +152,9 @@ def main() -> None:
                     break
             row = {"kind": kind, "i": i, **describe(env, info, env.frames, events)}
             rows.append(row)
-            rep = make_replay(env, agents=[run.name, run.name], commit="analysis")
-            (out / "replays" / f"{kind}_{i:03d}.json").write_text(json.dumps(rep))
+            if not a.no_replays:
+                rep = make_replay(env, agents=[run.name, run.name], commit="analysis")
+                (out / "replays" / f"{kind}_{i:03d}.json").write_text(json.dumps(rep))
     (out / "trips.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     curve = {}
     for line in open(run / "outcomes.jsonl"):
