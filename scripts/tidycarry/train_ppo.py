@@ -18,6 +18,15 @@ A timeout is a truncation (the value is bootstrapped), not a failure.
 
 Scenes (--scenes NAME[:WEIGHT],...): T1 / T4 / T8 (scene_from_seed with training seeds below
 TEST_SEED_BASE), empty-short (empty arena, 1-3 m trips), empty-long (empty arena, 3-7 m trips).
+Extra T1 kinds (training aids; eval always adds plain T1): T1clear (the post never in the way),
+T1small (post radius halved, 0.2-0.4 m).
+
+Night-1 options (Dec 18): --init-from MODEL.zip warm-starts weights and normalizer stats (a
+checkpoint loads its own vecnormalize_<N>_steps.pkl); --penalty-ramp N scales bump, strain and fail
+from 0 to full over the first N robot steps; --r-clear K adds potential-based clearance shaping
+phi = -K * sum over robots and the bar of max(0, --clear-dist - gap to the nearest obstacle
+surface), reward += gamma * phi' - phi (obstacles only, not walls).
+
 Gradual difficulty: --ramp-from SPEC --ramp-steps N starts each trip from the SPEC mix and shifts
 linearly to the --scenes mix over the first N robot steps (each lane counts its own decisions).
 
@@ -52,13 +61,19 @@ from who_leads.envs.tidycarry.scene import (  # noqa: E402
     TASKS,
     TEST_SEED_BASE,
     Scene,
+    Shape,
+    _TASK_CODE,
+    blocked_by_seed,
+    sample_scene,
     scene_from_seed,
     wall_clear,
 )
 
 STOP_SPEED = 0.05  # m/s, same as Params.success_speed
 EMPTY_TRIPS = {"empty-short": (1.0, 3.0), "empty-long": (3.0, 7.0)}
-SCENE_KINDS = tuple(t for t in TASKS if t != "Maze") + tuple(EMPTY_TRIPS)
+T1_AIDS = ("T1clear", "T1small")
+SCENE_KINDS = tuple(t for t in TASKS if t != "Maze") + tuple(EMPTY_TRIPS) + T1_AIDS
+BASE_REACH = 0.37  # m, base centre to corner (0.54 x 0.50 base)
 EVAL_KEY = 7  # fixed held-out scenes: seeds TEST_SEED_BASE + EVAL_KEY * 100_000 + i
 OUTCOMES = ("success", "detach", "drop", "collision", "timeout")
 
@@ -86,7 +101,46 @@ def empty_scene(kind: str, seed: int, params: Params) -> Scene:
 def make_scene(kind: str, seed: int, params: Params) -> Scene:
     if kind in EMPTY_TRIPS:
         return empty_scene(kind, seed, params)
+    if kind == "T1clear":
+        rng = np.random.default_rng([_TASK_CODE["T1"], 7, int(seed)])
+        return sample_scene("T1", rng, params, seed=int(seed), blocked=False)
+    if kind == "T1small":
+        sc = scene_from_seed("T1", seed, params)
+        obs = tuple(Shape("cylinder", o.center, radius=o.radius / 2) for o in sc.obstacles)
+        return Scene(sc.task, sc.seed, sc.arena, sc.walls, obs, sc.start_center, sc.start_yaw,
+                     sc.goal, sc.time_limit_s)
     return scene_from_seed(kind, seed, params)
+
+
+def eval_kinds(spec: str) -> list[str]:
+    kinds = list(dict.fromkeys(parse_scenes(spec)[0]))
+    if any(k.startswith("T1") for k in kinds) and "T1" not in kinds:
+        kinds.insert(0, "T1")
+    return kinds
+
+
+def clearance_potential(env: TidyCarryEnv, k: float, dist: float) -> float:
+    """-k * sum of max(0, dist - gap) over both bases and the bar, gap = distance to the nearest
+    obstacle surface (cylinders; boxes approximated by their bounding circle)."""
+    obstacles = env.scene.obstacles
+    if not k or not obstacles:
+        return 0.0
+    raw = env.raw_state()
+    c = np.array([o.center for o in obstacles], float)
+    r = np.array([o.radius if o.type == "cylinder" else float(np.hypot(*o.half[:2]))
+                  for o in obstacles])
+    pen = 0.0
+    for x, y, _ in raw["robot_pose"]:
+        gap = (np.hypot(c[:, 0] - x, c[:, 1] - y) - r).min() - BASE_REACH
+        pen += max(0.0, dist - gap)
+    half = env.params.bar_length / 2
+    mid, ax = raw["bar_pos"][:2], raw["bar_mat"][:2, 0]
+    a, b = mid - half * ax, mid + half * ax
+    ab = b - a
+    t = np.clip(((c - a) @ ab) / (ab @ ab), 0, 1)
+    gap = (np.linalg.norm(a + t[:, None] * ab - c, axis=1) - r).min()
+    pen += max(0.0, dist - gap)
+    return -k * pen
 
 
 def parse_scenes(spec: str) -> tuple[list[str], np.ndarray]:
@@ -107,22 +161,23 @@ class Reward:
         self.success, self.fail = a.r_success, a.r_fail
         self.strain, self.strain_start = a.r_strain, a.strain_start
 
-    def __call__(self, prev_dist: float, info: dict, radius: float) -> float:
+    def __call__(self, prev_dist: float, info: dict, radius: float, scale: float = 1.0) -> float:
+        """scale multiplies the punishments (bump, strain, fail): --penalty-ramp."""
         r = self.progress * (prev_dist - info["goal_distance"])
         vx, vy = info["bar_lin_vel"][:2]
         if info["goal_distance"] <= radius and vx * vx + vy * vy <= STOP_SPEED**2:
             r += self.hold
         if info["bumped"]:
-            r -= self.bump
+            r -= self.bump * scale
         if self.strain:
             lim_f, lim_m = info["detach_limits"]
             peak = info["peak_wrench_norm"]  # (2, 2): |F|, |M| per wrist this decision
             load = float(max(peak[:, 0].max() / lim_f, peak[:, 1].max() / lim_m))
-            r -= self.strain * max(0.0, (load - self.strain_start) / (1 - self.strain_start))
+            r -= scale * self.strain * max(0.0, (load - self.strain_start) / (1 - self.strain_start))
         if info["outcome"] == "success":
             r += self.success
         elif info["outcome"] in ("detach", "drop"):
-            r -= self.fail
+            r -= self.fail * scale
         return r
 
 
@@ -157,10 +212,13 @@ def _worker(conn, lane: int, args_dict: dict) -> None:
     reward = Reward(a)
     radius = params.success_radius
 
+    def steps_done() -> int:
+        return decisions * 2 * a.lanes
+
     def new_episode():
         p = probs
         if p_start is not None:
-            frac = min(1.0, decisions * 2 * a.lanes / max(1, a.ramp_steps))
+            frac = min(1.0, steps_done() / max(1, a.ramp_steps))
             p = (1 - frac) * p_start + frac * probs
         kind = kinds[rng.choice(len(kinds), p=p / p.sum())]
         env.task = kind if kind in TASKS else "T1"
@@ -169,12 +227,18 @@ def _worker(conn, lane: int, args_dict: dict) -> None:
         return _obs(env, obs), info["goal_distance"], kind
 
     obs, dist, kind = new_episode()
+    phi = clearance_potential(env, a.r_clear, a.clear_dist)
     while True:
         cmd, data = conn.recv()
         if cmd == "step":
             decisions += 1
             o, _, term, trunc, info = env.step(data)
-            r = reward(dist, info, radius)
+            scale = min(1.0, steps_done() / a.penalty_ramp) if a.penalty_ramp else 1.0
+            r = reward(dist, info, radius, scale)
+            if a.r_clear:
+                phi2 = 0.0 if term else clearance_potential(env, a.r_clear, a.clear_dist)
+                r += a.gamma * phi2 - phi
+                phi = phi2
             dist = info["goal_distance"]
             o = _obs(env, o)
             ep = None
@@ -183,11 +247,13 @@ def _worker(conn, lane: int, args_dict: dict) -> None:
                       "time": info["time"], "bump_decisions": info["bump_decisions"]}
                 final = o
                 o, dist, kind = new_episode()
+                phi = clearance_potential(env, a.r_clear, a.clear_dist)
                 conn.send((o, r, term, trunc, ep, final))
             else:
                 conn.send((o, r, False, False, None, None))
         elif cmd == "reset":
             obs, dist, kind = new_episode()
+            phi = clearance_potential(env, a.r_clear, a.clear_dist)
             conn.send(obs)
         elif cmd == "close":
             conn.close()
@@ -315,6 +381,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--output-dir", required=True)
     ap.add_argument("--scenes", default="T1")
+    ap.add_argument("--init-from", default="", help="warm start: model zip (+ its vecnormalize)")
+    ap.add_argument("--penalty-ramp", type=int, default=0, help="bump/strain/fail 0->full over N")
+    ap.add_argument("--r-clear", type=float, default=0.0, help="clearance shaping weight")
+    ap.add_argument("--clear-dist", type=float, default=0.5, help="m, shaping starts below this")
     ap.add_argument("--ramp-from", default="", help="start mix for gradual difficulty")
     ap.add_argument("--ramp-steps", type=int, default=0)
     ap.add_argument("--twist-mode", default="free_yaw", choices=TWIST_MODES)
@@ -345,6 +415,8 @@ def main() -> None:
     parse_scenes(args.scenes)
     if args.ramp_from:
         parse_scenes(args.ramp_from)
+    if args.init_from and not Path(args.init_from).exists():
+        raise SystemExit(f"--init-from {args.init_from} not found")
 
     import torch
     from stable_baselines3 import PPO
@@ -358,10 +430,20 @@ def main() -> None:
     (out / "cmd.txt").write_text(" ".join(sys.argv) + "\n" + json.dumps(vars(args), indent=1))
 
     venv = VecNormalize(make_vec_env(args), norm_obs=True, norm_reward=True, gamma=args.gamma)
+    if args.init_from:
+        import pickle
+        src = Path(args.init_from)
+        vn_src = src.with_name(src.name.replace("model_", "vecnormalize_")).with_suffix(".pkl") \
+            if src.name.startswith("model_") else src.with_name("vecnormalize.pkl")
+        with open(vn_src, "rb") as f:
+            old = pickle.load(f)
+        venv.obs_rms, venv.ret_rms = old.obs_rms, old.ret_rms
     model = PPO("MlpPolicy", venv, n_steps=args.n_steps, batch_size=args.batch_size,
                 n_epochs=args.epochs, learning_rate=args.lr, gamma=args.gamma,
                 gae_lambda=args.gae_lambda, ent_coef=args.ent_coef, seed=args.seed, verbose=0,
                 policy_kwargs={"net_arch": [int(x) for x in args.net.split(",")]})
+    if args.init_from:
+        model.set_parameters(str(args.init_from), exact_match=True, device="cpu")
     model.set_logger(configure(str(out), ["csv"]))
     start = time.time()
 
@@ -400,9 +482,8 @@ def main() -> None:
     venv.training = False
 
     params = Params(twist_mode=args.twist_mode, contact_ends_episode=args.contact_ends)
-    kinds, _ = parse_scenes(args.scenes)
     report = {"rows": [], "summary": {}}
-    for kind in dict.fromkeys(kinds):
+    for kind in eval_kinds(args.scenes):
         rows = evaluate(model, venv, kind, args.eval_n, params)
         report["rows"] += rows
         report["summary"][kind] = summarize(rows)

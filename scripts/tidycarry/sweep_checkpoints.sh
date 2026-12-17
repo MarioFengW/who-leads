@@ -28,7 +28,8 @@ run = Path(sys.argv[1])
 cfg = json.loads((run / "cmd.txt").read_text().split("\n", 1)[1])
 w = {}
 for part in cfg["scenes"].split(","):
-    k, _, x = part.partition(":"); w[k] = float(x or 1)
+    k, _, x = part.partition(":"); k = "T1" if k.startswith("T1") else k  # aids score as T1
+    w[k] = w.get(k, 0) + float(x or 1)
 tot = sum(w.values()); scores = {}
 for t in sorted((run / "ck").glob("*/trips.jsonl")):
     rows = [json.loads(l) for l in open(t)]

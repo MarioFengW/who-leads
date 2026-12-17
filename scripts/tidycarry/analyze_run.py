@@ -33,7 +33,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "src"))
 
-from train_ppo import _obs, eval_scenes, parse_scenes  # noqa: E402
+from train_ppo import _obs, eval_kinds, eval_scenes  # noqa: E402
 
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
 from who_leads.envs.tidycarry.params import Params  # noqa: E402
@@ -126,7 +126,7 @@ def main() -> None:
     run = Path(a.run_dir)
     cfg = json.loads((run / "cmd.txt").read_text().split("\n", 1)[1])
     params = Params(twist_mode=cfg["twist_mode"], contact_ends_episode=cfg["contact_ends"])
-    kinds = [a.kind] if a.kind else list(dict.fromkeys(parse_scenes(cfg["scenes"])[0]))
+    kinds = [a.kind] if a.kind else eval_kinds(cfg["scenes"])
     model = PPO.load(a.model or run / "model.zip", device="cpu")
     vn_path = run / "vecnormalize.pkl"
     if a.model and "model_" in Path(a.model).name:
