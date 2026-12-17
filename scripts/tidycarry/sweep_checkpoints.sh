@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# usage (on the host): bash .../sweep_checkpoints.sh CORES N RUN_ID...
+# Score every saved checkpoint and the final model of each run on N held-out trips per scene kind
+# (no replay files), then pick the best one by the run's own training mix and replay it in full (64
+# trips, replays) into RUN/analysis_best. The final model is replayed into RUN/analysis. Writes
+# RUN/best.json. nice 19 + taskset CORES; one process per core in CORES.
+set -euo pipefail
+cores=${1:?usage: sweep_checkpoints.sh CORES N RUN_ID...}; n=${2:?}; shift 2
+REMOTE_ROOT=${REMOTE_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
+VENV_PY=${VENV_PY:-$REMOTE_ROOT/co-carry-lab/.venv/bin/python}
+D=$REMOTE_ROOT/who-leads-unified; R=$REMOTE_ROOT/runs/who-leads
+export PYTHONPATH="$D/src" OMP_NUM_THREADS=1 MUJOCO_GL=disable
+np=$(taskset -c "$cores" nproc)
+A="nice -n 19 taskset -c $cores $VENV_PY $D/scripts/tidycarry/analyze_run.py"
+jobs=()
+for id in "$@"; do
+  for m in "$R/$id"/checkpoints/model_*_steps.zip "$R/$id/model.zip"; do
+    tag=$(basename "$m" .zip); jobs+=("$R/$id --model $m --n $n --no-replays --out ck/$tag")
+  done
+  jobs+=("$R/$id")  # final model, full replay into analysis/
+done
+printf '%s\n' "${jobs[@]}" | xargs -P "$np" -I{} sh -c "$A {} > /dev/null"
+for id in "$@"; do
+  best=$("$VENV_PY" - "$R/$id" <<'EOF'
+import json, sys
+from pathlib import Path
+run = Path(sys.argv[1])
+cfg = json.loads((run / "cmd.txt").read_text().split("\n", 1)[1])
+w = {}
+for part in cfg["scenes"].split(","):
+    k, _, x = part.partition(":"); w[k] = float(x or 1)
+tot = sum(w.values()); scores = {}
+for t in sorted((run / "ck").glob("*/trips.jsonl")):
+    rows = [json.loads(l) for l in open(t)]
+    s = 0.0
+    for k, wk in w.items():
+        r = [x for x in rows if x["kind"] == k]
+        s += wk / tot * (sum(x["outcome"] == "success" for x in r) / max(1, len(r)))
+    scores[t.parent.name] = round(s, 3)
+best = max(scores, key=lambda k: (scores[k], k != "model"))
+(run / "best.json").write_text(json.dumps({"best": best, "scores": scores}, indent=1))
+print(best)
+EOF
+)
+  m="$R/$id/checkpoints/$best.zip"; [ "$best" = model ] && m="$R/$id/model.zip"
+  $A "$R/$id" --model "$m" --out analysis_best > /dev/null
+  echo "$id best=$best"
+done
