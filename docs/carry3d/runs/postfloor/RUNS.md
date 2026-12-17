@@ -92,3 +92,22 @@ Against the guesses (bars unchanged above):
 - PF_wp12: **same failure** (hits = probe). Success 50-56% vs PF_base 72% pooled: about 16-22 points lower, at the
   ">20 points" line; with 16 scenes this cannot be told apart.
 - PF_wp1: not run.
+
+## 2. Continuations (user, Dec 17 ~17:10: "continue the ones that are promising"; written before data)
+Checkpoints are not resumable (lesson 0014), so each continuation is a new run warm-started with `--init-from` (weights
+and normaliser; fresh optimizer). Chosen by the last-2M trend at the fixed 80% in-the-way share (training BLOCKED
+success per 0.5M, 8.0 -> 9.5M): PF_base s21 .42->.63, s22 .56->.71, s23 .54->.76, s24 .51->.84 (still rising ~+10
+points per 0.5M). Not continued: PF_wp5 (flat at ~96%), PF_wp12 (ignores its spot; waypoint models cannot be
+warm-started yet), POOLsym (+1-2 points per 0.5M; left for the user to decide).
+
+| Run | Host, cores | Args |
+|---|---|---|
+| PF_base_s21c | ws2, 0-14 | R without the ramp (`--blocked-share 0.8`), `--robot-steps 5000000 --seed 21 --init-from runs/who-leads/PF_base_s21` |
+| PF_base_s22c | ws3, 0-14 | same, s22 |
+| PF_base_s23c | ws4, 0-14 | same, s23 |
+| PF_base_s24c | ws6, 0-14 | same, s24 |
+
+Guess: expect training BLOCKED success >= 85% by +5M (end-of-run eval BLOCKED >= 13/16); if it stays flat at the
+10M level (60-85%) within the first 2M, the plateau is near, as on One-Post (`RESULTS.md` §3), and more steps are not
+the lever. A dip in the first ~0.5M is expected (fresh optimizer) and is not a failure.
+Bars: 10-minute bar as in §1 (crash / NaN / no finished trips). No other kill bar.
