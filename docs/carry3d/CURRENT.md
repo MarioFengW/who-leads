@@ -1,8 +1,21 @@
-# carry3d: current truth (Dec 17, 2026 ~16:50 Taipei)
+# carry3d: current truth (Dec 18, 2026 ~01:05 Taipei)
 
 Update this file whenever the direction, live jobs or the next bottleneck change. Keep the top block to 5 lines.
 
 ## Top block
+1. **Orchestrator (user, Dec 18 ~01:00): the unify/TidyBot session.** Nothing is running on any lab host (checked
+   01:02; all tmux runs done). Two threads: (a) Post Floor + Waypoint, (b) the shared env spec with Ryan.
+2. **Waypoint verdict (`runs/postfloor/RUNS.md` §3-4, EVwp1, probe):** no design moves behaviour; spot hits = hidden
+   control in all 13 runs; probe: credit never reached the side choice (GAE 0.95 x gamma 0.998 vs bonus 300-400
+   decisions later). Three-fails rule hit: next waypoint step needs a reframe with the user, not a new variant.
+3. **Shared env spec draft: `docs/unified-env-spec.md` (+ figures `docs/unified-env/`), uncommitted, for Ryan.** TidyBot
+   body on branch `crasni/tidybot-body` (7816373, local only); test reports in workbench `2026-12-17-unify-tests/`.
+4. **TidyBot crux (4M, 1 seed, no post; `--servo rigid --wrist-rot-scale 1`):** short trips 1-3 m: TidyBot 97% train,
+   eval 16/16 (mover ~100%) -> body learnable. Long trips 3-7 m: TidyBot ~10% train, eval 5/32, many wall collisions
+   (mover 75% and rising, eval 31/32). Spec servo (stiff twist) = 100% detach, stopped. Rollouts of the long-trip fail not yet viewed.
+5. **Open for the user:** spec discussion items (turning vs wrist twist, collision rule, maze difficulty); waypoint reframe.
+
+## Earlier top block (Dec 17 ~16:50)
 1. **Direction (user, Dec 17 ~03:00): Post Floor + Waypoint** (`runs/postfloor/PLAN.md`). 10 x 10 m floor, 3-7 m
    trips, 80% post in the way; a secret waypoint should decide who leads; bonus paid only at success.
 2. **Post Floor results (Dec 17 ~16:50, `runs/postfloor/RUNS.md` Results):** all 8 runs done. Base task learned:
