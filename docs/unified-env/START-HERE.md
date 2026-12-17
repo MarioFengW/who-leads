@@ -39,6 +39,7 @@ should feel it through the bar and follow**, even with a partner it never met.
 
 | You want | Look at |
 |---|---|
+| All your ideas (alive, parked, dead) and the partner personalities | [`IDEAS.md`](IDEAS.md) |
 | What is running now, and what is planned | Dashboard: http://127.0.0.1:4181/ |
 | The plan of runs (stages 0-2) | [`RUN-PLAN.md`](RUN-PLAN.md) |
 | Everything we learned from earlier runs, with links to every run | [`RESEARCH-HANDOFF.md`](RESEARCH-HANDOFF.md) |
