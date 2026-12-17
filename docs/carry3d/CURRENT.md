@@ -88,6 +88,6 @@ an intent model that reads the partner only through the Bar and asked that the b
   deadline Dec 28 12:00.
 
 ## Where to look
-`RESULTS.md` (numbers) · `LESSONS.md` (traps) · `GLOSSARY.md` (terms, run names) · `COMPUTE.md` (hosts,
+Run board: http://127.0.0.1:4181/ (`scripts/carry3d/board/README.md`; `board.sh start` after a reboot) · `RESULTS.md` (numbers) · `LESSONS.md` (traps) · `GLOSSARY.md` (terms, run names) · `COMPUTE.md` (hosts,
 launching) · `findings/` (literature and design notes) · `runs/` (archived ledger and pre-registrations) ·
 `MIGRATION.md` (what was left out and why).
