@@ -1,0 +1,50 @@
+# Start here
+
+One page that says where everything is. If you are lost, read only this.
+
+## The goal, in one sentence
+
+Two robots carry a bar without talking; **the one who knows where to go should lead, and the other
+should feel it through the bar and follow**, even with a partner it never met.
+
+## Your intent model, in five lines
+
+1. **Adaptive, not fixed roles.** One brain that leads when it knows and follows when it does not.
+   Nobody is told "you lead". Who leads is measured from behaviour.
+2. **Memory (the Reader)** so it can feel "my partner has pulled left for a second" vs a bump.
+3. **Secret knowledge (the waypoint)**: sometimes one robot privately knows a spot to pass through.
+4. **Firmness lives only in practice partners** (easy-going, firm, firm-but-wrong, mind-changer).
+   The robot is never told its own or its partner's firmness.
+5. **Test**: a robot that knows + a stranger that does not: does the bar go through the spot?
+
+## Decisions so far (newest first)
+
+| Date | Decision |
+|---|---|
+| Dec 18 | Bump cost raised to 0.2 per step (about -5 per second of touching). |
+| Dec 18 | Pull-strain cost exists but is **off**: a firm pull is how a robot tells its partner where to go. If used, it starts at 80% of the grip limit. |
+| Dec 18 | Wrist: swivel (option c) is the default. Bumps are counted, not trip-ending. Maze set aside. |
+| Dec 17 | Intent model = Read-and-Insist, no leading dial; partner known only through the bar; firmness only in practice partners; private waypoint instead of roles; no hand-wired "slow lead, fast yield". |
+
+## Parked ideas (not now, do not forget)
+
+- **Small cost for standing still** away from the goal (proposal: -0.01 per step when the bar moves
+  slower than 0.05 m/s outside the goal circle). Parked by you on Dec 18.
+- Pull-strain cost (see above), if robots keep losing their grip.
+- Maze; T4 / T8 after T1 works.
+- A "guess where my partner wants to go" head, only if memory alone does not hold it.
+- Keyboard human partner for the Dec 28 demo.
+
+## Where things are
+
+| You want | Look at |
+|---|---|
+| What is running now, and what is planned | Dashboard: http://127.0.0.1:4181/ |
+| The plan of runs (stages 0-2) | [`RUN-PLAN.md`](RUN-PLAN.md) |
+| Everything we learned from earlier runs, with links to every run | [`RESEARCH-HANDOFF.md`](RESEARCH-HANDOFF.md) |
+| The shared simulator: rules and numbers | [`../unified-env-spec.md`](../unified-env-spec.md), [`IMPLEMENTATION.md`](IMPLEMENTATION.md), [`EVIDENCE.md`](EVIDENCE.md) |
+| Your original direction and intent-model notes (Dec 17) | branch `crasni/carry3d-postfloor`: `docs/carry3d/DIRECTION.md`, `docs/carry3d/findings/read-and-insist-brain.md`, `docs/carry3d/findings/IDEAS.md` |
+| Every run ever launched (one line each) | branch `crasni/carry3d-postfloor`: `docs/carry3d/runs/ledger.jsonl` (the dashboard reads it) |
+| Traps we fell into before | branch `crasni/carry3d-postfloor`: `docs/carry3d/LESSONS.md` |
+
+Keep this page short: when a decision or idea comes up, add one row above.
