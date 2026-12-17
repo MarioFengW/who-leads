@@ -31,6 +31,7 @@ should feel it through the bar and follow**, even with a partner it never met.
 
 | Date | Decision |
 |---|---|
+| Dec 18 | Batch 1 launched 03:45 (12 runs, ~1 h): 6 baseline seeds `TC_self_s1-s6` (T1 70% + short 30%, all fixes) + one-change variants: no post, gradual difficulty, bump 0.5, strain on, slow-turn wrist, longer lookahead. Up to 3-4 runs per host under the 32-core cap; no 5-minute launch spacing. |
 | Dec 18 | Fixes for every run: goal bonus only when stopped (+0.05/step; paying it while moving taught circling); always mix in short trips; keep the best checkpoint, not the last. Research choices are tested one change at a time, then removed one at a time. |
 | Dec 18 | Bump cost raised to 0.2 per step (about -5 per second of touching). |
 | Dec 18 | Pull-strain cost exists but is **off**: a firm pull is how a robot tells its partner where to go. If used, it starts at 80% of the grip limit. |
