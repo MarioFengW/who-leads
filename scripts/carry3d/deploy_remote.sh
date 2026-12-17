@@ -15,7 +15,11 @@
 # refuses if the host's model.zip / vecnormalize.pkl differ from DIR's (sha256).
 set -euo pipefail
 host=${1:?usage: deploy_remote.sh HOST}
-REMOTE_ROOT=${REMOTE_ROOT:-$REMOTE_ROOT}
+# REMOTE_ROOT: from the environment, else from the gitignored scripts/carry3d/remote.local.sh (the account path
+# stays out of the repo; copy remote.local.sh.example and fill it in)
+local_cfg="$(dirname "$0")/remote.local.sh"
+[ -z "${REMOTE_ROOT:-}" ] && [ -f "$local_cfg" ] && . "$local_cfg"
+REMOTE_ROOT=${REMOTE_ROOT:?set REMOTE_ROOT or create scripts/carry3d/remote.local.sh}
 VENV_PY=${VENV_PY:-$REMOTE_ROOT/co-carry-lab/.venv/bin/python}
 POOL_MODELS=${POOL_MODELS:-"OFbig75r_s1 OPu_big75r_s2 OPu_big85_s1 OPpgf_s1 OPstsym_s1"}  # pool-base ADDENDUM-1
 repo=$(cd "$(dirname "$0")/../.." && pwd)

@@ -1,0 +1,2 @@
+# Copy to remote.local.sh (gitignored) and fill in: the project root on the lab hosts (under /tmp2, never NFS $HOME).
+REMOTE_ROOT=/tmp2/<account>/<path>
