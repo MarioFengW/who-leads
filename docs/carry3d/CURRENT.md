@@ -11,9 +11,9 @@ Update this file whenever the direction, live jobs or the next bottleneck change
 3. **EVpool1 MIXED** (`RESULTS.md` §4): pool robots 49% / 40% BLOCKED with unseen strangers vs 20-25% plain; in
    training with pool partners ~50% / ~44% (estimated), so little train/test gap. **Live (17:04, ~50 min):**
    PF_base_s21c-s24c (ws2/3/4/6, cores 0-14), +5M warm start (`runs/postfloor/RUNS.md` §2). Board: 127.0.0.1:4181.
-4. **Next (user OK ~17:15):** same-spot crux test PF_same5_s31/s32 + hidden-spot PF_hid5_s33/s34 (`RUNS.md` §3),
-   code being built (new case `same`, `--waypoint-hidden`), then ws7/ws8. Branch pushed (history scrubbed of the
-   account ID; old->new hashes in `runs/HASH-MAP-2026-12-17.md`; deploy needs gitignored `scripts/carry3d/remote.local.sh`).
+4. **Live waypoint tests (launched 18:05, ~1.7 h):** PF_same5_s31/s32 (ws7/ws8 0-14), PF_hid5_s33/s34 (15-29), code 8ee6ac6.
+   **Building:** now / guide / done / team flags; then PF_now5/guide5/done5/team5/full5x2/solo5 on ws2/3/4/6
+   (`RUNS.md` §4, user-approved batch). Pool parked: frozen partners cap it; later teammates' or our own partners.
 5. **User override (Dec 17 ~16:55):** no waiting for the 3/8 minute mark when launching (for now); the CPU/RAM caps,
    nice/taskset and 2 jobs per host still hold. Ledger: co-carry-lab `docs/runs/ledger.jsonl`.
 
