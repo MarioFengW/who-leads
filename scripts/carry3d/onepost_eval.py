@@ -28,7 +28,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, "scripts/carry3d")
-from sb3_pair import FAILURES, PairEnv  # noqa: E402
+from collections import Counter  # noqa: E402
+
+from sb3_pair import FAILURES, PairEnv, count_waypoint_trip  # noqa: E402
 from sb3_stranger_eval import Seat, enable_fast_act, load, time_left  # noqa: E402
 
 from cocarry import corridor  # noqa: E402
@@ -114,6 +116,10 @@ def run_one(job):
         extra = {"waypoint_case": case, "hit0": int(w["hit"][0]), "hit1": int(w["hit"][1]),
                  "hit_decision": w["hit_decision"], "probe_hit": int(w["probe_hit"]),
                  "probe_spot": [round(float(v), 6) for v in w["probe"]],
+                 # both ends' spots and sides (+1 left / -1 right of travel, 0 = no spot) and the probe's side, so
+                 # every matched diagnostic (joint hits, first hitter, passing side vs spot side) can be recomputed
+                 "spots": [None if p is None else [round(float(v), 6) for v in p] for p in w["spots"]],
+                 "spot_sides": [int(v) for v in w["sides"]], "probe_side": int(w["probe_side"]),
                  "assigned0": int(assigned[0]), "assigned1": int(assigned[1]),
                  "sees0": int(assigned[0] and bool(getattr(ends[0], "waypoint", False))),
                  "sees1": int(assigned[1] and bool(getattr(ends[1], "waypoint", False))),
@@ -152,6 +158,14 @@ def summary_keys(r):
     return ((o, m, "ALL"), (o, m, d), (o, m, d, off), (o, m, d, off, "pass_" + (r["passage_world"] or "none")))
 
 
+def waypoint_trip_of_row(r) -> dict:
+    """A --waypoint-cases row as sb3_pair.waypoint_trip's record (end i = the model at end i of the row's order)."""
+    return {"case": r["waypoint_case"], "label": r["label"], "outcome": r["outcome"],
+            "hit": [r["hit0"], r["hit1"]], "hit_decision": list(r["hit_decision"]),
+            "spot_sides": list(r["spot_sides"]), "probe_side": r["probe_side"], "probe_hit": r["probe_hit"],
+            "passing_side": r["passage_side"]}
+
+
 def summarize(rows):
     table = defaultdict(lambda: defaultdict(int))
     for r in rows:
@@ -175,6 +189,11 @@ def summarize(rows):
                 t["neither_hit"] += not (r["hit0"] or r["hit1"])
                 t["hit0_success"] += r["hit0"] and r["success"]
                 t["hit1_success"] += r["hit1"] and r["success"]
+                if "spot_sides" in r:  # matched diagnostics, the same counts as sb3_pair's end-of-run eval ("m_" keys)
+                    m = Counter()
+                    count_waypoint_trip(m, waypoint_trip_of_row(r))
+                    for f, v in m.items():
+                        t["m_" + f] += v
     return {" ".join(k): dict(v) for k, v in sorted(table.items())}
 
 

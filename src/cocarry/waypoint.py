@@ -32,6 +32,23 @@ sideways (median r + 0.78 m) instead of up to r + 0.9. A spot lands within HIT_R
 Determinism: `draw` makes exactly ONE call, rng.random(DRAW_SIZE), whatever the case, so a stream shared with
 anything else shifts by the same amount every trip.
 
+Guidance (sb3_pair --waypoint-guide K; BonusTracker docstring has the exact rule). What it pays, and the two
+alternatives NOT built (left for the user to choose; review finding, Dec 17):
+- Built: F = gamma Phi(s') - Phi(s), Phi = -K d (d = Bar centre to the holder's spot, m), paid until the hit, NO
+  terminal refund (the last decision pays its plain F; a failure decision min(F, 0)). Because Phi < 0, a Bar that
+  stands still d m from the spot earns (1 - gamma) K d > 0 every decision: with K = 1, gamma = 0.998, d = 3 m and
+  1000 decisions to the timeout that is 2.5948 discounted to the trip start (3 (1 - 0.998^1000)) and 6.0 as a plain
+  sum (tests/carry3d/test_waypoint.py::test_guidance_numbers_quoted_in_the_docs). The discounted total of a trip is
+  gamma^T Phi(s_T) - Phi(s_0) = K (d_0 - gamma^T d_T): mostly the constant K d_0, minus a share that shrinks the
+  later (or nearer the spot) the trip ends. Logged as waypoint/<case>_guide (plain) and _guide_disc (discounted).
+- Alternative 1, exact shaping (Ng et al. 1999, Phi(terminal) = 0): the last decision pays -Phi(s_{T-1}) = +K d,
+  so the discounted total is exactly -Phi(s_0) whatever happens (policy-invariant), but a crash far from the spot
+  is then paid K d at the crash (refused in the spec: "a crash far from the spot must not pay").
+- Alternative 2, undiscounted differences F = Phi(s') - Phi(s) = K (d - d'): a stationary Bar earns exactly 0 per
+  decision and the PLAIN sum telescopes to K (d_0 - d_T). Caveat: PPO still discounts rewards, so the discounted sum
+  of this F is not K (d_0 - d_T) (e.g. a steady approach from 3 m to 0.4 m over 300 decisions: plain 2.60,
+  discounted at 0.998 only 1.96) and it is not exactly policy-invariant under the discounted objective.
+
 Hidden spots (sb3_pair --waypoint-hidden): spots are drawn, tracked and paid as usual but slot 6 is never written
 (both ends read zeros, as in "none"); the draws do not depend on it.
 
@@ -131,6 +148,7 @@ class Waypoints:
     # every case; nobody sees it. With "none" it is the hidden control spot (chance hit rate); with "both" it is
     # end 0's spot; with "same" it is both ends' spot. The same rng state gives the same probe and the same single-holder spot in every case.
     probe: tuple[float, float] | None = None
+    probe_side: int = 0  # the matched spot's side (side0: +1 left / -1 right of travel), in every case
 
     @property
     def holders(self) -> tuple[bool, bool]:
@@ -226,11 +244,12 @@ def parse_shares(tokens) -> tuple[float, float, float, float, float]:
 def _thresholds(shares) -> np.ndarray:
     p = np.asarray(validate_shares(shares), float)
     t = np.cumsum(p)
-    # u in [0, 1) always lands somewhere, whatever the round-off: the last case with a share > 0 (but never before
-    # "none", the old last case) takes everything above. With "same" 0 this is exactly the 4-case rule (t of "none"
-    # = inf), so old shares give bit-identical cases; "same" (after an inf) is then never picked.
-    last = max(CASES.index("none"), int(np.flatnonzero(p > 0)[-1]))
-    t[last:] = np.inf
+    # u in [0, 1) always lands somewhere, whatever the round-off: the last case with a share > 0 takes everything
+    # above (t[last:] = inf), so the round-off residue of accepted shares (sum within SHARES_TOL of 1) can never pick
+    # a zero-share case (a zero-share case k has t[k] = t[k-1], so an earlier case always wins first). Shares whose
+    # cumulative sum reaches exactly 1 at the last positive case (the defaults, every forced case_shares, the live
+    # runs' shares) pick exactly what the 4-case rule (t of "none" = inf) picked: bit-identical draws.
+    t[int(np.flatnonzero(p > 0)[-1]):] = np.inf
     return t
 
 
@@ -268,7 +287,7 @@ def draw(rng: np.random.Generator, scene: Scene, bounds, shares=DEFAULT_SHARES,
     elif case != "none":  # a single holder gets the matched spot, whichever end holds it
         h = holders.index(True)
         spots[h], status[h] = probe, probe_status
-    return Waypoints(case, tuple(spots), tuple(sides), tuple(status), probe)
+    return Waypoints(case, tuple(spots), tuple(sides), tuple(status), probe, side0)
 
 
 def case_shares(case: str) -> tuple[float, float, float, float, float]:
@@ -335,7 +354,10 @@ class BonusTracker:
     after the hit no F is paid at all (Phi frozen, F stopped: nothing after the hit can pay a refund). No terminal
     refund: an episode's last decision pays gamma Phi(s_T) - Phi(s_{T-1}) like any other (never -Phi(s_{T-1})), and a
     failure decision pays min(F, 0) (a crash never earns positive guidance). The discounted guidance of a trip
-    therefore telescopes to gamma^T Phi(s_T) - Phi(s_0) (T = the last paid decision) up to that clip.
+    therefore telescopes to gamma^T Phi(s_T) - Phi(s_0) (T = the last paid decision) up to that clip. NOTE: since
+    Phi < 0, standing still d m from the spot earns (1 - gamma) K d > 0 per decision (K = 1, gamma 0.998, d = 3 m,
+    1000 decisions: 2.59 discounted, 6.0 plain); the exact-shaping and undiscounted alternatives are compared in
+    the module docstring (not built; the user decides).
     shared (sb3_pair --waypoint-shared): every payment (bonus and guidance) is paid to BOTH ends: each end receives
     the sum of what the two ends earned (in "same" both ends hit the one spot, so each receives 2 B).
     Per trip: guide_sum[i] = guidance end i received, guide_disc[i] = the same discounted to the trip's start

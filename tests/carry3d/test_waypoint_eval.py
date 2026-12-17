@@ -273,3 +273,60 @@ def test_full_design_run_records_and_evaluates_with_the_done_flag(models, tmp_pa
     for x in json.loads(out.read_text())["rows"]:
         full_end = 0 if x["order"] == "AB" else 1
         assert x[f"done_flag{full_end}"] == 1 and x[f"done_flag{1 - full_end}"] == 0
+
+
+# --- review finding 1: matched diagnostics (joint hits, first hitter, passing side vs spot side) ---------------
+
+def _trip(case, hit, dec, sides, probe_side=1, passing="left", label="BLOCKED", outcome="success"):
+    return {"case": case, "label": label, "outcome": outcome, "hit": hit, "hit_decision": dec, "spot_sides": sides,
+            "probe_side": probe_side, "probe_hit": 0, "passing_side": passing}
+
+
+def test_matched_counts_tell_joint_hits_order_and_alignment_apart():
+    from sb3_pair import count_waypoint_trip
+
+    c = Counter()
+    for t in (_trip("both", [1, 1], [10, 30], [1, -1], passing="left"),  # both hit, end 0 first, bar went left
+              _trip("both", [1, 1], [40, 20], [1, -1], passing="right"),  # both hit, end 1 first
+              _trip("both", [1, 0], [12, -1], [-1, 1], probe_side=-1, passing="right"),  # only end 0
+              _trip("both", [0, 1], [-1, 7], [1, -1], passing=None),  # only end 1, no clean passage
+              _trip("same", [1, 1], [9, 9], [1, 1], passing="left"),  # one shared spot: same decision
+              _trip("none", [0, 0], [-1, -1], [0, 0], probe_side=-1, passing="left"),  # chance control: probe opposite
+              _trip("end1", [0, 0], [-1, -1], [0, -1], probe_side=-1, passing="right", label="CLEAR")):
+        count_waypoint_trip(c, t)
+    assert (c["both_hit"], c["excl0"], c["excl1"], c["neither"]) == (3, 1, 1, 2)
+    assert (c["first0"], c["first1"], c["first_same"]) == (2, 2, 1)  # exclusive: t1, t3 / t2, t4 / same
+    assert c["passed"] == 5  # BLOCKED with a clean passage only (t4 none, t7 CLEAR)
+    assert (c["aligned0"], c["opposite0"], c["aligned1"], c["opposite1"]) == (3, 1, 2, 2)
+    assert (c["probe_aligned"], c["probe_opposite"]) == (3, 2)  # the probe is spot 0's side in every case
+
+
+def test_end_of_run_eval_stores_per_trip_rows(models):
+    from sb3_pair import count_waypoint_trip
+
+    rows = json.loads((models["same"] / "eval.json").read_text())
+    for r in rows:
+        assert len(r["trips"]) == r["trials"]
+        c = Counter()
+        for t in r["trips"]:
+            assert t["case"] == r["waypoint_case"] and t["label"] == r["cell"]
+            assert len(t["spot_sides"]) == 2 and t["probe_side"] in (1, -1)
+            count_waypoint_trip(c, t)
+        assert c == Counter({k: v for k, v in r["waypoint"].items() if v})  # counts recomputable from the trips
+        if r["waypoint_case"] == "same":
+            assert all(t["spot_sides"] == [t["probe_side"]] * 2 for t in r["trips"])
+
+
+def test_onepost_eval_rows_carry_both_spots_and_sides(models, tmp_path):
+    out = tmp_path / "b.json"
+    r = _run([sys.executable, "scripts/carry3d/onepost_eval.py", str(models["way"]), str(out), "--task", "postfloor",
+              "--n", "2", "--workers", "1", "--modes", "both", "--waypoint-cases", "both", "none"])
+    assert r.returncode == 0, r.stderr[-2000:]
+    d = json.loads(out.read_text())
+    for x in d["rows"]:
+        if x["waypoint_case"] == "both":
+            assert x["spot_sides"] == [x["probe_side"], -x["probe_side"]] and None not in x["spots"]
+            assert x["spots"][0] == x["probe_spot"]
+        else:
+            assert x["spot_sides"] == [0, 0] and x["spots"] == [None, None]
+    assert any("m_neither" in t or "m_both_hit" in t or "m_excl0" in t for t in d["summary"].values())

@@ -175,6 +175,19 @@ def _use_fast_act(agent) -> None:
     agent.act = types.MethodType(_fast_act, agent)
 
 
+def check_partner_waypoint(name, agent, waypoint_on: bool, hidden: bool, done_flag: bool) -> None:
+    """Refuse (ValueError) a frozen partner whose waypoint inputs the lane cannot give: one that reads a visible
+    waypoint (slot 6) on a lane with the waypoint off or hidden (it would read "no spot" on every trip, even in
+    case same), or one that reads the done flag (entry 103) on a lane without --waypoint-done-flag. Partners
+    trained without the waypoint (or with it hidden) read slot 6 as 0 and fit any lane."""
+    if getattr(agent, "waypoint", False) and not (waypoint_on and not hidden):
+        raise ValueError(f"partner {name} reads the private waypoint (slot 6); this run's lane "
+                         f"{'hides it (--waypoint-hidden)' if waypoint_on else 'has no waypoint (--waypoint-bonus)'}")
+    if getattr(agent, "waypoint_done_flag", False) and not (waypoint_on and not hidden and done_flag):
+        raise ValueError(f"partner {name} reads the waypoint done flag (entry 103); this run's lane does not write it "
+                         "(train with --waypoint-done-flag)")
+
+
 class PoolLaneEnv(gym.Env):
     """One physics lane (a PairEnv) seen as ONE learner environment next to a frozen partner (module docstring)."""
 
@@ -187,6 +200,8 @@ class PoolLaneEnv(gym.Env):
             if getattr(a, "action_hold", 1) != pair.action_hold:
                 raise ValueError(f"partner {n} was trained with --action-hold {a.action_hold}, "
                                  f"this run uses {pair.action_hold}")
+            check_partner_waypoint(n, a, getattr(pair, "waypoint_on", False), getattr(pair, "wp_hidden", False),
+                                   getattr(pair, "wp_done_flag", False))
         self.pair, self.block, self.mirror_p, self.names = pair, int(block), float(mirror_p), list(names)
         # per partner: [as-is, mirrored] copies sharing the loaded model and normalizer
         self.agents = []
@@ -217,10 +232,10 @@ class PoolLaneEnv(gym.Env):
         from sb3_stranger_eval import Seat
 
         self._pair_obs, _ = self.pair.reset()
-        if getattr(self.partner, "waypoint_done_flag", False) and not getattr(self.pair, "wp_done_flag", False):
-            raise ValueError("this partner reads the waypoint done flag (entry 103); the lane does not write it "
-                             "(train with --waypoint-done-flag)")
-        self.seat = Seat(self.partner, waypoint_ok=getattr(self.pair, "waypoint_on", False))  # fresh history (first frame repeated) and memory, as each eval episode
+        # every partner was checked against the lane up front (check_partner_waypoint): a visible-waypoint reader
+        # only on a lane that shows the waypoint
+        self.seat = Seat(self.partner, waypoint_ok=getattr(self.pair, "waypoint_on", False)
+                         and not getattr(self.pair, "wp_hidden", False))  # fresh history (first frame repeated) and memory, as each eval episode
         self.carry += 1
         return np.array(self._pair_obs[self.learner], np.float32, copy=True)
 
@@ -325,6 +340,12 @@ def prepare(args, out: Path) -> list[str]:
         if a.action_hold != args.action_hold:
             raise SystemExit(f"partner {name} was trained with --action-hold {a.action_hold}; "
                              f"this run uses {args.action_hold}")
+        try:  # the same check every lane repeats (PoolLaneEnv), here before any worker starts
+            check_partner_waypoint(name, a, getattr(args, "waypoint_bonus", None) is not None,
+                                   bool(getattr(args, "waypoint_hidden", False)),
+                                   bool(getattr(args, "waypoint_done_flag", False)))
+        except ValueError as e:
+            raise SystemExit(str(e)) from None
         spec = parse_spec(item)[1]
         zip_, pkl = spec_files(spec)
         rows.append({"name": name, "spec": spec, "model_sha256": _sha256(zip_), "vecnormalize_sha256": _sha256(pkl),

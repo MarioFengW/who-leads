@@ -189,6 +189,11 @@ class Seat:
         else:
             self._hist = np.concatenate([self._hist[1:], latest[None]])
         own = self._hist.ravel()
+        if getattr(self.agent, "waypoint_newest_only", False):  # legacy layout: slot 6 only in the newest frame
+            from cocarry.waypoint import WAYPOINT_SLOT
+            hist = self._hist.copy()
+            hist[:-1, WAYPOINT_SLOT] = 0.0
+            own = hist.ravel()
         if self.agent.time_obs:
             own = np.append(own, np.float32(left))
         if self.agent.recurrent:  # this end's own LSTM state, reset at its first decision
@@ -224,6 +229,14 @@ def load(spec: str):
     agent.waypoint = record is not None and not agent.waypoint_hidden
     agent.waypoint_cases = waypoint_trained_cases(record)  # cases trained with a share > 0 ([] = no waypoint)
     agent.waypoint_done_flag = agent.waypoint and waypoint_done_flag(record)  # reads slot-6 entry 103 (hit = 1)
+    # a model trained before the waypoint frame-history fix (review finding 5) saw slot 6 in its newest frame only:
+    # Seat clears slot 6 in its older frames, so it sees exactly what it saw in training
+    from sb3_pair import WAYPOINT_FRAMES, waypoint_legacy_layout
+    if record is not None and record.get("frames", WAYPOINT_FRAMES) != WAYPOINT_FRAMES:
+        raise ValueError(f"{spec}: unknown waypoint frame layout {record.get('frames')!r}; refusing rather than "
+                         "guessing what it saw")
+    agent.waypoint_newest_only = agent.waypoint and waypoint_legacy_layout(
+        record, agent.post_goal_frame, agent.lookahead, agent.action_hold, agent.frame_history)
     from sb3_pair import vecnorm_task
     agent.task = vecnorm_task(venv)  # None = saved before tasks were recorded (legacy One-Post / corridor)
     check_sidecar(Path(spec.partition(":")[0]), agent.post_range)

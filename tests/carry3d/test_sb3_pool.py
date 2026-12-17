@@ -24,7 +24,7 @@ from cocarry.sidetold import SIDE_INDEX  # noqa: E402
 TRAIN = dict(task="onepost", trip_progress=True, route_progress=True, route_margin=0.70)
 
 
-def _save_model(folder: Path, pgf=False, seed=0):
+def _save_model(folder: Path, pgf=False, seed=0, waypoint=None):
     """A saved One-Post model (random weights, scaled so actions are not ~0) with a non-trivial normalizer."""
     from stable_baselines3 import PPO
     from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
@@ -37,6 +37,8 @@ def _save_model(folder: Path, pgf=False, seed=0):
     rng = np.random.default_rng(seed)
     venv.obs_rms.mean = rng.normal(size=venv.obs_rms.mean.shape) * 0.1
     venv.obs_rms.var = rng.uniform(0.5, 2.0, venv.obs_rms.var.shape)
+    if waypoint is not None:  # dict of set_waypoint keyword arguments (bonus 5, default shares)
+        sb3_pair.set_waypoint(venv, 5.0, (0.25, 0.25, 0.25, 0.25), **waypoint)
     model = PPO("MlpPolicy", venv, n_steps=64, batch_size=64, seed=seed, device="cpu",
                 policy_kwargs={"net_arch": [32, 32]})
     import torch
@@ -297,3 +299,44 @@ def test_symmetric_pool_runs_a_few_updates(tmp_path, saved):
     assert [p["post_goal_frame"] for p in manifest["partners"]] == [False, True]
     assert (run / "checkpoints" / "model_384_steps.zip").is_file() and (run / "model.zip").is_file()
     assert sb3_pair.saved_symmetric(run / "model.zip")
+
+
+# --- review finding 2: partners' waypoint inputs are checked against the lane before training ------------------
+
+def _waypoint_partner(saved, tmp_path, done_flag=False):
+    """A saved One-Post partner (--post-goal-frame) that reads a visible waypoint (optionally the done flag)."""
+    return _save_model(tmp_path / ("way_done" if done_flag else "way"), pgf=True, seed=4,
+                       waypoint={"done_flag": done_flag})
+
+
+def test_incompatible_waypoint_partners_are_refused_up_front(saved, tmp_path):
+    from sb3_stranger_eval import load
+
+    plain, way, done = load(saved["plain"]), load(_waypoint_partner(saved, tmp_path)), \
+        load(_waypoint_partner(saved, tmp_path, done_flag=True))
+    assert way.waypoint and not way.waypoint_done_flag and done.waypoint_done_flag
+    wp_kw = dict(waypoint_bonus=5.0, post_goal_frame=True)
+    bad = [(dict(), [plain, way]),  # a waypoint reader on a lane without the waypoint (mixed pool)
+           (dict(**wp_kw, waypoint_hidden=True), [plain, way]),  # ... or with it hidden (it would read zeros)
+           (dict(**wp_kw), [plain, done])]  # a done-flag reader on a lane without --waypoint-done-flag
+    for kw, agents in bad:
+        with pytest.raises(ValueError):
+            _lane(PairEnv(21, 4.8, 0.25, 1.0, **TRAIN, **kw), agents)
+    # compatible controls: accepted, and a carry starts
+    for kw, agents in ((dict(**wp_kw), [plain, way]), (dict(**wp_kw, waypoint_done_flag=True), [plain, way, done]),
+                       (dict(), [plain])):
+        lane = _lane(PairEnv(21, 4.8, 0.25, 1.0, **TRAIN, **kw), agents)
+        lane.reset()
+
+
+def test_prepare_refuses_an_incompatible_partner_before_workers(saved, tmp_path):
+    way = _waypoint_partner(saved, tmp_path)
+    args = SimpleNamespace(partner_specs=[f"P={saved['plain']}", f"W={way}"], action_hold=1, block=1, lanes=2,
+                           waypoint_bonus=None, waypoint_hidden=False, waypoint_done_flag=False)
+    with pytest.raises(SystemExit, match="waypoint"):
+        sb3_pool.prepare(args, tmp_path)
+    args.waypoint_bonus = 5.0
+    assert sb3_pool.prepare(args, tmp_path) == ["P", "W"]
+    args.waypoint_hidden = True
+    with pytest.raises(SystemExit, match="hidden"):
+        sb3_pool.prepare(args, tmp_path)

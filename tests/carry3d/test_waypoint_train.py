@@ -298,3 +298,121 @@ def test_pool_partner_without_the_done_flag_reads_zero_there():
     flag_way = SimpleNamespace(post_goal_frame=False, lookahead=False, waypoint=True, waypoint_done_flag=True)
     assert partner_frame(plain_way, frame)[wp.DONE_INDEX] == 0.0 and partner_frame(plain_way, frame)[102] == 1.0
     assert partner_frame(flag_way, frame)[wp.DONE_INDEX] == 1.0
+
+
+# --- review finding 5: training and eval build the same frame stack (slot 6 in every frame) ----------------------
+
+@pytest.mark.parametrize("pgf", [False, True])
+def test_train_and_eval_frame_stacks_match_with_presence_and_done_flags(pgf):
+    from types import SimpleNamespace
+
+    from sb3_pair import PairEnv
+    from sb3_stranger_eval import Seat
+
+    env = PairEnv(4, 4.8, 0.25, 1.0, task="postfloor", post_goal_frame=pgf, waypoint_bonus=0.0, waypoint_case="same",
+                  waypoint_done_flag=True)
+    agent = SimpleNamespace(waypoint=True, waypoint_done_flag=True, frame_history=4, time_obs=False, recurrent=False,
+                            act=lambda row: np.zeros(3, np.float32))
+    seats = [Seat(agent, waypoint_ok=True) for _ in range(2)]
+    obs, _ = env.reset()
+    flags = []
+    for k in range(4):
+        stack = obs.reshape(2, -1, 120)
+        for end in range(2):
+            seats[end].act(obs[end], 1.0)
+            np.testing.assert_array_equal(seats[end]._hist, stack[end])  # identical frames, every entry
+        flags.append((stack[0, :, wp.FLAG_INDEX].tolist(), stack[0, :, wp.DONE_INDEX].tolist()))
+        if k == 1:
+            env.wp_tracker.radius = 100.0  # the next decision is the hit
+        obs, *_ = env.step(np.zeros((2, 3), np.float32))
+    assert flags[0] == ([1, 1, 1, 1], [0, 0, 0, 0])  # presence in every frame from the start
+    assert flags[3][1] == [0, 0, 1, 1]  # two decisions after the hit: the two newest frames are done
+
+
+def test_legacy_layout_inference():
+    import sb3_pair
+
+    old = {"bonus": 5.0, "shares": [0.25] * 4, "pay_on": "success"}
+    assert sb3_pair.waypoint_legacy_layout(old, False, False, 1, 4)
+    assert not sb3_pair.waypoint_legacy_layout(old, True, False, 1, 4)  # --post-goal-frame: history was rebuilt
+    assert not sb3_pair.waypoint_legacy_layout(old, False, False, 2, 4)
+    assert not sb3_pair.waypoint_legacy_layout(old, False, False, 1, 8)
+    assert not sb3_pair.waypoint_legacy_layout({**old, "hidden": True}, False, False, 1, 4)  # slot 6 always 0
+    assert not sb3_pair.waypoint_legacy_layout({**old, "frames": "all"}, False, False, 1, 4)
+    assert not sb3_pair.waypoint_legacy_layout(None, False, False, 1, 4)
+
+
+def test_legacy_newest_frame_only_model_sees_through_seat_what_it_saw_in_training():
+    """A model trained before the fix (no --post-goal-frame): PairEnv kept the env's own history, slot 6 in the newest
+    frame only. Rebuilt here by switching the old code path back on (frame_history None); Seat, given the legacy
+    flag sb3_stranger_eval.load infers, must build exactly that stack (and the fixed layout without the flag)."""
+    from types import SimpleNamespace
+
+    from sb3_pair import PairEnv
+    from sb3_stranger_eval import Seat
+
+    env = PairEnv(4, 4.8, 0.25, 1.0, task="postfloor", waypoint_bonus=0.0, waypoint_case="same")
+    env.frame_history, env._hist = None, None  # the pre-fix training path
+    env._next = env._obs(env.lane.reset(env.width), fresh=True)
+    seen = []
+
+    def act(row):
+        seen.append(np.array(row, copy=True))
+        return np.zeros(3, np.float32)
+
+    legacy = SimpleNamespace(waypoint=True, waypoint_newest_only=True, frame_history=4, time_obs=False,
+                             recurrent=False, act=act)
+    seat = Seat(legacy, waypoint_ok=True)
+    obs, _ = env.reset()
+    for k in range(5):
+        seat.act(obs[0], 1.0)
+        np.testing.assert_array_equal(seen[-1], obs[0])  # exactly the legacy training input, every entry
+        assert obs[0].reshape(-1, 120)[:, wp.FLAG_INDEX].tolist() == [0, 0, 0, 1]
+        obs, *_ = env.step(np.zeros((2, 3), np.float32))
+
+
+def test_load_marks_legacy_waypoint_models_and_refuses_unknown_layouts(tmp_path):
+    import pickle
+    import subprocess
+    import sys
+
+    from sb3_stranger_eval import load
+
+    root = Path(__file__).resolve().parents[2]
+    cmd = [sys.executable, "scripts/carry3d/sb3_pair.py", "--task", "postfloor", "--trip-progress", "--route-progress",
+           "--eval-modes", "both", "--robot-steps", "1024", "--lanes", "1", "--n-steps", "1024", "--batch-size",
+           "512", "--in-process", "--eval-scenes", "1", "--waypoint-bonus", "5", "--output-dir", str(tmp_path / "m")]
+    r = subprocess.run(cmd, capture_output=True, text=True, cwd=root)
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert not load(str(tmp_path / "m")).waypoint_newest_only  # trained after the fix: every frame
+    pkl = tmp_path / "m" / "vecnormalize.pkl"
+    with open(pkl, "rb") as f:
+        venv = pickle.load(f)
+    for frames, want in ((None, "legacy"), ("bogus", "refused")):
+        rec = dict(venv.__dict__["waypoint"])
+        if frames is None:
+            del rec["frames"]  # as saved before the fix
+        else:
+            rec["frames"] = frames
+        venv.__dict__["waypoint"] = rec
+        pkl.write_bytes(_reduce_vecnorm(venv))
+        if want == "legacy":
+            assert load(str(tmp_path / "m")).waypoint_newest_only
+        else:
+            with pytest.raises(ValueError):
+                load(str(tmp_path / "m"))
+
+
+def _reduce_vecnorm(venv) -> bytes:
+    import copyreg
+    import io
+    import pickle
+
+    buf = io.BytesIO()
+    p = pickle.Pickler(buf)
+    p.dispatch_table = copyreg.dispatch_table.copy()
+    # a loaded VecNormalize has no venv to drop: pickle its attributes as VecNormalize.__setstate__ expects them
+    p.dispatch_table[type(venv)] = lambda v: (copyreg._reconstructor, (type(v), object, None),
+                                              {k: x for k, x in v.__dict__.items() if k != "venv"})
+    p.dump(venv)
+    return buf.getvalue()

@@ -574,3 +574,34 @@ def test_discounted_guidance_log_telescopes():
         tr.step((x, 1.0))
     phi_t = -abs(xs[-1] - 2.0)
     np.testing.assert_allclose(tr.guide_disc[0], 0.99 ** len(xs) * phi_t + 2.0, atol=1e-9)
+
+
+def test_guidance_numbers_quoted_in_the_docs():
+    """The numbers in cocarry.waypoint's docstring (guidance section), computed through the real tracker."""
+    gamma = 0.998
+    tr = wp.BonusTracker(5.0, guide=1.0, gamma=gamma)
+    tr.reset(((0.0, 3.0), None), origin=(0.0, 0.0))  # spot 3 m away, Bar never moves
+    pays = [tr.step((0.0, 0.0), "timeout" if k == 999 else None)[0] for k in range(1000)]
+    np.testing.assert_allclose(pays, (1 - gamma) * 3.0, rtol=1e-12)  # (1 - gamma) K d every decision
+    assert round(float(tr.guide_disc[0]), 4) == 2.5948 and round(float(tr.guide_sum[0]), 4) == 6.0
+    np.testing.assert_allclose(tr.guide_disc[0], 3.0 * (1 - gamma ** 1000))
+    d = np.linspace(3.0, 0.4, 301)  # alternative 2: undiscounted differences, steady approach over 300 decisions
+    f = d[:-1] - d[1:]
+    assert round(float(f.sum()), 2) == 2.60 and round(float(sum(gamma ** t * x for t, x in enumerate(f))), 2) == 1.96
+
+
+def test_rounding_residue_never_selects_a_zero_share_case():
+    class Fixed:  # a stand-in rng: one random(DRAW_SIZE) call with fixed uniforms
+        def __init__(self, u0):
+            self.v = np.array([u0, 0.2, 0.5, 0.5, 0.5, 0.5])
+
+        def random(self, n):
+            assert n == wp.DRAW_SIZE
+            return self.v.copy()
+
+    shares = (0.9999995, 0.0, 0.0, 0.0, 0.0)  # accepted: sum within SHARES_TOL of 1
+    assert wp.draw(Fixed(0.99999975), SC, op.ONEPOST_ARENA, shares).case == "end0"  # was "none" (zero share)
+    assert wp.draw(Fixed(0.99999975), SC, op.ONEPOST_ARENA, (0.0, 0.0, 0.4999995, 0.5, 0.0)).case == "none"
+    for case in wp.CASES:  # forced cases: always the case, whatever the uniform
+        for u in (0.0, 0.5, 0.9999999999):
+            assert wp.draw(Fixed(u), SC, op.ONEPOST_ARENA, wp.case_shares(case)).case == case

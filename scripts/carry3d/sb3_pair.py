@@ -222,10 +222,14 @@ class PairEnv(gym.Env):
             # give the same matched spot under every case
             waypoint_shares = (waypoint.case_shares(waypoint_case) if waypoint_case is not None
                                else waypoint.validate_shares(waypoint_shares))
-        elif waypoint_case is not None:
-            raise ValueError("waypoint_case needs waypoint_bonus (0 for eval)")
+            # slot 6 is written into newest frames: rebuild the history from them (as Seat does in the evaluators),
+            # so every frame carries its own slot 6. Before Dec 17 (review finding 5) these two lines sat after the
+            # raise below and never ran: runs without --post-goal-frame / --lookahead / --action-hold / a
+            # --frame-history then had slot 6 in the newest frame only (WAYPOINT_FRAMES records the fixed layout).
             if self.frame_history is None:
                 self.frame_history = HISTORY_FRAMES
+        elif waypoint_case is not None:
+            raise ValueError("waypoint_case needs waypoint_bonus (0 for eval)")
         self.wp_bounds = task_floor(task)["arena"] if self.waypoint_on else None
         self.wp_shares, self.wp_draws, self.wp, self.wp_last, self._wp_pending = waypoint_shares, 0, None, None, None
         self.wp_tracker = waypoint.BonusTracker((waypoint_bonus or 0.0, waypoint_bonus or 0.0), pay_on=waypoint_pay,
@@ -385,6 +389,8 @@ class PairEnv(gym.Env):
                                     "probe_hit": bool(tr.probe_hit),
                                     "assigned": [bool(h) for h in self.wp.holders],
                                     "probe": [float(v) for v in self.wp.probe],
+                                    "sides": [int(v) for v in self.wp.sides],
+                                    "probe_side": int(self.wp.probe_side),
                                     "spots": [None if p is None else [float(v) for v in p] for p in self.wp.spots]}
                     if self.wp_guide:  # guidance each end received this trip (after --waypoint-shared)
                         self.wp_last["guide"] = [float(v) for v in tr.guide_sum]
@@ -908,6 +914,48 @@ class OutcomeLog(BaseCallback):
             self._check_plateau(row)
 
 
+SIDE_NAMES = {1: "left", -1: "right"}  # waypoint side (+1 left of travel) -> onepost.passing_side names
+
+
+def waypoint_trip(w: dict, label: str, outcome: str, passing_side: str | None) -> dict:
+    """One evaluated trip's matched-waypoint record (info["waypoint"] of the trip's end): case, scene label, outcome,
+    hits and hit decisions per end, each end's spot side (+1 left / -1 right of travel, 0 = no spot), the matched
+    probe's side and hit, and the side the Bar passed the post (onepost.passing_side, BLOCKED clean trips only,
+    else None). Enough to recompute every count of count_waypoint_trip."""
+    return {"case": w["case"], "label": label, "outcome": outcome, "hit": [int(h) for h in w["hit"]],
+            "hit_decision": [int(d) for d in w["hit_decision"]], "spot_sides": [int(v) for v in w["sides"]],
+            "probe_side": int(w["probe_side"]), "probe_hit": int(w["probe_hit"]), "passing_side": passing_side}
+
+
+def count_waypoint_trip(c: Counter, trip: dict) -> None:
+    """Matched diagnostics of one trip into counter c: marginal hits (hit0, hit1, probe_hit, hit_success0/1), joint
+    hits (both_hit, excl0 = only end 0, excl1, neither), first hitter (exclusive: first0 / first1 = strictly
+    earlier or alone, first_same = both on one decision), and on BLOCKED trips the Bar got past cleanly (passed): passing side vs each
+    holder's spot side (aligned0 / opposite0, aligned1 / opposite1) and vs the matched probe's side (probe_aligned /
+    probe_opposite: the chance control in "none", and the single holder's own side in end0 / end1)."""
+    (h0, h1), (d0, d1), ok = trip["hit"], trip["hit_decision"], trip["outcome"] == "success"
+    c["probe_hit"] += trip["probe_hit"]
+    c["hit0"] += h0
+    c["hit1"] += h1
+    c["hit_success0"] += h0 and ok
+    c["hit_success1"] += h1 and ok
+    c["both_hit"] += h0 and h1
+    c["excl0"] += h0 and not h1
+    c["excl1"] += h1 and not h0
+    c["neither"] += not (h0 or h1)
+    c["first0"] += h0 and (not h1 or d0 < d1)
+    c["first1"] += h1 and (not h0 or d1 < d0)
+    c["first_same"] += h0 and h1 and d0 == d1
+    side = trip["passing_side"]
+    if trip["label"] != "BLOCKED" or side is None:
+        return
+    c["passed"] += 1
+    for end, s in enumerate(trip["spot_sides"]):
+        if s:
+            c[f"aligned{end}" if SIDE_NAMES[s] == side else f"opposite{end}"] += 1
+    c["probe_aligned" if SIDE_NAMES[trip["probe_side"]] == side else "probe_opposite"] += 1
+
+
 def evaluate(model, vecnorm, args, modes, scenes=16, seed=777) -> list[dict]:
     """Per mode and dock (or compass cell with --any-direction): 25 cm endpoint
     (no crash), success count, p95 of per-decision peak wrist force, and decisions
@@ -932,7 +980,7 @@ def evaluate(model, vecnorm, args, modes, scenes=16, seed=777) -> list[dict]:
     if wp_cases != [None] and set(modes) != {"both"}:
         raise ValueError(f"waypoint models are evaluated with both ends informed only (eval modes {modes})")
     for mode, (cell, goal, start_goal), case in ((m, c, w) for m in modes for c in cells for w in wp_cases):
-        out, ok25, forces, arrive, wpc = Counter(), 0, [], [], Counter()
+        out, ok25, forces, arrive, wpc, trips = Counter(), 0, [], [], Counter(), []
         for k in range(scenes):
             sg = start_goal[k] if isinstance(start_goal, list) else start_goal
             env = PairEnv(seed * 1000 + k, args.width, args.success_radius, 1.0,
@@ -949,6 +997,7 @@ def evaluate(model, vecnorm, args, modes, scenes=16, seed=777) -> list[dict]:
                           blank_parked=getattr(args, "blank_parked", False),
                           **({"waypoint_bonus": 0.0, "waypoint_case": case, **wp_env} if case else {}))
             obs, _ = env.reset()
+            trip_scene, path = env.scene, [np.asarray(env.scene.start, float)] if case else None
             state, start = None, np.ones(2, dtype=bool)
             steps = 0
             while True:
@@ -962,6 +1011,8 @@ def evaluate(model, vecnorm, args, modes, scenes=16, seed=777) -> list[dict]:
                     action, _ = model.predict(norm, deterministic=True)
                 obs, _, term, trunc, info = env.step(action)
                 steps += 1
+                if path is not None:
+                    path.append(np.asarray(env.last_bar_xy, float))
                 if term or trunc:
                     break
             xy, outcome = env.last_bar_xy, info["outcome"]
@@ -973,17 +1024,15 @@ def evaluate(model, vecnorm, args, modes, scenes=16, seed=777) -> list[dict]:
             if outcome == "success":
                 arrive.append(steps)
             forces.append(float(np.percentile(env.step_forces, 95)))
-            if case:
-                w = info["waypoint"]
-                wpc["probe_hit"] += w["probe_hit"]
-                wpc["hit0"] += w["hit"][0]
-                wpc["hit1"] += w["hit"][1]
-                wpc["hit_success0"] += w["hit"][0] and outcome == "success"
-                wpc["hit_success1"] += w["hit"][1] and outcome == "success"
+            if case:  # per-trip record (all matched diagnostics can be recomputed from these) and counts
+                passing = (onepost.passing_side(trip_scene, np.asarray(path))
+                           if cell == "BLOCKED" and outcome not in FAILURES else None)
+                trips.append({"k": k, **waypoint_trip(info["waypoint"], cell, outcome, passing)})
+                count_waypoint_trip(wpc, trips[-1])
         rows.append({
             "mode": mode, "goal_y": goal, **({"cell": cell} if cell else {}), "trials": scenes, "ok25": ok25, **out,
-            **({"waypoint_case": case, "waypoint": dict(wpc), **{k: True for k, v in wp_env.items() if v}}
-               if case else {}),
+            **({"waypoint_case": case, "waypoint": dict(wpc), **{k: True for k, v in wp_env.items() if v},
+                "trips": trips} if case else {}),
             "p95_wrist_force_n": float(np.mean(forces)),
             "mean_decisions_to_dock": float(np.mean(arrive)) if arrive else None,
         })
@@ -1058,7 +1107,7 @@ def set_waypoint(venv, bonus: float, shares, hidden: bool = False, pay_on: str =
     venv.waypoint = {"bonus": float(bonus), "shares": [float(x) for x in waypoint.validate_shares(shares)],
                      "cases": list(waypoint.CASES), "pay_on": str(pay_on), "hidden": bool(hidden),
                      "guide": None if not guide else float(guide), "done_flag": bool(done_flag),
-                     "shared": bool(shared)}
+                     "shared": bool(shared), "frames": WAYPOINT_FRAMES}
     if venv.norm_obs:
         waypoint.pin_normalizer(venv)
 
@@ -1072,6 +1121,22 @@ def vecnorm_waypoint(venv) -> dict | None:
 def waypoint_hidden(record: dict | None) -> bool:
     """True if a --waypoint-bonus record says the robot never saw its spot (--waypoint-hidden: slot 6 always 0)."""
     return bool(record and record.get("hidden", False))
+
+
+WAYPOINT_FRAMES = "all"  # slot 6 in every frame of the (rebuilt) history: the layout Seat builds in the evaluators
+
+
+def waypoint_legacy_layout(record: dict | None, post_goal_frame: bool, lookahead: bool, action_hold: int,
+                           frame_history: int) -> bool:
+    """True for a model trained before review finding 5 (Dec 17) that saw slot 6 in its NEWEST frame only: a visible
+    waypoint record without "frames", and none of the options that rebuilt the history anyway (--post-goal-frame,
+    --lookahead, --action-hold > 1, a --frame-history other than 4). The inference is exact (those options are
+    recorded in the normaliser); sb3_stranger_eval.load marks such a model (agent.waypoint_newest_only) and Seat
+    clears slot 6 in its older frames, so it sees what it saw in training. (Every Post Floor waypoint run so far used
+    --post-goal-frame: not legacy.)"""
+    if not record or record.get("hidden", False) or "frames" in record:
+        return False
+    return not (post_goal_frame or lookahead or int(action_hold) > 1 or int(frame_history) != HISTORY_FRAMES)
 
 
 def waypoint_done_flag(record: dict | None) -> bool:
@@ -2195,7 +2260,7 @@ def main() -> None:
     venv.training = False
     rows = evaluate(model, venv, args, args.eval_modes, args.eval_scenes)
     (out / "eval.json").write_text(json.dumps(rows, indent=1) + "\n")
-    print(json.dumps(rows))
+    print(json.dumps([{k: v for k, v in r.items() if k != "trips"} for r in rows]))  # per-trip rows: eval.json
     venv.close()
 
 
