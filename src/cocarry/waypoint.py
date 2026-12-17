@@ -4,8 +4,11 @@ A waypoint ("spot") is a point on the floor beside the post that ONE robot priva
 pass through on the way to the goal. Pure functions and one small tracker; no env, no PPO. Works on any walled
 floor: the wall faces are an argument (onepost.ONEPOST_ARENA, postfloor.POSTFLOOR_ARENA).
 
-Cases per trip (`draw`, shares default 0.25 each): "end0" (only Bar end 0 holds a spot), "end1", "both" (each
-end holds one, on OPPOSITE sides of the post: a real disagreement), "none".
+Cases per trip (`draw`, shares default 0.25 each for the first four, 0 for "same"): "end0" (only Bar end 0 holds a
+spot), "end1", "both" (each end holds one, on OPPOSITE sides of the post: a real disagreement), "none", "same" (both
+ends hold the SAME spot, the matched one a single holder would get on that trip: no disagreement; the crux test of
+docs/carry3d/runs/postfloor/RUNS.md section 3). "same" was added after the first runs: with its share 0 every draw is
+bit-identical to the 4-case code (tests/carry3d/test_waypoint.py pins this).
 
 Spot geometry (`place_spot`), in the start->goal frame of the scene (u = unit start->goal, n = left of u):
     spot = post + along * u + side * lateral * n,  lateral = r + U(0.5, 0.9), along = U(-0.3, 0.3), side = +-1.
@@ -28,6 +31,9 @@ sideways (median r + 0.78 m) instead of up to r + 0.9. A spot lands within HIT_R
 
 Determinism: `draw` makes exactly ONE call, rng.random(DRAW_SIZE), whatever the case, so a stream shared with
 anything else shifts by the same amount every trip.
+
+Hidden spots (sb3_pair --waypoint-hidden): spots are drawn, tracked and paid as usual but slot 6 is never written
+(both ends read zeros, as in "none"); the draws do not depend on it.
 
 Input slot: obstacle slot 6 of each 120-number frame, WAYPOINT_SLOT = 102:111:
     [1 (has spot), 0, ahead, sideways, 0, 0, 0, 0, 0]
@@ -101,12 +107,14 @@ HIT_RADIUS = 0.4  # m, Bar centre to spot
 LATERAL_EXTRA = (0.5, 0.9)  # sideways distance from the post centre = radius + U(this)
 ALONG_JITTER = 0.3  # +- m along the start->goal line
 WALL_MARGIN = REACH  # 0.68 m: spot inside every wall face by this (a pair can stand on it at any heading)
-CASES = ("end0", "end1", "both", "none")
-DEFAULT_SHARES = (0.25, 0.25, 0.25, 0.25)
+CASES = ("end0", "end1", "both", "none", "same")
+BASE_CASES = CASES[:4]  # the original four (a 4-number share list means these, with "same" 0)
+DEFAULT_SHARES = (0.25, 0.25, 0.25, 0.25, 0.0)
 FAILURES = ("detach", "collision", "drop")  # = doorway_train._FAILURES (sb3_pair.FAILURES, same set)
 DRAW_SIZE = 6  # uniforms per draw: case, side, lateral x2, along x2
 PAY_ON = "success"  # the bonus of an end that hit its spot is paid at the trip's success (module docstring)
-_HOLDERS = {"end0": (True, False), "end1": (False, True), "both": (True, True), "none": (False, False)}
+_HOLDERS = {"end0": (True, False), "end1": (False, True), "both": (True, True), "none": (False, False),
+            "same": (True, True)}
 
 
 @dataclass(frozen=True)
@@ -121,7 +129,7 @@ class Waypoints:
     status: tuple[str, str]
     # the matched spot: where a single holder's spot is on this trip (side0, first lateral/along draws), drawn in
     # every case; nobody sees it. With "none" it is the hidden control spot (chance hit rate); with "both" it is
-    # end 0's spot. The same rng state gives the same probe and the same single-holder spot in every case.
+    # end 0's spot; with "same" it is both ends' spot. The same rng state gives the same probe and the same single-holder spot in every case.
     probe: tuple[float, float] | None = None
 
     @property
@@ -180,31 +188,57 @@ def place_spot(scene: Scene, side: int, lateral: float, along: float, bounds,
 SHARES_TOL = 1e-6  # |sum - 1| allowed (CLI and env use this one check)
 
 
-def validate_shares(shares) -> tuple[float, float, float, float]:
-    """The 4 case shares (CASES order, or a {case: share} mapping) as a tuple; refuses unknown cases, non-finite or
-    negative values and sums off 1 by more than SHARES_TOL. The single check used by the CLI and the env."""
+def validate_shares(shares) -> tuple[float, float, float, float, float]:
+    """The case shares as a 5-tuple in CASES order. Accepts 4 numbers (BASE_CASES order, "same" = 0: the meaning
+    they had before "same" existed), 5 numbers (CASES order) or a {case: share} mapping (missing cases 0); refuses
+    unknown cases, non-finite or negative values and sums off 1 by more than SHARES_TOL. The single check used by
+    the CLI and the env."""
+    given = shares
     if isinstance(shares, Mapping):
         if set(shares) - set(CASES):
             raise ValueError(f"unknown waypoint cases {set(shares) - set(CASES)}")
         shares = [float(shares.get(c, 0.0)) for c in CASES]
     p = np.asarray(shares, float)
-    if p.shape != (4,) or not np.all(np.isfinite(p)) or np.any(p < 0) or abs(p.sum() - 1.0) > SHARES_TOL:
-        raise ValueError(f"waypoint shares must be 4 finite non-negative numbers ({CASES}) summing to 1, got {shares}")
+    if p.shape == (4,):
+        p = np.append(p, 0.0)
+    if p.shape != (5,) or not np.all(np.isfinite(p)) or np.any(p < 0) or abs(p.sum() - 1.0) > SHARES_TOL:
+        raise ValueError(f"waypoint shares must be 4 ({BASE_CASES}) or 5 ({CASES}) finite non-negative numbers, or "
+                         f"case=share pairs, summing to 1; got {given}")
     return tuple(float(x) for x in p)
+
+
+def parse_shares(tokens) -> tuple[float, float, float, float, float]:
+    """CLI form of the shares: 4 numbers (BASE_CASES order), 5 numbers (CASES order) or case=share pairs (e.g.
+    "same=0.75 none=0.25"; missing cases 0). Returns validate_shares' 5-tuple; ValueError on anything else."""
+    tokens = [str(t) for t in tokens]
+    named = ["=" in t for t in tokens]
+    if any(named) and not all(named):
+        raise ValueError(f"waypoint shares: give all numbers or all case=share pairs, not a mix ({tokens})")
+    if all(named) and tokens:
+        pairs = [t.split("=", 1) for t in tokens]
+        keys = [k.strip() for k, _ in pairs]
+        if len(set(keys)) != len(keys):
+            raise ValueError(f"waypoint shares: a case is given twice ({tokens})")
+        return validate_shares({k: float(v) for k, (_, v) in zip(keys, pairs)})
+    return validate_shares([float(t) for t in tokens])
 
 
 def _thresholds(shares) -> np.ndarray:
     p = np.asarray(validate_shares(shares), float)
     t = np.cumsum(p)
-    t[-1] = np.inf  # u in [0, 1) always lands somewhere, whatever the round-off
+    # u in [0, 1) always lands somewhere, whatever the round-off: the last case with a share > 0 (but never before
+    # "none", the old last case) takes everything above. With "same" 0 this is exactly the 4-case rule (t of "none"
+    # = inf), so old shares give bit-identical cases; "same" (after an inf) is then never picked.
+    last = max(CASES.index("none"), int(np.flatnonzero(p > 0)[-1]))
+    t[last:] = np.inf
     return t
 
 
 def draw(rng: np.random.Generator, scene: Scene, bounds, shares=DEFAULT_SHARES,
          margin: float = WALL_MARGIN) -> Waypoints:
-    """One trip's waypoints. Exactly one rng call (rng.random(DRAW_SIZE)) whatever the case. shares: 4 numbers in
-    CASES order or a {case: share} mapping. A single holder's side is 50/50; in "both", end 1 takes the side
-    opposite end 0's."""
+    """One trip's waypoints. Exactly one rng call (rng.random(DRAW_SIZE)) whatever the case. shares: as
+    validate_shares (4 or 5 numbers or a {case: share} mapping). A single holder's side is 50/50; in "both", end 1
+    takes the side opposite end 0's; in "same" both ends hold the matched spot (side0)."""
     t = _thresholds(shares)
     v = rng.random(DRAW_SIZE)
     case = CASES[int(np.argmax(v[0] < t))]
@@ -213,6 +247,8 @@ def draw(rng: np.random.Generator, scene: Scene, bounds, shares=DEFAULT_SHARES,
     sides = [0, 0]
     if case == "both":
         sides = [side0, -side0]
+    elif case == "same":
+        sides = [side0, side0]
     elif case != "none":
         sides[holders.index(True)] = side0
     def place(side, j):  # j = 0: the matched (first) geometry draws, j = 1: the second spot in "both"
@@ -226,13 +262,16 @@ def draw(rng: np.random.Generator, scene: Scene, bounds, shares=DEFAULT_SHARES,
     if case == "both":
         spots[0], status[0] = probe, probe_status
         spots[1], status[1] = place(-side0, 1)
+    elif case == "same":  # both ends hold the matched spot (no second geometry draw is used)
+        spots = [probe, probe]
+        status = [probe_status, probe_status]
     elif case != "none":  # a single holder gets the matched spot, whichever end holds it
         h = holders.index(True)
         spots[h], status[h] = probe, probe_status
     return Waypoints(case, tuple(spots), tuple(sides), tuple(status), probe)
 
 
-def case_shares(case: str) -> tuple[float, float, float, float]:
+def case_shares(case: str) -> tuple[float, float, float, float, float]:
     """Shares that force one case (eval: the same scene and rng state under each case in turn)."""
     if case not in CASES:
         raise ValueError(f"unknown waypoint case {case!r} (expected one of {CASES})")

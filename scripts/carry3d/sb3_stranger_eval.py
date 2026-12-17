@@ -174,7 +174,7 @@ class Seat:
 
     def act(self, row, left):
         latest = np.asarray(row, np.float32).reshape(-1, FRAME_SIZE)[-1]
-        if not getattr(self.agent, "waypoint", False):  # trained without it: slot 6 was always 0
+        if not getattr(self.agent, "waypoint", False):  # trained without it (or --waypoint-hidden): slot 6 was always 0
             from cocarry.waypoint import WAYPOINT_SLOT
             if latest[WAYPOINT_SLOT].any():
                 latest = latest.copy()
@@ -211,8 +211,13 @@ def load(spec: str):
     agent.post_goal_frame, agent.lookahead = vecnorm_obs_features(venv, spec)
     from sb3_pair import vecnorm_blank_parked
     agent.blank_parked = vecnorm_blank_parked(venv, spec)
-    from sb3_pair import vecnorm_waypoint
-    agent.waypoint = vecnorm_waypoint(venv) is not None  # reads waypoint slot 6 (cocarry.waypoint)
+    from sb3_pair import vecnorm_waypoint, waypoint_hidden, waypoint_trained_cases
+    record = vecnorm_waypoint(venv)
+    # waypoint = reads waypoint slot 6 (cocarry.waypoint). A --waypoint-hidden model was trained with the bonus but
+    # slot 6 always 0: it does not read the spot (Seat keeps its slot 6 at 0), yet is scored per waypoint case.
+    agent.waypoint_hidden = waypoint_hidden(record)
+    agent.waypoint = record is not None and not agent.waypoint_hidden
+    agent.waypoint_cases = waypoint_trained_cases(record)  # cases trained with a share > 0 ([] = no waypoint)
     from sb3_pair import vecnorm_task
     agent.task = vecnorm_task(venv)  # None = saved before tasks were recorded (legacy One-Post / corridor)
     check_sidecar(Path(spec.partition(":")[0]), agent.post_range)

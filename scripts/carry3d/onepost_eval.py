@@ -34,6 +34,7 @@ from sb3_stranger_eval import Seat, enable_fast_act, load, time_left  # noqa: E4
 from cocarry import corridor  # noqa: E402
 from cocarry import onepost as op  # noqa: E402
 from cocarry import postfloor as pf  # noqa: E402
+from cocarry.waypoint import BASE_CASES, CASES as WAYPOINT_CASES  # noqa: E402
 
 _AGENTS = {}
 _NO_POST = [False]
@@ -72,10 +73,12 @@ def run_one(job):
         raise ValueError(f"the two ends were trained with different --action-hold values {holds}")
     from sb3_pair import agreed_obs_features
     # --waypoint-cases: the same env seed under every case and order, so the same matched spot (cocarry.waypoint
-    # probe); bonus 0 (hits recorded, reward unused)
+    # probe); bonus 0 (hits recorded, reward unused). If no end reads slot 6 (plain or --waypoint-hidden models),
+    # the env does not write it at all (hidden); otherwise each Seat zeroes it for an end that does not read it.
+    hidden = not any(getattr(a, "waypoint", False) for a in ends)
     env = PairEnv(eval_key * 1000 + seed_k, 4.8, 0.25, 1.0, info_mode=mode,
                   task=task, start_goal=sc.as_tuple(), no_post=_NO_POST[0], action_hold=holds.pop(),
-                  **({"waypoint_bonus": 0.0, "waypoint_case": case} if case else {}),
+                  **({"waypoint_bonus": 0.0, "waypoint_case": case, "waypoint_hidden": hidden} if case else {}),
                   **agreed_obs_features(ends))  # the inputs both ends were trained with (refused if they differ)
     # the env gives the default layout; each Seat builds its own model's (frames, time left)
     if _NOISE[0] is not None:  # one torch stream per (noise seed, episode): order-independent
@@ -110,7 +113,9 @@ def run_one(job):
                  "probe_spot": [round(float(v), 6) for v in w["probe"]],
                  "assigned0": int(assigned[0]), "assigned1": int(assigned[1]),
                  "sees0": int(assigned[0] and bool(getattr(ends[0], "waypoint", False))),
-                 "sees1": int(assigned[1] and bool(getattr(ends[1], "waypoint", False)))}
+                 "sees1": int(assigned[1] and bool(getattr(ends[1], "waypoint", False))),
+                 "hidden0": int(bool(getattr(ends[0], "waypoint_hidden", False))),
+                 "hidden1": int(bool(getattr(ends[1], "waypoint_hidden", False)))}
     if task == "corridor":
         world = corridor.passing_side_world(sc, np.asarray(path))
         extra = {"direction": sc.direction, "offset_side": sc.offset_side,
@@ -191,10 +196,12 @@ def main():
                    help="eval-only: every scene's post radius set to R m (same starts, goals, post centres and "
                         "labels; e.g. to test a --post-ladder rung). R in (0, 0.45]; a scene whose start or goal "
                         "would then be too close to the post is refused")
-    p.add_argument("--waypoint-cases", nargs="+", choices=["end0", "end1", "both", "none"],
+    p.add_argument("--waypoint-cases", nargs="+", choices=list(WAYPOINT_CASES),
                    help="run every scene under these private-waypoint cases (cocarry.waypoint; end i = the model "
-                        "at end i of each order). Default: all four if a model reads the waypoint, else off. With "
-                        "plain models the slot is hidden from them and only the probe/hits are scored (chance level)")
+                        "at end i of each order; same = both ends hold the matched spot). Default: end0 end1 both "
+                        "none if a model was trained with the waypoint (also --waypoint-hidden), plus same if a model "
+                        "trained with it; else off. With plain or --waypoint-hidden models the slot is kept at 0 for "
+                        "them and only the probe/hits are scored")
     p.add_argument("--time-obs", action="store_true",
                    help="not needed: each model's frames and time-left input are read from its saved files")
     a = p.parse_args()
@@ -239,8 +246,9 @@ def main():
     for spec, agent in loaded.items():
         if getattr(agent, "task", None) not in (None, a.task) and not (a.task == "onepost" and agent.task is None):
             p.error(f"{spec} was trained on --task {agent.task}, not --task {a.task}")
-    if a.waypoint_cases is None and any(getattr(ag, "waypoint", False) for ag in loaded.values()):
-        a.waypoint_cases = ["end0", "end1", "both", "none"]
+    trained = [getattr(ag, "waypoint_cases", []) for ag in loaded.values()]
+    if a.waypoint_cases is None and any(trained):
+        a.waypoint_cases = list(BASE_CASES) + (["same"] if any("same" in t for t in trained) else [])
     if a.waypoint_cases and (a.task not in ("onepost", "postfloor") or a.no_post or set(a.modes) != {"both"}):
         p.error("--waypoint-cases needs --task onepost/postfloor with the post and --modes both (the spot is "
                 "given in the goal-line frame)")

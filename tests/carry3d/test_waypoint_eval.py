@@ -27,7 +27,9 @@ def _run(cmd, **kw):
 def models(tmp_path_factory):
     d = tmp_path_factory.mktemp("wpeval")
     out = {}
-    for name, extra in (("way", ["--waypoint-bonus", "5"]), ("plain", [])):
+    for name, extra in (("way", ["--waypoint-bonus", "5"]), ("plain", []),
+                        ("same", ["--waypoint-bonus", "5", "--waypoint-shares", "same=0.75", "none=0.25"]),
+                        ("hidden", ["--waypoint-bonus", "5", "--waypoint-hidden"])):
         r = _run(TRAIN + ["--output-dir", str(d / name)] + extra)
         assert r.returncode == 0, r.stderr[-2000:]
         out[name] = d / name
@@ -36,7 +38,7 @@ def models(tmp_path_factory):
 
 def test_end_of_run_eval_scores_every_case(models):
     rows = json.loads((models["way"] / "eval.json").read_text())
-    assert {r["waypoint_case"] for r in rows} == set(wp.CASES)
+    assert {r["waypoint_case"] for r in rows} == set(wp.BASE_CASES)  # "same" only for runs that trained with it
     assert all("probe_hit" in r["waypoint"] for r in rows)
     plain = json.loads((models["plain"] / "eval.json").read_text())
     assert all("waypoint_case" not in r for r in plain)
@@ -49,7 +51,7 @@ def test_onepost_eval_runs_matched_cases_and_reports_who_saw_a_spot(models, tmp_
     assert r.returncode == 0, r.stderr[-2000:]
     d = json.loads(out.read_text())
     rows = d["rows"]
-    assert d["waypoint_cases"] == list(wp.CASES) and len(rows) == 2 * 4 * 2  # orders x cases x scenes
+    assert d["waypoint_cases"] == list(wp.BASE_CASES) and len(rows) == 2 * 4 * 2  # orders x cases x scenes
     from sb3_pair import PairEnv
 
     from cocarry import postfloor as pf
@@ -143,6 +145,7 @@ def test_matched_spot_is_the_same_under_every_forced_case():
     assert draws["none"].spots == (None, None)
     assert draws["end0"].spots == (probe, None) and draws["end1"].spots == (None, probe)
     assert draws["both"].spots[0] == probe and draws["both"].spots[1] != probe
+    assert draws["same"].spots == (probe, probe) and draws["same"].sides[0] == draws["same"].sides[1] != 0
     assert all(d.probe == probe for d in draws.values())
 
 
@@ -184,3 +187,57 @@ def test_waypoint_models_saved_without_observation_statistics_load(tmp_path):
     row = env.reset()[0][0]
     assert row[-120:][102] == 1.0  # end 0 sees its spot
     assert Seat(agent, waypoint_ok=True).act(row, 1.0).shape == (3,)
+
+
+def test_same_and_hidden_runs_record_and_evaluate_their_cases(models):
+    import pickle
+
+    from sb3_pair import vecnorm_waypoint
+
+    recs = {}
+    for name in ("same", "hidden", "way"):
+        with open(models[name] / "vecnormalize.pkl", "rb") as f:
+            recs[name] = vecnorm_waypoint(pickle.load(f))
+    assert recs["same"]["shares"] == [0.0, 0.0, 0.0, 0.25, 0.75] and not recs["same"]["hidden"]
+    assert recs["hidden"]["hidden"] and recs["hidden"]["shares"] == list(wp.DEFAULT_SHARES)
+    assert not recs["way"]["hidden"]
+    rows = json.loads((models["same"] / "eval.json").read_text())
+    assert list(dict.fromkeys(r["waypoint_case"] for r in rows)) == [*wp.BASE_CASES, "same"]  # "none" stays: the chance control
+    rows = json.loads((models["hidden"] / "eval.json").read_text())
+    assert list(dict.fromkeys(r["waypoint_case"] for r in rows)) == list(wp.BASE_CASES)
+    assert all(r["waypoint_hidden"] for r in rows)
+
+
+def test_onepost_eval_same_case_and_hidden_model(models, tmp_path):
+    out = tmp_path / "s.json"
+    r = _run([sys.executable, "scripts/carry3d/onepost_eval.py", str(models["same"]), str(out), "--task", "postfloor",
+              "--n", "2", "--workers", "1", "--modes", "both"])
+    assert r.returncode == 0, r.stderr[-2000:]
+    d = json.loads(out.read_text())
+    assert d["waypoint_cases"] == [*wp.BASE_CASES, "same"]
+    same = [x for x in d["rows"] if x["waypoint_case"] == "same"]
+    assert same and all(x["sees0"] == x["sees1"] == 1 for x in same)
+    out = tmp_path / "h.json"
+    r = _run([sys.executable, "scripts/carry3d/onepost_eval.py", str(models["hidden"]), str(out), "--task", "postfloor",
+              "--n", "2", "--workers", "1", "--modes", "both", "--waypoint-cases", "end0", "same"])
+    assert r.returncode == 0, r.stderr[-2000:]
+    rows = json.loads(out.read_text())["rows"]
+    assert {x["waypoint_case"] for x in rows} == {"end0", "same"}
+    assert all(x["sees0"] == x["sees1"] == 0 and x["hidden0"] == x["hidden1"] == 1 for x in rows)
+
+
+def test_seat_keeps_slot_6_at_zero_for_a_hidden_model(models):
+    from sb3_pair import PairEnv
+    from sb3_stranger_eval import Seat, load
+
+    hid = load(str(models["hidden"]))
+    assert hid.waypoint_hidden and not hid.waypoint
+    env = PairEnv(4, 4.8, 0.25, 1.0, task="postfloor", post_goal_frame=True, waypoint_bonus=0.0,
+                  waypoint_case="same")
+    row = env.reset()[0][0]
+    assert row[-120:][102] == 1.0  # the env shows a spot
+    clean = row.copy()
+    clean[-120:][wp.WAYPOINT_SLOT] = 0.0
+    a, b = Seat(hid, waypoint_ok=True), Seat(hid)  # no refusal: it does not read the slot
+    np.testing.assert_array_equal(a.act(row, 1.0), b.act(clean, 1.0))
+    assert not a._hist[:, wp.WAYPOINT_SLOT].any()

@@ -61,8 +61,9 @@ def test_default_shares_over_many_draws():
     rng = np.random.default_rng(0)
     n = 40_000
     cases = [wp.draw(rng, SC, op.ONEPOST_ARENA).case for _ in range(n)]
-    for c in wp.CASES:
+    for c in wp.BASE_CASES:
         assert abs(cases.count(c) / n - 0.25) < 0.01, (c, cases.count(c) / n)
+    assert "same" not in cases  # default share 0
 
 
 def test_custom_shares_and_bad_shares():
@@ -390,3 +391,78 @@ def test_pin_union_with_side_slot_and_wrong_order_trap():
     sym.mirror_normalizer(venv)
     venv.obs_rms.update(_batch(480, np.random.default_rng(2)))
     assert np.any(venv.obs_rms.mean[wp.waypoint_index(480)] != 0)
+
+
+# --- "same" case (both ends hold the matched spot) and the pinned pre-"same" draws ------------------------------
+
+def _draw_fingerprint(shares, sampler, arena, n=3000):
+    """sha256 over n trips' full draws (case, spots, sides, status, probe, holders) and the rng state after each."""
+    import hashlib
+
+    h = hashlib.sha256()
+    for s in range(n):
+        sc = sampler(np.random.default_rng(s))
+        rng = np.random.default_rng(np.random.SeedSequence([s, 23, 1]))
+        d = wp.draw(rng, sc, arena, shares)
+        h.update(repr((d.case, d.spots, d.sides, d.status, d.probe, d.holders)).encode())
+        h.update(repr(rng.bit_generator.state).encode())
+    return h.hexdigest()
+
+
+# recorded from the 4-case code (commit 7e15055, before "same" existed); 4-number shares keep their exact meaning
+PRE_SAME = {
+    ("default", "pf"): "9bfc6a436bf1b55fd8652424010c4c019bd49cefa17b03edfedc946739e5d7fe",
+    ("default", "op"): "e0030d6ac4ef74d72010a2776572ca15d4a6758075ff384ec65411c6c3c7a90c",
+    ((0.3, 0.3, 0.3, 0.1), "pf"): "9ed92e7fe59925c233496a31a3fff5880c3843f0160069c633e23b540418f678",
+    ((0.3, 0.3, 0.3, 0.1), "op"): "6616d92c5acdde5cf610c0b389892557a9c724889785c80e1d904d925829d824",
+    ((0.5, 0.0, 0.5, 0.0), "pf"): "8c21acbe4e28c8f20b4b705fba8c5a9b4fc31d8190cbb240fc178b69df8d44be",
+    ((0.5, 0.0, 0.5, 0.0), "op"): "6e7f1ebc2f7c7954b0e5f2d05fd8c410a6b099cae465324526b7c870ab5bf45c",
+    ((0.0, 0.0, 0.0, 1.0), "pf"): "8683eb158b2131604eaf705efedbe322f6faf756ca07e2963703d19a5811d3ea",
+    ((0.0, 0.0, 0.0, 1.0), "op"): "8cf3673c26140bbb08fcaa3d31b39e11b47a938b338e219ef5bc3af38a4a479d",
+}
+
+
+@pytest.mark.parametrize("key", list(PRE_SAME))
+def test_draws_without_same_are_bit_identical_to_the_four_case_code(key):
+    shares, task = key
+    sampler, arena = {"pf": (pf.sample_scene, pf.POSTFLOOR_ARENA), "op": (op.sample_scene, op.ONEPOST_ARENA)}[task]
+    forms = [wp.DEFAULT_SHARES] if shares == "default" else [shares, (*shares, 0.0)]  # 4 numbers == 5 with same 0
+    for f in forms:
+        assert _draw_fingerprint(f, sampler, arena) == PRE_SAME[key]
+
+
+def test_same_case_gives_both_ends_the_matched_spot():
+    rng = np.random.default_rng(11)
+    for _ in range(500):
+        sc = pf.sample_scene(rng)
+        state = rng.bit_generator.state
+        d = wp.draw(rng, sc, pf.POSTFLOOR_ARENA, shares={"same": 1.0})
+        rng2 = np.random.default_rng()
+        rng2.bit_generator.state = state
+        single = wp.draw(rng2, sc, pf.POSTFLOOR_ARENA, shares={"end0": 1.0})  # same rng state, single holder
+        assert d.case == "same" and d.holders == (True, True)
+        assert d.spots == (d.probe, d.probe) and d.probe == single.spots[0] == single.probe
+        assert d.sides == (single.sides[0], single.sides[0]) and d.status == (single.status[0],) * 2
+
+
+def test_same_share_mix_and_bonus_for_both_ends():
+    rng = np.random.default_rng(12)
+    cases = [wp.draw(rng, SC, op.ONEPOST_ARENA, shares={"same": 0.75, "none": 0.25}).case for _ in range(8000)]
+    assert set(cases) == {"same", "none"} and abs(cases.count("same") / 8000 - 0.75) < 0.02
+    d = wp.draw(np.random.default_rng(0), SC, op.ONEPOST_ARENA, shares={"same": 1.0})
+    tr = wp.BonusTracker(5.0)
+    tr.reset(d.spots, probe=d.probe)
+    tr.step(d.probe)  # both ends hit together
+    assert list(tr.hit) == [True, True] and tr.hit_decision[0] == tr.hit_decision[1]
+    np.testing.assert_array_equal(tr.step(d.probe, "success"), [5.0, 5.0])
+
+
+def test_parse_shares_forms():
+    assert wp.parse_shares(["0.25", "0.25", "0.25", "0.25"]) == wp.DEFAULT_SHARES
+    assert wp.parse_shares(["0", "0", "0", "0.25", "0.75"]) == (0.0, 0.0, 0.0, 0.25, 0.75)
+    assert wp.parse_shares(["same=0.75", "none=0.25"]) == (0.0, 0.0, 0.0, 0.25, 0.75)
+    assert wp.validate_shares((0.5, 0.0, 0.5, 0.0)) == (0.5, 0.0, 0.5, 0.0, 0.0)
+    for bad in (["same=0.75", "0.25"], ["same=0.5", "same=0.5"], ["left=1"], ["1", "0", "0"],
+                ["0.2"] * 6, ["same=0.7", "none=0.2"], ["x"]):
+        with pytest.raises(ValueError):
+            wp.parse_shares(bad)

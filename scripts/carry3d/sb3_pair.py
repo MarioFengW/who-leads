@@ -128,7 +128,7 @@ class PairEnv(gym.Env):
                  side_told_frac=0.0, side_told=None,
                  post_goal_frame=False, lookahead=False, blocked_share_final=0.5, post_radius_max=None, blank_parked=False,
                  learners_per_lane=2, waypoint_bonus=None, waypoint_shares=waypoint.DEFAULT_SHARES,
-                 waypoint_case=None):
+                 waypoint_case=None, waypoint_hidden=False):
         if (post_goal_frame or lookahead) and task not in POST_TASKS:
             raise ValueError("post_goal_frame / lookahead are One-Post options")
         if (post_goal_frame or lookahead) and post_range is not None:
@@ -185,12 +185,16 @@ class PairEnv(gym.Env):
         if (self.post_goal_frame or self.lookahead) and self.frame_history is None:
             self.frame_history = HISTORY_FRAMES
         # private waypoint (docs/carry3d/runs/postfloor/PLAN.md stage 3, cocarry.waypoint): per trip a case
-        # (end0 / end1 / both on opposite sides / none) and spots beside the post, drawn from the lane's own stream
+        # (end0 / end1 / both on opposite sides / none / same = both ends hold the matched spot) and spots beside the post, drawn from the lane's own stream
         # SeedSequence([seed, 23, trip]) after the scene (scene and yaw draws unchanged); a holder sees its spot in
         # obstacle slot 6 and earns waypoint_bonus if the Bar centre passed within 0.4 m of it (clean decision), paid
         # at the trip's success only (waypoint.PAY_ON, user decision Dec 17) as a private per-end reward
-        # (end_bonus_fn). None = off.
+        # (end_bonus_fn). None = off. waypoint_hidden: drawn, tracked and paid the same, but slot 6 stays 0 for both
+        # ends (nobody sees a spot); the draws are the same as without it.
         self.waypoint_on = waypoint_bonus is not None
+        if waypoint_hidden and not self.waypoint_on:
+            raise ValueError("waypoint_hidden needs waypoint_bonus")
+        self.wp_hidden = bool(waypoint_hidden)
         if self.waypoint_on:
             if task not in ("onepost", "postfloor") or no_post:
                 raise ValueError("waypoint needs task onepost or postfloor with the post")
@@ -391,8 +395,9 @@ class PairEnv(gym.Env):
                 self.lane.env.telemetry(), post.center, post.radius)
         if self.side_on:
             self._write_side(latest)
-        if self.waypoint_on and self.wp is not None:
-            waypoint.write(latest, self.lane.env.telemetry().bar_pose[:2], self.scene.goal, self.wp.spots)
+        if self.waypoint_on and self.wp is not None:  # hidden: zeros for both ends, as for "none"
+            waypoint.write(latest, self.lane.env.telemetry().bar_pose[:2], self.scene.goal,
+                           (None, None) if self.wp_hidden else self.wp.spots)
         return dataclasses.replace(scene, obs=obs)
 
     def _take_waypoint_bonus(self, scene, t):
@@ -751,7 +756,7 @@ class OutcomeLog(BaseCallback):
         # --side-told: rows also carry wrong_side and told1_n / told1_success (one Mover told), told2_* (both told)
         self.side_told, self.told = bool(side_told), Counter()
         # --waypoint-bonus: rows also carry "waypoint" = {case: {count: value}} (_count_waypoint; case end0 / end1 /
-        # both / none = who held a spot; with --partner pool also us / partner = the learner's end held it alone)
+        # both / none / same = who held a spot; with --partner pool also us / partner = the learner's end held it alone)
         # and progress.csv waypoint/<case>_n and waypoint/<case>_<count> rates
         self.wp = Counter()
         # post tasks: rows also carry "scene" = {BLOCKED|CLEAR: [trips, successes]}; progress.csv scene/blocked_frac
@@ -782,7 +787,8 @@ class OutcomeLog(BaseCallback):
         """Per case (and us / partner with --partner pool): n, success, holder hits (single holder), end 0 / end 1 /
         both / neither hits ("both" case; a hit = passed within 0.4 m on a clean decision, possibly one after the
         other, so "both" hits are not exclusive), first hitter, the hidden matched probe spot's hits (the chance
-        control, every case), and hits on successful trips."""
+        control, every case), and hits on successful trips; "same" (one shared spot): end 0 / end 1 / both / neither
+        hits and both-hit successes."""
         wp, ok = info["waypoint"], info["outcome"] == "success"
         h0, h1 = wp["hit"]
         cases = [wp["case"]]
@@ -805,6 +811,12 @@ class OutcomeLog(BaseCallback):
                 w[f"{c}|neither_hit"] += not (h0 or h1)
                 w[f"{c}|first0"] += h0 and (not h1 or d0 < d1)
                 w[f"{c}|first1"] += h1 and (not h0 or d1 < d0)
+            elif wp["case"] == "same":  # one shared spot: the ends normally hit it together
+                w[f"{c}|hit0"] += h0
+                w[f"{c}|hit1"] += h1
+                w[f"{c}|both_hit"] += h0 and h1
+                w[f"{c}|neither_hit"] += not (h0 or h1)
+                w[f"{c}|both_hit_success"] += h0 and h1 and ok
 
     def _check_plateau(self, row) -> None:
         arm, gain, patience, window = self.plateau
@@ -887,8 +899,10 @@ def evaluate(model, vecnorm, args, modes, scenes=16, seed=777) -> list[dict]:
         cells = [(None, g, None) for g in (args.eval_goals or list(DOORWAY_DOCK_YS))]
     rows = []
     # --waypoint-bonus models: every scene under each case (the same matched spot: same env seed, forced case), the
-    # holder's spot shown as in training; scored with bonus 0 (hits recorded, reward unused)
-    wp_cases = list(waypoint.CASES) if getattr(args, "waypoint_bonus", None) is not None else [None]
+    # holder's spot shown as in training (never with --waypoint-hidden: slot 6 stays 0, as in training); scored with
+    # bonus 0 (hits recorded, reward unused). Cases: end0 / end1 / both / none (none = the matched chance control),
+    # plus same when the run trained with it.
+    wp_cases, wp_hidden = eval_waypoint_cases(vecnorm, args)
     if wp_cases != [None] and set(modes) != {"both"}:
         raise ValueError(f"waypoint models are evaluated with both ends informed only (eval modes {modes})")
     for mode, (cell, goal, start_goal), case in ((m, c, w) for m in modes for c in cells for w in wp_cases):
@@ -907,7 +921,8 @@ def evaluate(model, vecnorm, args, modes, scenes=16, seed=777) -> list[dict]:
                           post_goal_frame=getattr(args, "post_goal_frame", False),
                           lookahead=getattr(args, "lookahead", False),
                           blank_parked=getattr(args, "blank_parked", False),
-                          **({"waypoint_bonus": 0.0, "waypoint_case": case} if case else {}))
+                          **({"waypoint_bonus": 0.0, "waypoint_case": case, "waypoint_hidden": wp_hidden}
+                             if case else {}))
             obs, _ = env.reset()
             state, start = None, np.ones(2, dtype=bool)
             steps = 0
@@ -942,7 +957,8 @@ def evaluate(model, vecnorm, args, modes, scenes=16, seed=777) -> list[dict]:
                 wpc["hit_success1"] += w["hit"][1] and outcome == "success"
         rows.append({
             "mode": mode, "goal_y": goal, **({"cell": cell} if cell else {}), "trials": scenes, "ok25": ok25, **out,
-            **({"waypoint_case": case, "waypoint": dict(wpc)} if case else {}),
+            **({"waypoint_case": case, "waypoint": dict(wpc), **({"waypoint_hidden": True} if wp_hidden else {})}
+               if case else {}),
             "p95_wrist_force_n": float(np.mean(forces)),
             "mean_decisions_to_dock": float(np.mean(arrive)) if arrive else None,
         })
@@ -1006,18 +1022,53 @@ def saved_waypoint(run_dir: Path) -> bool:
         return vecnorm_waypoint(pickle.load(f)) is not None
 
 
-def set_waypoint(venv, bonus: float, shares) -> None:
+def set_waypoint(venv, bonus: float, shares, hidden: bool = False) -> None:
     """--waypoint-bonus: record it inside the normalizer (pickled with every vecnormalize file, so loaders know the
-    robot reads waypoint slot 6) and pin slot 6 at mean 0 / variance 1 (cocarry.waypoint.pin_normalizer). Call after
-    any mirror normalizer (the pin wraps it)."""
-    venv.waypoint = {"bonus": float(bonus), "shares": [float(x) for x in shares], "pay_on": waypoint.PAY_ON}
+    robot reads waypoint slot 6, or with --waypoint-hidden that slot 6 was always 0) and pin slot 6 at mean 0 /
+    variance 1 (cocarry.waypoint.pin_normalizer). Call after any mirror normalizer (the pin wraps it). shares: the
+    5 numbers in waypoint.CASES order (models saved before "same" existed record 4)."""
+    venv.waypoint = {"bonus": float(bonus), "shares": [float(x) for x in waypoint.validate_shares(shares)],
+                     "cases": list(waypoint.CASES), "pay_on": waypoint.PAY_ON, "hidden": bool(hidden)}
     if venv.norm_obs:
         waypoint.pin_normalizer(venv)
 
 
 def vecnorm_waypoint(venv) -> dict | None:
-    """The --waypoint-bonus record of a loaded normalizer ({"bonus", "shares"}), None for models without it."""
+    """The --waypoint-bonus record of a loaded normalizer ({"bonus", "shares", "pay_on", "hidden", "cases"}; older
+    files lack "hidden" (= False) and "cases"), None for models without it."""
     return vars(venv).get("waypoint")
+
+
+def waypoint_hidden(record: dict | None) -> bool:
+    """True if a --waypoint-bonus record says the robot never saw its spot (--waypoint-hidden: slot 6 always 0)."""
+    return bool(record and record.get("hidden", False))
+
+
+def waypoint_trained_cases(record: dict | None) -> list[str]:
+    """The cases a --waypoint-bonus record trained with a share > 0 (4 shares = the original four cases)."""
+    if not record:
+        return []
+    shares = waypoint.validate_shares(record["shares"])
+    return [c for c, p in zip(waypoint.CASES, shares) if p > 0]
+
+
+def eval_waypoint_cases(vecnorm, args) -> tuple[list, bool]:
+    """(cases, hidden) for the end-of-run eval: [None] without the waypoint; else the four BASE_CASES ("none" = the
+    matched chance control) plus "same" if the run trained with it. hidden is read from the saved normalizer
+    record and must agree with args.waypoint_hidden (a mismatch is refused, never silently shown)."""
+    record = vecnorm_waypoint(vecnorm) if vecnorm is not None else None
+    if getattr(args, "waypoint_bonus", None) is None:
+        if record is not None:
+            raise ValueError("the normalizer records --waypoint-bonus but the run's args do not")
+        return [None], False
+    if record is None:
+        raise ValueError("--waypoint-bonus run whose normalizer has no waypoint record (set_waypoint not called)")
+    hidden = waypoint_hidden(record)
+    if hidden != bool(getattr(args, "waypoint_hidden", False)):
+        raise ValueError(f"--waypoint-hidden mismatch: args {bool(getattr(args, 'waypoint_hidden', False))}, saved "
+                         f"normalizer {hidden}")
+    cases = list(waypoint.BASE_CASES) + (["same"] if "same" in waypoint_trained_cases(record) else [])
+    return cases, hidden
 
 
 def vecnorm_obs_features(venv, where="") -> tuple[bool, bool]:
@@ -1660,8 +1711,14 @@ def main() -> None:
                              "post for end 0 / end 1 / both (opposite sides) / nobody; a holder sees it in obstacle slot 6 "
                              "and earns B (private reward, paid at the trip's success) if the Bar centre passed within "
                              "0.4 m of it")
-    parser.add_argument("--waypoint-shares", type=float, nargs=4, default=list(waypoint.DEFAULT_SHARES),
-                        metavar=("END0", "END1", "BOTH", "NONE"), help="case shares with --waypoint-bonus")
+    parser.add_argument("--waypoint-shares", nargs="+", metavar="SHARE",
+                        help="case shares with --waypoint-bonus: 4 numbers END0 END1 BOTH NONE (same = 0, the old "
+                             "form), 5 numbers END0 END1 BOTH NONE SAME, or case=share pairs, e.g. same=0.75 "
+                             "none=0.25 (missing cases 0). Default 0.25 each for end0/end1/both/none. same = both "
+                             "ends hold the same matched spot")
+    parser.add_argument("--waypoint-hidden", action="store_true",
+                        help="with --waypoint-bonus: spots drawn, tracked, logged and paid as usual, but slot 6 is "
+                             "never written (both ends read 0); same draws as without it")
     parser.add_argument("--symmetric", action="store_true",
                         help="mirror-equivariant policy (scripts/carry3d/sb3_symmetric.py): pi(M o) = M pi(o), "
                              "V(M o) = V(o) for the left/right mirror of the @mirror maps; normalizer stats "
@@ -1772,10 +1829,13 @@ def main() -> None:
             and args.init_from is None):
         parser.error("--waypoint-bonus needs --task onepost/postfloor with the post, B >= 0, no --side-told, "
                      "--both-informed-frac 1.0 (the spot is given in the goal-line frame) and a fresh run")
-    if args.waypoint_shares != list(waypoint.DEFAULT_SHARES) and args.waypoint_bonus is None:
+    if args.waypoint_shares is not None and args.waypoint_bonus is None:
         parser.error("--waypoint-shares needs --waypoint-bonus")
-    try:
-        waypoint.validate_shares(args.waypoint_shares)
+    if args.waypoint_hidden and args.waypoint_bonus is None:
+        parser.error("--waypoint-hidden needs --waypoint-bonus")
+    try:  # from here on a 5-tuple in waypoint.CASES order
+        args.waypoint_shares = (waypoint.DEFAULT_SHARES if args.waypoint_shares is None
+                                else waypoint.parse_shares(args.waypoint_shares))
     except ValueError as e:
         parser.error(f"--waypoint-shares: {e}")
     if args.waypoint_bonus is not None and set(args.eval_modes or ["both"]) != {"both"}:
@@ -1940,7 +2000,8 @@ def main() -> None:
                                post_radius_max=args.post_radius_max,
                                blank_parked=args.blank_parked,
                                **({"waypoint_bonus": args.waypoint_bonus,
-                                   "waypoint_shares": tuple(args.waypoint_shares)}
+                                   "waypoint_shares": tuple(args.waypoint_shares),
+                                   "waypoint_hidden": args.waypoint_hidden}
                                   if args.waypoint_bonus is not None else {}),
                                **({"learners_per_lane": 1} if args.partner == "pool" else {}))
 
@@ -1984,7 +2045,7 @@ def main() -> None:
         if args.side_told:
             set_side_told(venv, args.side_told)
         if args.waypoint_bonus is not None:
-            set_waypoint(venv, args.waypoint_bonus, args.waypoint_shares)
+            set_waypoint(venv, args.waypoint_bonus, args.waypoint_shares, args.waypoint_hidden)
         set_task(venv, args.task)
         # batch_size may be changed on a loaded model (e.g. with more --lanes); it is applied
         # before SB3 rebuilds its rollout buffer. Other update settings are not applied on this
@@ -2032,7 +2093,7 @@ def main() -> None:
         if args.side_told:
             set_side_told(venv, args.side_told)
         if args.waypoint_bonus is not None:
-            set_waypoint(venv, args.waypoint_bonus, args.waypoint_shares)
+            set_waypoint(venv, args.waypoint_bonus, args.waypoint_shares, args.waypoint_hidden)
         set_task(venv, args.task)
         model = Algo(
             policy, venv,
