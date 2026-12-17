@@ -19,15 +19,18 @@ class WorkSplit:
     opposing: np.ndarray  # (2,) J of negative work per agent, as a positive number
 
 
-def work_split(forces: ArrayLike, velocity: ArrayLike, dt: float) -> WorkSplit:
+def work_split(forces: ArrayLike, velocity: ArrayLike, dt: float | ArrayLike) -> WorkSplit:
+    """dt: one step length, or (T,) lengths when steps differ (e.g. a shorter last step).
+    Forces and velocity may have any number of axes k, as (T, 2, k) and (T, k)."""
     f = np.asarray(forces, dtype=float)
     v = np.asarray(velocity, dtype=float)
-    if f.ndim != 3 or f.shape[1:] != (2, 3) or v.shape != (f.shape[0], 3):
-        raise ValueError(f"expected forces (T,2,3) and velocity (T,3), got {f.shape} {v.shape}")
+    if f.ndim != 3 or f.shape[1] != 2 or v.shape != (f.shape[0], f.shape[2]):
+        raise ValueError(f"expected forces (T,2,k) and velocity (T,k), got {f.shape} {v.shape}")
+    step = np.broadcast_to(np.asarray(dt, dtype=float), (f.shape[0],))[:, None]
     power = np.einsum("tai,ti->ta", f, v)
     return WorkSplit(
-        useful=np.clip(power, 0.0, None).sum(axis=0) * dt,
-        opposing=np.clip(-power, 0.0, None).sum(axis=0) * dt,
+        useful=(np.clip(power, 0.0, None) * step).sum(axis=0),
+        opposing=(np.clip(-power, 0.0, None) * step).sum(axis=0),
     )
 
 

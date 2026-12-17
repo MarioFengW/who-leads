@@ -9,11 +9,18 @@ against a fixed cut: a yielding agent has a larger span and a lower assertive
 authority than a rigid one under the same probes. Close to 1: it keeps its heading
 with a passive partner and fully gives way to an assertive one.
 Effort shares are reported alongside: they say who does the work, not who decides.
+
+`axes` picks the components scored (forces, velocity and the probe direction alike); None = all.
+Use the env's `metric_axes` when it has one: on a carry env whose wrists hold the object up,
+the vertical force is mostly weight support and would hide the floor-plane heading.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
+
+import numpy as np
 
 from who_leads.metrics.effort import conflict_ratio, effort_share, work_split
 from who_leads.metrics.heading import heading_authority
@@ -38,27 +45,46 @@ def authority_span(authority_passive: float, authority_assertive: float) -> floa
     return authority_passive - authority_assertive
 
 
-def _after(ep: Episode, onset: int):
-    return work_split(ep.forces[onset:], ep.object_velocity[onset:], ep.dt)
+def _project(ep: Episode, direction, axes: Sequence[int] | None):
+    """(forces, velocity, direction) restricted to `axes` (all when None)."""
+    d = np.asarray(direction, dtype=float)
+    if axes is None:
+        return ep.forces, ep.object_velocity, d
+    ax = list(axes)
+    return ep.forces[..., ax], ep.object_velocity[:, ax], d[ax]
 
 
-def _authority(ep: Episode, probe: ProbePartner) -> float:
-    return heading_authority(ep.forces[:, FOCAL], ep.object_velocity, probe.direction, probe.onset)
+def _after(ep: Episode, onset: int, axes: Sequence[int] | None):
+    f, v, _ = _project(ep, (0.0, 0.0, 0.0), axes)
+    return work_split(f[onset:], v[onset:], ep.durations()[onset:])
+
+
+def _authority(ep: Episode, probe: ProbePartner, axes: Sequence[int] | None) -> float:
+    f, v, d = _project(ep, probe.direction, axes)
+    return heading_authority(f[:, FOCAL], v, d, probe.onset)
 
 
 def evaluate_probe_pair(
-    passive_ep: Episode, assertive_ep: Episode, probe: ProbePartner, criterion: YieldCriterion
+    passive_ep: Episode,
+    assertive_ep: Episode,
+    probe: ProbePartner,
+    criterion: YieldCriterion,
+    axes: Sequence[int] | None = None,
 ) -> ProbePairResult:
-    """Score one paired trial (same seed, same start) after the probe's onset."""
-    focal_forces = assertive_ep.forces[:, FOCAL]
-    auth_p, auth_a = _authority(passive_ep, probe), _authority(assertive_ep, probe)
-    split_p, split_a = _after(passive_ep, probe.onset), _after(assertive_ep, probe.onset)
+    """Score one paired trial (same seed, same start) after the probe's onset, on `axes`."""
+    forces_a, _, direction = _project(assertive_ep, probe.direction, axes)
+    if not np.any(direction):
+        raise ValueError(f"the probe direction has no component on axes {axes}")
+    focal_forces = forces_a[:, FOCAL]
+    auth_p, auth_a = _authority(passive_ep, probe, axes), _authority(assertive_ep, probe, axes)
+    split_p = _after(passive_ep, probe.onset, axes)
+    split_a = _after(assertive_ep, probe.onset, axes)
     return ProbePairResult(
         authority_passive=auth_p,
         authority_assertive=auth_a,
         span=authority_span(auth_p, auth_a),
-        yield_latency=yield_latency(focal_forces, probe.direction, probe.onset, criterion),
-        conflict=is_conflict_trial(focal_forces, probe.direction, probe.onset, criterion),
+        yield_latency=yield_latency(focal_forces, direction, probe.onset, criterion),
+        conflict=is_conflict_trial(focal_forces, direction, probe.onset, criterion),
         share_passive=effort_share(split_p, FOCAL),
         share_assertive=effort_share(split_a, FOCAL),
         conflict_ratio_assertive=conflict_ratio(split_a),

@@ -24,7 +24,7 @@ plot_replay("ep.json", "ep.png")               # 2D 俯視圖（需要 matplotli
 - 固定測試場景：`test_scenes("T4", n=128)`（seed 從 1,000,000,000 開始，訓練請用比它小的 seed）。也可以 `env.reset(scene=...)` 直接給場景，或 `Scene.load("x.json")`。
 - 自己做觀測：`env.raw_state()` 給所有原始狀態（世界座標）。參考觀測在 `obs.py`。
 - **獎勵永遠是 0。** spec 說獎勵不統一，請用 `info` 自己算（`goal_distance`、`time_in_goal`、`wrench`、`peak_wrench_norm`、`events`、`bar_lin_vel` 等）。
-- 測試：`uv run pytest tests/test_tidycarry_*.py`（39 個，約 10 秒）。
+- 測試：`uv run pytest tests/test_tidycarry_*.py`（56 個，約 15 秒）。
 
 ## 座標和動作
 
@@ -47,12 +47,17 @@ plot_replay("ep.json", "ep.png")               # 2D 俯視圖（需要 matplotli
 
 - **detach**：任一手腕 |F| > 22 N 或 |M| > 3.8 N·m，連續 10 個 2 ms 小步。手腕的力和力矩來自 MuJoCo 的力／力矩感測器，每個小步讀一次（所以 env 一次跑一個小步，伺服也在同一個 Python 迴圈裡；為了速度用純 Python 浮點數寫）。
 - **collision**：底盤或棒子碰到牆或障礙物，或兩台底盤互碰。**drop**：棒子碰地。這兩種預設直接結束；`Params(contact_ends_episode=False)` 時只記在 `info["events"]`，不結束（spec 討論 2 還沒定）。
-- **success**：棒子中心離終點 0.25 m 內連續 2 秒（每次決策檢查一次，也就是 50 次決策）。
+- **success**：棒子在終點**停住** 2 秒：每次決策結束時，棒子中心離終點 0.25 m 內，而且棒子中心的水平速度 ≤ 0.05 m/s（`Params.success_speed`，最高速度的 10%）。連續 50 次決策都符合才算；任何一次不符合就重新計時。只是經過終點、沒停下來的不算。
 - **timeout**：45 秒（1125 次決策），回傳 `truncated=True`。
+- **時間**：用實際積分過的 MuJoCo 小步算。detach、drop、collision 在發生的那個小步就停，所以最後一次決策可能不滿 40 ms；`info["time"]`、replay 最後一幀的 `t`、`info["step_dt"]`（這次決策實際跑了多久）都是真正的時間。
 
 ## 參考觀測（每台 93 個數）
 
 自己的朝向和速度、棒子相對自己的位置／方向／速度、自己手腕的力和力矩、終點、最近 8 個障礙物（外牆也算，當成 box）。全部在自己的座標系。**完全沒有對方的資訊**：觀測只從 `robot_view(raw, i)` 算，這個物件裡只有自己的東西。詳細排列見 `obs.py` 開頭。剩餘時間不在觀測裡。
+
+**看不出自己坐哪一端**：第 8–10 個數是棒子長軸「從自己這端指向對方那端」的方向，所以 reset 時兩台都是 (1, 0, 0)。同一個世界裡把棒子轉 180°（兩台交換位置）、動作也交換，兩台的觀測剛好互換（測試裡跑 60 步檢查）。整個場景轉 180° 時，只有第 0–1 個數（自己在世界裡的朝向）會變。
+
+**相容性**：f76faf5 之前第 8–10 個數是棒子從負端指向正端的方向，robot 1 的這三個數跟現在差一個負號。用舊觀測訓練的 checkpoint 坐 robot 1 時會看到反過來的輸入，要重新訓練（觀測長度沒變，還是 93）。
 
 ## 速度（單核心，`nice 19`，random 動作）
 
@@ -82,19 +87,29 @@ plot_replay("ep.json", "ep.png")               # 2D 俯視圖（需要 matplotli
 4. **手腕的兩個小 body 各 0.128 kg**（MuJoCo 的彈簧剛性高時，body 太輕會發散），這些質量從底盤和棒子扣掉，總質量不變。
 5. **碰撞規則（討論 2）**：預設「碰到就結束」，可以關掉。目前任何接觸都算，沒有力道門檻。
 6. **drop 實際上很難發生**：手腕連著時棒子掉不到地上，脫手又會先結束這一趟。
-7. **「被擋住」的定義**：起點到終點的直線通道（寬度 = 兩台加棒子的寬度 0.50 m，每邊再加 0.1 m）碰到任何牆或障礙物。每個場景以 80% 機率抽「要被擋」，所以一組場景是大約 80%，不是剛好 80%（300 個場景：T1 83%、T4 74%、T8 81%、Maze 79%）。
+7. **「被擋住」的定義**：兩台沿著起點到終點的直線、棒子順著走時，掃過的範圍碰到任何東西（障礙物、內牆、**外牆**）。這個範圍是兩台加棒子的外框（2.14 × 0.50 m）從起點位置一路移到終點位置，四邊再各加 0.1 m，所以起點後面和終點前面也各多出 1.17 m。哪些場景被擋由 seed 決定：`seed % 5 != 0` 的被擋，所以任何連續 5 個 seed 剛好 4 個被擋，固定測試集（128 個）每個 task 都剛好 102 個（舊版是 T1 96、T4 108、T8 102、Maze 89）。`sample_scene` 不給 seed 時，還是以 80% 機率抽。
 8. **場景其他規則**：起點和終點離所有牆（含內牆）≥ 1 m；起點時兩台加棒子的外框（2.14 × 0.50 m，每邊再留 0.1 m）不碰任何東西；終點至少有一個朝向放得下。T4 / T8 的障礙物可以互相重疊。**沒有檢查一定有路走得到。**
 9. **Replay**：手腕力是「手腕施加在棒子上的力」，世界座標，靜止時是 `[0, 0, 9.4, 0, 0, 0]`（跟 spec 範例同號）。robot 1 一開始的 yaw 是棒子方向 + π（面向對方）。`start.bar_yaw` 是棒子從負端指向正端的方向。
 10. **感測器時間**：MuJoCo 在每個小步積分前算感測器，所以手腕力比位置晚 2 ms。
 
 ## Probe（`probe.py`）
 
-`ProbeTidyCarry` 符合 `docs/env-contract.md` 的 `ProbeableCarryEnv`。robot 0 是 focal；對方的手放開棒子（weld 關掉，底盤留在原地、不再碰撞），改成每個小步在對方的抓點施加 probe 的力，再加一個垂直的彈簧把那一端撐住（沒有力矩）。`StepRecord.forces` 第 0 列是 focal 手腕施加在棒子上的力，第 1 列是 probe 的力加上垂直支撐，都是這次決策的平均。
+`ProbeTidyCarry` 符合 `docs/env-contract.md` 的 `ProbeableCarryEnv`。robot 0 是 focal；對方的手放開棒子（weld 關掉，底盤留在原地、不再碰撞），改成每個小步在對方的抓點施加 probe 的力，再加一個垂直的彈簧把那一端撐住（沒有力矩）。`StepRecord.forces` 第 0 列是 focal 手腕施加在棒子上的力，第 1 列是 probe 的力加上垂直支撐，都是這次決策的平均，三個軸都保留。`StepRecord.dt` 是這次決策實際跑的時間（最後一次可能不滿 40 ms）。
+
+- **只算水平面**：垂直方向的力大多是在撐棒子的重量，會蓋掉水平方向的方向感。評分時用 `evaluate_probe_pair(..., axes=env.metric_axes)`（`(0, 1)`），heading、yield、conflict、做功都只看水平面。不給 `axes` 時跟以前一樣用三個軸，toy env 等其他用法不受影響。
+- **env-contract 檢查**（`contract_check.py`，`scripts/probe_demo.py` 會跑）：T1、16 個 seed，onset 1 秒，probe 往棒子的側邊推 1 N。
+
+| focal | 被推時的 authority | span | yield |
+|---|---|---|---|
+| `RigidHeadingFocal`（固定世界方向，不理對方） | 0.80 | 0.20 [0.18, 0.23] | 0/16 |
+| `FollowBarFocal`（轉向棒子實際移動的方向） | 0.24 | 0.76 [0.69, 0.81] | 16/16 |
+
+- **probe 不能推太大力**：對方那端在水平面上是自由的，側推 F 會在 focal 手腕上產生大約 F × 1.6 m 的力矩。超過 3.8 N·m 就脫手：靜態大約 2.4 N，加上擺動的過衝大約 1.2 N。實測 1.5 N 以上，rigid baseline 每個 seed 都會脫手。所以這裡用 1 N。
+- **yield 要設最小力 0.5 N**：底盤是速度伺服、棒子很輕，等速移動時 focal 手腕的水平力幾乎是 0；onset 後棒子一擺，會短暫往 probe 的方向拉（約 0.45 N、5 次決策）。不設門檻的話，連 rigid baseline 也會被算成 yield（16/16）。
 
 ## 還沒做
 
 - 3D 第一人稱、第三人稱畫面和手臂 IK（replay 裡的資料夠用）。
 - 檢查每個場景一定有路走得到。
 - 用這個 env 實際訓練、確認學得起來（包括 free_yaw）。
-- `docs/env-contract.md` 要求的 probe 檢查（用 rigid baseline 跑 `scripts/probe_demo.py`）。
 - reset 時不重新編譯模型（可以再快約 2 ms）。

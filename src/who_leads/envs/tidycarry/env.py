@@ -23,9 +23,15 @@ Outcomes (episode ends at the first one):
   consecutive substeps. Wrenches come from MuJoCo force/torque sensors read after every substep.
 - "drop": the bar touches the floor. "collision": a base or the bar touches a wall or obstacle,
   or the two bases touch. Both end the episode only if Params.contact_ends_episode.
-- "success": the bar centre stays within success_radius of the goal (xy) for success_hold seconds,
-  checked once per decision.
+- "success": the bar is held stopped at the goal for success_hold seconds: at the end of each
+  decision its centre is within success_radius of the goal (xy) and its centre's xy speed is at
+  most success_speed (0.05 m/s); every decision that meets both adds decision_dt to the hold, any
+  decision that misses either resets it.
 - "timeout": the scene's time limit is reached (returned as truncated).
+
+Time is counted in MuJoCo substeps actually integrated. An episode that ends inside a decision
+(detach, drop or collision stop at the substep where they happen) reports that true end time in
+`info["time"]`, its last replay frame and `info["step_dt"]` (the duration of this decision).
 
 Reward: always 0.0. Rewards are not shared between team members (spec); build yours from `info`.
 """
@@ -126,7 +132,9 @@ class TidyCarryEnv:
         self._norms = [[0.0, 0.0], [0.0, 0.0]]
         self._read_norms()
         self.decisions = 0
-        self.physics_steps = 0
+        self.physics_steps = 0  # physics steps started (the last one may stop early)
+        self.substeps = 0  # MuJoCo substeps integrated; the clock
+        self.step_dt = 0.0  # seconds integrated by the last decision
         self._in_goal_s = 0.0
         self.outcome = None
         self.frames = [self._frame([])] if self.record else []
@@ -147,6 +155,7 @@ class TidyCarryEnv:
         p = self.params
         events: list[str] = []
         peak = np.zeros((2, 2))
+        substeps_before = self.substeps
         for _ in range(p.physics_steps_per_decision):
             self._set_targets(a)
             step_events = self._physics_step(peak)
@@ -157,11 +166,14 @@ class TidyCarryEnv:
             if self.outcome is not None:
                 break
         self.decisions += 1
+        self.step_dt = (self.substeps - substeps_before) * p.substep
         if self.outcome is None:
             gx, gy = self.scene.goal
             bx, by = self.data.qpos[self._bar_q], self.data.qpos[self._bar_q + 1]
             inside = (bx - gx) ** 2 + (by - gy) ** 2 <= p.success_radius**2
-            self._in_goal_s = self._in_goal_s + p.decision_dt if inside else 0.0
+            vx, vy = self.data.qvel[self._bar_v], self.data.qvel[self._bar_v + 1]
+            stopped = vx * vx + vy * vy <= p.success_speed**2
+            self._in_goal_s = self._in_goal_s + p.decision_dt if inside and stopped else 0.0
             if self._in_goal_s >= p.success_hold - 1e-9:
                 self.outcome = "success"
             elif self.time >= self.scene.time_limit_s - 1e-9:
@@ -239,6 +251,7 @@ class TidyCarryEnv:
             if self.substep_hook is not None:
                 self.substep_hook(self)
             mujoco.mj_step(m, d)
+            self.substeps += 1
             # wrist wrench norms; MuJoCo computes the sensors inside mj_step, before integrating,
             # so they describe the state at the start of this substep
             sd = sensordata.tolist()
@@ -293,7 +306,8 @@ class TidyCarryEnv:
     # ------------------------------------------------------------------------------------------
     @property
     def time(self) -> float:
-        return self.physics_steps * self.params.physics_dt
+        """Seconds integrated since reset (substeps x substep, so an early stop counts exactly)."""
+        return self.substeps * self.params.substep
 
     def bar_yaw(self) -> float:
         """Direction of the bar's long axis (minus -> plus end), from its current quaternion."""
@@ -350,6 +364,7 @@ class TidyCarryEnv:
             "outcome": self.outcome,
             "events": events,
             "time": self.time,
+            "step_dt": self.step_dt,  # s this decision ran (< decision_dt if the episode ended)
             "decisions": self.decisions,
             "wrench": raw["wrench"],
             "wrench_norm": np.array(self._norms),  # (2, 2): |F|, |M| after the last substep
@@ -363,7 +378,7 @@ class TidyCarryEnv:
             "robot_pose": raw["robot_pose"],
             "robot_vel": raw["robot_vel"],
             "goal_distance": math.hypot(bx - gx, by - gy),
-            "time_in_goal": self._in_goal_s,
+            "time_in_goal": self._in_goal_s,  # seconds held stopped at the goal
             "scene": self.scene,
         }
 

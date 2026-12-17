@@ -81,7 +81,10 @@ class Params:
 
     # --- task -------------------------------------------------------------------------------------
     success_radius: float = 0.25  # bar centre to goal, xy (m)
-    success_hold: float = 2.0  # s inside the radius, continuously
+    success_hold: float = 2.0  # s inside the radius and stopped, continuously
+    # "stopped": bar centre xy speed at most this (m/s), checked at the end of each decision.
+    # 10% of max_speed: a bar resting in the wrists sways well below it, a slow carry is above it.
+    success_speed: float = 0.05
     time_limit: float = 45.0  # s, used by generated scenes
     # Spec open item 2: True = a robot or the bar touching a wall/obstacle, or the bar touching
     # the floor, ends the episode. False = it is only reported in info["events"].

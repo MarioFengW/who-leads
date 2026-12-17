@@ -55,12 +55,13 @@ table).
 
 ```bash
 uv sync
-uv run pytest --cov=src          # 32 tests
+uv run pytest --cov=src          # 93 tests
 uv run python scripts/probe_demo.py
 ```
 
 `probe_demo.py` runs the probes on the toy env with a rigid and a compliant focal
-agent and prints their authority and yield numbers.
+agent and prints their authority and yield numbers, then the env-contract check on the
+TidyCarry env (rigid and bar-following baselines, scored in the floor plane).
 
 ## Rules for the repo
 

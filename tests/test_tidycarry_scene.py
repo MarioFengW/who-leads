@@ -6,9 +6,9 @@ import math
 import numpy as np
 import pytest
 
+from who_leads.envs.tidycarry.env import TidyCarryEnv
 from who_leads.envs.tidycarry.params import Params
 from who_leads.envs.tidycarry.scene import (
-    IN_THE_WAY_SHARE,
     MAZE_DOOR,
     TASKS,
     TEST_SEED_BASE,
@@ -24,6 +24,13 @@ from who_leads.envs.tidycarry.scene import (
     scene_from_seed,
     test_scenes,
 )
+
+# T1 seed 29 as generated at f76faf5 (before the swept-footprint label)
+OLD_T1_SEED_29 = """{"task": "T1", "seed": 29, "arena": [14.0, 10.0], "walls": [],
+ "obstacles": [{"type": "cylinder", "center": [3.476573494941731, 5.897629719101245],
+                "radius": 0.6429385089762747}],
+ "start": {"bar_center": [1.0416339918241428, 3.9373386350700033], "bar_yaw": 1.899128839417684},
+ "goal": [5.2085945010550745, 4.3556443222554275], "time_limit_s": 45.0}"""
 
 SPEC_EXAMPLE = """{
   "task": "T4",
@@ -49,9 +56,8 @@ def test_300_scenes_are_valid(task):
         assert TRIP_RANGE[0] <= trip <= TRIP_RANGE[1]
         assert sc.time_limit_s == 45.0
         assert len(sc.obstacles) == {"T1": 1, "T4": 4, "T8": 8, "Maze": 0}[task]
-    share = np.mean([in_the_way(sc) for sc in scenes])
-    print(task, "in the way:", share)
-    assert abs(share - IN_THE_WAY_SHARE) < 0.1  # Bernoulli(0.8) per scene: sd 0.023 at n = 300
+    # the label is fixed by the seed: seed % 5 != 0 is in the way, so 240 of seeds 0-299
+    assert [in_the_way(sc) for sc in scenes] == [s % 5 != 0 for s in range(300)]
 
 
 def test_in_the_way_matches_the_corridor():
@@ -61,6 +67,29 @@ def test_in_the_way_matches_the_corridor():
     off_line = Scene(obstacles=(Shape("cylinder", (6.0, 6.5), radius=0.4),), **base)
     assert in_the_way(on_line)
     assert not in_the_way(off_line)
+
+
+def test_in_the_way_counts_the_pair_past_both_ends():
+    """The swept area runs past the start and the goal by the pair's half length (1.07 m) plus
+    the margin: an obstacle 1.0 m beyond the goal on the line blocks a lengthwise carry."""
+    base = dict(task="T1", seed=None, arena=(14.0, 10.0), walls=(), start_center=(3.0, 5.0),
+                start_yaw=0.0, goal=(9.0, 5.0))
+    beyond_goal = Scene(obstacles=(Shape("cylinder", (10.3, 5.0), radius=0.3),), **base)
+    behind_start = Scene(obstacles=(Shape("cylinder", (1.7, 5.0), radius=0.3),), **base)
+    far_beyond = Scene(obstacles=(Shape("cylinder", (10.7, 5.0), radius=0.3),), **base)
+    assert in_the_way(beyond_goal) and in_the_way(behind_start)
+    assert not in_the_way(far_beyond)
+
+
+def test_in_the_way_counts_the_outer_walls():
+    """Review case: old T1 seed 29 was labelled clear, but carried lengthwise from its start the
+    pair sticks out through the left outer wall."""
+    sc = Scene.from_json(json.loads(OLD_T1_SEED_29))
+    heading = math.atan2(sc.goal[1] - sc.start_center[1], sc.goal[0] - sc.start_center[0])
+    assert pair_hits(sc, sc.start_center, heading, sc.all_walls(), margin=0.0)
+    assert in_the_way(sc)
+    no_post = Scene.from_json({**json.loads(OLD_T1_SEED_29), "obstacles": []})
+    assert in_the_way(no_post)  # the outer wall alone is enough
 
 
 def test_maze_has_a_2_5_m_door_in_every_interior_wall():
@@ -106,6 +135,20 @@ def test_spec_example_parses_and_writes_back():
     sc = Scene.from_json(d)
     assert sc.obstacles[1].yaw == 0.3 and sc.walls[0].half == (0.05, 1.5)
     assert sc.to_json() == d
+
+
+@pytest.mark.parametrize("task", TASKS)
+def test_fixed_test_set_is_80_percent_in_the_way(task):
+    scenes = test_scenes(task)
+    assert len(scenes) == 128 and sum(in_the_way(sc) for sc in scenes) == 102
+    assert all(sc.seed >= TEST_SEED_BASE for sc in scenes)
+
+
+def test_training_seeds_stay_below_the_test_seeds():
+    env = TidyCarryEnv("T1", seed=0)
+    for _ in range(20):
+        env.reset()
+        assert 0 <= env.scene.seed < TEST_SEED_BASE
 
 
 def test_fixed_test_sets():

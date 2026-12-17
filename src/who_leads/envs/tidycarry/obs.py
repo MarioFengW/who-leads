@@ -11,7 +11,8 @@ obs_dim = 29 + 8 * 8 = 93):
     0-1    own heading in the world: cos(yaw), sin(yaw)
     2-4    own velocity: vx, vy (/ max_speed), yaw rate (/ max_yaw_rate)
     5-7    bar centre relative to the own grasp point (m)
-    8-10   bar long axis (minus -> plus end), unit vector
+    8-10   bar long axis from the own end toward the partner's end, unit vector (end-relative:
+           at reset it is (1, 0, 0) for both robots)
     11-13  bar up axis, unit vector
     14-16  bar linear velocity / max_speed
     17-19  bar angular velocity / max_yaw_rate
@@ -23,6 +24,10 @@ obs_dim = 29 + 8 * 8 = 93):
            half size y (both = radius for a cylinder) (/ POS_SCALE), cos(2 yaw), sin(2 yaw)
            (box yaw relative to own frame; 2 yaw since a box turned by pi is the same box;
            0, 0 for cylinders). Missing slots are all zero.
+
+Seat symmetry: nothing in the observation says which end (minus or plus) a robot holds. Turn the
+world by pi about a vertical axis and swap the two robots, and each robot's observation is
+unchanged (tests/test_tidycarry_env.py checks it at reset and after steps).
 
 The time left is not in the observation; add it yourself if your policy needs it
 (raw_state()["time"], ["time_limit"]).
@@ -90,19 +95,22 @@ class RobotView:
     vel: np.ndarray  # (3,) own vx, vy, yaw rate (world)
     wrench: np.ndarray  # (6,) own wrist force, torque on the bar (world)
     bar_pos: np.ndarray  # (3,)
-    bar_mat: np.ndarray  # (3, 3) bar axes (columns) in world
+    bar_mat: np.ndarray  # (3, 3) the robot's own bar frame (columns: toward partner, left, up)
     bar_lin_vel: np.ndarray  # (3,) world
     bar_ang_vel: np.ndarray  # (3,) world
     goal: np.ndarray  # (2,)
 
 
 def robot_view(raw: dict, i: int) -> RobotView:
+    """Robot i's view. The bar axes are its own bar frame (params.py): for robot 1 the bar frame
+    turned by pi about its up axis, so the long axis points from its own end to the partner's."""
+    bar_mat = raw["bar_mat"] if i == 0 else raw["bar_mat"] * np.array((-1.0, -1.0, 1.0))
     return RobotView(
         pose=raw["robot_pose"][i],
         vel=raw["robot_vel"][i],
         wrench=raw["wrench"][i],
         bar_pos=raw["bar_pos"],
-        bar_mat=raw["bar_mat"],
+        bar_mat=bar_mat,
         bar_lin_vel=raw["bar_vel"][:3],
         bar_ang_vel=raw["bar_angvel_world"],
         goal=raw["goal"],

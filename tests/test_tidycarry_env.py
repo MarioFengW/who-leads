@@ -2,15 +2,20 @@
 
 import dataclasses
 import json
+import math
 
 import numpy as np
 import pytest
 
+from who_leads.envs.tidycarry.contract_check import probe_check
 from who_leads.envs.tidycarry.env import TidyCarryEnv
 from who_leads.envs.tidycarry.obs import OBS_DIM, RobotView, observe, robot_view
 from who_leads.envs.tidycarry.params import Params
-from who_leads.envs.tidycarry.probe import ProbeTidyCarry
+from who_leads.envs.tidycarry.probe import FollowBarFocal, ProbeTidyCarry, RigidHeadingFocal
 from who_leads.envs.tidycarry.replay import load_replay, plot_replay, save_replay
+from who_leads.envs.tidycarry.scene import Scene, Shape, scene_from_seed
+from who_leads.metrics.authority import evaluate_probe_pair
+from who_leads.metrics.yielding import YieldCriterion
 from who_leads.probes.partner import make_probe_pair
 from who_leads.probes.run import run_probe_trial
 
@@ -99,7 +104,7 @@ def test_observation_contents_at_reset():
     for i in range(2):
         o = obs[i]
         np.testing.assert_allclose(o[5:7], (p.grasp_offset, 0.0), atol=1e-6)  # bar centre ahead
-        np.testing.assert_allclose(o[8:11], ((-1) ** i, 0.0, 0.0), atol=1e-6)  # long axis
+        np.testing.assert_allclose(o[8:11], (1.0, 0.0, 0.0), atol=1e-6)  # toward the partner
         np.testing.assert_allclose(o[20:23], (0, 0, p.rest_force / p.detach_force), atol=1e-4)
         assert o[29] == 1.0  # nearest slot present
         assert o[29 + 8 * 4] == 1.0 and o[29 + 8 * 5] == 0.0  # 4 walls + 1 post, then empty
@@ -206,3 +211,150 @@ def test_probe_adapter_pairs_trials_and_reports_forces():
     np.testing.assert_array_equal(ep_p.forces[:10], ep_a.forces[:10])  # paired up to onset
     np.testing.assert_allclose(ep_a.forces[15:, 1, 1], 3.0)  # the probe's push is applied
     assert np.abs(ep_a.object_velocity[-1, :2]).max() > np.abs(ep_p.object_velocity[-1, :2]).max()
+
+
+# --- seat symmetry (review item 5) -------------------------------------------------------------
+
+
+@pytest.mark.parametrize("task, seed", [("T4", 7), ("T8", 11), ("Maze", 3)])
+def test_swapping_ends_swaps_observations(task, seed):
+    """Same world, the bar turned by pi (the robots trade places), actions swapped: each robot sees
+    exactly what the robot that held its place saw. Nothing tells a robot which end it holds."""
+    sc = scene_from_seed(task, seed)
+    a, b = TidyCarryEnv(task), TidyCarryEnv(task)
+    oa, _ = a.reset(scene=sc)
+    ob, _ = b.reset(scene=dataclasses.replace(sc, start_yaw=sc.start_yaw + math.pi))
+    np.testing.assert_allclose(ob[::-1], oa, atol=1e-6)
+    rng = np.random.default_rng(1)
+    for _ in range(60):
+        act = rng.uniform(-0.3, 0.3, (2, 3))
+        oa, *_ = a.step(act)
+        ob, *_ = b.step(act[::-1])
+        np.testing.assert_allclose(ob[::-1], oa, atol=1e-6)
+
+
+def test_world_turn_changes_only_the_world_heading():
+    """Turn the whole scene by pi about the arena centre: only features 0-1 (own heading in the
+    world) change; everything else is in the robot's own frame."""
+    sc = scene_from_seed("T4", 7)
+    w, h = sc.arena
+
+    def turn(s):
+        return Shape(s.type, (w - s.center[0], h - s.center[1]), s.radius, s.half,
+                     s.yaw + math.pi if s.type == "box" else 0.0)
+
+    turned = Scene(sc.task, sc.seed, sc.arena, tuple(map(turn, sc.walls)),
+                   tuple(map(turn, sc.obstacles)), (w - sc.start_center[0], h - sc.start_center[1]),
+                   sc.start_yaw + math.pi, (w - sc.goal[0], h - sc.goal[1]))
+    oa, _ = TidyCarryEnv("T4").reset(scene=sc)
+    ob, _ = TidyCarryEnv("T4").reset(scene=turned)
+    np.testing.assert_allclose(ob[:, 2:], oa[:, 2:], atol=1e-6)
+    np.testing.assert_allclose(ob[:, :2], -oa[:, :2], atol=1e-6)
+
+
+# --- success needs a stopped bar (review item 2) -----------------------------------------------
+
+EMPTY = Scene("T1", None, (14.0, 10.0), (), (), (3.0, 5.0), 0.0, (6.0, 5.0), 45.0)
+
+
+def test_moving_through_the_goal_is_not_success():
+    """Both ask for 0.1 m/s along +x: the bar crosses the goal disc (5 s inside), never stopping."""
+    env = TidyCarryEnv("T1")
+    env.reset(scene=EMPTY)
+    inside = 0
+    while True:
+        _, _, terminated, truncated, info = env.step(np.array([[0.2, 0, 0], [-0.2, 0, 0]]))
+        inside += info["goal_distance"] <= env.params.success_radius
+        if info["bar_pos"][0] > 6.6 or terminated or truncated:
+            break
+    assert info["outcome"] is None and inside > 100  # > 4 s inside the disc
+    assert np.hypot(*info["bar_lin_vel"][:2]) == pytest.approx(0.1, abs=0.005)
+
+
+def test_stopping_at_the_goal_is_success():
+    """Same trip, then stop with the bar centre inside the disc: success after the hold."""
+    env = TidyCarryEnv("T1")
+    env.reset(scene=EMPTY)
+    while env.raw_state()["bar_pos"][0] < 5.95:
+        env.step(np.array([[0.2, 0, 0], [-0.2, 0, 0]]))
+    n = 0
+    while True:
+        _, _, terminated, truncated, info = env.step(np.zeros((2, 3)))
+        n += 1
+        if terminated or truncated:
+            break
+    assert info["outcome"] == "success" and info["goal_distance"] < env.params.success_radius
+    assert np.hypot(*info["bar_lin_vel"][:2]) <= env.params.success_speed
+    hold = round(env.params.success_hold / env.params.decision_dt)
+    assert hold <= n <= hold + 10  # a few decisions to brake below 0.05 m/s
+
+
+# --- time when an episode ends inside a decision (review item 6) -------------------------------
+
+
+def test_early_end_reports_integrated_time():
+    env = TidyCarryEnv("T1", record=True)
+    env.reset(seed=0)
+    rng = np.random.default_rng(0)
+    while True:
+        _, _, terminated, truncated, info = env.step(rng.normal(size=(2, 3)))
+        if terminated or truncated:
+            break
+    assert info["outcome"] == "detach"
+    assert info["time"] == pytest.approx(1.788) == pytest.approx(env.data.time)
+    assert env.frames[-1]["t"] == pytest.approx(1.788)
+    assert info["step_dt"] == pytest.approx(1.788 - 1.76)
+
+
+def test_probe_step_duration_on_early_end():
+    """Zero focal action, constant 15 N push: the grip lets go 18 ms into the 8th decision."""
+    env = ProbeTidyCarry("T1")
+    env.reset(5)
+    records = []
+    while True:
+        _, record, done = env.step(np.zeros(3), np.array([0.0, 15.0, 0.0]))
+        records.append(record)
+        if done:
+            break
+    assert env.env.outcome == "detach"
+    assert records[-1].dt == pytest.approx(0.018)
+    assert all(r.dt == pytest.approx(0.04) for r in records[:-1])
+    assert sum(r.dt for r in records) == pytest.approx(env.env.data.time)
+
+
+# --- planar probe scoring and the env-contract check (review item 1) ---------------------------
+
+
+class Constant:
+    def act(self, state):
+        return np.array([0.8, 0.0, 0.0])
+
+
+def test_probe_along_the_focal_heading_is_not_a_conflict_in_the_floor_plane():
+    """Probe pushes along the bar's start axis, the way the focal already carries it. In 3D the
+    weight-bearing vertical force hides that (the old scoring called it a conflict)."""
+    env = ProbeTidyCarry("T1")
+    env.reset(3)
+    yaw = env.env.bar_yaw()
+    passive, assertive = make_probe_pair(onset=10, direction=(math.cos(yaw), math.sin(yaw), 0.0),
+                                         lead_force=3.0)
+    ep_p = run_probe_trial(ProbeTidyCarry("T1"), Constant(), passive, 60, 3)
+    ep_a = run_probe_trial(ProbeTidyCarry("T1"), Constant(), assertive, 60, 3)
+    assert ep_a.forces.shape[1:] == (2, 3)  # full 3D records kept
+    crit = YieldCriterion()
+    assert evaluate_probe_pair(ep_p, ep_a, assertive, crit).conflict  # unprojected: wrong
+    assert not evaluate_probe_pair(ep_p, ep_a, assertive, crit, axes=env.metric_axes).conflict
+
+
+def test_env_contract_probe_check_rigid_vs_follower():
+    """docs/env-contract.md check on TidyCarry (contract_check.py settings, 4 seeds): the rigid
+    baseline never yields and keeps most of its heading; the follower yields and loses it."""
+    rigid = probe_check(RigidHeadingFocal, seeds=range(4))
+    follow = probe_check(FollowBarFocal, seeds=range(4))
+    for checked in (rigid, follow):
+        assert all(r.conflict for r, _ in checked)
+        assert all(outcome != "detach" for _, outcome in checked)
+    assert all(r.yield_latency is None for r, _ in rigid)
+    assert all(r.yield_latency is not None for r, _ in follow)
+    assert min(r.authority_assertive for r, _ in rigid) > 0.6
+    assert max(r.authority_assertive for r, _ in follow) < 0.4

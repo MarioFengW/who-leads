@@ -31,7 +31,7 @@ def heading_authority(
 ) -> float:
     f = np.asarray(focal_forces, dtype=float)
     v = np.asarray(velocity, dtype=float)[onset:]
-    mean_pre = f[:onset].mean(axis=0) if onset > 0 else np.zeros(3)
+    mean_pre = f[:onset].mean(axis=0) if onset > 0 else np.zeros(f.shape[-1])
     if np.linalg.norm(mean_pre) == 0:
         raise ValueError("no focal heading: the focal agent applied no net force before onset")
     g, d = _unit(mean_pre), _unit(np.asarray(direction, dtype=float))

@@ -25,6 +25,11 @@ class ProbeableCarryEnv(Protocol):
 4. **Report the object's linear velocity** after the step (`(3,)`).
 5. **Expose `CarryState.object_velocity` and `step`** to the probe, and whatever
    observation the focal policy needs in `CarryState.observation`.
+6. **Report the step's actual duration** in `StepRecord.dt` (shorter than `dt` when the
+   episode ends inside the step). Work and effort use it per step.
+7. **Optional `metric_axes`**: the force/velocity axes the metrics should score, e.g.
+   `(0, 1)` when the object is held up and the vertical force is mostly weight support.
+   Pass it as `evaluate_probe_pair(..., axes=env.metric_axes)`; without it all axes count.
 
 Training the focal policy does not go through this contract; only evaluation with
 probes does. The env can keep its own training API.

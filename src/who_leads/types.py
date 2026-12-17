@@ -33,14 +33,21 @@ class StepRecord:
 
     forces: NDArray[np.float64]  # shape (2, 3): [focal, partner]
     object_velocity: Vec3  # shape (3,), after the step
-    dt: float
+    dt: float  # seconds this step actually lasted (shorter if the episode ended inside it)
 
 
 @dataclass(frozen=True)
 class Episode:
     forces: NDArray[np.float64]  # (T, 2, 3)
     object_velocity: NDArray[np.float64]  # (T, 3)
-    dt: float
+    dt: float  # nominal step length (the first step's)
+    step_dt: NDArray[np.float64] | None = None  # (T,) actual length of each step; None = all dt
+
+    def durations(self) -> NDArray[np.float64]:
+        """(T,) seconds per step."""
+        if self.step_dt is None:
+            return np.full(len(self.forces), self.dt)
+        return np.asarray(self.step_dt, dtype=float)
 
     @classmethod
     def from_records(cls, records: Sequence[StepRecord]) -> Episode:
@@ -50,4 +57,5 @@ class Episode:
             forces=np.stack([r.forces for r in records]),
             object_velocity=np.stack([r.object_velocity for r in records]),
             dt=records[0].dt,
+            step_dt=np.array([r.dt for r in records], dtype=float),
         )

@@ -13,9 +13,14 @@ Rules shared by all tasks:
 - trip (start to goal) 3-7 m; start and goal bar centres >= 1 m from every wall;
 - the pair (both bases and the bar, plus PAIR_MARGIN) touches nothing at the start pose, and
   fits at the goal at some yaw;
-- 80% of scenes are "in the way": something overlaps the straight start-goal corridor, i.e. the
-  pair cannot carry the bar lengthwise straight to the goal (see `in_the_way`). The other 20% have
-  that corridor clear. The share is exact per scene draw (Bernoulli 0.8), not forced per batch.
+- 80% of scenes are "in the way": the pair cannot carry the bar lengthwise straight to the goal,
+  i.e. something (an obstacle, an interior wall or an outer wall) overlaps the area the pair
+  sweeps doing so (see `swept_footprint`: both bases and the bar, aligned with the trip, from the
+  start pose to the goal pose, plus PAIR_MARGIN on every side, ends included). The other 20% have
+  that area clear.
+- Which scenes are in the way is fixed by the seed (`scene_from_seed`): seed % 5 != 0 is in the
+  way, so any 5 consecutive seeds hold exactly 4, and a fixed test set of 128 (`test_scenes`)
+  exactly 102 in every task. `sample_scene` without a seed draws it (Bernoulli 0.8).
 Not checked: that a collision-free route exists.
 """
 
@@ -39,6 +44,7 @@ MAZE_ROOMS = (4, 3)
 MAZE_DOOR = 2.5
 MAZE_WALL_THICKNESS = 0.15
 TEST_SEED_BASE = 1_000_000_000  # seeds at or above this are reserved for fixed test sets
+CLEAR_EVERY = 5  # seed % CLEAR_EVERY == 0 -> clear scene (1 in 5 = 20%)
 _TASK_CODE = {task: i + 1 for i, task in enumerate(TASKS)}
 
 
@@ -185,19 +191,23 @@ def pair_hits(scene: Scene, center, yaw: float, shapes, margin: float = PAIR_MAR
     return any(rect_hits(center, half, yaw, s) for s in shapes)
 
 
-def corridor(scene: Scene, params: Params | None = None):
-    """The straight start-to-goal corridor, as wide as the pair plus PAIR_MARGIN per side."""
+def swept_footprint(scene: Scene, params: Params | None = None):
+    """(center, half sizes, yaw) of the area the pair sweeps carrying the bar lengthwise straight
+    from start to goal: the pair rectangle (both bases and the bar) aligned with the trip, swept
+    from the start pose to the goal pose, plus PAIR_MARGIN on every side (so the bases' clearance
+    past both ends counts too)."""
     p = params or Params()
+    along, across = p.pair_half_extent
     s, g = np.asarray(scene.start_center), np.asarray(scene.goal)
     d = g - s
-    half = (float(np.hypot(*d)) / 2, p.pair_half_extent[1] + PAIR_MARGIN)
+    half = (float(np.hypot(*d)) / 2 + along + PAIR_MARGIN, across + PAIR_MARGIN)
     return (s + g) / 2, half, float(math.atan2(d[1], d[0]))
 
 
 def in_the_way(scene: Scene, params: Params | None = None) -> bool:
-    """True if a wall or obstacle overlaps the straight start-to-goal corridor."""
-    center, half, yaw = corridor(scene, params)
-    return any(rect_hits(center, half, yaw, s) for s in scene.walls + scene.obstacles)
+    """True if any wall (outer or interior) or obstacle overlaps `swept_footprint`."""
+    center, half, yaw = swept_footprint(scene, params)
+    return any(rect_hits(center, half, yaw, s) for s in scene.all_walls() + scene.obstacles)
 
 
 def goal_fits(scene: Scene, params: Params | None = None, n_yaw: int = 36) -> bool:
@@ -279,15 +289,18 @@ def _uniform_point(rng, arena, margin=1.0):
 
 
 def sample_scene(task: str, rng: np.random.Generator, params: Params | None = None,
-                 seed: int | None = None, max_tries: int = 10_000) -> Scene:
-    """Draw one valid scene. Deterministic given the rng state."""
+                 seed: int | None = None, max_tries: int = 10_000,
+                 blocked: bool | None = None) -> Scene:
+    """Draw one valid scene. Deterministic given the rng state. `blocked`: whether it must be in
+    the way (None: drawn, True with probability IN_THE_WAY_SHARE)."""
     if task not in TASKS:
         raise ValueError(f"task must be one of {TASKS}, got {task!r}")
     p = params or Params()
     arena = p.arena
     walls = maze_walls(arena) if task == "Maze" else ()
     n_obstacles = {"T1": 1, "T4": 4, "T8": 8, "Maze": 0}[task]
-    blocked = bool(rng.random() < IN_THE_WAY_SHARE)
+    if blocked is None:
+        blocked = bool(rng.random() < IN_THE_WAY_SHARE)
     for _ in range(max_tries):
         start = _uniform_point(rng, arena)
         trip = rng.uniform(*TRIP_RANGE)
@@ -318,13 +331,19 @@ def sample_scene(task: str, rng: np.random.Generator, params: Params | None = No
 
 
 def scene_from_seed(task: str, seed: int, params: Params | None = None) -> Scene:
-    """The scene an env reset with this seed uses (the task is mixed into the rng)."""
+    """The scene an env reset with this seed uses (the task is mixed into the rng). In the way
+    unless seed % CLEAR_EVERY == 0."""
     rng = np.random.default_rng([_TASK_CODE[task], int(seed)])
-    return sample_scene(task, rng, params, seed=int(seed))
+    return sample_scene(task, rng, params, seed=int(seed), blocked=blocked_by_seed(seed))
+
+
+def blocked_by_seed(seed: int) -> bool:
+    return int(seed) % CLEAR_EVERY != 0
 
 
 def test_scenes(task: str, n: int = 128, key: int = 0, params: Params | None = None) -> list[Scene]:
-    """A fixed test set: scene i uses seed TEST_SEED_BASE + key * 100_000 + i. Keep training seeds
+    """A fixed test set: scene i uses seed TEST_SEED_BASE + key * 100_000 + i (the base is a
+    multiple of CLEAR_EVERY, so n = 128 holds exactly 102 scenes in the way). Keep training seeds
     below TEST_SEED_BASE."""
     if not 0 <= n <= 100_000:
         raise ValueError("n must be in [0, 100000]")
