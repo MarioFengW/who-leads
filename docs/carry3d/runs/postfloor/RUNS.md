@@ -179,3 +179,13 @@ Guesses:
 - full: single-holder hits >= 80% with success within 10 points of PF_wp5; solo vs full: if full >> solo, the partner's
   incentive matters.
 Bars: 10-minute and 3M bars as in §1.
+
+### §4 3M check (Dec 17 19:31; bars unchanged)
+All-trip training success, previous 1M -> last 1M (BLOCKED / CLEAR in the last 1M; single-holder hit vs hidden probe):
+same5 s31 12->10% (B 2 / C 24), s32 29->46%; hid5 s33 15->25%, s34 20->45%; now5 6->18%; done5 15->24%;
+team5 20->27%; guide5 1->3% (C 4); solo5 3->6% (C 10); full5 s39 0->0%, s40 1->0% (C 0). Hits = chance in all runs
+so far. **Stopped by the 3M bar: PF_full5_s39 and s40** (19:32, verified process trees, exit 143). guide5 and solo5 are
+below 10% but rising slightly: judged not flat, kept (orchestrator's call, user may override). Every run with
+`--waypoint-guide` is far behind the rest (even on CLEAR); runs without it look like PF_base at the same stage.
+Rollouts of PF_full5_s39 at 3M (4d03aba eval, key 20261717, 16 scenes, `plots/full5_s39_3M.png` in the workbench):
+the Bar drifts slowly 1-2 m and then collides or times out; 0/16 successes in any case.
