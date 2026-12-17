@@ -10,7 +10,7 @@ REMOTE_ROOT=${REMOTE_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
 VENV_PY=${VENV_PY:-$REMOTE_ROOT/co-carry-lab/.venv/bin/python}
 D=$REMOTE_ROOT/who-leads-unified; R=$REMOTE_ROOT/runs/who-leads
 export PYTHONPATH="$D/src" OMP_NUM_THREADS=1 MUJOCO_GL=disable
-np=$(taskset -c "$cores" nproc)
+np=$(OMP_NUM_THREADS= taskset -c "$cores" nproc)  # nproc follows OMP_NUM_THREADS
 A="nice -n 19 taskset -c $cores $VENV_PY $D/scripts/tidycarry/analyze_run.py"
 jobs=()
 for id in "$@"; do
