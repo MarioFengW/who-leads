@@ -325,7 +325,8 @@ def collect() -> dict:
     tasks = CFG["tasks"]
     for r in runs:
         r["task"] = S.task_of(r["id"], (r.get("note") or {}).get("task"), tasks)
-    attention = [{"id": r["id"], "text": t} for r in runs
+    hidden = {t["key"] for t in tasks if t.get("hidden")}
+    attention = [{"id": r["id"], "text": t} for r in runs if r["task"] not in hidden
                  if (t := S.needs_look(r, now, CFG["earlier_after_h"]))]
     attention += [{"id": None, "text": f"{h} unreachable; its runs show the last known data"}
                   for h, d in hosts.items() if not d.get("reachable")]

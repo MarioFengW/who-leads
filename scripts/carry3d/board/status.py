@@ -126,10 +126,12 @@ def group_runs(runs: list[dict], tasks: list[dict], now: float, recent_h: float)
     """Runs by task (config order), then by state. Each group lists run ids:
     running (soonest end first), planned, recent (ended within recent_h, newest first) and
     older. An `archived` task puts every ended run in older (folded away on the page).
-    Tasks with no runs are left out."""
+    A `hidden` task is left off the page entirely. Tasks with no runs are left out."""
     cut = now - recent_h * 3600
     out = []
     for t in tasks:
+        if t.get("hidden"):
+            continue
         mine = [r for r in runs if r.get("task") == t["key"]]
         if not mine:
             continue

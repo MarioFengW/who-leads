@@ -6,11 +6,11 @@
   "earlier_after_h": 24,
   "stale_page_after_min": 10,
   "tasks": [
-    {"key": "tidycarry", "label": "TidyCarry (shared env)", "prefixes": ["TC"]},
-    {"key": "postfloor", "label": "Post Floor", "prefixes": ["PF"]},
-    {"key": "pool", "label": "One-Post pool", "prefixes": ["POOL"]},
-    {"key": "eval", "label": "Evaluations", "prefixes": ["EV"]},
-    {"key": "onepost", "label": "One-Post Floor", "prefixes": ["OP"]},
-    {"key": "earlier", "label": "Earlier", "prefixes": [], "default": true, "archived": true}
+    {"key": "tidycarry", "label": "TidyCarry (shared env)", "prefixes": ["TC", "EV_tc", "EV_probecal"]},
+    {"key": "postfloor", "label": "Post Floor", "prefixes": ["PF"], "hidden": true},
+    {"key": "pool", "label": "One-Post pool", "prefixes": ["POOL"], "hidden": true},
+    {"key": "eval", "label": "Evaluations", "prefixes": ["EV"], "hidden": true},
+    {"key": "onepost", "label": "One-Post Floor", "prefixes": ["OP"], "hidden": true},
+    {"key": "earlier", "label": "Earlier", "prefixes": [], "default": true, "archived": true, "hidden": true}
   ]
 }
