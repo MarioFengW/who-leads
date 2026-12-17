@@ -9,9 +9,9 @@ should feel it through the bar and follow**, even with a partner it never met.
 
 ## The ladder (every idea has one place on it; we climb one rung at a time)
 
-| Rung | Question | Ideas used here | Status (Dec 18, 03:00) |
+| Rung | Question | Ideas used here | Status (Dec 18, 05:00) |
 |---|---|---|---|
-| 0 | Can the robot body carry at all? | plain brain, copy of itself | short trips 97%; **long trips 5% (blocker)** |
+| 0 | Can the robot body carry at all? | plain brain, copy of itself | open floor works (long 55/64, short 62/64); **T1 post 0/64 (blocker)**, see [`batch1/FINDINGS.md`](batch1/FINDINGS.md) |
 | 1 | Can strangers carry together? | practise with many partners, symmetry, goal-line view | not started |
 | 2 | **Adaptive**: lead or follow by feel (your intent model) | memory (Reader), partner personalities, guess head (optional) | not started |
 | 3 | Knowledge decides who leads | secret spot (waypoint) | not started |
