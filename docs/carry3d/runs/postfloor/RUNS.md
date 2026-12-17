@@ -112,6 +112,11 @@ Guess: expect training BLOCKED success >= 85% by +5M (end-of-run eval BLOCKED >=
 the lever. A dip in the first ~0.5M is expected (fresh optimizer) and is not a failure.
 Bars: 10-minute bar as in §1 (crash / NaN / no finished trips). No other kill bar.
 
+**Result (Dec 17 18:05-18:08, all exit 0):** training BLOCKED success over the last ~6 logs 90 / 91 / 95 / 97%
+(s21c-s24c; at 10M it was 61-80%); end-of-run eval BLOCKED 12 / 13 / 16 / 16 of 16, CLEAR 16 / 15 / 16 / 16.
+Guess (>= 85% by +5M) **met**: more steps were the lever; the plateau is not yet reached at 15M total. These four are
+now the best plain Post Floor robots (candidate frozen partners later).
+
 ## 3. Waypoint crux test + hidden-spot test (user OK Dec 17 ~17:15: "waypoint crux test sure, please run it; hidden spot as well"; written before data)
 Why: in §1 every waypoint robot ignored its spot (hits = hidden-spot chance; same passing side with or without a
 spot), yet PF_wp5 reached the goal more often than PF_base. Two questions, one run pair each.
