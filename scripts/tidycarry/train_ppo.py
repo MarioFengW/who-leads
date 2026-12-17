@@ -18,6 +18,8 @@ A timeout is a truncation (the value is bootstrapped), not a failure.
 
 Scenes (--scenes NAME[:WEIGHT],...): T1 / T4 / T8 (scene_from_seed with training seeds below
 TEST_SEED_BASE), empty-short (empty arena, 1-3 m trips), empty-long (empty arena, 3-7 m trips).
+Gradual difficulty: --ramp-from SPEC --ramp-steps N starts each trip from the SPEC mix and shifts
+linearly to the --scenes mix over the first N robot steps (each lane counts its own decisions).
 
 Writes into --output-dir: cmd.txt (arguments), progress.csv (SB3 logger), outcomes.jsonl (one row
 per --log-every robot steps: episodes and outcome counts since the last row, the run board reads
@@ -138,13 +140,29 @@ def _worker(conn, lane: int, args_dict: dict) -> None:
     a = argparse.Namespace(**args_dict)
     params = Params(twist_mode=a.twist_mode, contact_ends_episode=a.contact_ends)
     kinds, probs = parse_scenes(a.scenes)
+    p_start = None
+    if a.ramp_from:
+        k0, p0 = parse_scenes(a.ramp_from)
+        kinds = list(dict.fromkeys(kinds + k0))
+        p_end = np.zeros(len(kinds))
+        for k, w in zip(*parse_scenes(a.scenes), strict=True):
+            p_end[kinds.index(k)] += w
+        p_start = np.zeros(len(kinds))
+        for k, w in zip(k0, p0, strict=True):
+            p_start[kinds.index(k)] += w
+        probs = p_end
+    decisions = 0
     rng = np.random.default_rng([a.seed, lane])
     env = TidyCarryEnv(kinds[0], params)
     reward = Reward(a)
     radius = params.success_radius
 
     def new_episode():
-        kind = kinds[rng.choice(len(kinds), p=probs)]
+        p = probs
+        if p_start is not None:
+            frac = min(1.0, decisions * 2 * a.lanes / max(1, a.ramp_steps))
+            p = (1 - frac) * p_start + frac * probs
+        kind = kinds[rng.choice(len(kinds), p=p / p.sum())]
         env.task = kind if kind in TASKS else "T1"
         seed = int(rng.integers(0, TEST_SEED_BASE))
         obs, info = env.reset(scene=make_scene(kind, seed, params))
@@ -154,6 +172,7 @@ def _worker(conn, lane: int, args_dict: dict) -> None:
     while True:
         cmd, data = conn.recv()
         if cmd == "step":
+            decisions += 1
             o, _, term, trunc, info = env.step(data)
             r = reward(dist, info, radius)
             dist = info["goal_distance"]
@@ -296,6 +315,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--output-dir", required=True)
     ap.add_argument("--scenes", default="T1")
+    ap.add_argument("--ramp-from", default="", help="start mix for gradual difficulty")
+    ap.add_argument("--ramp-steps", type=int, default=0)
     ap.add_argument("--twist-mode", default="free_yaw", choices=TWIST_MODES)
     ap.add_argument("--contact-ends", action="store_true", help="a bump ends the trip")
     ap.add_argument("--robot-steps", type=int, default=4_000_000)
@@ -322,6 +343,8 @@ def main() -> None:
     ap.add_argument("--eval-n", type=int, default=64)
     args = ap.parse_args()
     parse_scenes(args.scenes)
+    if args.ramp_from:
+        parse_scenes(args.ramp_from)
 
     import torch
     from stable_baselines3 import PPO
