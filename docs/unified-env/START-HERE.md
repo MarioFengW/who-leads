@@ -31,6 +31,7 @@ should feel it through the bar and follow**, even with a partner it never met.
 
 | Date | Decision |
 |---|---|
+| Dec 18 | Fixes for every run: goal bonus only when stopped (+0.05/step; paying it while moving taught circling); always mix in short trips; keep the best checkpoint, not the last. Research choices are tested one change at a time, then removed one at a time. |
 | Dec 18 | Bump cost raised to 0.2 per step (about -5 per second of touching). |
 | Dec 18 | Pull-strain cost exists but is **off**: a firm pull is how a robot tells its partner where to go. If used, it starts at 80% of the grip limit. |
 | Dec 18 | Wrist: swivel (option c) is the default. Bumps are counted, not trip-ending. Maze set aside. |
