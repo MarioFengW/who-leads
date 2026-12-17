@@ -111,3 +111,29 @@ Guess: expect training BLOCKED success >= 85% by +5M (end-of-run eval BLOCKED >=
 10M level (60-85%) within the first 2M, the plateau is near, as on One-Post (`RESULTS.md` §3), and more steps are not
 the lever. A dip in the first ~0.5M is expected (fresh optimizer) and is not a failure.
 Bars: 10-minute bar as in §1 (crash / NaN / no finished trips). No other kill bar.
+
+## 3. Waypoint crux test + hidden-spot test (user OK Dec 17 ~17:15: "waypoint crux test sure, please run it; hidden spot as well"; written before data)
+Why: in §1 every waypoint robot ignored its spot (hits = hidden-spot chance; same passing side with or without a
+spot), yet PF_wp5 reached the goal more often than PF_base. Two questions, one run pair each.
+
+**Crux (same spot):** "if BOTH robots see the same spot, they pass it." New waypoint case `same` (both ends hold the
+matched spot; each end that hits it is paid B at success). If they pass it, the reward and input work and the hard part
+is a partner that does not know; if they still ignore it, the input/bonus itself is not learned.
+**Hidden spot:** PF_wp5's exact setup with slot 6 kept at 0 for both ends (`--waypoint-hidden`): the bonus is paid but
+nobody sees the spot. Tests the user's idea that wp5 learned better from lucky hits (a route hint), not intention.
+
+| Run | Host, cores | Args |
+|---|---|---|
+| PF_same5_s31 | ws7, 0-14 | R + `--waypoint-bonus 5 --waypoint-shares` same 0.75 / none 0.25 `--seed 31` |
+| PF_same5_s32 | ws8, 0-14 | same, `--seed 32` |
+| PF_hid5_s33 | ws7, 15-29 | R + `--waypoint-bonus 5 --waypoint-hidden --seed 33` (default shares, as PF_wp5) |
+| PF_hid5_s34 | ws8, 15-29 | same, `--seed 34` |
+
+Guesses:
+- PF_same5: expect, on the end-of-run eval's matched BLOCKED scenes, spot hits in `same` >= 80% vs ~50% for the hidden
+  probe in `none`; if `same` stays within 10 points of `none`, the robots cannot use the spot even with no
+  disagreement (next: denser guidance toward the spot, not partner work).
+- PF_hid5: expect BLOCKED success at 10M >= 90% (like PF_wp5, vs PF_base 62-81%) if lucky-hit bonus is a route hint;
+  if it lands in PF_base's range, wp5's gain was seed luck or needed the input.
+Bars: 10-minute and 3M bars as in §1. No ranking (2 seeds x 16 scenes); a follow-up eval with >= 128 trips per arm
+on key 20261717 before any claim.
