@@ -8,8 +8,9 @@ Update this file whenever the direction, live jobs or the next bottleneck change
 2. **Post Floor results (Dec 17 ~16:50, `runs/postfloor/RUNS.md` Results):** all 8 runs done. Base task learned:
    self-play BLOCKED 62-81% (4 seeds). **Waypoint ignored**: hits = hidden-spot chance rate in all 4 waypoint runs;
    same passing side with or without a spot (plot checked). wp5 success 94-100% (no ranking). PF_wp1 not launched.
-3. **EVpool1 done (Dec 17 ~16:55): MIXED** (`RESULTS.md` §4). Pool-trained robots carry with unseen strangers
-   49% / 40% BLOCKED vs 20-25% for plain robots: about 2x better, but under the 50% works bar. No jobs live.
+3. **EVpool1 MIXED** (`RESULTS.md` §4): pool robots 49% / 40% BLOCKED with unseen strangers vs 20-25% plain; in
+   training with pool partners ~50% / ~44% (estimated), so little train/test gap. **Live (17:04, ~50 min):**
+   PF_base_s21c-s24c (ws2/3/4/6, cores 0-14), +5M warm start (`runs/postfloor/RUNS.md` §2). Board: 127.0.0.1:4181.
 4. **Next bottleneck:** make the waypoint matter (user's decision on the next design; check-in needed); strangers
    now carry about half the time with pool training (One-Post).
 5. **User override (Dec 17 ~16:55):** no waiting for the 3/8 minute mark when launching (for now); the CPU/RAM caps,
