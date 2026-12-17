@@ -6,6 +6,7 @@
   "earlier_after_h": 24,
   "stale_page_after_min": 10,
   "tasks": [
+    {"key": "tidycarry", "label": "TidyCarry (shared env)", "prefixes": ["TC"]},
     {"key": "postfloor", "label": "Post Floor", "prefixes": ["PF"]},
     {"key": "pool", "label": "One-Post pool", "prefixes": ["POOL"]},
     {"key": "eval", "label": "Evaluations", "prefixes": ["EV"]},
