@@ -137,3 +137,40 @@ Guesses:
   if it lands in PF_base's range, wp5's gain was seed luck or needed the input.
 Bars: 10-minute and 3M bars as in §1. No ranking (2 seeds x 16 scenes); a follow-up eval with >= 128 trips per arm
 on key 20261717 before any claim.
+
+## 4. Waypoint design batch (user, Dec 17 ~17:25, before dinner: "spin up runs for all kind of waypoint design"; written before data)
+**User override, recorded openly:** AGENTS.md says "one question at a time: no sweeps of one-change variants". The user
+asked for a batch of waypoint designs at once. Debug mode: 1 seed per single-change arm (2 for the full combination),
+no ranking from these runs; anything that looks alive gets a second seed and a >= 128-trip eval before any claim.
+Bonus B = 5 throughout (below the hit-then-fail line: 15 x 0.998^~400 ~ 6.7 > 5; user: "if 5 is fine use it").
+
+Design pieces (each is a new flag, built after §3's `same` / `--waypoint-hidden`):
+- **now** `--waypoint-pay hit`: B paid on the hit decision (today: at the trip's success).
+- **guide** `--waypoint-guide K`: potential-based guidance (Ng et al. 1999) for each spot holder until its spot is hit:
+  F = gamma Phi(s') - Phi(s), Phi = -K x (Bar-centre distance to the spot); after the hit Phi is frozen; no terminal
+  refund (a crash far from the spot must not pay). K = 1 per metre. Training reward only; the robot sees nothing new.
+- **done** `--waypoint-done-flag`: slot 6 entry 103 becomes 1 once that end's spot is hit (today the spot keeps
+  showing after it was passed, with no "done").
+- **team** `--waypoint-shared`: a hit's bonus (and guidance) is paid to BOTH ends, so the partner gains from giving way.
+
+| Run | Host, cores | Single change vs PF_wp5 (s25/s26) |
+|---|---|---|
+| PF_same5_s31 / s32 | ws7 / ws8, 0-14 | §3 crux: both ends hold the same spot (same 0.75 / none 0.25) |
+| PF_hid5_s33 / s34 | ws7 / ws8, 15-29 | §3: spot paid but hidden |
+| PF_now5_s35 | ws2, 15-29 | now |
+| PF_guide5_s36 | ws3, 15-29 | guide |
+| PF_done5_s37 | ws4, 15-29 | done |
+| PF_team5_s38 | ws6, 15-29 | team |
+| PF_full5_s39 / s40 | ws2 / ws3, 0-14 (after the continuations end) | now + guide + done + team |
+| PF_solo5_s41 | ws4, 0-14 (after the continuations end) | now + guide + done (no team): separates the partner part |
+
+Measure (end-of-run eval, matched scenes): single-holder spot hits vs the hidden probe in `none`; passing side follows
+the spot; success vs PF_wp5 / PF_base; both-case "whose spot wins".
+Guesses:
+- now: hits rise a little above chance (<= +10 points); if success drops > 15 points, hit-then-fail is back.
+- guide: the strongest single piece: single-holder hits >= 70% vs ~50% chance; if not, the input is the problem.
+- done: alone, no change in hits (it only helps after a hit).
+- team: hits rise above chance only if the partner was the blocker; within 5 points of chance means it was not.
+- full: single-holder hits >= 80% with success within 10 points of PF_wp5; solo vs full: if full >> solo, the partner's
+  incentive matters.
+Bars: 10-minute and 3M bars as in §1.
