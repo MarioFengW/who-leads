@@ -1,0 +1,15 @@
+{
+  "hosts": ["ws2", "ws3", "ws4", "ws6", "ws7", "ws8"],
+  "out_dir": "~/agent-workbench/scratch/who-leads/board",
+  "ledger": "docs/carry3d/runs/ledger.jsonl",
+  "probe_timeout_s": 90,
+  "earlier_after_h": 24,
+  "stale_page_after_min": 10,
+  "tasks": [
+    {"key": "postfloor", "label": "Post Floor", "prefixes": ["PF"]},
+    {"key": "pool", "label": "One-Post pool", "prefixes": ["POOL"]},
+    {"key": "eval", "label": "Evaluations", "prefixes": ["EV"]},
+    {"key": "onepost", "label": "One-Post Floor", "prefixes": ["OP"]},
+    {"key": "earlier", "label": "Earlier", "prefixes": [], "default": true, "archived": true}
+  ]
+}

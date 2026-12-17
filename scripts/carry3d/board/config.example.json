@@ -1,0 +1,8 @@
+{
+  "_comment": "Copy to config.local.json (gitignored) and fill in the real values. Keys here override config.json. $BOARD_CONFIG_LOCAL may point at another file.",
+  "runs_dir": "$REMOTE_ROOT/runs/who-leads",
+  "rssh": "$WORKBENCH/bin/rssh",
+  "note_ledgers": ["/path/to/co-carry-lab/docs/runs/ledger.jsonl"],
+  "orca": "/path/to/orca",
+  "orca_workspaces": ["<orca workspace name of this repo>"]
+}
