@@ -6,3 +6,4 @@ __pycache__/
 .coverage
 runs/
 *.egg-info/
+scripts/tidycarry/remote.local.sh

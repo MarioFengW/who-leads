@@ -21,7 +21,8 @@ TWIST_MODES = ("rigid", "stiff", "free_yaw")
 @dataclass(frozen=True)
 class Params:
     # --- how the wrist handles twisting (spec open item 1) -------------------------------------
-    # "rigid"   (spec option b, DEFAULT, the one shown to be learnable): the base yaw rate and yaw
+    # Team decision (Dec 18): "free_yaw" (option c) is the default, as the most realistic.
+    # "rigid"   (spec option b; learned short trips in the earlier pilot): the base yaw rate and yaw
     #           acceleration are capped at what the bar can follow (max_speed / grasp_offset =
     #           0.625 rad/s and 0.625 rad/s^2), an over-speed command scales the robot's whole
     #           twist (turn included), linear and yaw command changes ramp together, and the wrist's
@@ -29,9 +30,10 @@ class Params:
     # "stiff"   (spec option a): the TidyBot caps as given (1.57 rad/s, 1.57 rad/s^2), separate
     #           linear and yaw ramps, rotational stiffness 10x (40 / 60 / 60 N·m/rad). Turns tend
     #           to twist the wrist past the detach moment.
-    # "free_yaw" (spec option c): the "stiff" servo and wrist, except that the wrist turns freely
-    #           (no stiffness, light damping) about the vertical axis, like the arm's first joint.
-    twist_mode: str = "rigid"
+    # "free_yaw" (spec option c, DEFAULT): the "stiff" servo and wrist, except that the wrist turns
+    #           freely (no stiffness, light damping) about the vertical axis, like the arm's first
+    #           joint: the base can turn at the TidyBot's full rate without twisting the bar.
+    twist_mode: str = "free_yaw"
 
     # --- robot base (TidyBot++ paper: 34 kg base + about 12 kg arm) ----------------------------
     base_length: float = 0.54  # along the robot's forward axis x (m)
@@ -86,9 +88,11 @@ class Params:
     # 10% of max_speed: a bar resting in the wrists sways well below it, a slow carry is above it.
     success_speed: float = 0.05
     time_limit: float = 45.0  # s, used by generated scenes
-    # Spec open item 2: True = a robot or the bar touching a wall/obstacle, or the bar touching
-    # the floor, ends the episode. False = it is only reported in info["events"].
-    contact_ends_episode: bool = True
+    # Spec item 2, team decision (Dec 18): a bump is recorded, not fatal. False (default) = a robot
+    # or the bar touching a wall/obstacle, or the two bases touching, is reported in info["events"]
+    # and counted in info["bump_decisions"]; penalise it in your own reward. True = it ends the
+    # episode as "collision". The bar touching the floor ("drop") always ends the episode.
+    contact_ends_episode: bool = False
 
     # --- geometry of the world --------------------------------------------------------------------
     arena: tuple[float, float] = (14.0, 10.0)

@@ -21,8 +21,10 @@ Servo, run every 2 ms substep for each base:
 Outcomes (episode ends at the first one):
 - "detach": a wrist's |F| > detach_force or |M| > detach_moment on detach_time / substep (= 10)
   consecutive substeps. Wrenches come from MuJoCo force/torque sensors read after every substep.
-- "drop": the bar touches the floor. "collision": a base or the bar touches a wall or obstacle,
-  or the two bases touch. Both end the episode only if Params.contact_ends_episode.
+- "drop": the bar touches the floor (always ends the episode).
+- "collision": a base or the bar touches a wall or obstacle, or the two bases touch. Ends the
+  episode only if Params.contact_ends_episode (default False: a bump is only recorded, as
+  "collision:<a>/<b>" events and in info["bumped"] / info["bump_decisions"]).
 - "success": the bar is held stopped at the goal for success_hold seconds: at the end of each
   decision its centre is within success_radius of the goal (xy) and its centre's xy speed is at
   most success_speed (0.05 m/s); every decision that meets both adds decision_dt to the hold, any
@@ -135,11 +137,12 @@ class TidyCarryEnv:
         self.physics_steps = 0  # physics steps started (the last one may stop early)
         self.substeps = 0  # MuJoCo substeps integrated; the clock
         self.step_dt = 0.0  # seconds integrated by the last decision
+        self.bump_decisions = 0  # decisions with any collision event
         self._in_goal_s = 0.0
         self.outcome = None
         self.frames = [self._frame([])] if self.record else []
         raw = self.raw_state()
-        return self.observe(raw), self._info([], np.zeros((2, 2)), raw)
+        return self.observe(raw), self._info([], np.zeros((2, 2)), raw, False)
 
     # ------------------------------------------------------------------------------------------
     # stepping
@@ -167,6 +170,8 @@ class TidyCarryEnv:
                 break
         self.decisions += 1
         self.step_dt = (self.substeps - substeps_before) * p.substep
+        bumped = any(e.startswith("collision") for e in events)
+        self.bump_decisions += bumped
         if self.outcome is None:
             gx, gy = self.scene.goal
             bx, by = self.data.qpos[self._bar_q], self.data.qpos[self._bar_q + 1]
@@ -185,7 +190,8 @@ class TidyCarryEnv:
         terminated = self.outcome in ("success", "detach", "drop", "collision")
         truncated = self.outcome == "timeout"
         raw = self.raw_state()
-        return self.observe(raw), 0.0, terminated, truncated, self._info(events, peak, raw)
+        return (self.observe(raw), 0.0, terminated, truncated,
+                self._info(events, peak, raw, bumped))
 
     def _set_targets(self, actions) -> None:
         """Turn each robot's (vx, vy, turn) into its grasp velocity and yaw-rate targets."""
@@ -273,10 +279,11 @@ class TidyCarryEnv:
                     events.append(f"detach:{ROBOT_NAMES[i]}")
             if d.ncon:
                 events += self._contact_events_now()
-                if p.contact_ends_episode and self.outcome is None:
+                if self.outcome is None:
                     if "drop" in events:
                         self.outcome = "drop"
-                    elif any(e.startswith("collision") for e in events):
+                    elif p.contact_ends_episode and any(e.startswith("collision")
+                                                        for e in events):
                         self.outcome = "collision"
             if detach and self.outcome is None:
                 self.outcome = "detach"
@@ -357,12 +364,15 @@ class TidyCarryEnv:
         """Reference observation, shape (2, obs_dim) float32; see obs.py."""
         return observe_all(raw or self.raw_state(), self.obs_space, self.params)
 
-    def _info(self, events: list[str], peak: np.ndarray, raw: dict) -> dict:
+    def _info(self, events: list[str], peak: np.ndarray, raw: dict, bumped: bool) -> dict:
         gx, gy = self.scene.goal
         bx, by = raw["bar_pos"][:2]
         return {
             "outcome": self.outcome,
             "events": events,
+            "bumped": bumped,  # any collision event during this decision
+            "bump_decisions": self.bump_decisions,  # decisions with a bump so far this episode
+            "clean": self.bump_decisions == 0,  # no bump yet (clean success = success and clean)
             "time": self.time,
             "step_dt": self.step_dt,  # s this decision ran (< decision_dt if the episode ended)
             "decisions": self.decisions,

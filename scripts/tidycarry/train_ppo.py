@@ -1,0 +1,378 @@
+"""PPO self-play on the shared TidyCarry env (Lucas's trainer; rewards are per person, see spec).
+
+One brain, two seats: both robots run the same network on their own reference observation (plus
+the share of time left), so every env lane appears to Stable-Baselines3 as two environments.
+The seats are interchangeable (obs.py, "Seat symmetry"), so one network can sit on either end.
+
+Team reward, the same number for both robots, per decision:
+    progress  * (previous - current bar-centre distance to the goal, m)
+  + hold      while the bar centre is inside the goal radius
+  - bump      if any wall/obstacle/base contact happened this decision (bumps do not end trips)
+  + success   once, when the trip succeeds (stopped at the goal for 2 s)
+  - fail      once, when a grip lets go (detach) or the bar hits the floor (drop)
+A timeout is a truncation (the value is bootstrapped), not a failure.
+
+Scenes (--scenes NAME[:WEIGHT],...): T1 / T4 / T8 (scene_from_seed with training seeds below
+TEST_SEED_BASE), empty-short (empty arena, 1-3 m trips), empty-long (empty arena, 3-7 m trips).
+
+Writes into --output-dir: cmd.txt (arguments), progress.csv (SB3 logger), outcomes.jsonl (one row
+per --log-every robot steps: episodes and outcome counts since the last row, the run board reads
+it), checkpoints/model_<steps>_steps.zip + vecnormalize_<steps>_steps.pkl, model.zip +
+vecnormalize.pkl at the end, and eval.json (self-play on fixed held-out scenes, both seat orders
+are the same brain so one order is enough).
+
+    python scripts/tidycarry/train_ppo.py --output-dir runs/x --scenes empty-short
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import multiprocessing as mp
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+
+from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
+from who_leads.envs.tidycarry.obs import OBS_DIM  # noqa: E402
+from who_leads.envs.tidycarry.params import TWIST_MODES, Params  # noqa: E402
+from who_leads.envs.tidycarry.scene import (  # noqa: E402
+    TASKS,
+    TEST_SEED_BASE,
+    Scene,
+    scene_from_seed,
+    wall_clear,
+)
+
+EMPTY_TRIPS = {"empty-short": (1.0, 3.0), "empty-long": (3.0, 7.0)}
+SCENE_KINDS = tuple(t for t in TASKS if t != "Maze") + tuple(EMPTY_TRIPS)
+EVAL_KEY = 7  # fixed held-out scenes: seeds TEST_SEED_BASE + EVAL_KEY * 100_000 + i
+OUTCOMES = ("success", "detach", "drop", "collision", "timeout")
+
+
+# ------------------------------------------------------------------------------------------------
+# scenes and reward
+# ------------------------------------------------------------------------------------------------
+
+
+def empty_scene(kind: str, seed: int, params: Params) -> Scene:
+    """Empty arena, random start pose, goal at a 1-3 m (short) or 3-7 m (long) trip."""
+    rng = np.random.default_rng([99, seed])
+    lo, hi = EMPTY_TRIPS[kind]
+    w, h = params.arena
+    while True:
+        start = (float(rng.uniform(1.5, w - 1.5)), float(rng.uniform(1.5, h - 1.5)))
+        trip, heading = rng.uniform(lo, hi), rng.uniform(-math.pi, math.pi)
+        goal = (start[0] + trip * math.cos(heading), start[1] + trip * math.sin(heading))
+        sc = Scene(kind, seed, params.arena, (), (), start, float(rng.uniform(-math.pi, math.pi)),
+                   goal, params.time_limit)
+        if wall_clear(sc, goal):
+            return sc
+
+
+def make_scene(kind: str, seed: int, params: Params) -> Scene:
+    if kind in EMPTY_TRIPS:
+        return empty_scene(kind, seed, params)
+    return scene_from_seed(kind, seed, params)
+
+
+def parse_scenes(spec: str) -> tuple[list[str], np.ndarray]:
+    kinds, weights = [], []
+    for part in spec.split(","):
+        name, _, w = part.partition(":")
+        if name not in SCENE_KINDS:
+            raise SystemExit(f"unknown scene kind {name!r}; choose from {SCENE_KINDS}")
+        kinds.append(name)
+        weights.append(float(w) if w else 1.0)
+    p = np.array(weights)
+    return kinds, p / p.sum()
+
+
+class Reward:
+    def __init__(self, a):
+        self.progress, self.hold, self.bump = a.r_progress, a.r_hold, a.r_bump
+        self.success, self.fail = a.r_success, a.r_fail
+
+    def __call__(self, prev_dist: float, info: dict, radius: float) -> float:
+        r = self.progress * (prev_dist - info["goal_distance"])
+        if info["goal_distance"] <= radius:
+            r += self.hold
+        if info["bumped"]:
+            r -= self.bump
+        if info["outcome"] == "success":
+            r += self.success
+        elif info["outcome"] in ("detach", "drop"):
+            r -= self.fail
+        return r
+
+
+# ------------------------------------------------------------------------------------------------
+# lanes in worker processes; each lane = one env = two SB3 environments
+# ------------------------------------------------------------------------------------------------
+
+
+def _obs(env: TidyCarryEnv, obs: np.ndarray) -> np.ndarray:
+    left = 1.0 - env.time / env.scene.time_limit_s
+    return np.concatenate((obs, np.full((2, 1), left, np.float32)), axis=1)
+
+
+def _worker(conn, lane: int, args_dict: dict) -> None:
+    a = argparse.Namespace(**args_dict)
+    params = Params(twist_mode=a.twist_mode, contact_ends_episode=a.contact_ends)
+    kinds, probs = parse_scenes(a.scenes)
+    rng = np.random.default_rng([a.seed, lane])
+    env = TidyCarryEnv(kinds[0], params)
+    reward = Reward(a)
+    radius = params.success_radius
+
+    def new_episode():
+        kind = kinds[rng.choice(len(kinds), p=probs)]
+        env.task = kind if kind in TASKS else "T1"
+        seed = int(rng.integers(0, TEST_SEED_BASE))
+        obs, info = env.reset(scene=make_scene(kind, seed, params))
+        return _obs(env, obs), info["goal_distance"], kind
+
+    obs, dist, kind = new_episode()
+    while True:
+        cmd, data = conn.recv()
+        if cmd == "step":
+            o, _, term, trunc, info = env.step(data)
+            r = reward(dist, info, radius)
+            dist = info["goal_distance"]
+            o = _obs(env, o)
+            ep = None
+            if term or trunc:
+                ep = {"outcome": info["outcome"], "clean": bool(info["clean"]), "kind": kind,
+                      "time": info["time"], "bump_decisions": info["bump_decisions"]}
+                final = o
+                o, dist, kind = new_episode()
+                conn.send((o, r, term, trunc, ep, final))
+            else:
+                conn.send((o, r, False, False, None, None))
+        elif cmd == "reset":
+            obs, dist, kind = new_episode()
+            conn.send(obs)
+        elif cmd == "close":
+            conn.close()
+            return
+
+
+def make_vec_env(args):
+    import gymnasium as gym
+    from stable_baselines3.common.vec_env.base_vec_env import VecEnv
+
+    class LaneVecEnv(VecEnv):
+        def __init__(self, n_lanes: int):
+            ctx = mp.get_context("fork")
+            self.conns, self.procs = [], []
+            for lane in range(n_lanes):
+                parent, child = ctx.Pipe()
+                p = ctx.Process(target=_worker, args=(child, lane, vars(args)), daemon=True)
+                p.start()
+                child.close()
+                self.conns.append(parent)
+                self.procs.append(p)
+            self.n_lanes = n_lanes
+            obs_space = gym.spaces.Box(-np.inf, np.inf, (OBS_DIM + 1,), np.float32)
+            act_space = gym.spaces.Box(-1.0, 1.0, (3,), np.float32)
+            super().__init__(2 * n_lanes, obs_space, act_space)
+            self._actions = None
+            self.episodes: list[dict] = []
+
+        def reset(self):
+            for c in self.conns:
+                c.send(("reset", None))
+            return np.concatenate([c.recv() for c in self.conns])
+
+        def step_async(self, actions):
+            self._actions = np.asarray(actions).reshape(self.n_lanes, 2, 3)
+
+        def step_wait(self):
+            for c, act in zip(self.conns, self._actions, strict=True):
+                c.send(("step", act))
+            obs, rews, dones, infos = [], [], [], []
+            for c in self.conns:
+                o, r, term, trunc, ep, final = c.recv()
+                obs.append(o)
+                rews += [r, r]
+                dones += [term or trunc] * 2
+                for i in range(2):
+                    info = {}
+                    if ep is not None:
+                        info["terminal_observation"] = final[i]
+                        info["TimeLimit.truncated"] = bool(trunc and not term)
+                        if i == 0:
+                            info["episode_outcome"] = ep
+                            self.episodes.append(ep)
+                    infos.append(info)
+            return (np.concatenate(obs), np.array(rews, np.float32), np.array(dones), infos)
+
+        def close(self):
+            for c in self.conns:
+                try:
+                    c.send(("close", None))
+                except (BrokenPipeError, OSError):
+                    pass
+            for p in self.procs:
+                p.join(timeout=5)
+
+        def get_attr(self, name, indices=None):
+            return [None] * len(self._get_indices(indices))
+
+        def set_attr(self, name, value, indices=None):
+            pass
+
+        def env_method(self, name, *a, indices=None, **k):
+            return [None] * len(self._get_indices(indices))
+
+        def env_is_wrapped(self, wrapper_class, indices=None):
+            return [False] * len(self._get_indices(indices))
+
+    return LaneVecEnv(args.lanes)
+
+
+# ------------------------------------------------------------------------------------------------
+# evaluation: one brain in both seats on fixed held-out scenes
+# ------------------------------------------------------------------------------------------------
+
+
+def eval_scenes(kind: str, n: int, params: Params) -> list[Scene]:
+    base = TEST_SEED_BASE + EVAL_KEY * 100_000
+    return [make_scene(kind, base + i, params) for i in range(n)]
+
+
+def evaluate(model, vecnorm, kind: str, n: int, params: Params) -> list[dict]:
+    rows = []
+    env = TidyCarryEnv(kind if kind in TASKS else "T1", params)
+    for sc in eval_scenes(kind, n, params):
+        obs, info = env.reset(scene=sc)
+        while True:
+            o = vecnorm.normalize_obs(_obs(env, obs)) if vecnorm is not None else _obs(env, obs)
+            act, _ = model.predict(o, deterministic=True)
+            obs, _, term, trunc, info = env.step(act)
+            if term or trunc:
+                break
+        rows.append({"mode": kind, "seed": sc.seed, "outcome": info["outcome"],
+                     "success": info["outcome"] == "success",
+                     "clean_success": info["outcome"] == "success" and bool(info["clean"]),
+                     "bump_decisions": info["bump_decisions"], "time": round(info["time"], 3),
+                     "ok25": info["goal_distance"] <= params.success_radius})
+    return rows
+
+
+def summarize(rows: list[dict]) -> dict:
+    out = {"trials": len(rows)}
+    for k in OUTCOMES:
+        out[k] = sum(r["outcome"] == k for r in rows)
+    out["clean_success"] = sum(r["clean_success"] for r in rows)
+    out["bumped_trips"] = sum(r["bump_decisions"] > 0 for r in rows)
+    return out
+
+
+# ------------------------------------------------------------------------------------------------
+# training
+# ------------------------------------------------------------------------------------------------
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("--output-dir", required=True)
+    ap.add_argument("--scenes", default="T1")
+    ap.add_argument("--twist-mode", default="free_yaw", choices=TWIST_MODES)
+    ap.add_argument("--contact-ends", action="store_true", help="a bump ends the trip")
+    ap.add_argument("--robot-steps", type=int, default=4_000_000)
+    ap.add_argument("--lanes", type=int, default=16)
+    ap.add_argument("--n-steps", type=int, default=512, help="decisions per lane per update")
+    ap.add_argument("--batch-size", type=int, default=8192)
+    ap.add_argument("--epochs", type=int, default=5)
+    ap.add_argument("--lr", type=float, default=3e-4)
+    ap.add_argument("--gamma", type=float, default=0.995)
+    ap.add_argument("--gae-lambda", type=float, default=0.95)
+    ap.add_argument("--ent-coef", type=float, default=0.0)
+    ap.add_argument("--net", default="256,256")
+    ap.add_argument("--r-progress", type=float, default=2.0)
+    ap.add_argument("--r-hold", type=float, default=0.02)
+    ap.add_argument("--r-bump", type=float, default=0.05)
+    ap.add_argument("--r-success", type=float, default=10.0)
+    ap.add_argument("--r-fail", type=float, default=5.0)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--torch-threads", type=int, default=4)
+    ap.add_argument("--checkpoint-every", type=int, default=1_000_000)
+    ap.add_argument("--log-every", type=int, default=50_000)
+    ap.add_argument("--eval-n", type=int, default=64)
+    args = ap.parse_args()
+    parse_scenes(args.scenes)
+
+    import torch
+    from stable_baselines3 import PPO
+    from stable_baselines3.common.callbacks import BaseCallback
+    from stable_baselines3.common.logger import configure
+    from stable_baselines3.common.vec_env import VecNormalize
+
+    torch.set_num_threads(args.torch_threads)
+    out = Path(args.output_dir)
+    (out / "checkpoints").mkdir(parents=True, exist_ok=True)
+    (out / "cmd.txt").write_text(" ".join(sys.argv) + "\n" + json.dumps(vars(args), indent=1))
+
+    venv = VecNormalize(make_vec_env(args), norm_obs=True, norm_reward=True, gamma=args.gamma)
+    model = PPO("MlpPolicy", venv, n_steps=args.n_steps, batch_size=args.batch_size,
+                n_epochs=args.epochs, learning_rate=args.lr, gamma=args.gamma,
+                gae_lambda=args.gae_lambda, ent_coef=args.ent_coef, seed=args.seed, verbose=0,
+                policy_kwargs={"net_arch": [int(x) for x in args.net.split(",")]})
+    model.set_logger(configure(str(out), ["csv"]))
+    start = time.time()
+
+    class Log(BaseCallback):
+        def __init__(self):
+            super().__init__()
+            self.next_log, self.next_ckpt, self.seen = args.log_every, args.checkpoint_every, 0
+
+        def _on_step(self) -> bool:
+            n = self.num_timesteps
+            if n >= self.next_log:
+                self.next_log += args.log_every
+                eps = venv.venv.episodes[self.seen:]
+                self.seen = len(venv.venv.episodes)
+                row = {"robot_steps": n, "elapsed_s": round(time.time() - start, 1),
+                       "episodes": len(eps)}
+                for k in OUTCOMES:
+                    row[k] = sum(e["outcome"] == k for e in eps)
+                row["clean_success"] = sum(e["outcome"] == "success" and e["clean"] for e in eps)
+                row["bumped"] = sum(e["bump_decisions"] > 0 for e in eps)
+                row["by_kind"] = {k: [sum(e["kind"] == k for e in eps),
+                                      sum(e["kind"] == k and e["outcome"] == "success"
+                                          for e in eps)]
+                                  for k in sorted({e["kind"] for e in eps})}
+                with open(out / "outcomes.jsonl", "a") as f:
+                    f.write(json.dumps(row) + "\n")
+            if n >= self.next_ckpt:
+                self.next_ckpt += args.checkpoint_every
+                model.save(out / "checkpoints" / f"model_{n}_steps.zip")
+                venv.save(str(out / "checkpoints" / f"vecnormalize_{n}_steps.pkl"))
+            return True
+
+    model.learn(total_timesteps=args.robot_steps, callback=Log())
+    model.save(out / "model.zip")
+    venv.save(str(out / "vecnormalize.pkl"))
+    venv.training = False
+
+    params = Params(twist_mode=args.twist_mode, contact_ends_episode=args.contact_ends)
+    kinds, _ = parse_scenes(args.scenes)
+    report = {"rows": [], "summary": {}}
+    for kind in dict.fromkeys(kinds):
+        rows = evaluate(model, venv, kind, args.eval_n, params)
+        report["rows"] += rows
+        report["summary"][kind] = summarize(rows)
+    (out / "eval.json").write_text(json.dumps(report, indent=1))
+    print(json.dumps(report["summary"]))
+    venv.close()
+
+
+if __name__ == "__main__":
+    main()

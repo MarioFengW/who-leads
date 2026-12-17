@@ -73,10 +73,11 @@ def test_careful_carry_never_detaches(mode, sideways):
     assert peak_m < 0.8 * p.detach_moment
 
 
-def test_careful_carry_moves_and_turns_the_bar():
-    env = TidyCarryEnv("T1")
+@pytest.mark.parametrize("mode", ["rigid", "free_yaw"])
+def test_careful_carry_moves_and_turns_the_bar(mode):
+    env = TidyCarryEnv("T1", Params(twist_mode=mode))
     env.reset(scene=OPEN)
-    for a in careful_carry("rigid"):
+    for a in careful_carry(mode):
         _, _, _, _, info = env.step(a)
     np.testing.assert_allclose(info["bar_pos"][:2], (8.5, 5.0), atol=0.01)  # 1.5 m along the bar
     assert info["bar_yaw"] == pytest.approx(0.785, abs=0.01)
