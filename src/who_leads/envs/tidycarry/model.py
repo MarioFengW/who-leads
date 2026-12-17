@@ -106,8 +106,12 @@ def _robot_xml(i: int, p: Params) -> str:
 
 def build_xml(scene: Scene, p: Params) -> str:
     h = p.obstacle_height
-    statics = [_static_geom(f"wall_{k}", s, h, "0.6 0.6 0.6 1")
-               for k, s in enumerate(scene.all_walls())]
+    # names match the scene: arena_0..3 = outer walls (left, right, bottom, top), wall_k =
+    # scene.walls[k], obstacle_k = scene.obstacles[k]; contact events use these names
+    statics = [_static_geom(f"arena_{k}", s, h, "0.6 0.6 0.6 1")
+               for k, s in enumerate(scene.outer_walls())]
+    statics += [_static_geom(f"wall_{k}", s, h, "0.6 0.6 0.6 1")
+                for k, s in enumerate(scene.walls)]
     statics += [_static_geom(f"obstacle_{k}", s, h, "0.5 0.5 0.55 1")
                 for k, s in enumerate(scene.obstacles)]
     w, d = scene.arena
