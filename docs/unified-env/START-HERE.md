@@ -7,6 +7,16 @@ One page that says where everything is. If you are lost, read only this.
 Two robots carry a bar without talking; **the one who knows where to go should lead, and the other
 should feel it through the bar and follow**, even with a partner it never met.
 
+## The ladder (every idea has one place on it; we climb one rung at a time)
+
+| Rung | Question | Ideas used here | Status (Dec 18, 03:00) |
+|---|---|---|---|
+| 0 | Can the robot body carry at all? | plain brain, copy of itself | short trips 97%; **long trips 5% (blocker)** |
+| 1 | Can strangers carry together? | practise with many partners, symmetry, goal-line view | not started |
+| 2 | **Adaptive**: lead or follow by feel (your intent model) | memory (Reader), partner personalities, guess head (optional) | not started |
+| 3 | Knowledge decides who leads | secret spot (waypoint) | not started |
+| 4 | Works with a human | keyboard partner | demo |
+
 ## Your intent model, in five lines
 
 1. **Adaptive, not fixed roles.** One brain that leads when it knows and follows when it does not.
