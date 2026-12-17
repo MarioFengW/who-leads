@@ -6,7 +6,8 @@ The seats are interchangeable (obs.py, "Seat symmetry"), so one network can sit 
 
 Team reward, the same number for both robots, per decision:
     progress  * (previous - current bar-centre distance to the goal, m)
-  + hold      while the bar centre is inside the goal radius
+  + hold      while the bar centre is inside the goal radius AND stopped (xy speed <= 0.05 m/s;
+              Dec 18 fix: paying it at any speed taught robots to circle the goal)
   - bump      if any wall/obstacle/base contact happened this decision (bumps do not end trips)
   - strain    optional (--r-strain, default 0 = off): grows from 0 at --strain-start (share of the
               grip limit, default 0.8) to r_strain at the limit, on the harder-loaded wrist. Off by
@@ -53,6 +54,7 @@ from who_leads.envs.tidycarry.scene import (  # noqa: E402
     wall_clear,
 )
 
+STOP_SPEED = 0.05  # m/s, same as Params.success_speed
 EMPTY_TRIPS = {"empty-short": (1.0, 3.0), "empty-long": (3.0, 7.0)}
 SCENE_KINDS = tuple(t for t in TASKS if t != "Maze") + tuple(EMPTY_TRIPS)
 EVAL_KEY = 7  # fixed held-out scenes: seeds TEST_SEED_BASE + EVAL_KEY * 100_000 + i
@@ -105,7 +107,8 @@ class Reward:
 
     def __call__(self, prev_dist: float, info: dict, radius: float) -> float:
         r = self.progress * (prev_dist - info["goal_distance"])
-        if info["goal_distance"] <= radius:
+        vx, vy = info["bar_lin_vel"][:2]
+        if info["goal_distance"] <= radius and vx * vx + vy * vy <= STOP_SPEED**2:
             r += self.hold
         if info["bumped"]:
             r -= self.bump
@@ -306,7 +309,7 @@ def main() -> None:
     ap.add_argument("--ent-coef", type=float, default=0.0)
     ap.add_argument("--net", default="256,256")
     ap.add_argument("--r-progress", type=float, default=2.0)
-    ap.add_argument("--r-hold", type=float, default=0.02)
+    ap.add_argument("--r-hold", type=float, default=0.05)  # only when stopped (Dec 18 fix)
     ap.add_argument("--r-bump", type=float, default=0.2)  # Dec 18: 0.05 -> 0.2
     ap.add_argument("--r-strain", type=float, default=0.0)  # 0 = off
     ap.add_argument("--strain-start", type=float, default=0.8)  # share of limit
