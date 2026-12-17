@@ -189,3 +189,31 @@ below 10% but rising slightly: judged not flat, kept (orchestrator's call, user 
 `--waypoint-guide` is far behind the rest (even on CLEAR); runs without it look like PF_base at the same stage.
 Rollouts of PF_full5_s39 at 3M (4d03aba eval, key 20261717, 16 scenes, `plots/full5_s39_3M.png` in the workbench):
 the Bar drifts slowly 1-2 m and then collides or times out; 0/16 successes in any case.
+
+### §3-4 results (Dec 17 ~21:15; end-of-run eval of b7bbc1b/8ee6ac6 code: 16 BLOCKED + 16 CLEAR scenes, the same scenes in
+every waypoint case; hits h0/h1 = spot hits by end 0 / end 1; p = the hidden matched spot's hits)
+| Run | train BLOCKED (last 1M) | BLOCKED success end0 / end1 / both / none / same | hits: single holder vs `none` probe | CLEAR |
+|---|---|---|---|---|
+| PF_wp5_s25 (ref) | 94% | 15 / 15 / 15 / 15 | 8, 8 vs 8 | 16 |
+| PF_wp5_s26 (ref) | 97% | 16 / 16 / 16 / 16 | 8, 8 vs 8 | 16 |
+| PF_same5_s31 | 57% | 10 / 8 / 9 / 8 / 10 | same 5 vs 5; end0 4, end1 5 | 15-16 |
+| PF_same5_s32 | 64% | 11 / 14 / 12 / 12 / 12 | same 1 vs 5; end0 2, end1 2 | 14-15 |
+| PF_hid5_s33 | 81% | 15 / 15 / 15 / 15 | (hidden) 9 vs 9 | 16 |
+| PF_hid5_s34 | 86% | 16 / 16 / 16 / 16 | (hidden) 3 vs 3 | 16 |
+| PF_now5_s35 | 59% | 9 / 11 / 9 / 10 | 4, 6 vs 5 | 14-16 |
+| PF_guide5_s36 | 57% | 12 / 11 / 11 / 10 | 3, 2 vs 2 | 12-14 |
+| PF_done5_s37 | 51% | 8 / 7 / 8 / 6 | 2, 2 vs 2 | 16 |
+| PF_team5_s38 | 83% | 12 / 13 / 11 / 13 | 8, 9 vs 9 | 16 |
+| PF_solo5_s41 | (running) | | | |
+| PF_full5_s39/s40 | stopped at 3M (bar) | | | |
+
+Against the guesses (bars unchanged):
+- **Crux (PF_same5): fails, by its own "if" branch.** With both robots holding the same spot, hits equal (s31: 5 vs 5)
+  or fall below (s32: 1 vs 5) the hidden-spot chance rate: the robots cannot use the spot even with no disagreement,
+  so the problem is the signal / input, not convincing a partner.
+- PF_hid5: success 15-16/16 (training 81-86%), between PF_base (61-80% at 10M) and PF_wp5 (94-97%); 2 seeds x 16
+  scenes, no ranking. Lucky-hit bonus as a route hint: not ruled out, not shown.
+- now / guide / done / team: no run moves hits above chance (all within 1 of the probe). The guide run, behind at 3M,
+  caught up to 57% BLOCKED in training by 10M.
+**Three-fails rule (AGENTS.md):** every waypoint framing so far (§1 batch, §3, §4) leaves hits at chance -> skeptic
+called before any new design.
