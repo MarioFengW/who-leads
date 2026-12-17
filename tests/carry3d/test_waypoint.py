@@ -466,3 +466,111 @@ def test_parse_shares_forms():
                 ["0.2"] * 6, ["same=0.7", "none=0.2"], ["x"]):
         with pytest.raises(ValueError):
             wp.parse_shares(bad)
+
+
+# --- design options: pay on hit, guidance (potential-based), shared pay, done flag ------------------------------
+
+SPOT = (2.0, 1.0)
+
+
+def _tracker(**kw):
+    tr = wp.BonusTracker(5.0, **kw)
+    tr.reset((SPOT, None), probe=SPOT, origin=(0.0, 1.0))
+    return tr
+
+
+def test_pay_on_hit_pays_once_on_the_hit_decision_and_never_on_a_failure():
+    tr = _tracker(pay_on="hit")
+    assert tr.step((1.0, 1.0)).tolist() == [0.0, 0.0]
+    assert tr.step((1.8, 1.0)).tolist() == [5.0, 0.0]  # the hit
+    assert tr.step((2.0, 1.0)).tolist() == [0.0, 0.0] and tr.step((2.0, 1.0), "success").tolist() == [0.0, 0.0]
+    tr = _tracker(pay_on="hit")
+    assert tr.step((1.9, 1.0), "collision").tolist() == [0.0, 0.0] and not tr.hit[0]
+
+
+def test_guidance_sign_and_stop_after_the_hit():
+    tr = _tracker(guide=1.0, gamma=0.998)
+    f = tr.step((0.5, 1.0))[0]
+    assert f > 0  # toward the spot: F = gamma Phi' - Phi = -0.998 * 1.5 + 2.0
+    np.testing.assert_allclose(f, -0.998 * 1.5 + 2.0)
+    assert tr.step((0.3, 1.0))[0] < 0  # away
+    tr.step((1.7, 1.0))  # the hit decision still pays its F
+    assert tr.hit[0]
+    for x in (5.0, 6.0, 0.0):  # after the hit: no guidance at all (no refund, whatever happens)
+        assert tr.step((x, 4.0))[0] == 0.0
+    assert tr.step((9.0, 4.0), "timeout")[0] == 0.0
+
+
+def test_hovering_and_zig_zag_near_the_spot_earn_about_nothing():
+    # gamma 1: exact telescoping, a zig-zag back to the start nets exactly Phi(s_T) - Phi(s_0) = 0
+    rng = np.random.default_rng(0)
+    tr = wp.BonusTracker(5.0, guide=1.0, gamma=1.0)
+    start = (2.0, 1.55)
+    tr.reset((SPOT, None), origin=start)
+    path = [(2.0 + 0.1 * np.cos(a), 1.0 + 0.55 + 0.05 * np.sin(3 * a)) for a in np.linspace(0, 40 * np.pi, 400)]
+    path[-1] = start
+    total = sum(tr.step(p)[0] for p in path)
+    assert not tr.hit[0] and abs(total) < 1e-9
+    # gamma 0.998 (the recipe): the discounted sum telescopes to gamma^T Phi_T - Phi_0, and the plain sum of a long
+    # hover 0.5-0.6 m from the spot stays small next to its gross per-decision payments
+    tr = wp.BonusTracker(5.0, guide=1.0, gamma=0.998)
+    tr.reset((SPOT, None), origin=start)
+    fs, phis = [], []
+    for k in range(400):
+        p = (2.0 + 0.3 * np.sin(k), 1.0 + 0.5 + 0.1 * rng.random())
+        fs.append(tr.step(p)[0])
+        phis.append(-np.hypot(p[0] - SPOT[0], p[1] - SPOT[1]))
+    disc = sum(0.998 ** t * f for t, f in enumerate(fs))
+    np.testing.assert_allclose(disc, 0.998 ** 399 * 0.998 * phis[-1] - (-0.55), atol=1e-9)
+    assert abs(sum(fs)) < 0.6 and sum(abs(f) for f in fs) > 20 * abs(sum(fs))
+
+
+def test_a_crash_far_from_the_spot_earns_no_positive_guidance():
+    for gamma in (1.0, 0.998):
+        tr = wp.BonusTracker(5.0, guide=1.0, gamma=gamma)
+        tr.reset((SPOT, None), origin=(0.0, 1.0))
+        pays = [tr.step((-0.05 * k, 1.0))[0] for k in range(1, 30)]  # drive away from the spot
+        pays.append(tr.step((-1.0, 1.0), "collision")[0])  # crash, far: no refund of -Phi
+        assert max(pays) <= 0 and sum(pays) < 0
+        tr.reset((SPOT, None), origin=(0.0, 1.0))  # a crash decision moving TOWARD the spot pays nothing positive
+        assert tr.step((1.0, 1.0), "detach")[0] == 0.0
+    tr = wp.BonusTracker(5.0, guide=1.0, gamma=0.998)  # timeout far away: the last decision pays its plain F only
+    tr.reset((SPOT, None), origin=(0.0, 1.0))
+    tr.step((-1.0, 1.0))
+    np.testing.assert_allclose(tr.step((-1.0, 1.0), "timeout")[0], -0.998 * 3.0 + 3.0)
+
+
+def test_shared_pays_both_ends_every_hit():
+    tr = wp.BonusTracker(5.0, pay_on="hit", shared=True)
+    tr.reset(((1.0, 0.0), (3.0, 0.0)))  # "both": two spots
+    assert tr.step((1.0, 0.0)).tolist() == [5.0, 5.0]  # end 0's hit pays both
+    assert tr.step((3.0, 0.0)).tolist() == [5.0, 5.0]  # end 1's hit pays both
+    tr = wp.BonusTracker(5.0, shared=True)  # pay at success: each end receives the sum of the hits
+    tr.reset(((1.0, 0.0), None))
+    tr.step((1.0, 0.0))
+    assert tr.step((2.0, 0.0), "success").tolist() == [5.0, 5.0]
+    tr = wp.BonusTracker(5.0, shared=True, guide=1.0, gamma=1.0)
+    tr.reset(((1.0, 0.0), None), origin=(0.0, 0.0))
+    np.testing.assert_allclose(tr.step((0.5, 0.0)), [0.5, 0.5])  # guidance too
+    assert tr.guide_sum.tolist() == [0.5, 0.5]
+
+
+def test_done_flag_entry_is_unsigned_unmoved_by_the_mirror_and_pinned_raw():
+    v = wp.slot_values((0, 0), (3, 0), (1.5, 1.0), done=True)
+    assert v[1] == 1.0 and v[0] == 1.0
+    assert wp.slot_values((0, 0), (3, 0), (1.5, 1.0))[1] == 0.0 and not wp.slot_values((0, 0), (3, 0), None, True).any()
+    assert _MIRROR_INDEX[wp.DONE_INDEX] == wp.DONE_INDEX and _MIRROR_SIGN[wp.DONE_INDEX] == 1
+    frame = np.zeros(FRAME_SIZE, np.float32)
+    frame[wp.WAYPOINT_SLOT] = v
+    assert mirror_doorway_observation(frame)[wp.DONE_INDEX] == 1.0
+    assert wp.DONE_INDEX in wp.waypoint_index(4 * FRAME_SIZE)  # pinned: read raw
+
+
+def test_discounted_guidance_log_telescopes():
+    tr = wp.BonusTracker(5.0, guide=1.0, gamma=0.99)
+    tr.reset((SPOT, None), origin=(0.0, 1.0))
+    xs = [0.1 * k for k in range(1, 12)] + [0.5] * 50
+    for x in xs:
+        tr.step((x, 1.0))
+    phi_t = -abs(xs[-1] - 2.0)
+    np.testing.assert_allclose(tr.guide_disc[0], 0.99 ** len(xs) * phi_t + 2.0, atol=1e-9)

@@ -29,7 +29,9 @@ def models(tmp_path_factory):
     out = {}
     for name, extra in (("way", ["--waypoint-bonus", "5"]), ("plain", []),
                         ("same", ["--waypoint-bonus", "5", "--waypoint-shares", "same=0.75", "none=0.25"]),
-                        ("hidden", ["--waypoint-bonus", "5", "--waypoint-hidden"])):
+                        ("hidden", ["--waypoint-bonus", "5", "--waypoint-hidden"]),
+                        ("full", ["--waypoint-bonus", "5", "--waypoint-pay", "hit", "--waypoint-guide", "1",
+                                  "--waypoint-done-flag", "--waypoint-shared"])):
         r = _run(TRAIN + ["--output-dir", str(d / name)] + extra)
         assert r.returncode == 0, r.stderr[-2000:]
         out[name] = d / name
@@ -241,3 +243,33 @@ def test_seat_keeps_slot_6_at_zero_for_a_hidden_model(models):
     a, b = Seat(hid, waypoint_ok=True), Seat(hid)  # no refusal: it does not read the slot
     np.testing.assert_array_equal(a.act(row, 1.0), b.act(clean, 1.0))
     assert not a._hist[:, wp.WAYPOINT_SLOT].any()
+
+
+def test_full_design_run_records_and_evaluates_with_the_done_flag(models, tmp_path):
+    import pickle
+
+    from sb3_pair import PairEnv, vecnorm_waypoint
+    from sb3_stranger_eval import Seat, load
+
+    with open(models["full"] / "vecnormalize.pkl", "rb") as f:
+        rec = vecnorm_waypoint(pickle.load(f))
+    assert (rec["pay_on"], rec["guide"], rec["done_flag"], rec["shared"]) == ("hit", 1.0, True, True)
+    rows = json.loads((models["full"] / "eval.json").read_text())
+    assert all(r["waypoint_done_flag"] for r in rows) and "waypoint_hidden" not in rows[0]
+    full, way = load(str(models["full"])), load(str(models["way"]))
+    assert full.waypoint_done_flag and not way.waypoint_done_flag
+    env = PairEnv(4, 4.8, 0.25, 1.0, task="postfloor", post_goal_frame=True, waypoint_bonus=0.0,
+                  waypoint_case="end0", waypoint_done_flag=True)
+    row = env.reset()[0][0].copy()
+    row[-120:][wp.DONE_INDEX] = 1.0  # as after a hit
+    clean = row.copy()
+    clean[-120:][wp.DONE_INDEX] = 0.0
+    a, b = Seat(way, waypoint_ok=True), Seat(way, waypoint_ok=True)  # a model without the flag reads 103 as 0
+    np.testing.assert_array_equal(a.act(row, 1.0), b.act(clean, 1.0))
+    out = tmp_path / "f.json"
+    r = _run([sys.executable, "scripts/carry3d/onepost_eval.py", str(models["full"]), str(models["way"]), str(out),
+              "--task", "postfloor", "--n", "2", "--workers", "1", "--modes", "both", "--waypoint-cases", "end0"])
+    assert r.returncode == 0, r.stderr[-2000:]
+    for x in json.loads(out.read_text())["rows"]:
+        full_end = 0 if x["order"] == "AB" else 1
+        assert x[f"done_flag{full_end}"] == 1 and x[f"done_flag{1 - full_end}"] == 0

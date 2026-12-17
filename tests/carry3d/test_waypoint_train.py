@@ -171,12 +171,14 @@ def test_saved_normaliser_records_shares_and_hidden():
     assert rec["hidden"] is True and rec["pay_on"] == "success"
     assert sb3_pair.waypoint_trained_cases(rec) == ["none", "same"]
     args = SimpleNamespace(waypoint_bonus=5.0, waypoint_hidden=True)
-    assert sb3_pair.eval_waypoint_cases(venv, args) == (["end0", "end1", "both", "none", "same"], True)
+    assert sb3_pair.eval_waypoint_cases(venv, args) == (["end0", "end1", "both", "none", "same"],
+                                                        {"waypoint_hidden": True, "waypoint_done_flag": False})
     with pytest.raises(ValueError):  # a mismatch is refused, never silently shown
         sb3_pair.eval_waypoint_cases(venv, SimpleNamespace(waypoint_bonus=5.0, waypoint_hidden=False))
     old = SimpleNamespace(waypoint={"bonus": 5.0, "shares": [0.25] * 4, "pay_on": "success"})  # pre-"same" file
     assert not sb3_pair.waypoint_hidden(old.waypoint)
-    assert sb3_pair.eval_waypoint_cases(old, SimpleNamespace(waypoint_bonus=5.0)) == (list(wp.BASE_CASES), False)
+    assert sb3_pair.eval_waypoint_cases(old, SimpleNamespace(waypoint_bonus=5.0)) == (
+        list(wp.BASE_CASES), {"waypoint_hidden": False, "waypoint_done_flag": False})
 
 
 def test_cli_share_forms_parse():
@@ -191,3 +193,108 @@ def test_cli_share_forms_parse():
                       (["--waypoint-bonus", "5", "--waypoint-shares", "1", "0", "0"], False)):
         r = subprocess.run(base + extra, capture_output=True, text=True, cwd=root)
         assert r.returncode == 2, (extra, r.stderr[-500:])
+
+
+
+# --- design options (RUNS.md section 4): pay on hit, guidance, done flag, shared ---------------------------------
+
+def test_default_design_options_change_nothing():
+    a = _env(seed=8, waypoint_bonus=5.0)
+    b = _env(seed=8, waypoint_bonus=5.0, waypoint_pay="success", waypoint_guide=0.0, waypoint_done_flag=False,
+             waypoint_shared=False)
+    rng = np.random.default_rng(1)
+    oa, ob = a.reset()[0], b.reset()[0]
+    for _ in range(300):
+        act = rng.uniform(-1, 1, (2, 3)).astype(np.float32)
+        ra, rb = a.step(act), b.step(act)
+        np.testing.assert_array_equal(ra[0], rb[0])
+        assert ra[1:4] == rb[1:4] and ra[4].keys() == rb[4].keys()
+
+
+def test_design_options_need_the_bonus_and_guide_needs_gamma():
+    for kw in ({"waypoint_pay": "hit"}, {"waypoint_guide": 1.0, "waypoint_gamma": 0.99}, {"waypoint_done_flag": True},
+               {"waypoint_shared": True}):
+        with pytest.raises(ValueError):
+            _env(**kw)
+    with pytest.raises(ValueError):
+        _env(waypoint_bonus=5.0, waypoint_guide=1.0)  # no gamma
+    with pytest.raises(ValueError):
+        _env(waypoint_bonus=5.0, waypoint_guide=1.0, waypoint_gamma=0.99, action_hold=2)
+
+
+def _single_holder_trip(env, tries=40):
+    for _ in range(tries):
+        if env.wp.case in ("end0", "end1"):
+            return int(env.wp.case[-1])
+        _next_trip(env)
+        env.reset()
+    raise AssertionError("no single-holder trip")
+
+
+def test_done_flag_shows_from_the_hit_on_and_only_with_the_flag():
+    for flag in (False, True):
+        env = _env(seed=5, waypoint_bonus=5.0, waypoint_done_flag=flag)
+        env.reset()
+        holder = _single_holder_trip(env)
+        env.wp_tracker.radius = 100.0  # the next decision is the hit
+        obs, *_ = env.step(np.zeros((2, 3), np.float32))
+        newest = obs.reshape(2, -1, 120)[:, -1]
+        assert newest[holder, wp.DONE_INDEX] == float(flag) and newest[1 - holder, wp.DONE_INDEX] == 0.0
+        assert newest[holder, wp.FLAG_INDEX] == 1.0 and newest[holder, wp.AHEAD_INDEX] != 0.0  # spot keeps showing
+        obs, *_ = env.step(np.zeros((2, 3), np.float32))
+        assert obs.reshape(2, -1, 120)[holder, -1, wp.DONE_INDEX] == float(flag)
+        # the history: the newest two frames carry the flag, the older ones (before the hit) do not
+        assert list(obs.reshape(2, -1, 120)[holder, :, wp.DONE_INDEX]) == ([0, 0, 1, 1] if flag else [0, 0, 0, 0])
+
+
+def test_guidance_and_shared_reach_the_private_reward_and_logs():
+    env = _env(seed=5, waypoint_bonus=5.0, waypoint_guide=1.0, waypoint_gamma=0.998, waypoint_shared=True,
+               waypoint_pay="hit")
+    env.reset()
+    _single_holder_trip(env)
+    paid = []
+    for _ in range(5):
+        _, _, _, _, info = env.step(np.full((2, 3), 0.3, np.float32))
+        paid.append(info["end_bonus"])  # guidance is paid (non-zero) every decision until the hit
+        assert info["end_bonus"][0] == info["end_bonus"][1]  # shared: both ends receive it
+    np.testing.assert_allclose(env.wp_tracker.guide_sum, np.sum(paid, axis=0))
+
+
+def test_guidance_log_is_a_per_trip_mean_per_end():
+    from sb3_pair import OutcomeLog
+
+    log = OutcomeLog(Path("/dev/null"))
+    for g in ([1.0, 0.0], [3.0, 0.5]):
+        log._count_waypoint({"outcome": "success", "waypoint": {"case": "end0", "hit": [True, False],
+                                                                "hit_decision": [3, -1], "probe_hit": True,
+                                                                "guide": g}})
+    w = log.wp
+    assert w["all|n"] == 2 and w["all|guide0"] == 4.0 and w["all|guide1"] == 0.5 and w["end0|guide0"] == 4.0
+
+
+def test_done_flag_mismatch_is_refused_in_the_end_of_run_eval():
+    from types import SimpleNamespace
+
+    import sb3_pair
+
+    venv = SimpleNamespace(norm_obs=False)
+    sb3_pair.set_waypoint(venv, 5.0, wp.DEFAULT_SHARES, done_flag=True, guide=1.0, shared=True, pay_on="hit")
+    rec = sb3_pair.vecnorm_waypoint(venv)
+    assert rec["done_flag"] and rec["guide"] == 1.0 and rec["shared"] and rec["pay_on"] == "hit"
+    with pytest.raises(ValueError):
+        sb3_pair.eval_waypoint_cases(venv, SimpleNamespace(waypoint_bonus=5.0))
+    assert sb3_pair.eval_waypoint_cases(venv, SimpleNamespace(waypoint_bonus=5.0, waypoint_done_flag=True))[1] == {
+        "waypoint_hidden": False, "waypoint_done_flag": True}
+
+
+def test_pool_partner_without_the_done_flag_reads_zero_there():
+    from types import SimpleNamespace
+
+    from sb3_pool import partner_frame
+
+    frame = np.zeros(120, np.float32)
+    frame[wp.WAYPOINT_SLOT] = wp.slot_values((0, 0), (3, 0), (1.5, 1.0), done=True)
+    plain_way = SimpleNamespace(post_goal_frame=False, lookahead=False, waypoint=True)
+    flag_way = SimpleNamespace(post_goal_frame=False, lookahead=False, waypoint=True, waypoint_done_flag=True)
+    assert partner_frame(plain_way, frame)[wp.DONE_INDEX] == 0.0 and partner_frame(plain_way, frame)[102] == 1.0
+    assert partner_frame(flag_way, frame)[wp.DONE_INDEX] == 1.0

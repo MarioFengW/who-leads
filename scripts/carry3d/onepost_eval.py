@@ -75,10 +75,13 @@ def run_one(job):
     # --waypoint-cases: the same env seed under every case and order, so the same matched spot (cocarry.waypoint
     # probe); bonus 0 (hits recorded, reward unused). If no end reads slot 6 (plain or --waypoint-hidden models),
     # the env does not write it at all (hidden); otherwise each Seat zeroes it for an end that does not read it.
+    # --waypoint-done-flag: entry 103 is written if an end reads it; Seat zeroes it for an end trained without it.
     hidden = not any(getattr(a, "waypoint", False) for a in ends)
+    done_flag = any(getattr(a, "waypoint_done_flag", False) for a in ends)
     env = PairEnv(eval_key * 1000 + seed_k, 4.8, 0.25, 1.0, info_mode=mode,
                   task=task, start_goal=sc.as_tuple(), no_post=_NO_POST[0], action_hold=holds.pop(),
-                  **({"waypoint_bonus": 0.0, "waypoint_case": case, "waypoint_hidden": hidden} if case else {}),
+                  **({"waypoint_bonus": 0.0, "waypoint_case": case, "waypoint_hidden": hidden,
+                      "waypoint_done_flag": done_flag} if case else {}),
                   **agreed_obs_features(ends))  # the inputs both ends were trained with (refused if they differ)
     # the env gives the default layout; each Seat builds its own model's (frames, time left)
     if _NOISE[0] is not None:  # one torch stream per (noise seed, episode): order-independent
@@ -115,7 +118,9 @@ def run_one(job):
                  "sees0": int(assigned[0] and bool(getattr(ends[0], "waypoint", False))),
                  "sees1": int(assigned[1] and bool(getattr(ends[1], "waypoint", False))),
                  "hidden0": int(bool(getattr(ends[0], "waypoint_hidden", False))),
-                 "hidden1": int(bool(getattr(ends[1], "waypoint_hidden", False)))}
+                 "hidden1": int(bool(getattr(ends[1], "waypoint_hidden", False))),
+                 "done_flag0": int(bool(getattr(ends[0], "waypoint_done_flag", False))),
+                 "done_flag1": int(bool(getattr(ends[1], "waypoint_done_flag", False)))}
     if task == "corridor":
         world = corridor.passing_side_world(sc, np.asarray(path))
         extra = {"direction": sc.direction, "offset_side": sc.offset_side,

@@ -36,7 +36,7 @@ Hidden spots (sb3_pair --waypoint-hidden): spots are drawn, tracked and paid as 
 (both ends read zeros, as in "none"); the draws do not depend on it.
 
 Input slot: obstacle slot 6 of each 120-number frame, WAYPOINT_SLOT = 102:111:
-    [1 (has spot), 0, ahead, sideways, 0, 0, 0, 0, 0]
+    [1 (has spot), done (0; with --waypoint-done-flag 1 once this end hit its spot), ahead, sideways, 0, 0, 0, 0, 0]
 ahead / sideways = the spot in the holder's goal-line frame (origin the Bar centre, x axis toward the goal,
 sideways + = left of travel), / env.POSITION_SCALE; all zeros for a robot without a spot. Same convention as
 onepost.post_goal_frame_slot. The y-mirror (cocarry.doorway._MIRROR_INDEX / _MIRROR_SIGN) keeps slot 6 in place
@@ -102,7 +102,7 @@ from cocarry.onepost import REACH, Scene
 from cocarry.sidetold import PinnedSlotRMS
 
 WAYPOINT_SLOT = slice(102, 111)  # obstacle slot 6
-FLAG_INDEX, AHEAD_INDEX, SIDEWAYS_INDEX = 102, 104, 105
+FLAG_INDEX, DONE_INDEX, AHEAD_INDEX, SIDEWAYS_INDEX = 102, 103, 104, 105
 HIT_RADIUS = 0.4  # m, Bar centre to spot
 LATERAL_EXTRA = (0.5, 0.9)  # sideways distance from the post centre = radius + U(this)
 ALONG_JITTER = 0.3  # +- m along the start->goal line
@@ -278,13 +278,16 @@ def case_shares(case: str) -> tuple[float, float, float, float, float]:
     return tuple(1.0 if c == case else 0.0 for c in CASES)
 
 
-def slot_values(bar_xy, goal_xy, spot) -> np.ndarray:
-    """(9,) slot-6 numbers of a holder: [1, 0, ahead, sideways, 0, 0, 0, 0, 0], the spot in the goal-line frame
+def slot_values(bar_xy, goal_xy, spot, done: bool = False) -> np.ndarray:
+    """(9,) slot-6 numbers of a holder: [1, done, ahead, sideways, 0, 0, 0, 0, 0], the spot in the goal-line frame
     (origin Bar centre, x toward the goal, sideways + = left), / POSITION_SCALE. At the goal itself (no
-    direction) the x axis is world +x. spot None -> zeros."""
+    direction) the x axis is world +x. done (sb3_pair --waypoint-done-flag): 1 from the decision this end hit its
+    spot on (entry 103, DONE_INDEX; the mirror keeps it in place, unsigned); 0 otherwise. spot None -> zeros."""
     out = np.zeros(9, np.float32)
     if spot is None:
         return out
+    if done:
+        out[1] = 1.0
     b = np.asarray(bar_xy, np.float64)[:2]
     g = np.asarray(goal_xy, np.float64)[:2] - b
     p = np.asarray(spot, np.float64)[:2] - b
@@ -296,11 +299,11 @@ def slot_values(bar_xy, goal_xy, spot) -> np.ndarray:
     return out
 
 
-def write(latest: np.ndarray, bar_xy, goal_xy, spots) -> None:
+def write(latest: np.ndarray, bar_xy, goal_xy, spots, done=(False, False)) -> None:
     """In place: newest frames (2, FRAME_SIZE), row i = end i, get slot 6 = slot_values for end i's spot (zeros
-    for an end without one)."""
+    for an end without one); done[i] = end i already hit its spot (only with --waypoint-done-flag)."""
     for i in range(2):
-        latest[i, WAYPOINT_SLOT] = slot_values(bar_xy, goal_xy, spots[i])
+        latest[i, WAYPOINT_SLOT] = slot_values(bar_xy, goal_xy, spots[i], bool(done[i]))
 
 
 def waypoint_index(width: int) -> np.ndarray:
@@ -323,18 +326,38 @@ def pin_normalizer(venv) -> None:
 
 
 class BonusTracker:
-    """Per-end waypoint bonus for one episode at a time (module docstring). step() once per env decision."""
+    """Per-end waypoint bonus (and optional guidance) for one episode at a time (module docstring). step() once per
+    env decision.
 
-    def __init__(self, bonus=(0.0, 0.0), radius: float = HIT_RADIUS, pay_on: str = PAY_ON):
+    guide K > 0 (sb3_pair --waypoint-guide): potential-based guidance for each spot holder until its own spot is hit,
+    F = gamma Phi(s') - Phi(s), Phi = -K x (Bar-centre distance to that end's spot) in m (moving toward the spot pays
+    F > 0). Phi(s_0) is taken at reset's `origin` (the trip's start Bar centre). The hit decision still pays its F;
+    after the hit no F is paid at all (Phi frozen, F stopped: nothing after the hit can pay a refund). No terminal
+    refund: an episode's last decision pays gamma Phi(s_T) - Phi(s_{T-1}) like any other (never -Phi(s_{T-1})), and a
+    failure decision pays min(F, 0) (a crash never earns positive guidance). The discounted guidance of a trip
+    therefore telescopes to gamma^T Phi(s_T) - Phi(s_0) (T = the last paid decision) up to that clip.
+    shared (sb3_pair --waypoint-shared): every payment (bonus and guidance) is paid to BOTH ends: each end receives
+    the sum of what the two ends earned (in "same" both ends hit the one spot, so each receives 2 B).
+    Per trip: guide_sum[i] = guidance end i received, guide_disc[i] = the same discounted to the trip's start
+    (sum gamma^(t-1) F_t over decisions t = 1, 2, ...: the size PPO's discounted return sees; the plain sum also
+    holds the (1 - gamma) K d drift each decision a holder stays d m from its spot), paid_sum[i] = everything end i
+    received."""
+
+    def __init__(self, bonus=(0.0, 0.0), radius: float = HIT_RADIUS, pay_on: str = PAY_ON, guide: float = 0.0,
+                 gamma: float = 1.0, shared: bool = False):
         if pay_on not in ("success", "hit"):
             raise ValueError(f"pay_on must be 'success' or 'hit', got {pay_on!r}")
+        if not (np.isfinite(guide) and guide >= 0 and np.isfinite(gamma) and 0 < gamma <= 1):
+            raise ValueError(f"guide must be finite >= 0 and gamma in (0, 1], got {guide}, {gamma}")
         self.bonus = np.broadcast_to(np.asarray(bonus, np.float64), (2,)).copy()
         self.radius, self.pay_on = float(radius), pay_on
+        self.guide, self.gamma, self.shared = float(guide), float(gamma), bool(shared)
         self.reset((None, None))
 
-    def reset(self, spots, bonus=None, probe=None) -> None:
+    def reset(self, spots, bonus=None, probe=None, origin=None) -> None:
         """New episode: spots[i] (xy or None) per end; bonus (scalar or (2,)) replaces the per-end bonus; probe = the
-        matched hidden spot (Waypoints.probe), scored like a spot (probe_hit, probe_closest) but never paid."""
+        matched hidden spot (Waypoints.probe), scored like a spot (probe_hit, probe_closest) but never paid; origin =
+        the Bar centre at the trip's start (needed with guide > 0: Phi(s_0))."""
         if bonus is not None:
             self.bonus = np.broadcast_to(np.asarray(bonus, np.float64), (2,)).copy()
         self.spots = tuple(None if s is None else np.asarray(s, np.float64)[:2].copy() for s in spots)
@@ -344,20 +367,55 @@ class BonusTracker:
         self.hit_decision = np.full(2, -1)
         self.closest = np.full(2, np.inf)
         self.decisions, self.closed = 0, False
+        self.guide_sum, self.guide_disc, self.paid_sum = np.zeros(2), np.zeros(2), np.zeros(2)
+        self.phi = np.zeros(2)
+        if self.guide > 0 and any(s is not None for s in self.spots):
+            if origin is None:
+                raise ValueError("guide > 0 needs the trip's start Bar centre (origin)")
+            o = np.asarray(origin, np.float64)[:2]
+            self.phi = np.array([0.0 if s is None else -self.guide * float(np.hypot(*(o - s))) for s in self.spots])
+
+    def _guidance(self, b, outcome, was_hit) -> np.ndarray:
+        """F per end this decision (holders whose spot was not hit before it); updates Phi."""
+        g = np.zeros(2)
+        for i, s in enumerate(self.spots):
+            if s is None or was_hit[i]:
+                continue
+            phi = -self.guide * float(np.hypot(*(b - s)))
+            f = self.gamma * phi - self.phi[i]
+            g[i] = min(f, 0.0) if outcome in FAILURES else f
+            self.phi[i] = phi
+        return g
 
     def step(self, bar_xy, outcome=None) -> np.ndarray:
-        """Bonus (2,) paid this decision. outcome: the decision's outcome (None while running). A failure
-        decision pays nothing and is not counted as a hit; after any outcome the tracker pays nothing until
-        reset. pay_on "success": the ends that hit are paid on the success decision only; "hit": at the hit."""
+        """Payment (2,) this decision. outcome: the decision's outcome (None while running). A failure
+        decision pays no bonus (and guidance min(F, 0)) and is not counted as a hit; after any outcome the tracker
+        pays nothing until reset. pay_on "success": the ends that hit are paid on the success decision only; "hit":
+        at the hit."""
         out = np.zeros(2)
         if self.closed:
             return out
         self.decisions += 1
         if outcome is not None:
             self.closed = True
+        if self.guide > 0 or self.shared:
+            return self._step_extended(bar_xy, outcome)
         if outcome in FAILURES:
             return out
         b = np.asarray(bar_xy, np.float64)[:2]
+        self._score(b)
+        for i, s in enumerate(self.spots):
+            if s is None:
+                continue
+            if self.hit_decision[i] == self.decisions and self.pay_on == "hit":
+                out[i] = self.bonus[i]
+        if self.pay_on == "success" and outcome == "success":
+            out = np.where(self.hit, self.bonus, 0.0)
+        self.paid_sum += out
+        return out
+
+    def _score(self, b) -> None:
+        """Probe and spot distances and hits at Bar centre b (a clean decision)."""
         if self.probe is not None:
             d = float(np.hypot(*(b - self.probe)))
             self.probe_closest = min(self.probe_closest, d)
@@ -369,8 +427,23 @@ class BonusTracker:
             self.closest[i] = min(self.closest[i], d)
             if not self.hit[i] and d <= self.radius:
                 self.hit[i], self.hit_decision[i] = True, self.decisions
-                if self.pay_on == "hit":
-                    out[i] = self.bonus[i]
-        if self.pay_on == "success" and outcome == "success":
-            out = np.where(self.hit, self.bonus, 0.0)
+
+    def _step_extended(self, bar_xy, outcome) -> np.ndarray:
+        """step() with guidance and / or shared pay (the plain path above is kept untouched for old runs)."""
+        b = np.asarray(bar_xy, np.float64)[:2]
+        was_hit = self.hit.copy()
+        g = self._guidance(b, outcome, was_hit) if self.guide > 0 else np.zeros(2)
+        bonus = np.zeros(2)
+        if outcome not in FAILURES:
+            self._score(b)
+            if self.pay_on == "hit":
+                bonus = np.where(self.hit & ~was_hit, self.bonus, 0.0)
+            elif outcome == "success":
+                bonus = np.where(self.hit, self.bonus, 0.0)
+        if self.shared:
+            g, bonus = np.full(2, g.sum()), np.full(2, bonus.sum())
+        out = bonus + g
+        self.guide_sum += g
+        self.guide_disc += self.gamma ** (self.decisions - 1) * g
+        self.paid_sum += out
         return out

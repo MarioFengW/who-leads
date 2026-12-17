@@ -129,6 +129,9 @@ def partner_frame(agent, frame, lookahead_row=None) -> np.ndarray:
     if not getattr(agent, "waypoint", False):  # trained without the waypoint: its slot 6 was always 0
         from cocarry.waypoint import WAYPOINT_SLOT
         f[WAYPOINT_SLOT] = 0.0
+    elif not getattr(agent, "waypoint_done_flag", False):  # trained without --waypoint-done-flag: entry 103 was 0
+        from cocarry.waypoint import DONE_INDEX
+        f[DONE_INDEX] = 0.0
     return f
 
 
@@ -214,6 +217,9 @@ class PoolLaneEnv(gym.Env):
         from sb3_stranger_eval import Seat
 
         self._pair_obs, _ = self.pair.reset()
+        if getattr(self.partner, "waypoint_done_flag", False) and not getattr(self.pair, "wp_done_flag", False):
+            raise ValueError("this partner reads the waypoint done flag (entry 103); the lane does not write it "
+                             "(train with --waypoint-done-flag)")
         self.seat = Seat(self.partner, waypoint_ok=getattr(self.pair, "waypoint_on", False))  # fresh history (first frame repeated) and memory, as each eval episode
         self.carry += 1
         return np.array(self._pair_obs[self.learner], np.float32, copy=True)
