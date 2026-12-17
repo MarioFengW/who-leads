@@ -1,115 +1,110 @@
-# Run plan on the shared simulator (proposal, Dec 18)
+# Run plan on the shared simulator (proposal, Dec 18, revised)
 
-## The goal we are serving
+## The goal
 
-Two robots carry a bar without talking. With a partner they never practised with, they fail
-because nobody knows **who decides**. Two ways it breaks:
+Two robots carry a bar without talking. **Can two robots that never practised together carry it past
+obstacles by reading each other's intent through the bar, with whoever knows more taking the lead?**
+(`docs/carry3d/DIRECTION.md` on `crasni/carry3d-postfloor`, agreed Dec 17.)
 
-1. **Nobody gives way** (both insist). Guess: practising with one fixed partner makes a robot
-   stubborn; practising with partners who sometimes lead and sometimes follow keeps it flexible.
-2. **Both pick differently** (a tie: left or right of a post). Guess: giving way does not fix a
-   tie; breaking the symmetry does (mirrored practice, or assigned leader/follower roles).
+The team's two failure forms, and our answer to each:
 
-Everything below is chosen to answer one of these, in the shared simulator, with numbers we can
-compare across the team. Maze is set aside for now (tasks: empty floor, T1, T4, T8).
+1. **Nobody gives way** (both insist) -> practise with partners of varied **firmness**, so the robot
+   learns when to insist and when to yield.
+2. **A tie nothing breaks** (left or right of a post) -> **mirror symmetry as a fact** plus
+   **private knowledge instead of assigned roles**: whoever knows where to go leads, worked out
+   silently through the bar. (Assigned leader/follower roles are not in our plan: they do not work
+   with strangers or humans. Ryan's VMAS work covers roles.)
 
-## What past runs taught us (and how it shapes this plan)
+## The intent model (Read-and-Insist brain, Option A)
 
-- **Strangers often cannot carry at all**, before any side choice (One-Post: 49% with own
-  partner, 17% with strangers; 84-89% of stranger trips never reached the post). So the first
-  question in the new simulator is not "who leads" but "can strangers carry together at all".
-- **The side habit is real and causal on the Pillar task** (95% with own partner, 11% across
-  teams; every team had one habitual side; mirroring one partner fixed opposite-habit pairs).
-  This is our strongest evidence for problem 2, and we want to see it again here.
-- **Robots trained from the same random start share habits** (same start number: 61% together,
-  different: about 20%). So "strangers" must come from starting numbers the learner never saw.
-- **Practising with a pool of partners roughly doubled stranger success** (40-49% vs 20-25%)
-  but missed the 50% bar. It is the best candidate recipe we have, not a proven one.
-- **The secret-waypoint idea failed**: the reward came 300-400 decisions after the side choice,
-  too late for the robot to connect them. Any "private information" test must first show, cheaply,
-  that the information changes what the holder does.
-- **How we run experiments**: write the guess and the stop rule before a run; one training seed
-  only for debugging; claims need 2+ seeds and 128 test trips on the same scenes, both seat
-  orders; look at replays of failed runs before changing anything; loose stop rules for training,
-  comparative rules for comparisons.
+Decisions from Dec 17 that every run below follows:
 
-## Stage 0: can the real-size robot body learn at all? (running now)
+- **No roles, no "leading level" output.** One brain learns to lead when it knows and follow when it
+  does not. Leading is measured from behaviour (heading authority, yield latency), never set.
+- **The partner is known only through the bar.** No partner position, speed or state in the input.
+- **Firmness exists only in practice partners.** It is never an input to the learner and never
+  assigned at test. A practice partner's firmness = how much it cares about its own private target
+  (the size of its private bonus) or how hard and long it pushes (scripted partners). The learner's
+  own insistence must come from what it knows versus what it feels.
+- **No hand-wired "slow to lead, fast to yield".** It is measured (time to take the lead vs time to
+  give way against the pushing hand).
+- **The Reader**: a memory (one small recurrent layer) over the touch channel: own wrist force and
+  torque, own last action, bar motion. Needed because a snapshot cannot tell a 1 s push from a bump.
+- **Knowledge = a private waypoint**: a point one robot privately wants the bar to pass through,
+  given as 2 numbers in its goal-line frame plus a yes/no. Per trip, randomly: I have one, my partner
+  has one, both (a real disagreement), or nobody.
+- **Guess head** (optional, last): where the partner wants the bar to go next, trained in practice
+  only; added only if a test shows the Reader does not hold the partner's intent.
+- **Symmetric brain + goal-line obstacle view**: approved; needs an exact mirror test.
 
-| Run | What | Why |
-|---|---|---|
-| `TC_c_short_s0` | swivel wrist, empty floor, 1-3 m | does the chosen wrist (c) learn the basic carry? |
-| `TC_b_short_s0` | slow-turn wrist (b), same | control in the same trainer |
-| `TC_c_long_s0` | swivel wrist, empty floor, 3-7 m | the earlier pilot failed long trips (~10%) |
-| `TC_c_T1_s0` | swivel wrist, real task T1 | first look at the real task |
+What the earlier runs say we must respect:
+- Strangers often could not carry at all (One-Post: 49% own partner, 17% strangers; 84-89% of
+  stranger trips never reached the post). So the base must carry with strangers first.
+- Practising with a pool of other robots roughly doubled stranger success (40-49% vs 20-25%), but
+  missed 50%.
+- Robots from the same random start share habits; strangers must come from starting numbers the
+  learner never met.
+- The private waypoint failed because its bonus came 300-400 decisions after the side choice
+  (credit never reached it), and immediate payment did not fix it either. So before pairing it with
+  a partner, a cheap test must show the waypoint changes the holder's own action.
 
-Decision after Stage 0: if c learns short trips, keep c. If long trips or T1 stall, look at the
-replays first (stuck at walls? never stops at the goal? grips let go when turning?), then fix the
-recipe (for example a short-to-long trip ramp) before Stage 1.
+## Stage 0: can the robot body learn the carry? (running)
 
-## Stage 1: can strangers carry together? (the first gate; needed for the poster)
+| Run | What |
+|---|---|
+| `TC_c_short_s0` | swivel wrist, empty floor, 1-3 m |
+| `TC_b_short_s0` | slow-turn wrist, same (control) |
+| `TC_c_long_s0` | swivel wrist, empty floor, 3-7 m |
+| `TC_c_T1_s0` | swivel wrist, T1 |
 
-- **Train**: the best Stage 0 recipe on T1 (plus a share of empty trips if needed), **6 seeds**
-  (`TC_base_s1..s6`), 10M each. Two hosts' worth, about 1 hour per run.
-- **Test**: every pair of the 6 robots (each with itself and with each other), both seat orders,
-  the fixed 128-scene T1 test set (102 blocked, 26 clear).
-- **Report**: own-partner vs stranger success and clean success, split into blocked and clear
-  trips; where failures happen (before the post, at the post, at the goal); detach and bumps.
-- **Guess**: own-partner high, stranger clearly lower, and the drop mostly on blocked trips (side
-  choice). **If** strangers fail on clear trips too, the problem is basic carrying with a stranger
-  (as on One-Post), and Stage 2 comes before any side-choice study.
+These use a plain brain (no memory, both seats one network, self-play). They answer only "can this
+body carry". Next: replays of failed long trips, then fix the recipe (for example a short-to-long
+trip ramp).
 
-## Stage 2: does practising with varied partners help? (problem 1)
+## Stage 1: a base that carries with strangers (Principle 1)
 
-- **Train** from one Stage 1 robot, three arms with the same budget, 2 seeds each:
-  1. `TC_fix`: keep practising with itself (fixed partner);
-  2. `TC_pool`: practise with a pool of frozen Stage 1 robots plus scripted partners that are
-     sometimes firm, sometimes yielding (firmness lives only in the partners, never in the input);
-  3. `TC_shove`: like 1, plus random shoves to the bar (control: is it just "seeing more
-     situations"?).
-- **Test**: (a) the "who leads" check with the scripted pushing hand at several points during
-  practice: does the robot keep its way with a quiet partner and give way to a pushy one?
-  (b) stranger success against held-out Stage 1 robots.
-- **Guess**: arm 1 gets more stubborn over time; arm 2 stays flexible and does best with
-  strangers; arm 3 in between. If arm 3 matches arm 2, the gain is coverage, not partner variety.
-- **Needed first**: recalibrate the pushing hand for the swivel wrist (`EV_probecal`). With the
-  swivel wrist the bar pivots at the robot's wrist, so even a stubborn robot keeps only about half
-  its direction under a 1 N push (it was 0.80 with the slow-turn wrist). Make the hand hold its end
-  more like a real wrist, then confirm the stubborn and the follower test robots separate clearly.
+- `TC_self_s1..s6`: plain self-play base, 6 starting numbers (the stranger pool and the baseline).
+- `TC_poolbase_s11/s12`: practise with frozen robots from s1-s3 (mirrored), judged only against
+  s4-s6 (never met).
+- Add the symmetric brain and the goal-line obstacle view once the exact mirror test passes.
+- **Test** `EV_tc_strangers`: every pair, both seat orders, 128 fixed T1 scenes; own vs stranger,
+  blocked vs clear, where trips fail.
+- **Guess**: pool base clearly above plain with never-met strangers. If strangers fail even clear
+  trips, basic carrying is the problem and stays the focus.
 
-## Stage 3: can we break the left/right tie? (problem 2)
+## Stage 2: the intent model (Principles 2 and the two forms)
 
-- **Scenes**: T1 with the post exactly on the line (true tie) vs no post. Add a tie-scene test set.
-- **Train**, 2 seeds each, 10M:
-  1. `TC_tie_plain`: plain (Stage 1 recipe);
-  2. `TC_tie_mirror`: mirrored practice (each trip also seen left-right reflected; the earlier
-     mirror trick did not fix direction-specific failures, so check the reflection of
-     observation, action and physics together first);
-  3. `TC_tie_role`: assigned roles (one seat is told "you lead"; test both seat orders).
-- **Test**: strangers from different arms and seeds on tie scenes: do they pick the same side,
-  how fast, and how often do they get stuck or crash.
-- **Guess** (from the Pillar results): plain robots have side habits and strangers mismatch;
-  mirrored and role-based robots agree more often. **And**: a robot that gives way well (Stage 2)
-  does not by itself solve the tie. If it does, the two problems share one fix.
+Prerequisite `EV_probecal`: recalibrate the pushing hand for the swivel wrist (the bar now pivots
+at the wrist, so even a stubborn robot keeps only about half its direction under a 1 N push).
 
-## Later, if time allows
+Built one change at a time on the Stage 1 base:
 
-- **Reading the partner through the bar** (the "Read-and-Insist" brain): add memory of recent
-  bar motion and wrist force; train in the Stage 2 pool. Test whether it reads a firm partner
-  faster.
-- **Private information** (rethought waypoint): first a cheap test that one robot's private goal
-  changes its own action within a few seconds; only then pair it with a partner.
-- **T4 / T8** with the best recipe, and a keyboard-driven human partner for the Dec 28 demo.
+1. `TC_reader`: add the Reader (memory); practice partners = the pool plus scripted pushers of
+   varied strength and duration (passive, firm, firm-but-wrong, mind-changer). Compared with
+   `TC_noreader` (same partners, no memory). **Test**: does following grow with push length? Does
+   it transfer to never-met robots? (Form 1: does varied firmness keep the robot flexible, versus
+   the plain base?)
+2. `EV_tc_waypoint_cheap`: does a private waypoint change the holder's own action within a few
+   seconds (short trips, a passive partner)? Only if yes:
+3. `TC_reader_wp`: private waypoints in practice (me / partner / both / nobody), firmness = the
+   size of the partner's bonus. **Test** "knowledge decides who leads": informed + uninformed
+   stranger pairs: does the bar go through the informed robot's point? Both informed with different
+   points: who wins, how long, how often do they crash? (Form 2: does private knowledge break the
+   tie without roles?)
+4. Guess head only if a probe shows the Reader's memory does not hold the partner's direction.
+
+Measures throughout: heading authority and span, yield latency, time to take vs time to give way,
+stranger success, clean success, detach, bumps.
 
 ## Order and time
 
 | When | What |
 |---|---|
-| Dec 18 (now) | Stage 0 results, replays; pick recipe |
-| Dec 18-19 | Stage 1 training (6 seeds) and the stranger matrix; `EV_probecal` |
-| Dec 19-21 | Stage 3 (strongest prior evidence, clearest poster story); Stage 2 if hosts allow |
-| Dec 21 | poster (soft deadline): Stage 1 stranger gap + whatever of Stage 2/3 is done |
-| Dec 22-27 | finish Stage 2/3 with 2+ seeds; demo build (replays, 3D view, keyboard partner) |
+| Dec 18 | Stage 0 results, replays; recipe; `EV_probecal` |
+| Dec 18-19 | Stage 1 (6 + 2 runs) and the stranger matrix |
+| Dec 19-21 | Stage 2 steps 1-2 (Reader; waypoint cheap test) |
+| Dec 21 | poster (soft): stranger gap, pool base, first Reader result |
+| Dec 22-27 | Stage 2 step 3 with 2+ seeds; demo (replays, 3D view, keyboard partner) |
 | Dec 28 | demo |
 
-Compute: about 10 cores per run, at most 2 new runs per host, 6 hosts, so up to about 12 runs at
-once; a 10M run takes about 1 hour.
+About 10 cores per run, at most 2 new runs per host, 6 hosts; a 10M run takes about 1 hour.
