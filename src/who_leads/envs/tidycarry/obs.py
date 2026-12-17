@@ -1,0 +1,161 @@
+"""Reference per-robot observation (spec "Agent 能知道什麼"). Optional: build your own from
+`TidyCarryEnv.raw_state()`.
+
+No partner information at all: the observation of robot i is computed from `robot_view(raw, i)`,
+which holds only robot i's own base state and wrist wrench, the bar, the goal and the obstacle
+list. The partner is felt only through the bar's motion and robot i's own wrist.
+
+Layout (vectors in robot i's own frame: origin at its base centre, x = its forward axis;
+obs_dim = 29 + 8 * 8 = 93):
+
+    0-1    own heading in the world: cos(yaw), sin(yaw)
+    2-4    own velocity: vx, vy (/ max_speed), yaw rate (/ max_yaw_rate)
+    5-7    bar centre relative to the own grasp point (m)
+    8-10   bar long axis (minus -> plus end), unit vector
+    11-13  bar up axis, unit vector
+    14-16  bar linear velocity / max_speed
+    17-19  bar angular velocity / max_yaw_rate
+    20-22  own wrist force on the bar / detach_force
+    23-25  own wrist torque on the bar / detach_moment
+    26-28  goal relative to own base (/ POS_SCALE; the third number is always 0)
+    29-92  8 nearest walls and obstacles (outer walls included, as boxes), nearest surface first,
+           8 numbers each: present (1/0), is_box (1/0), centre x, centre y, half size x,
+           half size y (both = radius for a cylinder) (/ POS_SCALE), cos(2 yaw), sin(2 yaw)
+           (box yaw relative to own frame; 2 yaw since a box turned by pi is the same box;
+           0, 0 for cylinders). Missing slots are all zero.
+
+The time left is not in the observation; add it yourself if your policy needs it
+(raw_state()["time"], ["time_limit"]).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from who_leads.envs.tidycarry.params import Params
+from who_leads.envs.tidycarry.scene import Scene
+
+POS_SCALE = 5.0
+N_NEAREST = 8
+SLOT_SIZE = 8
+OBS_DIM = 29 + N_NEAREST * SLOT_SIZE
+
+
+@dataclass(frozen=True)
+class ObsSpace:
+    """The scene's walls and obstacles as arrays, built once per reset. 2D points are complex
+    numbers (x + iy), so a turn by yaw is a product with exp(i yaw)."""
+
+    center: np.ndarray  # (n,) complex
+    turn: np.ndarray  # (n,) complex, exp(-i yaw): world -> shape frame
+    inner: np.ndarray  # (n, 2) box half sizes; 0 for cylinders
+    rounding: np.ndarray  # (n,) cylinder radius; 0 for boxes
+    # (n, 5): is_box, half x / POS_SCALE, half y / POS_SCALE, cos 2yaw, sin 2yaw
+    features: np.ndarray
+
+    @classmethod
+    def from_scene(cls, scene: Scene) -> ObsSpace:
+        shapes = scene.all_walls() + scene.obstacles
+        is_box = np.array([s.type == "box" for s in shapes], dtype=float)
+        yaw = np.array([s.yaw for s in shapes]) * is_box
+        radius = np.array([s.radius for s in shapes]) * (1 - is_box)
+        inner = np.array([s.half for s in shapes], dtype=float).reshape(-1, 2) * is_box[:, None]
+        half = inner + radius[:, None]
+        return cls(
+            center=np.array([complex(*s.center) for s in shapes]),
+            turn=np.exp(-1j * yaw),
+            inner=inner,
+            rounding=radius,
+            features=np.column_stack((is_box, half / POS_SCALE, np.cos(2 * yaw) * is_box,
+                                      np.sin(2 * yaw) * is_box)).reshape(-1, 5),
+        )
+
+    def distances(self, points: np.ndarray) -> np.ndarray:
+        """Distance from each point (k,) complex to each shape's surface, (k, n); negative inside.
+        A cylinder is a box of size 0 rounded by its radius."""
+        local = (points[:, None] - self.center) * self.turn
+        qx = np.abs(local.real) - self.inner[:, 0]
+        qy = np.abs(local.imag) - self.inner[:, 1]
+        outside = np.hypot(np.maximum(qx, 0.0), np.maximum(qy, 0.0))
+        return outside + np.minimum(np.maximum(qx, qy), 0.0) - self.rounding
+
+
+@dataclass(frozen=True)
+class RobotView:
+    """What robot i may know. Built by `robot_view`; holds nothing about the partner."""
+
+    pose: np.ndarray  # (3,) own x, y, yaw (world)
+    vel: np.ndarray  # (3,) own vx, vy, yaw rate (world)
+    wrench: np.ndarray  # (6,) own wrist force, torque on the bar (world)
+    bar_pos: np.ndarray  # (3,)
+    bar_mat: np.ndarray  # (3, 3) bar axes (columns) in world
+    bar_lin_vel: np.ndarray  # (3,) world
+    bar_ang_vel: np.ndarray  # (3,) world
+    goal: np.ndarray  # (2,)
+
+
+def robot_view(raw: dict, i: int) -> RobotView:
+    return RobotView(
+        pose=raw["robot_pose"][i],
+        vel=raw["robot_vel"][i],
+        wrench=raw["wrench"][i],
+        bar_pos=raw["bar_pos"],
+        bar_mat=raw["bar_mat"],
+        bar_lin_vel=raw["bar_vel"][:3],
+        bar_ang_vel=raw["bar_angvel_world"],
+        goal=raw["goal"],
+    )
+
+
+def observe(view: RobotView, space: ObsSpace, params: Params) -> np.ndarray:
+    """One robot's observation, (OBS_DIM,) float32."""
+    return observe_views([view], space, params)[0]
+
+
+def observe_views(views: list[RobotView], space: ObsSpace, params: Params) -> np.ndarray:
+    """Observations of several robots at once, (k, OBS_DIM) float32. Row j depends only on
+    views[j]; batching only saves time."""
+    p = params
+    k = len(views)
+    grasp_z = p.grasp_height
+    # one row per view: own pose, then the nine 3-vectors that are turned into the own frame
+    rows = np.array([np.concatenate((
+        v.pose,
+        (v.vel[0], v.vel[1], 0.0),
+        (v.bar_pos[0] - v.pose[0], v.bar_pos[1] - v.pose[1], v.bar_pos[2] - grasp_z),
+        v.bar_mat[:, 0], v.bar_mat[:, 2], v.bar_lin_vel, v.bar_ang_vel, v.wrench,
+        (v.goal[0] - v.pose[0], v.goal[1] - v.pose[1], 0.0),
+    )) for v in views])
+    vecs = rows[:, 3:].reshape(k, 9, 3) / _scale(p)[:, None]
+    turn = np.exp(-1j * rows[:, 2:3])  # (k, 1): world -> own frame
+    xy = (vecs[..., 0] + 1j * vecs[..., 1]) * turn  # (k, 9)
+    local = np.stack((xy.real, xy.imag, vecs[..., 2]), axis=-1).reshape(k, 27)
+    local[:, 2] = [v.vel[2] / p.max_yaw_rate for v in views]  # own yaw rate
+    out = np.zeros((k, OBS_DIM), dtype=np.float32)
+    out[:, 0] = turn.real[:, 0]
+    out[:, 1] = -turn.imag[:, 0]
+    out[:, 2:29] = local
+    n = min(N_NEAREST, len(space.center))
+    if n:
+        own = rows[:, 0] + 1j * rows[:, 1]
+        nearest = np.argsort(space.distances(own), axis=1, kind="stable")[:, :n]  # (k, n)
+        rel = (space.center[nearest] - own[:, None]) * turn / POS_SCALE
+        f = space.features[nearest]  # (k, n, 5)
+        rel2 = (f[..., 3] + 1j * f[..., 4]) * turn**2  # shape's 2 yaw relative to own yaw
+        slots = np.stack((np.ones((k, n)), f[..., 0], rel.real, rel.imag, f[..., 1], f[..., 2],
+                          rel2.real, rel2.imag), axis=-1)
+        out[:, 29:29 + n * SLOT_SIZE] = slots.reshape(k, -1)
+    return out
+
+
+def _scale(p: Params) -> np.ndarray:
+    """Divisor of each 3-vector in observe_views (same order as there)."""
+    return np.array((p.max_speed, 1.0, 1.0, 1.0, p.max_speed, p.max_yaw_rate,
+                     p.detach_force, p.detach_moment, POS_SCALE))
+
+
+def observe_all(raw: dict, space: ObsSpace, params: Params) -> np.ndarray:
+    """(2, OBS_DIM): row i from robot_view(raw, i) only."""
+    return observe_views([robot_view(raw, 0), robot_view(raw, 1)], space, params)

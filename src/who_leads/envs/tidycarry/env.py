@@ -1,0 +1,384 @@
+"""TidyCarryEnv: two TidyBot-sized robots carry a bar to a goal past obstacles.
+
+One `step` = one decision (25 Hz) = 2 physics steps of 20 ms = 20 MuJoCo substeps of 2 ms.
+
+Actions, shape (2, 3) in [-1, 1], row i = robot i (robot 0 holds the bar's minus end):
+(vx, vy, turn) in robot i's bar frame (x along the bar toward the partner, y to its left).
+(vx, vy) * max_speed is the bar velocity robot i asks for; turn * yaw_rate_cap is the bar yaw rate
+(counter-clockwise) it asks for, about the bar centre. Each robot turns that into its own grasp
+velocity (bar velocity + yaw rate x lever from the bar centre to its grasp) and base yaw rate, and
+a velocity servo on its base tracks them. Each robot uses only its own action; nothing is shared.
+
+Servo, run every 2 ms substep for each base:
+1. target (once per 20 ms physics step): grasp velocity v and yaw rate w as above. If |v| exceeds
+   max_speed it is scaled down to max_speed; in the "rigid" twist mode w is scaled by the same
+   factor.
+2. command ramp: the command moves toward the target by at most max_accel * dt (xy, as a vector)
+   and yaw_accel_cap * dt (yaw); in "rigid" mode both use one common fraction of the step.
+3. effort: xy force = servo_gain * (command - velocity), norm capped at push_cap;
+   yaw torque = yaw_gain * (yaw command - yaw rate), capped at +-yaw_torque_cap.
+
+Outcomes (episode ends at the first one):
+- "detach": a wrist's |F| > detach_force or |M| > detach_moment on detach_time / substep (= 10)
+  consecutive substeps. Wrenches come from MuJoCo force/torque sensors read after every substep.
+- "drop": the bar touches the floor. "collision": a base or the bar touches a wall or obstacle,
+  or the two bases touch. Both end the episode only if Params.contact_ends_episode.
+- "success": the bar centre stays within success_radius of the goal (xy) for success_hold seconds,
+  checked once per decision.
+- "timeout": the scene's time limit is reached (returned as truncated).
+
+Reward: always 0.0. Rewards are not shared between team members (spec); build yours from `info`.
+"""
+
+from __future__ import annotations
+
+import math
+
+import mujoco
+import numpy as np
+
+from who_leads.envs.tidycarry.model import ROBOT_NAMES, build_model
+from who_leads.envs.tidycarry.obs import ObsSpace, observe_all
+from who_leads.envs.tidycarry.params import Params
+from who_leads.envs.tidycarry.scene import TEST_SEED_BASE, Scene, scene_from_seed
+
+OUTCOMES = ("success", "detach", "drop", "collision", "timeout")
+
+
+class TidyCarryEnv:
+    def __init__(self, task: str = "T1", params: Params | None = None, seed: int | None = None,
+                 record: bool = False):
+        self.task = task
+        self.params = params or Params()
+        self.record = record
+        self._rng = np.random.default_rng(seed)
+        self._model_key = None
+        self.model: mujoco.MjModel | None = None
+        self.data: mujoco.MjData | None = None
+        self.scene: Scene | None = None
+        self.outcome: str | None = None
+        self.frames: list[dict] = []
+        self.substep_hook = None  # callable(env) run before every mj_step (used by probe.py)
+        self.obs_space: ObsSpace | None = None
+
+    # ------------------------------------------------------------------------------------------
+    # model and reset
+    # ------------------------------------------------------------------------------------------
+    def _load_model(self, scene: Scene) -> None:
+        key = (scene.arena, scene.walls, scene.obstacles)
+        if key == self._model_key:
+            return
+        m = build_model(scene, self.params)
+        self.model, self.data, self._model_key = m, mujoco.MjData(m), key
+
+        def qadr(name):
+            return int(m.jnt_qposadr[m.joint(name).id])
+
+        def vadr(name):
+            return int(m.jnt_dofadr[m.joint(name).id])
+
+        self._base_q = [[qadr(f"{n}_{a}") for a in ("x", "y", "yaw")] for n in ROBOT_NAMES]
+        self._base_v = [[vadr(f"{n}_{a}") for a in ("x", "y", "yaw")] for n in ROBOT_NAMES]
+        self._base_q_idx = np.array(self._base_q)
+        self._base_v_idx = np.array(self._base_v)
+        self._wrist_z = [(qadr(f"{n}_tz1"), qadr(f"{n}_tz2")) for n in ROBOT_NAMES]
+        self._bar_q = qadr("bar_free")
+        self._bar_v = vadr("bar_free")
+        self._bar_body = m.body("bar").id
+        self._wrist_site = [m.site(f"{n}_wrist_site").id for n in ROBOT_NAMES]
+        self._sensor = [(int(m.sensor_adr[m.sensor(f"{n}_force").id]),
+                         int(m.sensor_adr[m.sensor(f"{n}_torque").id])) for n in ROBOT_NAMES]
+        self._floor = m.geom("floor").id
+        self._geom_label = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_GEOM, g) or ""
+                            for g in range(m.ngeom)]
+        for n in ROBOT_NAMES:
+            self._geom_label[m.geom(f"{n}_base").id] = n
+
+    def reset(self, seed: int | None = None, scene: Scene | None = None):
+        """Start an episode on `scene`, or on the scene drawn from `seed` (same seed -> same scene
+        and, with the same actions, the same trajectory). Returns (obs, info)."""
+        if scene is None:
+            if seed is None:
+                seed = int(self._rng.integers(0, TEST_SEED_BASE))
+            scene = scene_from_seed(self.task, seed, self.params)
+        self.scene = scene
+        self._load_model(scene)
+        p, m, d = self.params, self.model, self.data
+        mujoco.mj_resetData(m, d)
+        cx, cy = scene.start_center
+        yaw = scene.start_yaw
+        sag = p.rest_force / p.wrist_k[2]  # each wrist's resting z stretch, split over 2 stages
+        d.qpos[self._bar_q:self._bar_q + 7] = (cx, cy, p.grasp_height - sag,
+                                               math.cos(yaw / 2), 0, 0, math.sin(yaw / 2))
+        for i in range(2):
+            side = -1 if i == 0 else 1
+            qx, qy, qyaw = self._base_q[i]
+            d.qpos[qx] = cx + side * p.grasp_offset * math.cos(yaw)
+            d.qpos[qy] = cy + side * p.grasp_offset * math.sin(yaw)
+            d.qpos[qyaw] = yaw + (math.pi if i == 1 else 0.0)  # both robots face the partner
+            for a in self._wrist_z[i]:
+                d.qpos[a] = -sag / 2
+        mujoco.mj_forward(m, d)
+        self.obs_space = ObsSpace.from_scene(scene)
+        self._commands = [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+        self._targets = [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+        self._above = [[0, 0], [0, 0]]  # consecutive substeps above the force / moment limit
+        self._norms = [[0.0, 0.0], [0.0, 0.0]]
+        self._read_norms()
+        self.decisions = 0
+        self.physics_steps = 0
+        self._in_goal_s = 0.0
+        self.outcome = None
+        self.frames = [self._frame([])] if self.record else []
+        raw = self.raw_state()
+        return self.observe(raw), self._info([], np.zeros((2, 2)), raw)
+
+    # ------------------------------------------------------------------------------------------
+    # stepping
+    # ------------------------------------------------------------------------------------------
+    def step(self, actions):
+        """Advance one decision. Returns (obs, reward, terminated, truncated, info)."""
+        if self.scene is None or self.outcome is not None:
+            raise RuntimeError("call reset() before step() (and after an episode ends)")
+        a = np.asarray(actions, dtype=np.float64)
+        if a.shape != (2, 3) or not np.isfinite(a).all():
+            raise ValueError("actions must be a finite (2, 3) array")
+        a = np.clip(a, -1.0, 1.0).tolist()
+        p = self.params
+        events: list[str] = []
+        peak = np.zeros((2, 2))
+        for _ in range(p.physics_steps_per_decision):
+            self._set_targets(a)
+            step_events = self._physics_step(peak)
+            self.physics_steps += 1
+            events += step_events
+            if self.record:
+                self.frames.append(self._frame(step_events))
+            if self.outcome is not None:
+                break
+        self.decisions += 1
+        if self.outcome is None:
+            gx, gy = self.scene.goal
+            bx, by = self.data.qpos[self._bar_q], self.data.qpos[self._bar_q + 1]
+            inside = (bx - gx) ** 2 + (by - gy) ** 2 <= p.success_radius**2
+            self._in_goal_s = self._in_goal_s + p.decision_dt if inside else 0.0
+            if self._in_goal_s >= p.success_hold - 1e-9:
+                self.outcome = "success"
+            elif self.time >= self.scene.time_limit_s - 1e-9:
+                self.outcome = "timeout"
+            if self.outcome is not None:
+                events.append(self.outcome)
+                if self.record:
+                    self.frames[-1]["events"].append(self.outcome)
+        terminated = self.outcome in ("success", "detach", "drop", "collision")
+        truncated = self.outcome == "timeout"
+        raw = self.raw_state()
+        return self.observe(raw), 0.0, terminated, truncated, self._info(events, peak, raw)
+
+    def _set_targets(self, actions) -> None:
+        """Turn each robot's (vx, vy, turn) into its grasp velocity and yaw-rate targets."""
+        p, d = self.params, self.data
+        bar_yaw = self.bar_yaw()
+        bx, by = d.qpos[self._bar_q], d.qpos[self._bar_q + 1]
+        for i in range(2):
+            ax, ay, turn = actions[i]
+            th = bar_yaw + (math.pi if i == 1 else 0.0)
+            c, s = math.cos(th), math.sin(th)
+            w = turn * p.yaw_rate_cap
+            qx, qy, _ = self._base_q[i]
+            lx, ly = d.qpos[qx] - bx, d.qpos[qy] - by
+            vx = p.max_speed * (ax * c - ay * s) - w * ly
+            vy = p.max_speed * (ax * s + ay * c) + w * lx
+            speed = math.hypot(vx, vy)
+            if speed > p.max_speed:
+                k = p.max_speed / speed
+                vx, vy = vx * k, vy * k
+                if p.rigid_servo:
+                    w *= k
+            self._targets[i] = [vx, vy, w]
+
+    def _physics_step(self, peak: np.ndarray) -> list[str]:
+        """Run one 20 ms physics step substep by substep; stop early at an outcome.
+        Plain-float Python on purpose: for (2, 3)-sized numbers it is faster than numpy."""
+        p, m, d = self.params, self.model, self.data
+        qvel, qfrc, sensordata = d.qvel, d.qfrc_applied, d.sensordata
+        dt = p.substep
+        lin_step, yaw_step = p.max_accel * dt, p.yaw_accel_cap * dt
+        gain, cap, ygain, ycap = p.servo_gain, p.push_cap, p.yaw_gain, p.yaw_torque_cap
+        rigid = p.rigid_servo
+        limit_f, limit_m, need = p.detach_force, p.detach_moment, p.detach_substeps
+        commands, targets, base_v, above, sensor = (self._commands, self._targets, self._base_v,
+                                                    self._above, self._sensor)
+        events: list[str] = []
+        for _ in range(p.substeps_per_physics_step):
+            vel = qvel.tolist()
+            for i in range(2):
+                cmd, tgt = commands[i], targets[i]
+                dx, dy, dw = tgt[0] - cmd[0], tgt[1] - cmd[1], tgt[2] - cmd[2]
+                lin = math.hypot(dx, dy)
+                if rigid:  # one common fraction for the linear and yaw ramps
+                    f = lin_step / lin if lin > lin_step else 1.0
+                    if abs(dw) * f > yaw_step:
+                        f = yaw_step / abs(dw)
+                    cmd[0] += f * dx
+                    cmd[1] += f * dy
+                    cmd[2] += f * dw
+                else:
+                    f = lin_step / lin if lin > lin_step else 1.0
+                    cmd[0] += f * dx
+                    cmd[1] += f * dy
+                    cmd[2] += max(-yaw_step, min(yaw_step, dw))
+                vx, vy, vw = base_v[i]
+                ex, ey = gain * (cmd[0] - vel[vx]), gain * (cmd[1] - vel[vy])
+                n = math.hypot(ex, ey)
+                if n > cap:
+                    ex, ey = ex * cap / n, ey * cap / n
+                qfrc[vx] = ex
+                qfrc[vy] = ey
+                qfrc[vw] = max(-ycap, min(ycap, ygain * (cmd[2] - vel[vw])))
+            if self.substep_hook is not None:
+                self.substep_hook(self)
+            mujoco.mj_step(m, d)
+            # wrist wrench norms; MuJoCo computes the sensors inside mj_step, before integrating,
+            # so they describe the state at the start of this substep
+            sd = sensordata.tolist()
+            detach = False
+            for i in range(2):
+                af, am = sensor[i]
+                nf = math.sqrt(sd[af] ** 2 + sd[af + 1] ** 2 + sd[af + 2] ** 2)
+                nm = math.sqrt(sd[am] ** 2 + sd[am + 1] ** 2 + sd[am + 2] ** 2)
+                self._norms[i] = [nf, nm]
+                a = above[i]
+                a[0] = a[0] + 1 if nf > limit_f else 0
+                a[1] = a[1] + 1 if nm > limit_m else 0
+                if nf > peak[i, 0]:
+                    peak[i, 0] = nf
+                if nm > peak[i, 1]:
+                    peak[i, 1] = nm
+                if a[0] >= need or a[1] >= need:
+                    detach = True
+                    events.append(f"detach:{ROBOT_NAMES[i]}")
+            if d.ncon:
+                events += self._contact_events_now()
+                if p.contact_ends_episode and self.outcome is None:
+                    if "drop" in events:
+                        self.outcome = "drop"
+                    elif any(e.startswith("collision") for e in events):
+                        self.outcome = "collision"
+            if detach and self.outcome is None:
+                self.outcome = "detach"
+            if self.outcome is not None:
+                break
+        return _unique(events)
+
+    def _read_norms(self) -> None:
+        sd = self.data.sensordata
+        for i, (af, am) in enumerate(self._sensor):
+            self._norms[i] = [float(np.linalg.norm(sd[af:af + 3])),
+                              float(np.linalg.norm(sd[am:am + 3]))]
+
+    def _contact_events_now(self) -> list[str]:
+        """Every active contact is an event: only event pairs can touch (see model.py)."""
+        events = []
+        for g1, g2 in self.data.contact.geom[: self.data.ncon]:
+            if self._floor in (g1, g2):
+                events.append("drop")
+            else:
+                a, b = sorted((self._geom_label[g1], self._geom_label[g2]))
+                events.append(f"collision:{a}/{b}")
+        return events
+
+    # ------------------------------------------------------------------------------------------
+    # state
+    # ------------------------------------------------------------------------------------------
+    @property
+    def time(self) -> float:
+        return self.physics_steps * self.params.physics_dt
+
+    def bar_yaw(self) -> float:
+        """Direction of the bar's long axis (minus -> plus end), from its current quaternion."""
+        w, x, y, z = self.data.qpos[self._bar_q + 3:self._bar_q + 7]
+        return math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+
+    def bar_mat(self) -> np.ndarray:
+        """Bar axes (columns: long, across, up) in world, from its current quaternion. (MuJoCo's
+        xmat after mj_step still holds the state from before the last integration.)"""
+        mat = np.empty(9)
+        mujoco.mju_quat2Mat(mat, self.data.qpos[self._bar_q + 3:self._bar_q + 7])
+        return mat.reshape(3, 3)
+
+    def wrenches(self) -> np.ndarray:
+        """(2, 6): force (N) and torque (N·m, about the grasp point) each wrist puts on the bar,
+        world axes. At rest each is about (0, 0, 9.4, 0, 0, 0). Like all MuJoCo sensors, it is
+        computed inside mj_step before integrating, i.e. it lags the positions by one 2 ms substep
+        (the rotation into world axes uses the same instant)."""
+        out = np.empty((2, 6))
+        sd = self.data.sensordata
+        for i, (af, am) in enumerate(self._sensor):
+            r = self.data.site_xmat[self._wrist_site[i]].reshape(3, 3)
+            out[i, :3] = r @ sd[af:af + 3]
+            out[i, 3:] = r @ sd[am:am + 3]
+        return out
+
+    def raw_state(self) -> dict:
+        """Everything the simulator knows, world frame, for building your own observation."""
+        d = self.data
+        bq, bv = self._bar_q, self._bar_v
+        bar_mat = self.bar_mat()
+        return {
+            "time": self.time,
+            "time_limit": self.scene.time_limit_s,
+            "robot_pose": d.qpos[self._base_q_idx],  # (2, 3): x, y, yaw
+            "robot_vel": d.qvel[self._base_v_idx],  # (2, 3): vx, vy, yaw rate
+            "bar_pos": d.qpos[bq:bq + 3].copy(),
+            "bar_quat": d.qpos[bq + 3:bq + 7].copy(),  # w, x, y, z
+            "bar_mat": bar_mat,  # columns: long axis, across axis, up axis
+            "bar_vel": d.qvel[bv:bv + 6].copy(),  # linear (world), angular (bar frame, MuJoCo)
+            "bar_angvel_world": bar_mat @ d.qvel[bv + 3:bv + 6],
+            "wrench": self.wrenches(),
+            "goal": np.asarray(self.scene.goal, dtype=float),
+        }
+
+    def observe(self, raw: dict | None = None) -> np.ndarray:
+        """Reference observation, shape (2, obs_dim) float32; see obs.py."""
+        return observe_all(raw or self.raw_state(), self.obs_space, self.params)
+
+    def _info(self, events: list[str], peak: np.ndarray, raw: dict) -> dict:
+        gx, gy = self.scene.goal
+        bx, by = raw["bar_pos"][:2]
+        return {
+            "outcome": self.outcome,
+            "events": events,
+            "time": self.time,
+            "decisions": self.decisions,
+            "wrench": raw["wrench"],
+            "wrench_norm": np.array(self._norms),  # (2, 2): |F|, |M| after the last substep
+            "peak_wrench_norm": peak,  # (2, 2): max |F|, |M| over this decision's substeps
+            "detach_limits": (self.params.detach_force, self.params.detach_moment),
+            "bar_pos": raw["bar_pos"],
+            "bar_quat": raw["bar_quat"],
+            "bar_yaw": self.bar_yaw(),
+            "bar_lin_vel": raw["bar_vel"][:3],
+            "bar_ang_vel": raw["bar_angvel_world"],
+            "robot_pose": raw["robot_pose"],
+            "robot_vel": raw["robot_vel"],
+            "goal_distance": math.hypot(bx - gx, by - gy),
+            "time_in_goal": self._in_goal_s,
+            "scene": self.scene,
+        }
+
+    def _frame(self, events: list[str]) -> dict:
+        d = self.data
+        bq = self._bar_q
+        return {
+            "t": round(self.time, 6),
+            "robots": [{"x": float(d.qpos[x]), "y": float(d.qpos[y]), "yaw": float(d.qpos[yaw])}
+                       for x, y, yaw in self._base_q],
+            "bar": {"pos": d.qpos[bq:bq + 3].tolist(), "quat": d.qpos[bq + 3:bq + 7].tolist()},
+            "wrench": np.round(self.wrenches(), 4).tolist(),
+            "events": list(events),
+        }
+
+
+def _unique(items: list[str]) -> list[str]:
+    return list(dict.fromkeys(items))
