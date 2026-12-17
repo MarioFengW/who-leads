@@ -27,6 +27,11 @@ from 0 to full over the first N robot steps; --r-clear K adds potential-based cl
 phi = -K * sum over robots and the bar of max(0, --clear-dist - gap to the nearest obstacle
 surface), reward += gamma * phi' - phi (obstacles only, not walls).
 
+Warm start detail: observation channels that were constant in the source run (e.g. the post's
+slots for an open-floor model) get mean 0 / var 1 and zeroed first-layer weights, and the
+normalizer count is reset to 10k so the statistics follow the new scenes. --no-norm-reward turns
+off reward normalization; --timeout-terminal treats the time limit as a real end (no bootstrap).
+
 Gradual difficulty: --ramp-from SPEC --ramp-steps N starts each trip from the SPEC mix and shifts
 linearly to the --scenes mix over the first N robot steps (each lane counts its own decisions).
 
@@ -233,6 +238,8 @@ def _worker(conn, lane: int, args_dict: dict) -> None:
         if cmd == "step":
             decisions += 1
             o, _, term, trunc, info = env.step(data)
+            if a.timeout_terminal and trunc:
+                term, trunc = True, False
             scale = min(1.0, steps_done() / a.penalty_ramp) if a.penalty_ramp else 1.0
             r = reward(dist, info, radius, scale)
             if a.r_clear:
@@ -385,6 +392,8 @@ def main() -> None:
     ap.add_argument("--penalty-ramp", type=int, default=0, help="bump/strain/fail 0->full over N")
     ap.add_argument("--r-clear", type=float, default=0.0, help="clearance shaping weight")
     ap.add_argument("--clear-dist", type=float, default=0.5, help="m, shaping starts below this")
+    ap.add_argument("--no-norm-reward", action="store_true")
+    ap.add_argument("--timeout-terminal", action="store_true")
     ap.add_argument("--ramp-from", default="", help="start mix for gradual difficulty")
     ap.add_argument("--ramp-steps", type=int, default=0)
     ap.add_argument("--twist-mode", default="free_yaw", choices=TWIST_MODES)
@@ -429,7 +438,9 @@ def main() -> None:
     (out / "checkpoints").mkdir(parents=True, exist_ok=True)
     (out / "cmd.txt").write_text(" ".join(sys.argv) + "\n" + json.dumps(vars(args), indent=1))
 
-    venv = VecNormalize(make_vec_env(args), norm_obs=True, norm_reward=True, gamma=args.gamma)
+    venv = VecNormalize(make_vec_env(args), norm_obs=True, norm_reward=not args.no_norm_reward,
+                        gamma=args.gamma)
+    fresh = None
     if args.init_from:
         import pickle
         src = Path(args.init_from)
@@ -437,6 +448,10 @@ def main() -> None:
             if src.name.startswith("model_") else src.with_name("vecnormalize.pkl")
         with open(vn_src, "rb") as f:
             old = pickle.load(f)
+        fresh = np.where(old.obs_rms.var < 1e-6)[0]
+        old.obs_rms.mean[fresh], old.obs_rms.var[fresh] = 0.0, 1.0
+        old.obs_rms.count = min(old.obs_rms.count, 1e4)
+        old.ret_rms.count = min(old.ret_rms.count, 1e4)
         venv.obs_rms, venv.ret_rms = old.obs_rms, old.ret_rms
     model = PPO("MlpPolicy", venv, n_steps=args.n_steps, batch_size=args.batch_size,
                 n_epochs=args.epochs, learning_rate=args.lr, gamma=args.gamma,
@@ -444,6 +459,10 @@ def main() -> None:
                 policy_kwargs={"net_arch": [int(x) for x in args.net.split(",")]})
     if args.init_from:
         model.set_parameters(str(args.init_from), exact_match=True, device="cpu")
+        with torch.no_grad():
+            for net in (model.policy.mlp_extractor.policy_net, model.policy.mlp_extractor.value_net):
+                net[0].weight[:, fresh] = 0.0
+        print(f"warm start from {args.init_from}: {len(fresh)} fresh channels {fresh.tolist()}")
     model.set_logger(configure(str(out), ["csv"]))
     start = time.time()
 
