@@ -1,0 +1,208 @@
+"""Env API, determinism, observation (no partner information), replays, probe adapter."""
+
+import dataclasses
+import json
+
+import numpy as np
+import pytest
+
+from who_leads.envs.tidycarry.env import TidyCarryEnv
+from who_leads.envs.tidycarry.obs import OBS_DIM, RobotView, observe, robot_view
+from who_leads.envs.tidycarry.params import Params
+from who_leads.envs.tidycarry.probe import ProbeTidyCarry
+from who_leads.envs.tidycarry.replay import load_replay, plot_replay, save_replay
+from who_leads.probes.partner import make_probe_pair
+from who_leads.probes.run import run_probe_trial
+
+
+def rollout(env, seed, n=150, action_seed=0):
+    rng = np.random.default_rng(action_seed)
+    obs, info = env.reset(seed=seed)
+    out = [obs]
+    for _ in range(n):
+        obs, reward, terminated, truncated, info = env.step(rng.uniform(-0.3, 0.3, (2, 3)))
+        out.append(obs)
+        if terminated or truncated:
+            break
+    return np.array(out), info
+
+
+def test_api_shapes_and_reward():
+    env = TidyCarryEnv("T4", seed=1)
+    obs, info = env.reset()
+    assert obs.shape == (2, OBS_DIM) and obs.dtype == np.float32
+    assert np.isfinite(obs).all()
+    obs, reward, terminated, truncated, info = env.step(np.zeros((2, 3)))
+    assert reward == 0.0 and not terminated and not truncated
+    assert info["outcome"] is None and info["events"] == []
+    assert info["wrench"].shape == (2, 6) and info["peak_wrench_norm"].shape == (2, 2)
+    assert info["time"] == pytest.approx(0.04)
+    with pytest.raises(ValueError):
+        env.step(np.zeros(3))
+
+
+@pytest.mark.parametrize("task", ["T1", "Maze"])
+def test_same_seed_same_trajectory(task):
+    a, info_a = rollout(TidyCarryEnv(task), seed=5)
+    b, info_b = rollout(TidyCarryEnv(task), seed=5)
+    np.testing.assert_array_equal(a, b)
+    np.testing.assert_array_equal(info_a["bar_pos"], info_b["bar_pos"])
+    c, _ = rollout(TidyCarryEnv(task), seed=6)
+    assert not np.array_equal(a[0], c[0])
+
+
+def test_env_seed_draws_reproducible_scenes():
+    s1 = [TidyCarryEnv("T8", seed=3).reset()[1]["scene"] for _ in range(2)]
+    assert s1[0] == s1[1]
+
+
+def test_reset_pose():
+    env = TidyCarryEnv("T1")
+    _, info = env.reset(seed=2)
+    sc = env.scene
+    p = env.params
+    yaw = sc.start_yaw
+    np.testing.assert_allclose(info["bar_pos"][:2], sc.start_center)
+    along = np.array((np.cos(yaw), np.sin(yaw)))
+    np.testing.assert_allclose(info["robot_pose"][0, :2],
+                               np.array(sc.start_center) - p.grasp_offset * along)
+    assert info["bar_yaw"] == pytest.approx(yaw)
+    # both robots face their partner
+    d = np.angle(np.exp(1j * (info["robot_pose"][1, 2] - info["robot_pose"][0, 2])))
+    assert abs(abs(d) - np.pi) < 1e-9
+
+
+def test_observation_has_no_partner_information():
+    env = TidyCarryEnv("T4")
+    obs, _ = env.reset(seed=4)
+    for _ in range(10):
+        obs, *_ = env.step(np.array([[0.2, 0.2, 0.1], [-0.2, -0.2, 0.1]]))
+    d = env.data
+    # perturb the partner's base state (pose and velocity); bar, own base and own wrist untouched
+    for k, delta in zip(env._base_q[1], (0.3, -0.2, 0.5), strict=True):
+        d.qpos[k] += delta
+    for k, delta in zip(env._base_v[1], (0.4, 0.1, -0.7), strict=True):
+        d.qvel[k] += delta
+    new = env.observe()
+    np.testing.assert_array_equal(new[0], obs[0])
+    assert not np.array_equal(new[1], obs[1])
+    # the view type itself has no partner fields
+    fields = {f.name for f in dataclasses.fields(RobotView)}
+    assert fields == {"pose", "vel", "wrench", "bar_pos", "bar_mat", "bar_lin_vel", "bar_ang_vel",
+                      "goal"}
+
+
+def test_observation_contents_at_reset():
+    env = TidyCarryEnv("T1")
+    obs, _ = env.reset(seed=0)
+    p = env.params
+    for i in range(2):
+        o = obs[i]
+        np.testing.assert_allclose(o[5:7], (p.grasp_offset, 0.0), atol=1e-6)  # bar centre ahead
+        np.testing.assert_allclose(o[8:11], ((-1) ** i, 0.0, 0.0), atol=1e-6)  # long axis
+        np.testing.assert_allclose(o[20:23], (0, 0, p.rest_force / p.detach_force), atol=1e-4)
+        assert o[29] == 1.0  # nearest slot present
+        assert o[29 + 8 * 4] == 1.0 and o[29 + 8 * 5] == 0.0  # 4 walls + 1 post, then empty
+    raw = env.raw_state()
+    np.testing.assert_array_equal(observe(robot_view(raw, 1), env.obs_space, p), obs[1])
+
+
+def test_episode_ends_and_refuses_more_steps():
+    env = TidyCarryEnv("T1")
+    env.reset(seed=1)
+    tug = np.array([[-1.0, 0, 0], [-1.0, 0, 0]])
+    for _ in range(100):
+        _, _, terminated, truncated, info = env.step(tug)
+        if terminated:
+            break
+    assert info["outcome"] == "detach" and any(e.startswith("detach") for e in info["events"])
+    with pytest.raises(RuntimeError):
+        env.step(tug)
+
+
+def test_collision_ends_the_episode_unless_disabled():
+    for ends in (True, False):
+        env = TidyCarryEnv("T1", Params(contact_ends_episode=ends))
+        env.reset(seed=0)
+        sc = env.scene
+        # drive the bar straight at the post, both robots agreeing
+        post = np.array(sc.obstacles[0].center)
+        seen = []
+        for _ in range(400):
+            bar = env.raw_state()["bar_pos"][:2]
+            to_post = post - bar
+            to_post /= np.linalg.norm(to_post)
+            yaw = env.bar_yaw()
+            local = np.array((np.cos(yaw) * to_post[0] + np.sin(yaw) * to_post[1],
+                              -np.sin(yaw) * to_post[0] + np.cos(yaw) * to_post[1]))
+            a = np.array([[*local * 0.6, 0], [*(-local) * 0.6, 0]])
+            _, _, terminated, truncated, info = env.step(a)
+            seen += info["events"]
+            if terminated or truncated:
+                break
+        assert any(e.startswith("collision") for e in seen)
+        if ends:
+            assert info["outcome"] == "collision"
+        else:
+            assert info["outcome"] != "collision"
+
+
+def test_success_after_holding_at_the_goal():
+    p = Params()
+    env = TidyCarryEnv("T1", p)
+    env.reset(seed=0)
+    sc = dataclasses.replace(env.scene, goal=env.scene.start_center)
+    env.reset(scene=sc)
+    n = 0
+    while True:
+        _, _, terminated, _, info = env.step(np.zeros((2, 3)))
+        n += 1
+        if terminated:
+            break
+    assert info["outcome"] == "success" and n == round(p.success_hold / p.decision_dt)
+
+
+def test_timeout_is_truncation():
+    env = TidyCarryEnv("T1")
+    env.reset(seed=0)
+    env.reset(scene=dataclasses.replace(env.scene, time_limit_s=0.4))
+    for _ in range(10):
+        _, _, terminated, truncated, info = env.step(np.zeros((2, 3)))
+    assert truncated and not terminated and info["outcome"] == "timeout"
+
+
+def test_replay_round_trip_and_plot(tmp_path):
+    env = TidyCarryEnv("T4", record=True)
+    env.reset(seed=8)
+    for _ in range(20):
+        env.step(np.array([[0.1, 0.1, 0.0], [-0.1, -0.1, 0.0]]))
+    path = tmp_path / "ep.json"
+    rep = save_replay(env, path, agents=["a/run1", "b/run2"], commit="abc123")
+    back = load_replay(path)
+    assert back == json.loads(json.dumps(rep))
+    assert back["dt"] == pytest.approx(0.02) and back["agents"] == ["a/run1", "b/run2"]
+    assert len(back["frames"]) == 1 + 20 * 2
+    times = [f["t"] for f in back["frames"]]
+    np.testing.assert_allclose(np.diff(times), 0.02)
+    f0 = back["frames"][0]
+    assert set(f0) == {"t", "robots", "bar", "wrench", "events"}
+    assert f0["wrench"][0][2] == pytest.approx(9.42, abs=0.01)
+    pytest.importorskip("matplotlib")
+    plot_replay(path, tmp_path / "ep.png")
+    assert (tmp_path / "ep.png").stat().st_size > 1000
+
+
+def test_probe_adapter_pairs_trials_and_reports_forces():
+    env = ProbeTidyCarry("T1")
+
+    class Still:
+        def act(self, state):
+            return np.zeros(3)
+
+    passive, assertive = make_probe_pair(onset=10, direction=(0.0, 1.0, 0.0), lead_force=3.0)
+    ep_p = run_probe_trial(env, Still(), passive, steps=40, seed=3)
+    ep_a = run_probe_trial(env, Still(), assertive, steps=40, seed=3)
+    assert ep_p.forces.shape[1:] == (2, 3) and ep_p.dt == pytest.approx(0.04)
+    np.testing.assert_array_equal(ep_p.forces[:10], ep_a.forces[:10])  # paired up to onset
+    np.testing.assert_allclose(ep_a.forces[15:, 1, 1], 3.0)  # the probe's push is applied
+    assert np.abs(ep_a.object_velocity[-1, :2]).max() > np.abs(ep_p.object_velocity[-1, :2]).max()
