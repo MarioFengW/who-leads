@@ -217,3 +217,33 @@ Against the guesses (bars unchanged):
   caught up to 57% BLOCKED in training by 10M.
 **Three-fails rule (AGENTS.md):** every waypoint framing so far (§1 batch, §3, §4) leaves hits at chance -> skeptic
 called before any new design.
+
+### EVwp1 re-test (Dec 17 ~21:45; 4d03aba eval, key 20261717 (dev), 128 BLOCKED + 128 CLEAR per waypoint case, same scenes in every case)
+| Run | BLOCKED success end0/end1/both/none(/same) of 128 | spot hits: end0 holder, end1 holder, `none` probe (, same) | passes on the spot's side: end0, end1, `none` probe (, same) | `both`: only end0 / only end1 / both / neither |
+|---|---|---|---|---|
+| PF_wp5_s25 | 123/122/122/122 | 53, 56, 59 | 58/124, 61/123, 64/123 | 54/55/0/19 |
+| PF_wp5_s26 | 125/124/122/127 | 52, 54, 54 | 58/125, 62/124, 62/127 | 51/59/0/18 |
+| PF_wp12_s27 | 93/93/93/88 | 32, 27, 29 | 48/94, 45/94, 44/88 | 25/26/0/77 |
+| PF_wp12_s28 | 94/92/99/95 | 30, 31, 30 | 46/94, 45/92, 45/95 | 29/38/0/61 |
+| PF_same5_s31 | 82/81/86/78/88 | 26, 23, 24, 23 | 50/100, 47/99, 53/105, 45/104 | 26/27/0/75 |
+| PF_same5_s32 | 87/94/90/88/92 | 20, 18, 20, 17 | 42/90, 42/95, 39/89, 43/93 | 20/9/0/99 |
+| PF_hid5_s33 | 111 (all cases) | 50 (hidden) | 58/113 | 50/53/0/25 |
+| PF_hid5_s34 | 119 (all cases) | 38 (hidden) | 59/121 | 38/38/0/52 |
+| PF_now5_s35 | 79/85/83/86 | 31, 31, 32 | 44/83, 44/90, 43/89 | 36/26/0/66 |
+| PF_guide5_s36 | 73/76/78/74 | 28, 25, 26 | 41/80, 38/80, 39/78 | 26/31/0/71 |
+| PF_done5_s37 | 74/68/73/72 | 26, 25, 25 | 36/74, 32/69, 36/73 | 28/23/0/77 |
+| PF_team5_s38 | 116/115/116/113 | 49, 47, 50 | 58/116, 54/116, 58/116 | 49/49/0/30 |
+| PF_solo5_s41 | 107/102/103/103 | 32, 31, 28 | 40/107, 43/104, 44/108 | 34/50/0/44 |
+Reading: in every run the spot holder's hits and passing side equal the hidden-spot control (passing side ~50%); in
+`both` neither end wins more often. No waypoint design changed behaviour. BLOCKED success (dev key, 1 seed per arm
+mostly, no ranking): wp5 95-99%, hid5 87/93%, team5 ~90%, solo5 ~81%, wp12 ~72%, same5 64/70%, now5 ~65%,
+guide5 ~59%, done5 ~56%.
+
+### Why (eval-only probes, Dec 17 ~21:20; workbench `skeptic/` and `probe/`)
+Skeptic (fresh context, same model family): the input does change actions (paths move 4-25 cm) but with no direction;
+the habit side is the shorter way round the post in 12/16 scenes (the other side 0.24-1.41 m longer); the spot side is
+worth only ~+1 discounted; new explanation (e): GAE lambda 0.95 x gamma 0.998 cannot carry a bonus paid 300-400
+decisions after the side choice back to it. Probe of 7 waypoint models + 2 hidden + base: the waypoint input weights
+grew 20-60% (unused inputs did not), but in 126 states before the post the sideways action leans toward the spot by ~0
+(45-56% each way) and the critic's value for "spot on the side the pair takes" minus "other side" is ~0 or the wrong
+sign (5 of 7; only now5 +0.2, vs ~1.6 for a correct value). Verdict: **credit never reached the side choice.**
