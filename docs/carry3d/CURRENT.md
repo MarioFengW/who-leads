@@ -1,8 +1,21 @@
-# carry3d: current truth (Dec 17, 2026 ~04:00 Taipei)
+# carry3d: current truth (Dec 17, 2026 ~16:50 Taipei)
 
 Update this file whenever the direction, live jobs or the next bottleneck change. Keep the top block to 5 lines.
 
 ## Top block
+1. **Direction (user, Dec 17 ~03:00): Post Floor + Waypoint** (`runs/postfloor/PLAN.md`). 10 x 10 m floor, 3-7 m
+   trips, 80% post in the way; a secret waypoint should decide who leads; bonus paid only at success.
+2. **Post Floor results (Dec 17 ~16:50, `runs/postfloor/RUNS.md` Results):** all 8 runs done. Base task learned:
+   self-play BLOCKED 62-81% (4 seeds). **Waypoint ignored**: hits = hidden-spot chance rate in all 4 waypoint runs;
+   same passing side with or without a spot (plot checked). wp5 success 94-100% (no ranking). PF_wp1 not launched.
+3. **EVpool1 done (Dec 17 ~16:55): MIXED** (`RESULTS.md` §4). Pool-trained robots carry with unseen strangers
+   49% / 40% BLOCKED vs 20-25% for plain robots: about 2x better, but under the 50% works bar. No jobs live.
+4. **Next bottleneck:** make the waypoint matter (user's decision on the next design; check-in needed); strangers
+   now carry about half the time with pool training (One-Post).
+5. **User override (Dec 17 ~16:55):** no waiting for the 3/8 minute mark when launching (for now); the CPU/RAM caps,
+   nice/taskset and 2 jobs per host still hold. Ledger: co-carry-lab `docs/runs/ledger.jsonl`.
+
+## Earlier top block (Dec 17 ~04:00, while Post Floor runs were live)
 1. **Direction (user, Dec 17 ~03:00): new task Post Floor + Waypoint** (`runs/postfloor/PLAN.md`; names temporary):
    10 x 10 m floor, 3-7 m trips, post radius 0.4-0.8 m, 80% in the way (ramped from 12.5%), 40 s limit; a secret
    waypoint decides who leads; its bonus is paid only when the trip succeeds (user, ~03:45). Prior work: PAINT

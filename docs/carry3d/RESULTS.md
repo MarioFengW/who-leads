@@ -106,6 +106,14 @@ every recipe "no clear difference" vs plain75. Recipe scores (BLOCKED with stran
 33%, different seeds ~20%, same recipe different seeds 24.5%. Stranger BLOCKED failures are mostly crashes (53–75%),
 half before the post. Tables and plots: `runs/stranger-zoo/` (`tables.md`, `pair_matrix.png`, `recipe_ranking.png`). [dev, eval only]
 
+**Pool-base final test (Dec 17 ~16:55, `EVpool1`, key 20261718, 64 BLOCKED + 32 CLEAR per order, both orders; rule
+`runs/pool-base/PREREG.md` + `ADDENDUM-1.md`): verdict MIXED.** BLOCKED success with 7 unseen-family strangers:
+POOLsym_s11 49.4% (scene bootstrap 95% 41-58%), POOLsym_s12 39.5% (32-47%); plain baselines OFbig75r_s1 19.9%,
+OPu_big75r_s2 25.2%. Both learners are above both baselines (about 2x), neither reaches the 50% works bar, neither
+falls to the 37% fail bar. Seen-family partners 51% / 46%. CLEAR with strangers 59-100%. Self-play BLOCKED 77% / 55%.
+Stranger failures are still mostly crashes (split before the post). Full tables: workbench
+`poolsym-eval/results/score.md`. [prereg]
+
 ## 5. Touch as a signal (push tests and side-told training)
 | Result | Numbers | Tag |
 |---|---|---|

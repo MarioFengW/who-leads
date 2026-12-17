@@ -53,3 +53,42 @@ The B = 1 / 5 / 12 runs build partners of different firmness for stage 4-5; they
 
 ## Results
 (fill after data; never edit the bars above)
+
+Read Dec 17 ~16:50 Taipei. All 8 batch runs and the check run ended `done (exit 0)` (06:00-06:27). PF_wp1_s29/s30
+were not launched. End-of-run eval = self-play, both informed, 16 BLOCKED + 16 CLEAR per waypoint case, the same
+16 scenes in every case (so the 4 waypoint rows of a run are not independent samples). Nobody watched the runs.
+
+**Check run PFcheck_wp5:** exit 0; blocked share 0.30 -> 0.83 after the 250k ramp; `waypoint/<case>_n` present;
+eval rows for all 4 cases. Passed (learning not judged: 0/128 at 400k steps, as expected).
+
+**3M bar:** not triggered. Training success over all trips at 2-3M was 5-28% and rising in every run
+(e.g. PF_base_s22 1% -> 5% -> 12% at 1-2 / 2-3 / 3-4M).
+
+| Run | End eval BLOCKED success (per case: end0/end1/both/none) | CLEAR | Training BLOCKED success, last ~1M |
+|---|---|---|---|
+| PF_base_s21 | 10/16 | 16/16 | 61% |
+| PF_base_s22 | 10/16 | 15/16 | 70% |
+| PF_base_s23 | 13/16 | 16/16 | 73% |
+| PF_base_s24 | 13/16 | 16/16 | 80% |
+| PF_wp5_s25 | 15/15/15/15 of 16 | 16/16 | 94% |
+| PF_wp5_s26 | 16/16/16/16 | 16/16 | 96% |
+| PF_wp12_s27 | 9/9/9/8 | 16/16 | 58% |
+| PF_wp12_s28 | 10/7/7/8 | 16/16 | 68% |
+
+Waypoint hit (end eval, BLOCKED): holder hit = hidden probe hit in the "none" case in every run (wp5: 8/16 vs 8/16
+both seeds; wp12: 5 vs 4, 6/3 vs 5). Training logs agree at every stage (e.g. PF_wp5_s25 at 9-10M: holder 39% / 29%
+vs hidden probe 32%). Note: `waypoint/<end>_probe_hit` in the end0/end1 rows is the holder's own spot by
+construction (`Waypoints.probe`), so the chance level to compare with is the "none" row only.
+
+Rollout check (dev eval `EVpfdev`, PF_wp5_s25, key 20261717, 32 scenes, cases end0/end1/none, plot
+`$WORKBENCH/scratch/who-leads/pf-results/plots/wp5_s25_4scenes.png`): in all 16 BLOCKED scenes the Bar passes the
+post on the same side in all three cases; in 7 of 16 it passes on the side opposite the spot. Paths in the three
+cases lie on top of each other.
+
+Against the guesses (bars unchanged above):
+- PF_base: **pass** (expected >= 50% BLOCKED at 10M; got 62-81%, 4 of 4 seeds).
+- PF_wp5: **fails the hit part, by its own "if" branch**: hits equal the hidden probe's rate, so the robot ignores
+  its spot. Success is not lower than PF_base (15-16/16; no ranking: 2 seeds x 16 scenes).
+- PF_wp12: **same failure** (hits = probe). Success 50-56% vs PF_base 72% pooled: about 16-22 points lower, at the
+  ">20 points" line; with 16 scenes this cannot be told apart.
+- PF_wp1: not run.
