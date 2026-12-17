@@ -8,6 +8,9 @@ Team reward, the same number for both robots, per decision:
     progress  * (previous - current bar-centre distance to the goal, m)
   + hold      while the bar centre is inside the goal radius
   - bump      if any wall/obstacle/base contact happened this decision (bumps do not end trips)
+  - strain    optional (--r-strain, default 0 = off): grows from 0 at --strain-start (share of the
+              grip limit, default 0.8) to r_strain at the limit, on the harder-loaded wrist. Off by
+              default: a firm pull is how a robot tells its partner where to go.
   + success   once, when the trip succeeds (stopped at the goal for 2 s)
   - fail      once, when a grip lets go (detach) or the bar hits the floor (drop)
 A timeout is a truncation (the value is bootstrapped), not a failure.
@@ -98,6 +101,7 @@ class Reward:
     def __init__(self, a):
         self.progress, self.hold, self.bump = a.r_progress, a.r_hold, a.r_bump
         self.success, self.fail = a.r_success, a.r_fail
+        self.strain, self.strain_start = a.r_strain, a.strain_start
 
     def __call__(self, prev_dist: float, info: dict, radius: float) -> float:
         r = self.progress * (prev_dist - info["goal_distance"])
@@ -105,6 +109,11 @@ class Reward:
             r += self.hold
         if info["bumped"]:
             r -= self.bump
+        if self.strain:
+            lim_f, lim_m = info["detach_limits"]
+            peak = info["peak_wrench_norm"]  # (2, 2): |F|, |M| per wrist this decision
+            load = float(max(peak[:, 0].max() / lim_f, peak[:, 1].max() / lim_m))
+            r -= self.strain * max(0.0, (load - self.strain_start) / (1 - self.strain_start))
         if info["outcome"] == "success":
             r += self.success
         elif info["outcome"] in ("detach", "drop"):
@@ -298,7 +307,9 @@ def main() -> None:
     ap.add_argument("--net", default="256,256")
     ap.add_argument("--r-progress", type=float, default=2.0)
     ap.add_argument("--r-hold", type=float, default=0.02)
-    ap.add_argument("--r-bump", type=float, default=0.05)
+    ap.add_argument("--r-bump", type=float, default=0.2)  # Dec 18: 0.05 -> 0.2
+    ap.add_argument("--r-strain", type=float, default=0.0)  # 0 = off
+    ap.add_argument("--strain-start", type=float, default=0.8)  # share of limit
     ap.add_argument("--r-success", type=float, default=10.0)
     ap.add_argument("--r-fail", type=float, default=5.0)
     ap.add_argument("--seed", type=int, default=0)
