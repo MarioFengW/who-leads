@@ -32,6 +32,11 @@ slots for an open-floor model) get mean 0 / var 1 and zeroed first-layer weights
 normalizer count is reset to 10k so the statistics follow the new scenes. --no-norm-reward turns
 off reward normalization; --timeout-terminal treats the time limit as a real end (no bootstrap).
 
+Partner pool (--pool NAME=MODEL.zip,... --pool-lanes K): the first K lanes pair the learner with
+a frozen partner (its own network and normalizer, deterministic), drawn per trip, the learner in a
+random seat; those lanes give the learner one seat only. Other lanes stay self-play. outcomes.jsonl
+counts pool trips under "<kind>@<partner>".
+
 Gradual difficulty: --ramp-from SPEC --ramp-steps N starts each trip from the SPEC mix and shifts
 linearly to the --scenes mix over the first N robot steps (each lane counts its own decisions).
 
@@ -196,8 +201,39 @@ def _obs(env: TidyCarryEnv, obs: np.ndarray) -> np.ndarray:
     return np.concatenate((obs, np.full((2, 1), left, np.float32)), axis=1)
 
 
+def load_partner(path: str):
+    import pickle
+
+    from stable_baselines3 import PPO
+
+    p = Path(path)
+    vn = p.with_name(p.name.replace("model_", "vecnormalize_")).with_suffix(".pkl") \
+        if p.name.startswith("model_") else p.with_name("vecnormalize.pkl")
+    with open(vn, "rb") as f:
+        norm = pickle.load(f)
+    norm.training = False
+    return PPO.load(str(p), device="cpu"), norm
+
+
+def pool_spec(a) -> list[tuple[str, str]]:
+    return [tuple(x.split("=", 1)) for x in a.pool.split(",")] if a.pool else []
+
+
 def _worker(conn, lane: int, args_dict: dict) -> None:
     a = argparse.Namespace(**args_dict)
+    pool_lane = lane < a.pool_lanes and bool(a.pool)
+    if pool_lane:
+        import torch
+
+        torch.set_num_threads(1)
+        partners = [(name, *load_partner(path)) for name, path in pool_spec(a)]
+    else:
+        _worker_body(conn, lane, a)
+        return
+    _worker_body(conn, lane, a, partners)
+
+
+def _worker_body(conn, lane: int, a, partners=None) -> None:
     params = Params(twist_mode=a.twist_mode, contact_ends_episode=a.contact_ends)
     kinds, probs = parse_scenes(a.scenes)
     p_start = None
@@ -231,12 +267,31 @@ def _worker(conn, lane: int, args_dict: dict) -> None:
         obs, info = env.reset(scene=make_scene(kind, seed, params))
         return _obs(env, obs), info["goal_distance"], kind
 
+    prng = np.random.default_rng([a.seed, lane, 77])
+    seat, partner = 0, None
+
+    def pick():
+        nonlocal seat, partner
+        if partners:
+            seat, partner = int(prng.integers(2)), partners[int(prng.integers(len(partners)))]
+
+    def mine(o):
+        return o[seat:seat + 1] if partners else o
+
     obs, dist, kind = new_episode()
+    pick()
+    pobs = obs
     phi = clearance_potential(env, a.r_clear, a.clear_dist)
     while True:
         cmd, data = conn.recv()
         if cmd == "step":
             decisions += 1
+            if partners:
+                _, pm, pn = partner
+                pa, _ = pm.predict(pn.normalize_obs(pobs[1 - seat:2 - seat]), deterministic=True)
+                act = np.zeros((2, 3), np.float32)
+                act[seat], act[1 - seat] = data[0], pa[0]
+                data = act
             o, _, term, trunc, info = env.step(data)
             if a.timeout_terminal and trunc:
                 term, trunc = True, False
@@ -250,18 +305,24 @@ def _worker(conn, lane: int, args_dict: dict) -> None:
             o = _obs(env, o)
             ep = None
             if term or trunc:
-                ep = {"outcome": info["outcome"], "clean": bool(info["clean"]), "kind": kind,
+                ep = {"outcome": info["outcome"], "clean": bool(info["clean"]),
+                      "kind": f"{kind}@{partner[0]}" if partners else kind,
                       "time": info["time"], "bump_decisions": info["bump_decisions"]}
-                final = o
+                final = mine(o)
                 o, dist, kind = new_episode()
+                pick()
+                pobs = o
                 phi = clearance_potential(env, a.r_clear, a.clear_dist)
-                conn.send((o, r, term, trunc, ep, final))
+                conn.send((mine(o), r, term, trunc, ep, final))
             else:
-                conn.send((o, r, False, False, None, None))
+                pobs = o
+                conn.send((mine(o), r, False, False, None, None))
         elif cmd == "reset":
             obs, dist, kind = new_episode()
+            pick()
+            pobs = obs
             phi = clearance_potential(env, a.r_clear, a.clear_dist)
-            conn.send(obs)
+            conn.send(mine(obs))
         elif cmd == "close":
             conn.close()
             return
@@ -283,9 +344,11 @@ def make_vec_env(args):
                 self.conns.append(parent)
                 self.procs.append(p)
             self.n_lanes = n_lanes
+            k = args.pool_lanes if args.pool else 0
+            self.seats = [1 if lane < k else 2 for lane in range(n_lanes)]
             obs_space = gym.spaces.Box(-np.inf, np.inf, (OBS_DIM + 1,), np.float32)
             act_space = gym.spaces.Box(-1.0, 1.0, (3,), np.float32)
-            super().__init__(2 * n_lanes, obs_space, act_space)
+            super().__init__(sum(self.seats), obs_space, act_space)
             self._actions = None
             self.episodes: list[dict] = []
 
@@ -295,18 +358,20 @@ def make_vec_env(args):
             return np.concatenate([c.recv() for c in self.conns])
 
         def step_async(self, actions):
-            self._actions = np.asarray(actions).reshape(self.n_lanes, 2, 3)
+            acts = np.asarray(actions).reshape(-1, 3)
+            cut = np.cumsum([0] + self.seats)
+            self._actions = [acts[cut[i]:cut[i + 1]] for i in range(self.n_lanes)]
 
         def step_wait(self):
             for c, act in zip(self.conns, self._actions, strict=True):
                 c.send(("step", act))
             obs, rews, dones, infos = [], [], [], []
-            for c in self.conns:
+            for c, n in zip(self.conns, self.seats, strict=True):
                 o, r, term, trunc, ep, final = c.recv()
                 obs.append(o)
-                rews += [r, r]
-                dones += [term or trunc] * 2
-                for i in range(2):
+                rews += [r] * n
+                dones += [term or trunc] * n
+                for i in range(n):
                     info = {}
                     if ep is not None:
                         info["terminal_observation"] = final[i]
@@ -392,6 +457,8 @@ def main() -> None:
     ap.add_argument("--penalty-ramp", type=int, default=0, help="bump/strain/fail 0->full over N")
     ap.add_argument("--r-clear", type=float, default=0.0, help="clearance shaping weight")
     ap.add_argument("--clear-dist", type=float, default=0.5, help="m, shaping starts below this")
+    ap.add_argument("--pool", default="", help="NAME=MODEL.zip,... frozen practice partners")
+    ap.add_argument("--pool-lanes", type=int, default=0)
     ap.add_argument("--no-norm-reward", action="store_true")
     ap.add_argument("--timeout-terminal", action="store_true")
     ap.add_argument("--ramp-from", default="", help="start mix for gradual difficulty")
