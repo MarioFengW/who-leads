@@ -43,10 +43,14 @@ from 0 to full over the first N robot steps; --r-clear K adds potential-based cl
 phi = -K * sum over robots and the bar of max(0, --clear-dist - gap to the nearest obstacle
 surface), reward += gamma * phi' - phi (obstacles only, not walls).
 
-Warm start detail: observation channels that were constant in the source run (e.g. the post's
-slots for an open-floor model) get mean 0 / var 1 and zeroed first-layer weights, and the
-normalizer count is reset to 10k so the statistics follow the new scenes. --no-norm-reward turns
-off reward normalization; --timeout-terminal treats the time limit as a real end (no bootstrap).
+Warm start detail: by default the warm-started robot acts exactly like the source (same weights,
+same normalizer mean/var; new Reader inputs get mean 0 / var 1 and zero weights). The normalizer
+count is capped at 10k so the statistics follow the new scenes. --fresh-reset (opt-in; before
+2026-12-19 it was always on) also treats channels that were constant in the source run (var < 1e-6,
+e.g. the post's slots for an open-floor model) as unseen: mean 0 / var 1 and zeroed first-layer
+weights. Use it when moving to scenes where those channels start to vary (open floor -> posts).
+--no-norm-reward turns off reward normalization; --timeout-terminal treats the time limit as a real
+end (no bootstrap).
 
 Partner pool (--pool NAME=MODEL.zip,... --pool-lanes K): the first K lanes pair the learner with
 a frozen partner (its own network and normalizer, deterministic), drawn per trip, the learner in a
@@ -54,7 +58,12 @@ random seat; those lanes give the learner one seat only. Other lanes stay self-p
 counts pool trips under "<kind>@<partner>".
 
 Gradual difficulty: --ramp-from SPEC --ramp-steps N starts each trip from the SPEC mix and shifts
-linearly to the --scenes mix over the first N robot steps (each lane counts its own decisions).
+linearly to the --scenes mix over the first N robot steps. "Robot steps" here and in
+--penalty-ramp and --noise-ramp are PPO transitions (SB3 num_timesteps, the unit of --robot-steps):
+2 per self-play lane and 1 per pool lane per decision; each lane derives the count from its own
+decisions, since all lanes step together. Before 2026-12-19 the ramps counted 2 per lane, so pool
+runs ramped a little early, and --noise-ramp changed the noise only at trip starts (now every
+decision).
 
 Writes into --output-dir: cmd.txt (arguments), progress.csv (SB3 logger), outcomes.jsonl (one row
 per --log-every robot steps: episodes and outcome counts since the last row, the run board reads
@@ -334,6 +343,12 @@ def _worker(conn, lane: int, args_dict: dict) -> None:
     _worker_body(conn, lane, a, partners)
 
 
+def transitions_per_step(a) -> int:
+    """PPO transitions per vec step: 2 per self-play lane, 1 per pool lane (one learner seat)."""
+    k = min(a.pool_lanes, a.lanes) if a.pool else 0
+    return 2 * a.lanes - k
+
+
 def _worker_body(conn, lane: int, a, partners=None) -> None:
     params = train_params(a)
     kinds, probs = parse_scenes(a.scenes)
@@ -355,8 +370,17 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
     reward = Reward(a)
     radius = params.success_radius
 
-    def steps_done() -> int:
-        return decisions * 2 * a.lanes
+    seats_total = transitions_per_step(a)
+
+    def steps_done() -> int:  # PPO transitions so far (lanes step in lockstep), = num_timesteps
+        return decisions * seats_total
+
+    def set_noise() -> None:  # wrist noise 0 -> the run's value over the first N PPO transitions
+        if a.noise_ramp:  # the env draws the next observation's noise from env.params
+            frac = min(1.0, steps_done() / a.noise_ramp)
+            env.params = dataclasses.replace(
+                params, wrist_noise_force=frac * params.wrist_noise_force,
+                wrist_noise_moment=frac * params.wrist_noise_moment)
 
     def new_episode():
         p = probs
@@ -366,11 +390,7 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
         kind = kinds[rng.choice(len(kinds), p=p / p.sum())]
         env.task = task_of(kind)
         seed = int(rng.integers(0, TEST_SEED_BASE))
-        if a.noise_ramp:  # wrist noise 0 -> the run's value over the first N robot steps
-            frac = min(1.0, steps_done() / a.noise_ramp)
-            env.params = dataclasses.replace(
-                params, wrist_noise_force=frac * params.wrist_noise_force,
-                wrist_noise_moment=frac * params.wrist_noise_moment)
+        set_noise()
         obs, info = env.reset(scene=make_scene(kind, seed, params))
         if reader:
             reader.reset()
@@ -399,6 +419,7 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
         cmd, data = conn.recv()
         if cmd == "step":
             decisions += 1
+            set_noise()
             if partners:
                 _, pm, pn = partner
                 pa, _ = pm.predict(pn.normalize_obs(pobs[1 - seat:2 - seat]), deterministic=True)
@@ -589,6 +610,8 @@ def main() -> None:
     ap.add_argument("--output-dir", required=True)
     ap.add_argument("--scenes", default="T1")
     ap.add_argument("--init-from", default="", help="warm start: model zip (+ its vecnormalize)")
+    ap.add_argument("--fresh-reset", action="store_true",
+                    help="warm start: reset channels constant in the source (see docstring)")
     ap.add_argument("--penalty-ramp", type=int, default=0, help="bump/strain/fail 0->full over N")
     ap.add_argument("--r-clear", type=float, default=0.0, help="clearance shaping weight")
     ap.add_argument("--clear-dist", type=float, default=0.5, help="m, shaping starts below this")
@@ -661,7 +684,7 @@ def main() -> None:
             if src.name.startswith("model_") else src.with_name("vecnormalize.pkl")
         with open(vn_src, "rb") as f:
             old = pickle.load(f)
-        fresh = np.where(old.obs_rms.var < 1e-6)[0]
+        fresh = np.where(old.obs_rms.var < 1e-6)[0] if args.fresh_reset else np.zeros(0, int)
         old.obs_rms.mean[fresh], old.obs_rms.var[fresh] = 0.0, 1.0
         n_old, n_new = old.obs_rms.mean.shape[0], policy_obs_dim(args.reader)
         if n_old < n_new:  # e.g. adding the Reader to a model without one: new inputs start silent
