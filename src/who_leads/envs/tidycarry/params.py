@@ -30,10 +30,15 @@ class Params:
     # "stiff"   (spec option a): the TidyBot caps as given (1.57 rad/s, 1.57 rad/s^2), separate
     #           linear and yaw ramps, rotational stiffness 10x (40 / 60 / 60 N·m/rad). Turns tend
     #           to twist the wrist past the detach moment.
-    # "free_yaw" (spec option c, DEFAULT): the "stiff" servo and wrist, except that the wrist turns
-    #           freely (no stiffness, light damping) about the vertical axis, like the arm's first
-    #           joint: the base can turn at the TidyBot's full rate without twisting the bar.
+    # "free_yaw" (spec option c, DEFAULT; spec v3 2.1): the "stiff" servo and wrist, except that
+    #           the wrist is soft about the vertical axis (free_yaw_k, free_yaw_d), like the arm's
+    #           joints following the bar: the base can turn at the TidyBot's full rate without
+    #           twisting the bar. The relative base-bar yaw is limited to +-yaw_limit (the arm's
+    #           reach); past it the robot loses its grip (detach).
     twist_mode: str = "free_yaw"
+    free_yaw_k: float = 0.5  # N·m/rad, small restoring stiffness about the vertical axis
+    free_yaw_d: float = 0.6  # N·m·s/rad
+    yaw_limit: float | None = 2.0943951023931953  # rad (120 deg); None = no limit
 
     # --- robot base (TidyBot++ paper: 34 kg base + about 12 kg arm) ----------------------------
     base_length: float = 0.54  # along the robot's forward axis x (m)
@@ -72,7 +77,9 @@ class Params:
     max_yaw_rate: float = 1.57  # rad/s ("stiff", "free_yaw"; "rigid" uses max_speed / grasp_offset)
     max_yaw_accel: float = 1.57  # rad/s^2 (same rule)
     servo_gain: float = 1150.0  # N per m/s of velocity error (25 / s x base mass)
-    push_cap: float = 374.0  # N, norm cap of the servo's xy force
+    # spec v3 2.2: >= 45 N (0.5 m/s^2 for 46 kg plus the 22 N grip limit); above about 15 N every
+    # tug ends in a detach before anyone is dragged, so the exact value barely matters (was 374 N).
+    push_cap: float = 65.0  # N, norm cap of the servo's xy force
     yaw_gain: float = 124.6  # N·m per rad/s (60 / s x base yaw inertia 2.076 kg·m^2)
     yaw_torque_cap: float = 124.6  # N·m
 
@@ -88,11 +95,26 @@ class Params:
     # 10% of max_speed: a bar resting in the wrists sways well below it, a slow carry is above it.
     success_speed: float = 0.05
     time_limit: float = 45.0  # s, used by generated scenes
-    # Spec item 2, team decision (Dec 18): a bump is recorded, not fatal. False (default) = a robot
-    # or the bar touching a wall/obstacle, or the two bases touching, is reported in info["events"]
-    # and counted in info["bump_decisions"]; penalise it in your own reward. True = it ends the
-    # episode as "collision". The bar touching the floor ("drop") always ends the episode.
-    contact_ends_episode: bool = False
+    # --- contacts (spec v3 section 5) --------------------------------------------------------
+    # A contact = a base or the bar touching a wall/obstacle, or the two bases touching. Each
+    # contact (one pair of bodies, gaps shorter than contact_gap merged) is a "collision" if its
+    # normal relative speed at onset is >= collision_speed or it lasts longer than
+    # collision_duration; otherwise a "touch". contact_ends_episode=True (default, the evaluation
+    # rule) ends the episode at a collision; False (training choice) only records it. Touches
+    # never end it. The bar touching the floor ("drop") always ends the episode.
+    contact_ends_episode: bool = True
+    collision_speed: float = 0.15  # m/s
+    collision_duration: float = 1.0  # s
+    contact_gap: float = 0.1  # s
+
+    # --- observation (spec v3 section 4) ------------------------------------------------------
+    # Gaussian noise on the wrist wrench the robot senses (per axis, drawn every decision); the
+    # detach rule uses the true wrench. 0 = no noise.
+    wrist_noise_force: float = 0.5  # N
+    wrist_noise_moment: float = 0.05  # N·m
+    # The reference observation lists only obstacles whose nearest surface is within this many
+    # metres of the robot's own base centre (outer walls included). None = no limit.
+    obstacle_range: float | None = 4.0
 
     # --- geometry of the world --------------------------------------------------------------------
     arena: tuple[float, float] = (14.0, 10.0)
@@ -123,7 +145,7 @@ class Params:
         if self.rigid_servo:
             return self.wrist_rot_k_1x
         k = tuple(s * self.stiff_rot_scale for s in self.wrist_rot_k_1x)
-        return (k[0], k[1], 0.0) if self.twist_mode == "free_yaw" else k
+        return (k[0], k[1], self.free_yaw_k) if self.twist_mode == "free_yaw" else k
 
     @property
     def wrist_rot_d(self) -> tuple[float, float, float]:
@@ -131,8 +153,7 @@ class Params:
             return self.wrist_rot_d_1x
         r = self.stiff_rot_scale**0.5
         d = tuple(v * r for v in self.wrist_rot_d_1x)
-        # free yaw keeps only the light 1x damping about the vertical axis
-        return (d[0], d[1], self.wrist_rot_d_1x[2]) if self.twist_mode == "free_yaw" else d
+        return (d[0], d[1], self.free_yaw_d) if self.twist_mode == "free_yaw" else d
 
     @property
     def decision_dt(self) -> float:

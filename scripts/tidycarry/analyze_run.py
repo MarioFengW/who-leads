@@ -33,10 +33,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "src"))
 
-from train_ppo import EVAL_KEY, _obs, eval_kinds, eval_scenes  # noqa: E402
+from train_ppo import EVAL_KEY, _obs, eval_kinds, eval_scenes, run_params  # noqa: E402
 
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
-from who_leads.envs.tidycarry.params import Params  # noqa: E402
 from who_leads.envs.tidycarry.replay import make_replay  # noqa: E402
 from who_leads.envs.tidycarry.scene import TASKS, in_the_way  # noqa: E402
 
@@ -73,7 +72,7 @@ def describe(env: TidyCarryEnv, info: dict, frames: list[dict], events: list[str
         v = np.diff(pos, axis=0)[moving]
         axis = np.stack((np.cos(yaw[1:][moving]), np.sin(yaw[1:][moving])), axis=1)
         carry_cos = float(np.mean(np.abs(np.sum(v * axis, 1)) / np.linalg.norm(v, axis=1)))
-    bumps = sorted({e.split(":", 1)[1] for e in events if e.startswith("collision")})
+    bumps = sorted({e.split(":", 1)[1] for e in events if e.startswith(("touch", "collision"))})
     detach = [e for e in events if e.startswith("detach")]
     last5 = speed[-250:] if len(speed) else np.zeros(1)
     row = {
@@ -88,6 +87,8 @@ def describe(env: TidyCarryEnv, info: dict, frames: list[dict], events: list[str
         "carry_lengthwise": round(carry_cos, 2) if carry_cos is not None else None,
         "turned_deg": round(float(np.degrees(np.abs(np.diff(np.unwrap(yaw))).sum())), 0),
         "bump_decisions": info["bump_decisions"], "bumped": bumps, "detach": detach,
+        "touch_count": info.get("touch_count"), "collision_count": info.get("collision_count"),
+        "contact_time": round(info.get("contact_time", 0.0), 3),
         "peak_wrench_last": np.round(info["peak_wrench_norm"], 2).tolist(),
         "entered_goal": bool((dist <= p.success_radius).any()),
         "end_speed": round(float(last5.mean()), 3),
@@ -119,6 +120,8 @@ def main() -> None:
     ap.add_argument("--model")
     ap.add_argument("--out", default="analysis")
     ap.add_argument("--no-replays", action="store_true")
+    ap.add_argument("--rules", default="spec", choices=("spec", "train"),
+                    help="spec: the spec v3 evaluation rules; train: the run's own")
     ap.add_argument("--key", type=int, default=EVAL_KEY,
                     help="scene set: EVAL_KEY = test, SELECT_KEY = checkpoint picking")
     a = ap.parse_args()
@@ -127,7 +130,7 @@ def main() -> None:
 
     run = Path(a.run_dir)
     cfg = json.loads((run / "cmd.txt").read_text().split("\n", 1)[1])
-    params = Params(twist_mode=cfg["twist_mode"], contact_ends_episode=cfg["contact_ends"])
+    params = run_params(cfg, a.rules)
     kinds = [a.kind] if a.kind else eval_kinds(cfg["scenes"])
     model = PPO.load(a.model or run / "model.zip", device="cpu")
     vn_path = run / "vecnormalize.pkl"

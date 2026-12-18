@@ -13,11 +13,20 @@ Team reward, the same number for both robots, per decision:
               grip limit, default 0.8) to r_strain at the limit, on the harder-loaded wrist. Off by
               default: a firm pull is how a robot tells its partner where to go.
   + success   once, when the trip succeeds (stopped at the goal for 2 s)
-  - fail      once, when a grip lets go (detach) or the bar hits the floor (drop)
+  - fail      once, when a grip lets go (detach), the bar hits the floor (drop) or, with
+              --contact-ends, at a collision
 A timeout is a truncation (the value is bootstrapped), not a failure.
 
 Scenes (--scenes NAME[:WEIGHT],...): T1 / T4 / T8 (scene_from_seed with training seeds below
-TEST_SEED_BASE), empty-short (empty arena, 1-3 m trips), empty-long (empty arena, 3-7 m trips).
+TEST_SEED_BASE, "train" layout: 3-7 m trips anywhere), empty-short (empty arena, 1-3 m trips),
+empty-long (empty arena, 3-7 m trips). Held-out tests of T1 / T4 / T8 use the spec's "eval" layout
+(start and goal zones at the two ends of the arena, >= 6 m) and the spec's evaluation rules (a
+collision ends the trip), whatever the training used.
+
+Robot (spec v3): the Params defaults (65 N servo cap, soft yaw wrist with a 120 deg limit, wrist
+noise, obstacle range 4 m). Training-only choices: --contact-ends (a collision ends training
+trips; default off: contacts are only recorded and cost --r-bump), --wrist-noise F,M and
+--obstacle-range R|none (default: the spec values) for warm-start ramps.
 Extra T1 kinds (training aids; eval always adds plain T1): T1clear (the post never in the way),
 T1small (post radius halved, 0.2-0.4 m).
 
@@ -52,6 +61,7 @@ are the same brain so one order is enough).
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import math
 import multiprocessing as mp
@@ -109,7 +119,32 @@ def empty_scene(kind: str, seed: int, params: Params) -> Scene:
             return sc
 
 
-def make_scene(kind: str, seed: int, params: Params) -> Scene:
+def train_params(a) -> Params:
+    """The robot a training run uses: spec v3 defaults plus its training-only choices."""
+    f, m = (float(x) for x in str(a.wrist_noise).split(","))
+    r = None if str(a.obstacle_range).lower() == "none" else float(a.obstacle_range)
+    return dataclasses.replace(Params(twist_mode=a.twist_mode), contact_ends_episode=a.contact_ends,
+                               wrist_noise_force=f, wrist_noise_moment=m, obstacle_range=r)
+
+
+def run_params(cfg: dict, rules: str = "spec") -> Params:
+    """Params to test a saved run (cfg = its cmd.txt arguments). "spec": the spec v3 evaluation
+    rules on the run's wrist (twist mode). "train": the rules it trained under; runs from before
+    spec v3 (no "wrist_noise" argument) get the old robot (374 N servo, free yaw without stiffness
+    or limit, no noise, no obstacle range, every contact a collision)."""
+    if rules == "spec":
+        return Params(twist_mode=cfg["twist_mode"])
+    if rules != "train":
+        raise ValueError(f"rules must be spec or train, got {rules!r}")
+    if "wrist_noise" not in cfg:
+        return dataclasses.replace(
+            Params(twist_mode=cfg["twist_mode"]), push_cap=374.0, free_yaw_k=0.0, yaw_limit=None,
+            wrist_noise_force=0.0, wrist_noise_moment=0.0, obstacle_range=None,
+            collision_speed=0.0, contact_ends_episode=bool(cfg["contact_ends"]))
+    return train_params(argparse.Namespace(**cfg))
+
+
+def make_scene(kind: str, seed: int, params: Params, layout: str = "train") -> Scene:
     if kind in EMPTY_TRIPS:
         return empty_scene(kind, seed, params)
     if kind == "T1clear":
@@ -120,7 +155,7 @@ def make_scene(kind: str, seed: int, params: Params) -> Scene:
         obs = tuple(Shape("cylinder", o.center, radius=o.radius / 2) for o in sc.obstacles)
         return Scene(sc.task, sc.seed, sc.arena, sc.walls, obs, sc.start_center, sc.start_yaw,
                      sc.goal, sc.time_limit_s)
-    return scene_from_seed(kind, seed, params)
+    return scene_from_seed(kind, seed, params, layout)
 
 
 def eval_kinds(spec: str) -> list[str]:
@@ -187,7 +222,7 @@ class Reward:
             r -= scale * self.strain * max(0.0, (load - self.strain_start) / (1 - self.strain_start))
         if info["outcome"] == "success":
             r += self.success
-        elif info["outcome"] in ("detach", "drop"):
+        elif info["outcome"] in ("detach", "drop", "collision"):  # collision: --contact-ends
             r -= self.fail * scale
         return r
 
@@ -235,7 +270,7 @@ def _worker(conn, lane: int, args_dict: dict) -> None:
 
 
 def _worker_body(conn, lane: int, a, partners=None) -> None:
-    params = Params(twist_mode=a.twist_mode, contact_ends_episode=a.contact_ends)
+    params = train_params(a)
     kinds, probs = parse_scenes(a.scenes)
     p_start = None
     if a.ramp_from:
@@ -413,8 +448,10 @@ def make_vec_env(args):
 
 
 def eval_scenes(kind: str, n: int, params: Params, key: int = EVAL_KEY) -> list[Scene]:
+    """Held-out scenes; T1 / T4 / T8 / Maze in the spec's "eval" layout."""
     base = TEST_SEED_BASE + key * 100_000
-    return [make_scene(kind, base + i, params) for i in range(n)]
+    layout = "eval" if kind in TASKS else "train"
+    return [make_scene(kind, base + i, params, layout) for i in range(n)]
 
 
 def evaluate(model, vecnorm, kind: str, n: int, params: Params) -> list[dict]:
@@ -465,7 +502,10 @@ def main() -> None:
     ap.add_argument("--ramp-from", default="", help="start mix for gradual difficulty")
     ap.add_argument("--ramp-steps", type=int, default=0)
     ap.add_argument("--twist-mode", default="free_yaw", choices=TWIST_MODES)
-    ap.add_argument("--contact-ends", action="store_true", help="a bump ends the trip")
+    ap.add_argument("--contact-ends", action="store_true",
+                    help="a collision (spec v3 rule) ends training trips")
+    ap.add_argument("--wrist-noise", default="0.5,0.05", help="F,M sensor noise (N, N·m)")
+    ap.add_argument("--obstacle-range", default="4", help="metres, or none")
     ap.add_argument("--robot-steps", type=int, default=4_000_000)
     ap.add_argument("--lanes", type=int, default=16)
     ap.add_argument("--n-steps", type=int, default=512, help="decisions per lane per update")
@@ -568,7 +608,7 @@ def main() -> None:
     venv.save(str(out / "vecnormalize.pkl"))
     venv.training = False
 
-    params = Params(twist_mode=args.twist_mode, contact_ends_episode=args.contact_ends)
+    params = run_params(vars(args), "spec")
     report = {"rows": [], "summary": {}}
     for kind in eval_kinds(args.scenes):
         rows = evaluate(model, venv, kind, args.eval_n, params)

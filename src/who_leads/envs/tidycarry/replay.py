@@ -43,6 +43,9 @@ def make_replay(env, agents=("agent0", "agent1"), commit: str | None = None) -> 
         "dt": env.params.physics_dt,
         "frames": env.frames,
         "outcome": env.outcome,
+        "summary": {"time_s": round(env.time, 6), "touch_count": env.touch_count,
+                    "collision_count": env.collision_count,
+                    "contact_time_s": round(env.contact_time, 6)},
     }
 
 
@@ -99,7 +102,7 @@ def plot_replay(path, out_png, every: int = 25) -> None:
         for i, r in enumerate(f["robots"]):
             ax.add_patch(Polygon(_box((r["x"], r["y"]), half_base, r["yaw"]), color=colors[i],
                                  alpha=alpha))
-    events = [e for f in frames for e in f["events"]]
+    events = [_event_label(e) for f in frames for e in f["events"]]
     title = f"{scene.task} seed {scene.seed}: {replay['outcome']}, {frames[-1]['t']:.1f} s"
     if events:
         title += f"\n{', '.join(dict.fromkeys(events))}"
@@ -123,3 +126,10 @@ def _box(center, half, yaw):
 def _quat_yaw(q) -> float:
     w, x, y, z = q
     return math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+
+
+def _event_label(e) -> str:
+    """Short text for a replay event (dicts since spec v3; older replays hold strings)."""
+    if isinstance(e, str):
+        return e
+    return ":".join(str(e[k]) for k in ("type", "body", "with", "reason") if k in e)

@@ -16,10 +16,12 @@ obs_dim = 29 + 8 * 8 = 93):
     11-13  bar up axis, unit vector
     14-16  bar linear velocity / max_speed
     17-19  bar angular velocity / max_yaw_rate
-    20-22  own wrist force on the bar / detach_force
-    23-25  own wrist torque on the bar / detach_moment
+    20-22  own wrist force on the bar / detach_force (sensed: with Params.wrist_noise_force noise)
+    23-25  own wrist torque on the bar / detach_moment (sensed: with wrist_noise_moment noise)
     26-28  goal relative to own base (/ POS_SCALE; the third number is always 0)
     29-92  8 nearest walls and obstacles (outer walls included, as boxes), nearest surface first,
+           only those whose nearest surface is within Params.obstacle_range (4 m) of the own base
+           centre (spec v3 4.2; farther ones leave the slot empty),
            8 numbers each: present (1/0), is_box (1/0), centre x, centre y, half size x,
            half size y (both = radius for a cylinder) (/ POS_SCALE), cos(2 yaw), sin(2 yaw)
            (box yaw relative to own frame; 2 yaw since a box turned by pi is the same box;
@@ -93,7 +95,7 @@ class RobotView:
 
     pose: np.ndarray  # (3,) own x, y, yaw (world)
     vel: np.ndarray  # (3,) own vx, vy, yaw rate (world)
-    wrench: np.ndarray  # (6,) own wrist force, torque on the bar (world)
+    wrench: np.ndarray  # (6,) own wrist force, torque on the bar as sensed, with noise (world)
     bar_pos: np.ndarray  # (3,)
     bar_mat: np.ndarray  # (3, 3) the robot's own bar frame (columns: toward partner, left, up)
     bar_lin_vel: np.ndarray  # (3,) world
@@ -108,7 +110,7 @@ def robot_view(raw: dict, i: int) -> RobotView:
     return RobotView(
         pose=raw["robot_pose"][i],
         vel=raw["robot_vel"][i],
-        wrench=raw["wrench"][i],
+        wrench=raw.get("wrench_sensed", raw["wrench"])[i],
         bar_pos=raw["bar_pos"],
         bar_mat=bar_mat,
         bar_lin_vel=raw["bar_vel"][:3],
@@ -148,12 +150,15 @@ def observe_views(views: list[RobotView], space: ObsSpace, params: Params) -> np
     n = min(N_NEAREST, len(space.center))
     if n:
         own = rows[:, 0] + 1j * rows[:, 1]
-        nearest = np.argsort(space.distances(own), axis=1, kind="stable")[:, :n]  # (k, n)
+        dist = space.distances(own)
+        nearest = np.argsort(dist, axis=1, kind="stable")[:, :n]  # (k, n)
         rel = (space.center[nearest] - own[:, None]) * turn / POS_SCALE
         f = space.features[nearest]  # (k, n, 5)
         rel2 = (f[..., 3] + 1j * f[..., 4]) * turn**2  # shape's 2 yaw relative to own yaw
         slots = np.stack((np.ones((k, n)), f[..., 0], rel.real, rel.imag, f[..., 1], f[..., 2],
                           rel2.real, rel2.imag), axis=-1)
+        if p.obstacle_range is not None:  # spec v3 4.2: beyond range -> empty slot (all zero)
+            slots *= (np.take_along_axis(dist, nearest, 1) <= p.obstacle_range)[..., None]
         out[:, 29:29 + n * SLOT_SIZE] = slots.reshape(k, -1)
     return out
 

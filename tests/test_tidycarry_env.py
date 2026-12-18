@@ -4,6 +4,7 @@ import dataclasses
 import json
 import math
 
+import mujoco
 import numpy as np
 import pytest
 
@@ -18,6 +19,9 @@ from who_leads.metrics.authority import evaluate_probe_pair
 from who_leads.metrics.yielding import YieldCriterion
 from who_leads.probes.partner import make_probe_pair
 from who_leads.probes.run import run_probe_trial
+
+# exact-value and symmetry checks: no sensor noise, every obstacle listed
+QUIET = Params(wrist_noise_force=0.0, wrist_noise_moment=0.0, obstacle_range=None)
 
 
 def rollout(env, seed, n=150, action_seed=0):
@@ -98,7 +102,7 @@ def test_observation_has_no_partner_information():
 
 
 def test_observation_contents_at_reset():
-    env = TidyCarryEnv("T1")
+    env = TidyCarryEnv("T1", QUIET)
     obs, _ = env.reset(seed=0)
     p = env.params
     for i in range(2):
@@ -151,7 +155,7 @@ def test_collision_ends_the_episode_unless_disabled():
         else:
             assert info["outcome"] != "collision"
             assert info["bump_decisions"] > 0 and not info["clean"]
-    assert Params().contact_ends_episode is False  # team default: bumps are recorded, not fatal
+    assert Params().contact_ends_episode is True  # spec v3: the evaluation rule is the default
 
 
 def test_success_after_holding_at_the_goal():
@@ -193,6 +197,7 @@ def test_replay_round_trip_and_plot(tmp_path):
     np.testing.assert_allclose(np.diff(times), 0.02)
     f0 = back["frames"][0]
     assert set(f0) == {"t", "robots", "bar", "wrench", "events"}
+    assert set(back["summary"]) == {"time_s", "touch_count", "collision_count", "contact_time_s"}
     assert f0["wrench"][0][2] == pytest.approx(9.42, abs=0.01)
     pytest.importorskip("matplotlib")
     plot_replay(path, tmp_path / "ep.png")
@@ -223,7 +228,7 @@ def test_swapping_ends_swaps_observations(task, seed):
     """Same world, the bar turned by pi (the robots trade places), actions swapped: each robot sees
     exactly what the robot that held its place saw. Nothing tells a robot which end it holds."""
     sc = scene_from_seed(task, seed)
-    a, b = TidyCarryEnv(task), TidyCarryEnv(task)
+    a, b = TidyCarryEnv(task, QUIET), TidyCarryEnv(task, QUIET)
     oa, _ = a.reset(scene=sc)
     ob, _ = b.reset(scene=dataclasses.replace(sc, start_yaw=sc.start_yaw + math.pi))
     np.testing.assert_allclose(ob[::-1], oa, atol=1e-6)
@@ -248,8 +253,8 @@ def test_world_turn_changes_only_the_world_heading():
     turned = Scene(sc.task, sc.seed, sc.arena, tuple(map(turn, sc.walls)),
                    tuple(map(turn, sc.obstacles)), (w - sc.start_center[0], h - sc.start_center[1]),
                    sc.start_yaw + math.pi, (w - sc.goal[0], h - sc.goal[1]))
-    oa, _ = TidyCarryEnv("T4").reset(scene=sc)
-    ob, _ = TidyCarryEnv("T4").reset(scene=turned)
+    oa, _ = TidyCarryEnv("T4", QUIET).reset(scene=sc)
+    ob, _ = TidyCarryEnv("T4", QUIET).reset(scene=turned)
     np.testing.assert_allclose(ob[:, 2:], oa[:, 2:], atol=1e-6)
     np.testing.assert_allclose(ob[:, :2], -oa[:, :2], atol=1e-6)
 
@@ -361,3 +366,94 @@ def test_env_contract_probe_check_rigid_vs_follower():
     # its heading (about 0.5); the follower loses clearly more
     mean = lambda c: np.mean([r.authority_assertive for r, _ in c])  # noqa: E731
     assert mean(rigid) > mean(follow) + 0.15
+
+
+# --- spec v3: contacts, arm limit, sensor noise, obstacle range ----------------------------------
+
+POST_AHEAD = Scene("T1", 1, (14.0, 10.0), (), (Shape("cylinder", (6.0, 5.0), radius=0.4),),
+                   (4.0, 5.0), 0.0, (10.0, 5.0))  # robot 1's base front is 0.53 m from the post
+
+
+def drive(env, speed, n=150):
+    events = []
+    for _ in range(n):
+        *_, terminated, truncated, info = env.step(np.array([[speed, 0, 0], [-speed, 0, 0]]))
+        events += info["events"]
+        if terminated or truncated:
+            break
+    return info, events
+
+
+def test_fast_contact_is_a_collision_slow_one_a_touch():
+    env = TidyCarryEnv("T1", Params(), record=True)
+    env.reset(scene=POST_AHEAD)
+    info, events = drive(env, 1.0)  # 0.5 m/s into the post
+    assert info["outcome"] == "collision" and info["collision_count"] == 1
+    ev = [e for f in env.frames for e in f["events"]]
+    assert ev[0]["type"] == "collision" and ev[0]["body"] == "robot1"
+    assert ev[0]["with"] == "obstacle_0" and ev[0]["v_n"] >= 0.15
+    env.reset(scene=POST_AHEAD)
+    info, events = drive(env, 0.2)  # 0.1 m/s: a touch, not fatal
+    assert info["touch_count"] == 1 and info["collision_count"] == 0
+    assert any(e.startswith("touch:") for e in events) and info["outcome"] != "collision"
+    assert info["contact_time"] > 0 and not info["clean"]
+
+
+def test_long_contact_becomes_a_collision():
+    env = TidyCarryEnv("T1", Params(collision_duration=0.1))
+    env.reset(scene=POST_AHEAD)
+    info, events = drive(env, 0.2)
+    assert info["outcome"] == "collision" and info["touch_count"] == 1
+    assert events.index(next(e for e in events if e.startswith("touch"))) < events.index(
+        next(e for e in events if e.startswith("collision")))
+
+
+def test_contacts_recorded_only_when_disabled():
+    env = TidyCarryEnv("T1", Params(contact_ends_episode=False))
+    env.reset(scene=POST_AHEAD)
+    info, events = drive(env, 1.0, n=60)
+    assert info["collision_count"] >= 1 and info["outcome"] != "collision"
+
+
+def test_wrist_yaw_past_the_arm_limit_detaches():
+    env = TidyCarryEnv("T1", Params(), record=True)
+    env.reset(scene=EMPTY)
+    d, q = env.data, 2.2  # rad, past 120 deg: turn robot 0's base and its wrist hinge together
+    d.qpos[env._base_q[0][2]] += q
+    d.qpos[env._wrist_rz[0]] = -q
+    mujoco.mj_forward(env.model, d)
+    *_, terminated, _, info = env.step(np.zeros((2, 3)))
+    assert terminated and info["outcome"] == "detach"
+    assert {"type": "detach", "body": "robot0", "reason": "arm_limit"} in env.frames[-1]["events"]
+
+
+def test_sensed_wrench_is_noisy_and_seeded():
+    env = TidyCarryEnv("T1")
+    obs, _ = env.reset(seed=4)
+    raw = env.raw_state()
+    diff = raw["wrench_sensed"] - raw["wrench"]
+    assert np.abs(diff).max() > 0
+    samples = []
+    for _ in range(200):
+        env.step(np.zeros((2, 3)))
+        raw = env.raw_state()
+        samples.append(raw["wrench_sensed"] - raw["wrench"])
+    sd = np.std(np.array(samples), axis=0)
+    np.testing.assert_allclose(sd[:, :3], 0.5, rtol=0.25)
+    np.testing.assert_allclose(sd[:, 3:], 0.05, rtol=0.25)
+    again = TidyCarryEnv("T1")
+    assert np.array_equal(again.reset(seed=4)[0], obs)  # same seed, same noise
+
+
+def test_obstacle_list_stops_at_the_range():
+    sc = Scene("T1", 2, (14.0, 10.0), (), (Shape("cylinder", (10.0, 5.0), radius=0.5),),
+               (5.0, 5.0), 0.0, (9.0, 2.5))
+    near, _ = TidyCarryEnv("T1", Params(obstacle_range=4.0)).reset(scene=sc)
+    far, _ = TidyCarryEnv("T1", Params(obstacle_range=None)).reset(scene=sc)
+    slots = lambda o: o[:, 29:].reshape(2, 8, 8)  # noqa: E731
+    # robot 1 is at x = 5.8: the post's surface is 3.7 m away, robot 0 (x = 4.2) 5.3 m
+    assert slots(far)[:, :, 0].sum(1).tolist() == [5, 5]
+    present = slots(near)[:, :, 0]
+    # every wall is >= 4.2 m away from both; only robot 1 has the post within 4 m
+    assert present.sum(1).tolist() == [0, 1]
+    assert (slots(near)[present == 0] == 0).all()

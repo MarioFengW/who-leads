@@ -158,3 +158,37 @@ def test_fixed_test_sets():
     assert [s.seed for s in a] == [TEST_SEED_BASE + i for i in range(5)]
     assert test_scenes("T4", n=5, key=1) != a
     assert scene_from_seed("T4", 0) != scene_from_seed("T1", 0)
+
+
+# --- spec v3: evaluation layout and route check -----------------------------------------------
+
+
+def test_eval_layout_test_scenes():
+    from who_leads.envs.tidycarry.scene import (
+        EVAL_MIN_TRIP,
+        check_scene,
+        route_length,
+        test_scenes,
+    )
+
+    scenes = test_scenes("T4", n=20)
+    mirrored = 0
+    for sc in scenes:
+        assert sc.meta["layout"] == "eval" and check_scene(sc) == []
+        assert math.dist(sc.start_center, sc.goal) >= EVAL_MIN_TRIP
+        straight = math.dist(sc.start_center, sc.goal)
+        assert sc.meta["geodesic_len_m"] == route_length(sc) >= straight - 0.3
+        mirrored += sc.start_center[0] > 7
+    assert 0 < mirrored < 20
+    assert sum(sc.meta["line_blocked"] for sc in scenes) == 16  # seed % 5 != 0
+
+
+def test_route_check_finds_a_closed_gap():
+    from who_leads.envs.tidycarry.scene import Scene, Shape, route_length
+
+    open_ = Scene("Maze", 0, (14.0, 10.0), (Shape("box", (7.0, 3.0), half=(0.1, 3.0)),), (),
+                  (3.0, 5.0), 0.0, (11.0, 5.0))
+    shut = Scene("Maze", 0, (14.0, 10.0), (Shape("box", (7.0, 5.0), half=(0.1, 5.0)),), (),
+                 (3.0, 5.0), 0.0, (11.0, 5.0))
+    assert route_length(open_) is not None and route_length(open_) > 8.0
+    assert route_length(shut) is None

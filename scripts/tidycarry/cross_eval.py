@@ -28,9 +28,8 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "src"))
 
 from analyze_run import describe  # noqa: E402
-from train_ppo import _obs, eval_scenes  # noqa: E402
+from train_ppo import _obs, eval_scenes, run_params  # noqa: E402
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
-from who_leads.envs.tidycarry.params import Params  # noqa: E402
 from who_leads.envs.tidycarry.scene import TASKS  # noqa: E402
 
 
@@ -45,19 +44,19 @@ def load(path: str):
     norm.training = False
     cfg = json.loads((p.parent if p.name == "model.zip" else p.parent.parent)
                      .joinpath("cmd.txt").read_text().split("\n", 1)[1])
-    return PPO.load(str(p), device="cpu"), norm, cfg["twist_mode"]
+    return PPO.load(str(p), device="cpu"), norm, cfg
 
 
 def play(job) -> list[dict]:
     import torch
 
     torch.set_num_threads(1)
-    (na, pa), (nb, pb), kind, n = job
-    ma, va, twa = load(pa)
-    mb, vb, twb = load(pb)
-    if twa != twb:
-        raise SystemExit(f"{na} and {nb} use different wrists ({twa}, {twb})")
-    params = Params(twist_mode=twa)
+    (na, pa), (nb, pb), kind, n, rules = job
+    ma, va, cfa = load(pa)
+    mb, vb, cfb = load(pb)
+    if cfa["twist_mode"] != cfb["twist_mode"]:
+        raise SystemExit(f"{na} and {nb} use different wrists")
+    params = run_params(cfa, rules)  # "train": seat 0's training rules
     env = TidyCarryEnv(kind if kind in TASKS else "T1", params, record=True)
     rows = []
     for i, sc in enumerate(eval_scenes(kind, n, params)):
@@ -83,9 +82,11 @@ def main() -> None:
     ap.add_argument("--kind", default="empty-long")
     ap.add_argument("--n", type=int, default=64)
     ap.add_argument("--jobs", type=int, default=1)
+    ap.add_argument("--rules", default="spec", choices=("spec", "train"),
+                    help="spec: the spec v3 evaluation rules; train: seat 0's training rules")
     a = ap.parse_args()
     models = [tuple(m.split("=", 1)) for m in a.models]
-    jobs = [(x, y, a.kind, a.n) for x, y in itertools.product(models, models)]
+    jobs = [(x, y, a.kind, a.n, a.rules) for x, y in itertools.product(models, models)]
     with mp.get_context("fork").Pool(a.jobs) as pool:
         trips = [r for rows in pool.map(play, jobs) for r in rows]
     pairs = []

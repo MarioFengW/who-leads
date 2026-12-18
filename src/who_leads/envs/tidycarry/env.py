@@ -20,11 +20,17 @@ Servo, run every 2 ms substep for each base:
 
 Outcomes (episode ends at the first one):
 - "detach": a wrist's |F| > detach_force or |M| > detach_moment on detach_time / substep (= 10)
-  consecutive substeps. Wrenches come from MuJoCo force/torque sensors read after every substep.
+  consecutive substeps (wrenches from MuJoCo force/torque sensors read after every substep), or
+  the wrist's yaw (base vs bar, about the vertical axis) beyond +-yaw_limit: the arm is at the end
+  of its reach.
 - "drop": the bar touches the floor (always ends the episode).
-- "collision": a base or the bar touches a wall or obstacle, or the two bases touch. Ends the
-  episode only if Params.contact_ends_episode (default False: a bump is only recorded, as
-  "collision:<a>/<b>" events and in info["bumped"] / info["bump_decisions"]).
+- "collision" (spec v3 section 5): a contact (a base or the bar touching a wall or obstacle, or the
+  two bases touching; one pair of bodies, gaps shorter than contact_gap merged) whose normal
+  relative speed at onset is >= collision_speed, or that lasts longer than collision_duration.
+  Ends the episode if Params.contact_ends_episode (default True, the evaluation rule); with False
+  (a training choice) it is only recorded. Any other contact is a "touch": recorded, never fatal.
+  info["bumped"] / info["bump_decisions"] count decisions with any contact; info["touch_count"],
+  ["collision_count"] and ["contact_time"] summarise the episode.
 - "success": the bar is held stopped at the goal for success_hold seconds: at the end of each
   decision its centre is within success_radius of the goal (xy) and its centre's xy speed is at
   most success_speed (0.05 m/s); every decision that meets both adds decision_dt to the hold, any
@@ -96,7 +102,10 @@ class TidyCarryEnv:
         self._wrist_site = [m.site(f"{n}_wrist_site").id for n in ROBOT_NAMES]
         self._sensor = [(int(m.sensor_adr[m.sensor(f"{n}_force").id]),
                          int(m.sensor_adr[m.sensor(f"{n}_torque").id])) for n in ROBOT_NAMES]
+        self._wrist_rz = [qadr(f"{n}_rz") for n in ROBOT_NAMES]
         self._floor = m.geom("floor").id
+        self._geom_body = m.geom_bodyid.copy()
+        self._jacp = np.zeros((3, m.nv))
         self._geom_label = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_GEOM, g) or ""
                             for g in range(m.ngeom)]
         for n in ROBOT_NAMES:
@@ -137,7 +146,16 @@ class TidyCarryEnv:
         self.physics_steps = 0  # physics steps started (the last one may stop early)
         self.substeps = 0  # MuJoCo substeps integrated; the clock
         self.step_dt = 0.0  # seconds integrated by the last decision
-        self.bump_decisions = 0  # decisions with any collision event
+        self.bump_decisions = 0  # decisions with any contact
+        self._contacts: dict[tuple[str, str], dict] = {}  # open contacts by body pair
+        self._touched = False  # any contact during the current decision
+        self.touch_count = 0
+        self.collision_count = 0
+        self.contact_time = 0.0
+        self._step_events: list[dict] = []  # structured events of the current physics step
+        self._noise_rng = (np.random.default_rng([int(scene.seed), 977]) if scene.seed is not None
+                           else np.random.default_rng(self._rng.integers(2**63)))
+        self._draw_noise()
         self._in_goal_s = 0.0
         self.outcome = None
         self.frames = [self._frame([])] if self.record else []
@@ -159,18 +177,20 @@ class TidyCarryEnv:
         events: list[str] = []
         peak = np.zeros((2, 2))
         substeps_before = self.substeps
+        self._touched = False
         for _ in range(p.physics_steps_per_decision):
             self._set_targets(a)
+            self._step_events = []
             step_events = self._physics_step(peak)
             self.physics_steps += 1
             events += step_events
             if self.record:
-                self.frames.append(self._frame(step_events))
+                self.frames.append(self._frame(self._step_events))
             if self.outcome is not None:
                 break
         self.decisions += 1
         self.step_dt = (self.substeps - substeps_before) * p.substep
-        bumped = any(e.startswith("collision") for e in events)
+        bumped = self._touched
         self.bump_decisions += bumped
         if self.outcome is None:
             gx, gy = self.scene.goal
@@ -185,8 +205,7 @@ class TidyCarryEnv:
                 self.outcome = "timeout"
             if self.outcome is not None:
                 events.append(self.outcome)
-                if self.record:
-                    self.frames[-1]["events"].append(self.outcome)
+        self._draw_noise()
         terminated = self.outcome in ("success", "detach", "drop", "collision")
         truncated = self.outcome == "timeout"
         raw = self.raw_state()
@@ -225,6 +244,7 @@ class TidyCarryEnv:
         gain, cap, ygain, ycap = p.servo_gain, p.push_cap, p.yaw_gain, p.yaw_torque_cap
         rigid = p.rigid_servo
         limit_f, limit_m, need = p.detach_force, p.detach_moment, p.detach_substeps
+        yaw_limit, rz, qpos = p.yaw_limit, self._wrist_rz, d.qpos
         commands, targets, base_v, above, sensor = (self._commands, self._targets, self._base_v,
                                                     self._above, self._sensor)
         events: list[str] = []
@@ -274,16 +294,22 @@ class TidyCarryEnv:
                     peak[i, 0] = nf
                 if nm > peak[i, 1]:
                     peak[i, 1] = nm
-                if a[0] >= need or a[1] >= need:
+                reason = ("force" if a[0] >= need else "moment" if a[1] >= need
+                          else "arm_limit" if yaw_limit is not None
+                          and abs(qpos[rz[i]]) > yaw_limit else None)
+                if reason:
                     detach = True
                     events.append(f"detach:{ROBOT_NAMES[i]}")
-            if d.ncon:
-                events += self._contact_events_now()
+                    self._step_events.append({"type": "detach", "body": ROBOT_NAMES[i],
+                                              "reason": reason})
+            if d.ncon or self._contacts:
+                contact_events = self._track_contacts()
+                events += contact_events
                 if self.outcome is None:
-                    if "drop" in events:
+                    if "drop" in contact_events:
                         self.outcome = "drop"
                     elif p.contact_ends_episode and any(e.startswith("collision")
-                                                        for e in events):
+                                                        for e in contact_events):
                         self.outcome = "collision"
             if detach and self.outcome is None:
                 self.outcome = "detach"
@@ -297,16 +323,72 @@ class TidyCarryEnv:
             self._norms[i] = [float(np.linalg.norm(sd[af:af + 3])),
                               float(np.linalg.norm(sd[am:am + 3]))]
 
-    def _contact_events_now(self) -> list[str]:
-        """Every active contact is an event: only event pairs can touch (see model.py)."""
-        events = []
-        for g1, g2 in self.data.contact.geom[: self.data.ncon]:
+    def _track_contacts(self) -> list[str]:
+        """Classify contacts (spec v3 section 5); called after every substep with a contact or an
+        open one. Only event pairs can touch (see model.py). Returns new events as strings:
+        "drop", "touch:<a>/<b>" at a touch's onset, "collision:<a>/<b>" when a contact becomes a
+        collision (at onset if fast, or once it has lasted collision_duration)."""
+        p, d = self.params, self.data
+        now, dt = self.time, p.substep
+        active: dict[tuple[str, str], list[int]] = {}
+        events: list[str] = []
+        for k in range(d.ncon):
+            g1, g2 = d.contact.geom[k]
             if self._floor in (g1, g2):
-                events.append("drop")
+                if "drop" not in events:
+                    events.append("drop")
+                    self._step_events.append({"type": "drop", "body": "bar", "with": "floor"})
+                continue
+            pair = tuple(sorted((self._geom_label[g1], self._geom_label[g2])))
+            active.setdefault(pair, []).append(k)
+        if active:
+            self._touched = True
+            self.contact_time += dt
+        for pair, ks in active.items():
+            c = self._contacts.get(pair)
+            body, other = _mover_first(pair)
+            if c is None or now - c["last"] > p.contact_gap + 1e-9:
+                vn = max(self._normal_speed(k) for k in ks)
+                kind = "collision" if vn >= p.collision_speed else "touch"
+                self._contacts[pair] = {"start": now - dt, "last": now, "kind": kind}
+                if kind == "touch":
+                    self.touch_count += 1
+                else:
+                    self.collision_count += 1
+                events.append(f"{kind}:{pair[0]}/{pair[1]}")
+                self._step_events.append({"type": kind, "body": body, "with": other,
+                                          "v_n": round(vn, 4)})
             else:
-                a, b = sorted((self._geom_label[g1], self._geom_label[g2]))
-                events.append(f"collision:{a}/{b}")
+                c["last"] = now
+                if c["kind"] == "touch" and now - c["start"] > p.collision_duration + 1e-9:
+                    c["kind"] = "collision"
+                    self.collision_count += 1
+                    events.append(f"collision:{pair[0]}/{pair[1]}")
+                    self._step_events.append({"type": "collision", "body": body, "with": other,
+                                              "duration": round(now - c["start"], 3)})
+        for pair in [q for q, c in self._contacts.items() if now - c["last"] > p.contact_gap]:
+            del self._contacts[pair]
         return events
+
+    def _normal_speed(self, k: int) -> float:
+        """|relative velocity . contact normal| of the two bodies at contact k's point (m/s)."""
+        m, d = self.model, self.data
+        con = d.contact[k]
+        v = np.zeros(3)
+        for sign, g in ((1.0, con.geom1), (-1.0, con.geom2)):
+            b = int(self._geom_body[g])
+            if b == 0:
+                continue
+            mujoco.mj_jac(m, d, self._jacp, None, con.pos, b)
+            v += sign * (self._jacp @ d.qvel)
+        return abs(float(v @ con.frame[:3]))
+
+    def _draw_noise(self) -> None:
+        """Sensor noise on each wrist's wrench for the coming decision (spec v3 4.1)."""
+        p = self.params
+        self._noise = np.concatenate(
+            (self._noise_rng.normal(0.0, 1.0, (2, 3)) * p.wrist_noise_force,
+             self._noise_rng.normal(0.0, 1.0, (2, 3)) * p.wrist_noise_moment), axis=1)
 
     # ------------------------------------------------------------------------------------------
     # state
@@ -356,7 +438,8 @@ class TidyCarryEnv:
             "bar_mat": bar_mat,  # columns: long axis, across axis, up axis
             "bar_vel": d.qvel[bv:bv + 6].copy(),  # linear (world), angular (bar frame, MuJoCo)
             "bar_angvel_world": bar_mat @ d.qvel[bv + 3:bv + 6],
-            "wrench": self.wrenches(),
+            "wrench": self.wrenches(),  # true wrench (the detach rule uses it)
+            "wrench_sensed": self.wrenches() + self._noise,  # what the robot senses (spec v3 4.1)
             "goal": np.asarray(self.scene.goal, dtype=float),
         }
 
@@ -370,9 +453,12 @@ class TidyCarryEnv:
         return {
             "outcome": self.outcome,
             "events": events,
-            "bumped": bumped,  # any collision event during this decision
-            "bump_decisions": self.bump_decisions,  # decisions with a bump so far this episode
-            "clean": self.bump_decisions == 0,  # no bump yet (clean success = success and clean)
+            "bumped": bumped,  # any contact (touch or collision) during this decision
+            "bump_decisions": self.bump_decisions,  # decisions with a contact so far
+            "clean": self.bump_decisions == 0,  # no contact yet (clean success = success and clean)
+            "touch_count": self.touch_count,  # touches begun so far
+            "collision_count": self.collision_count,  # collisions so far (recorded or fatal)
+            "contact_time": self.contact_time,  # s with any contact so far
             "time": self.time,
             "step_dt": self.step_dt,  # s this decision ran (< decision_dt if the episode ended)
             "decisions": self.decisions,
@@ -407,3 +493,14 @@ class TidyCarryEnv:
 
 def _unique(items: list[str]) -> list[str]:
     return list(dict.fromkeys(items))
+
+
+_MOVERS = ("robot0", "robot1", "bar")
+
+
+def _mover_first(pair: tuple[str, str]) -> tuple[str, str]:
+    """(body, with) for a replay event: the moving body first (robot0 before robot1 before bar)."""
+    a, b = pair
+    ra = _MOVERS.index(a) if a in _MOVERS else 9
+    rb = _MOVERS.index(b) if b in _MOVERS else 9
+    return (a, b) if ra <= rb else (b, a)
