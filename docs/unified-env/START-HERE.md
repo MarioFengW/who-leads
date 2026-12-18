@@ -52,6 +52,8 @@ should feel it through the bar and follow**, even with a partner it never met.
 
 | You want | Look at |
 |---|---|
+| **Orchestrator state: what runs where, how to launch, traps** | [`HANDOFF.md`](HANDOFF.md) |
+| Latest results (Night 1) | [`night1/FINDINGS.md`](night1/FINDINGS.md) |
 | All your ideas (alive, parked, dead) and the partner personalities | [`IDEAS.md`](IDEAS.md) |
 | What is running now, and what is planned | Dashboard: http://127.0.0.1:4181/ |
 | The plan of runs (stages 0-2) | [`RUN-PLAN.md`](RUN-PLAN.md) |
