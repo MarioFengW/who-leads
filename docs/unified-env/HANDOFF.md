@@ -60,6 +60,20 @@ vs lines 2-6.
   from the main checkout; plain background starts die with the tool call).
 - Local outputs: `~/agent-workbench/scratch/who-leads/{batch1,night1}/` (summaries, stranger JSONs).
 
+## Spec v3 (Dec 18, afternoon)
+
+- Code at `b4841c2` implements spec v3 (`docs/unified-env-spec.md`); deployed to `who-leads-unified`
+  on every host. `train_ppo.py` trains the v3 robot by default (`--wrist-noise`, `--obstacle-range`
+  for ramps); held-out tests use the eval layout and spec rules.
+- Every robot trained before v3 is an old-robot policy: under v3 it collapses (noise 0.3 N -> 0/64;
+  R = 4 m without walls -> 0/64). Retrain from a warm start (`--init-from` repairs new channels).
+  `analyze_run.py` / `cross_eval.py --rules train` reproduce old-robot numbers on the new scenes.
+- Test scenes changed (eval layout, longer trips 6-12 m), so v3 numbers do not compare with
+  Night 1 numbers.
+- `EV_T1_lines` (cross-lineage T1 stranger matrix, old robot) is in
+  `~/agent-workbench/scratch/who-leads/line/T1_lines.json`; physics checks in
+  `~/agent-workbench/scratch/who-leads/physics/`.
+
 ## Traps hit tonight
 
 - `ssh` inside `while read` eats stdin: use `ssh -n`.

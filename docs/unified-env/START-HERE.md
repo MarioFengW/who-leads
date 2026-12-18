@@ -31,6 +31,7 @@ should feel it through the bar and follow**, even with a partner it never met.
 
 | Date | Decision |
 |---|---|
+| Dec 18 | **Spec v3** agreed with Ryan and implemented (`docs/unified-env-spec.md`, commit `b4841c2`): 65 N servo cap, soft yaw wrist 0.5 N·m/rad with a 120° arm limit, collision = contact at >= 0.15 m/s or > 1 s (touches recorded), wrist-force noise 0.5 N, obstacle list within 4 m, eval start/goal zones (>= 6 m) with a route check. All robots before v3 must be retrained (they collapse under noise and R); old numbers reproduce with `--rules train`. |
 | Dec 18 | Night 1 (autonomous, ~80 runs, ideas with Codex): warm start from the open-floor robot + long training solves T1 (42-50/64); best recipe "stack" = entropy 0.003 + in-the-way ramp + punishment ramp + bump 0.05. Strangers fail on side habits; pool practice helps. |
 | Dec 18 | Batch 1 launched 03:45 (12 runs, ~1 h): 6 baseline seeds `TC_self_s1-s6` (T1 70% + short 30%, all fixes) + one-change variants: no post, gradual difficulty, bump 0.5, strain on, slow-turn wrist, longer lookahead. Up to 3-4 runs per host under the 32-core cap; no 5-minute launch spacing. |
 | Dec 18 | Fixes for every run: goal bonus only when stopped (+0.05/step; paying it while moving taught circling); always mix in short trips; keep the best checkpoint, not the last. Research choices are tested one change at a time, then removed one at a time. |

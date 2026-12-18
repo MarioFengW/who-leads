@@ -9,7 +9,7 @@ import numpy as np
 from who_leads.envs.tidycarry import TidyCarryEnv, Params, test_scenes
 from who_leads.envs.tidycarry.replay import save_replay, plot_replay
 
-env = TidyCarryEnv("T4", Params(twist_mode="rigid"), seed=0, record=True)
+env = TidyCarryEnv("T4", Params(), seed=0, record=True)   # Params() = spec v3 的機器人和評估規則
 obs, info = env.reset(seed=7)                  # obs 形狀 (2, 93)：每台機器人一列
 while True:
     actions = np.zeros((2, 3))                 # 每台 (vx, vy, turn)，範圍 [-1, 1]
@@ -17,11 +17,13 @@ while True:
     if terminated or truncated:
         break
 print(info["outcome"])                         # success / detach / drop / collision / timeout
+print(info["touch_count"], info["collision_count"], info["contact_time"])
 save_replay(env, "ep.json", agents=["lucas/run_a", "ryan/run_b"])
 plot_replay("ep.json", "ep.png")               # 2D 俯視圖（需要 matplotlib：uv sync --extra plot）
 ```
 
-- 固定測試場景：`test_scenes("T4", n=128)`（seed 從 1,000,000,000 開始，訓練請用比它小的 seed）。也可以 `env.reset(scene=...)` 直接給場景，或 `Scene.load("x.json")`。
+- 固定測試場景：`test_scenes("T4", n=128)`，用 spec v3 的**評估版起終點**（起點 x ∈ [1.5, 4]、終點 x ∈ [10, 12.5]、y ∈ [2, 8]，一半左右對調，距離 ≥ 6 m），每個場景都檢查過兩台加棒子走得過去（`route_length`，結果存在 `scene.meta["geodesic_len_m"]`）。seed 從 1,000,000,000 開始，訓練請用比它小的 seed。`env.reset(seed=...)` 和 `scene_from_seed` 預設是**訓練版**（全場、3–7 m），訓練怎麼放起終點各自決定。也可以 `env.reset(scene=...)` 直接給場景，或 `Scene.load("x.json")`。
+- 評估規則就是 `Params()` 的預設值（碰撞結束這一趟、手腕力雜訊、障礙物 4 m 內）。訓練時可以改：`Params(contact_ends_episode=False)` 只記錄碰撞；雜訊和 R 也可以在訓練時逐步加上去，但**評估一律用預設值**。
 - 自己做觀測：`env.raw_state()` 給所有原始狀態（世界座標）。參考觀測在 `obs.py`。
 - **獎勵永遠是 0。** spec 說獎勵不統一，請用 `info` 自己算（`goal_distance`、`time_in_goal`、`wrench`、`peak_wrench_norm`、`events`、`bar_lin_vel` 等）。
 - 測試：`uv run pytest tests/test_tidycarry_*.py`（56 個，約 15 秒）。
@@ -33,27 +35,28 @@ plot_replay("ep.json", "ep.png")               # 2D 俯視圖（需要 matplotli
 - 兩台要做同一個動作時：robot 0 給 `(a, b, t)`，robot 1 給 `(-a, -b, t)`。兩個座位轉 180° 後完全一樣，所以同一個 policy 可以坐任一邊。
 - 一次決策 = 2 個 20 ms 物理步 = 20 個 2 ms 的 MuJoCo 小步。replay 每 20 ms 存一幀。
 
-## 三種 twist mode（spec 討論 1）
+## 三種 twist mode（spec 討論 1；v3 定案為 c）
 
 | `twist_mode` | spec 選項 | 底盤轉速、轉向加速度上限 | 手腕扭轉剛性（沿棒 / 橫向 / 垂直軸，N·m/rad） | 行為 |
 |---|---|---|---|---|
-| `"rigid"`（預設） | b | 0.625 rad/s、0.625 rad/s²（= 0.5 m/s ÷ 0.8 m，棒子跟得上的轉速）；超速時整個指令一起縮小，直線和轉向一起加速 | 4 / 6 / 6 | 小心搬、轉 45° 都不會脫手；側拉不會脫手 |
-| `"stiff"` | a | 1.57 rad/s、1.57 rad/s²，直線和轉向各自限制 | 40 / 60 / 60 | 側拉、急停會脫手；隨機動作很快就脫手 |
-| `"free_yaw"` | c | 同 `stiff` | 40 / 60 / 0（垂直軸不出力，只有輕微阻尼） | 底盤可以自己轉，不會扭到手腕；側拉、急停都不會脫手 |
+| `"free_yaw"`（**預設**，spec v3） | c | 1.57 rad/s、1.57 rad/s²，直線和轉向各自限制 | 40 / 60 / **0.5**（垂直軸阻尼 0.6）；底盤和棒子的相對轉角超過 ±120° 算脫手（`reason: arm_limit`） | 底盤可以自己轉，不會扭到手腕；推、拉超過 22 N 仍然脫手 |
+| `"rigid"` | b | 0.625 rad/s、0.625 rad/s²（= 0.5 m/s ÷ 0.8 m）；超速時整個指令一起縮小 | 4 / 6 / 6 | 舊選項，留著比較用 |
+| `"stiff"` | a | 同 `free_yaw` | 40 / 60 / 60 | 舊選項：轉向就扭脫 |
 
-三種的平移剛性都是 1200 / 1200 / 4000 N/m，脫手門檻都是 22 N / 3.8 N·m 持續 20 ms。
+三種的平移剛性都是 1200 / 1200 / 4000 N/m，脫手門檻都是 22 N / 3.8 N·m 持續 20 ms。底盤速度伺服：1150 N/(m/s)，出力上限 **65 N**（v3；之前 374 N），轉向 124.6 N·m/(rad/s)、上限 124.6 N·m。
 
 ## 結束條件
 
 - **detach**：任一手腕 |F| > 22 N 或 |M| > 3.8 N·m，連續 10 個 2 ms 小步。手腕的力和力矩來自 MuJoCo 的力／力矩感測器，每個小步讀一次（所以 env 一次跑一個小步，伺服也在同一個 Python 迴圈裡；為了速度用純 Python 浮點數寫）。
-- **collision**：底盤或棒子碰到牆或障礙物，或兩台底盤互碰。**drop**：棒子碰地。這兩種預設直接結束；`Params(contact_ends_episode=False)` 時只記在 `info["events"]`，不結束（spec 討論 2 還沒定）。
+- **detach** 也包括：手腕繞垂直軸的角度（底盤相對棒子）超過 ±120°，手臂到極限。
+- **collision / touch**（spec v3 第 5 節）：底盤或棒子碰到牆或障礙物，或兩台底盤互碰。同一對物體的一次接觸（中斷不到 0.1 s 算同一次）如果開始時的法向相對速度 ≥ 0.15 m/s，或持續超過 1 s，就是 **collision**；其他是 **touch**。collision 預設結束這一趟（評估規則）；`Params(contact_ends_episode=False)` 時只記錄。touch 永遠不結束。`info["events"]` 裡是 `touch:<a>/<b>`（開始時）和 `collision:<a>/<b>`；`info["bumped"]` / `["bump_decisions"]` 算有任何接觸的決策數；`["touch_count"]`、`["collision_count"]`、`["contact_time"]` 是整趟的統計。**drop**：棒子碰地，永遠結束。
 - **success**：棒子在終點**停住** 2 秒：每次決策結束時，棒子中心離終點 0.25 m 內，而且棒子中心的水平速度 ≤ 0.05 m/s（`Params.success_speed`，最高速度的 10%）。連續 50 次決策都符合才算；任何一次不符合就重新計時。只是經過終點、沒停下來的不算。
 - **timeout**：45 秒（1125 次決策），回傳 `truncated=True`。
 - **時間**：用實際積分過的 MuJoCo 小步算。detach、drop、collision 在發生的那個小步就停，所以最後一次決策可能不滿 40 ms；`info["time"]`、replay 最後一幀的 `t`、`info["step_dt"]`（這次決策實際跑了多久）都是真正的時間。
 
 ## 參考觀測（每台 93 個數）
 
-自己的朝向和速度、棒子相對自己的位置／方向／速度、自己手腕的力和力矩、終點、最近 8 個障礙物（外牆也算，當成 box）。全部在自己的座標系。**完全沒有對方的資訊**：觀測只從 `robot_view(raw, i)` 算，這個物件裡只有自己的東西。詳細排列見 `obs.py` 開頭。剩餘時間不在觀測裡。
+自己的朝向和速度、棒子相對自己的位置／方向／速度、自己手腕的力和力矩（**有雜訊**：每軸 σ = 0.5 N / 0.05 N·m，每次決策重抽，同一個 seed 一樣；脫手判定用真值，`raw_state()["wrench"]` 是真值、`["wrench_sensed"]` 是加了雜訊的）、終點、最近 8 個障礙物（外牆也算，當成 box；**只列最近表面離自己底盤中心 4 m 內的**，其他格全 0）。全部在自己的座標系。**完全沒有對方的資訊**：觀測只從 `robot_view(raw, i)` 算，這個物件裡只有自己的東西。詳細排列見 `obs.py` 開頭。剩餘時間不在觀測裡。
 
 **看不出自己坐哪一端**：第 8–10 個數是棒子長軸「從自己這端指向對方那端」的方向，所以 reset 時兩台都是 (1, 0, 0)。同一個世界裡把棒子轉 180°（兩台交換位置）、動作也交換，兩台的觀測剛好互換（測試裡跑 60 步檢查）。整個場景轉 180° 時，只有第 0–1 個數（自己在世界裡的朝向）會變。
 
@@ -79,7 +82,11 @@ plot_replay("ep.json", "ep.png")               # 2D 俯視圖（需要 matplotli
 
 全部以 detach 結束。rigid 和 free_yaw 幾乎都是被力拉脫（22 N 很低：靜止就用掉 9.4 N），stiff 大多是被力矩扭脫。
 
-## 跟 spec 不同、或 spec 沒寫而我自己定的地方
+## Spec v3 之前訓練的 run
+
+v3 之前的 run（`cmd.txt` 裡沒有 `wrist_noise`）是在舊機器人上訓練的：374 N、垂直軸 0 剛性且沒有轉角上限、沒有雜訊、沒有 R、任何接觸都算碰撞。`analyze_run.py` / `cross_eval.py` 預設用 spec 規則評估（舊機器人在雜訊和 R 下會失靈）；加 `--rules train` 就用它訓練時的規則重現舊數字（場景還是新的評估版）。`train_ppo.py --init-from` 可以從舊機器人接著練。
+
+## 跟 spec 不同、或 spec 沒寫而我自己定的地方（v1 時期的紀錄；v3 的改動見上）
 
 1. **動作的座標系**：spec 寫「往前、往旁、轉向」。這裡用「自己的棒子座標系」，x 指向對方（見上）。rigid 和 stiff 下底盤朝向幾乎等於棒子方向，所以差不多；free_yaw 下底盤可以轉開，兩者就不同。
 2. **預設是 rigid（選項 b）**，因為它是測過學得起來的那個。spec 表上的 1.57 rad/s 只用在 stiff 和 free_yaw。
@@ -110,6 +117,5 @@ plot_replay("ep.json", "ep.png")               # 2D 俯視圖（需要 matplotli
 ## 還沒做
 
 - 3D 第一人稱、第三人稱畫面和手臂 IK（replay 裡的資料夠用）。
-- 檢查每個場景一定有路走得到。
 - 用這個 env 實際訓練、確認學得起來（包括 free_yaw）。
 - reset 時不重新編譯模型（可以再快約 2 ms）。
