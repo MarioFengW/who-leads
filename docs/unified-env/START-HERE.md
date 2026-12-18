@@ -9,10 +9,10 @@ should feel it through the bar and follow**, even with a partner it never met.
 
 ## The ladder (every idea has one place on it; we climb one rung at a time)
 
-| Rung | Question | Ideas used here | Status (Dec 18, 05:00) |
+| Rung | Question | Ideas used here | Status (Dec 18, 12:15) |
 |---|---|---|---|
-| 0 | Can the robot body carry at all? | plain brain, copy of itself | open floor works (long 55/64, short 62/64); **T1 post 0/64 (blocker)**, see [`batch1/FINDINGS.md`](batch1/FINDINGS.md) |
-| 1 | Can strangers carry together? | practise with many partners, symmetry, goal-line view | not started |
+| 0 | Can the robot body carry at all? | plain brain, copy of itself | done: open floor 55-64/64; T1 42-50/64 with warm start + "stack" recipe ([`night1/FINDINGS.md`](night1/FINDINGS.md)) |
+| 1 | Can strangers carry together? | practise with many partners, symmetry, goal-line view | first answer: strangers 0-2/64; pool practice ~3x with never-met partners (38% vs 13%); on T1 strangers fail when side habits differ |
 | 2 | **Adaptive**: lead or follow by feel (your intent model) | memory (Reader), partner personalities, guess head (optional) | not started |
 | 3 | Knowledge decides who leads | secret spot (waypoint) | not started |
 | 4 | Works with a human | keyboard partner | demo |
@@ -31,6 +31,7 @@ should feel it through the bar and follow**, even with a partner it never met.
 
 | Date | Decision |
 |---|---|
+| Dec 18 | Night 1 (autonomous, ~80 runs, ideas with Codex): warm start from the open-floor robot + long training solves T1 (42-50/64); best recipe "stack" = entropy 0.003 + in-the-way ramp + punishment ramp + bump 0.05. Strangers fail on side habits; pool practice helps. |
 | Dec 18 | Batch 1 launched 03:45 (12 runs, ~1 h): 6 baseline seeds `TC_self_s1-s6` (T1 70% + short 30%, all fixes) + one-change variants: no post, gradual difficulty, bump 0.5, strain on, slow-turn wrist, longer lookahead. Up to 3-4 runs per host under the 32-core cap; no 5-minute launch spacing. |
 | Dec 18 | Fixes for every run: goal bonus only when stopped (+0.05/step; paying it while moving taught circling); always mix in short trips; keep the best checkpoint, not the last. Research choices are tested one change at a time, then removed one at a time. |
 | Dec 18 | Bump cost raised to 0.2 per step (about -5 per second of touching). |
