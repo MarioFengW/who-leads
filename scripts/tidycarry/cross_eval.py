@@ -35,9 +35,9 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "src"))
 
 from analyze_run import describe  # noqa: E402
-from train_ppo import OUTCOMES, _obs, eval_scenes, run_params  # noqa: E402
+from train_ppo import OUTCOMES, Reader, _obs, eval_scenes, run_params, task_of  # noqa: E402
+
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
-from who_leads.envs.tidycarry.scene import TASKS  # noqa: E402
 
 
 def load(path: str):
@@ -64,16 +64,26 @@ def play(job) -> list[dict]:
     if rules == "train" and cfa["twist_mode"] != cfb["twist_mode"]:
         raise SystemExit(f"{na} and {nb} trained with different wrists; use --rules spec")
     params = run_params(cfa, rules)  # "spec": the fixed v3 robot; "train": seat 0's rules
-    env = TidyCarryEnv(kind if kind in TASKS else "T1", params, record=True)
+    env = TidyCarryEnv(task_of(kind), params, record=True)
     rows = []
+    mems = [Reader(c["reader"]) if c.get("reader") else None for c in (cfa, cfb)]  # per model
     for i, sc in enumerate(eval_scenes(kind, n, params, scenes=scene_set)):
         obs, info = env.reset(scene=sc)
+        for m in mems:
+            if m:
+                m.reset()
         events = []
         while True:
             o = _obs(env, obs)
-            act_a, _ = ma.predict(va.normalize_obs(o[:1]), deterministic=True)
-            act_b, _ = mb.predict(vb.normalize_obs(o[1:]), deterministic=True)
-            obs, _, term, trunc, info = env.step(np.concatenate((act_a, act_b)))
+            oa = mems[0].obs(o) if mems[0] else o
+            ob = mems[1].obs(o) if mems[1] else o
+            act_a, _ = ma.predict(va.normalize_obs(oa[:1]), deterministic=True)
+            act_b, _ = mb.predict(vb.normalize_obs(ob[1:]), deterministic=True)
+            act = np.concatenate((act_a, act_b))
+            obs, _, term, trunc, info = env.step(act)
+            for m in mems:
+                if m:
+                    m.push(obs, np.clip(act, -1.0, 1.0))
             events += info["events"]
             if term or trunc:
                 break

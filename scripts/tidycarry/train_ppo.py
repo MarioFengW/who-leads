@@ -262,6 +262,46 @@ def _obs(env: TidyCarryEnv, obs: np.ndarray) -> np.ndarray:
     return np.concatenate((obs, np.full((2, 1), left, np.float32)), axis=1)
 
 
+TOUCH = np.r_[2:5, 14:26]  # obs.py: own velocity, bar linear + angular velocity, own wrist wrench
+TOUCH_DIM = len(TOUCH) + 3  # + own last action
+READER_WIDTH = 5  # decisions per window (0.2 s)
+
+
+class Reader:
+    """--reader W: a memory of the touch channel (the Reader, RUN-PLAN Stage 2) as extra input.
+    Each robot gets the mean of its own touch channel (own velocity, bar motion, own wrist force
+    and torque, own last action) over each of the last W windows of READER_WIDTH decisions, most
+    recent first (W = 5: the last 1 s). Averaging tells a sustained push from a short bump. Zero at
+    the start of a trip. Only own-frame quantities, so seat symmetry holds."""
+
+    def __init__(self, windows: int, width: int = READER_WIDTH):
+        self.windows, self.width = windows, width
+        self.buf = np.zeros((windows * width, 2, TOUCH_DIM), np.float32)
+
+    @property
+    def dim(self) -> int:
+        return self.windows * TOUCH_DIM
+
+    def reset(self) -> None:
+        self.buf[:] = 0.0
+
+    def push(self, env_obs: np.ndarray, act: np.ndarray) -> None:
+        """env_obs: (2, OBS_DIM) after the decision; act: (2, 3) the actions just executed."""
+        self.buf = np.roll(self.buf, 1, axis=0)
+        self.buf[0] = np.concatenate((env_obs[:, TOUCH], np.clip(act, -1.0, 1.0)), axis=1)
+
+    def features(self) -> np.ndarray:
+        w = self.buf.reshape(self.windows, self.width, 2, TOUCH_DIM).mean(axis=1)
+        return w.transpose(1, 0, 2).reshape(2, -1)
+
+    def obs(self, base: np.ndarray) -> np.ndarray:
+        return np.concatenate((base, self.features()), axis=1)
+
+
+def policy_obs_dim(reader: int) -> int:
+    return OBS_DIM + 1 + reader * TOUCH_DIM
+
+
 def load_partner(path: str):
     import pickle
 
@@ -311,6 +351,7 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
     decisions = 0
     rng = np.random.default_rng([a.seed, lane])
     env = TidyCarryEnv(kinds[0], params)
+    reader = Reader(a.reader) if a.reader else None
     reward = Reward(a)
     radius = params.success_radius
 
@@ -331,7 +372,12 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
                 params, wrist_noise_force=frac * params.wrist_noise_force,
                 wrist_noise_moment=frac * params.wrist_noise_moment)
         obs, info = env.reset(scene=make_scene(kind, seed, params))
+        if reader:
+            reader.reset()
         return _obs(env, obs), info["goal_distance"], kind
+
+    def learner(base):  # what the learner sees: the base observation (+ the Reader's memory)
+        return reader.obs(base) if reader else base
 
     prng = np.random.default_rng([a.seed, lane, 77])
     seat, partner = 0, None
@@ -342,6 +388,7 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
             seat, partner = int(prng.integers(2)), partners[int(prng.integers(len(partners)))]
 
     def mine(o):
+        o = learner(o)
         return o[seat:seat + 1] if partners else o
 
     obs, dist, kind = new_episode()
@@ -359,6 +406,8 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
                 act[seat], act[1 - seat] = data[0], pa[0]
                 data = act
             o, _, term, trunc, info = env.step(data)
+            if reader:
+                reader.push(o, np.asarray(data, np.float32).reshape(2, 3))
             if a.timeout_terminal and trunc:
                 term, trunc = True, False
             scale = min(1.0, steps_done() / a.penalty_ramp) if a.penalty_ramp else 1.0
@@ -412,7 +461,7 @@ def make_vec_env(args):
             self.n_lanes = n_lanes
             k = args.pool_lanes if args.pool else 0
             self.seats = [1 if lane < k else 2 for lane in range(n_lanes)]
-            obs_space = gym.spaces.Box(-np.inf, np.inf, (OBS_DIM + 1,), np.float32)
+            obs_space = gym.spaces.Box(-np.inf, np.inf, (policy_obs_dim(args.reader),), np.float32)
             act_space = gym.spaces.Box(-1.0, 1.0, (3,), np.float32)
             super().__init__(sum(self.seats), obs_space, act_space)
             self._actions = None
@@ -489,15 +538,21 @@ def eval_scenes(kind: str, n: int, params: Params, key: int = EVAL_KEY,
     return [make_scene(kind, base + i, params, layout) for i in range(n)]
 
 
-def evaluate(model, vecnorm, kind: str, n: int, params: Params) -> list[dict]:
+def evaluate(model, vecnorm, kind: str, n: int, params: Params, reader: int = 0) -> list[dict]:
     rows = []
     env = TidyCarryEnv(task_of(kind), params)
+    mem = Reader(reader) if reader else None
     for sc in eval_scenes(kind, n, params):
         obs, info = env.reset(scene=sc)
+        if mem:
+            mem.reset()
         while True:
-            o = vecnorm.normalize_obs(_obs(env, obs)) if vecnorm is not None else _obs(env, obs)
+            o = mem.obs(_obs(env, obs)) if mem else _obs(env, obs)
+            o = vecnorm.normalize_obs(o) if vecnorm is not None else o
             act, _ = model.predict(o, deterministic=True)
             obs, _, term, trunc, info = env.step(act)
+            if mem:
+                mem.push(obs, np.clip(act, -1.0, 1.0))
             if term or trunc:
                 break
         rows.append({"mode": kind, "seed": sc.seed, "outcome": info["outcome"],
@@ -568,6 +623,8 @@ def main() -> None:
     ap.add_argument("--r-spin", type=float, default=0.0,
                     help="cost per rad/s of bar yaw rate while the bar centre is near the goal")
     ap.add_argument("--spin-radius", type=float, default=1.0, help="m, near the goal (--r-spin)")
+    ap.add_argument("--reader", type=int, default=0,
+                    help="Reader memory: windows of 0.2 s of own touch history as input (5 = 1 s)")
     ap.add_argument("--noise-ramp", type=int, default=0, help="wrist noise 0->full over N steps")
     ap.add_argument("--r-success", type=float, default=10.0)
     ap.add_argument("--r-fail", type=float, default=5.0)
@@ -606,6 +663,10 @@ def main() -> None:
             old = pickle.load(f)
         fresh = np.where(old.obs_rms.var < 1e-6)[0]
         old.obs_rms.mean[fresh], old.obs_rms.var[fresh] = 0.0, 1.0
+        n_old, n_new = old.obs_rms.mean.shape[0], policy_obs_dim(args.reader)
+        if n_old < n_new:  # e.g. adding the Reader to a model without one: new inputs start silent
+            old.obs_rms.mean = np.concatenate((old.obs_rms.mean, np.zeros(n_new - n_old)))
+            old.obs_rms.var = np.concatenate((old.obs_rms.var, np.ones(n_new - n_old)))
         old.obs_rms.count = min(old.obs_rms.count, 1e4)
         old.ret_rms.count = min(old.ret_rms.count, 1e4)
         venv.obs_rms, venv.ret_rms = old.obs_rms, old.ret_rms
@@ -614,7 +675,21 @@ def main() -> None:
                 gae_lambda=args.gae_lambda, ent_coef=args.ent_coef, seed=args.seed, verbose=0,
                 policy_kwargs={"net_arch": [int(x) for x in args.net.split(",")]})
     if args.init_from:
-        model.set_parameters(str(args.init_from), exact_match=True, device="cpu")
+        from stable_baselines3.common.save_util import load_from_zip_file
+        _, saved, _ = load_from_zip_file(str(args.init_from), device="cpu")
+        state = saved["policy"]
+        widened = []
+        for key, w in model.policy.state_dict().items():
+            if key in state and state[key].shape != w.shape:  # first layers: old inputs + zeros
+                assert key.endswith("0.weight") and state[key].shape[0] == w.shape[0], key
+                pad = torch.zeros(w.shape[0], w.shape[1] - state[key].shape[1])
+                state[key] = torch.cat((state[key], pad), dim=1)
+                widened.append(key)
+        if widened:
+            model.policy.load_state_dict(state)
+            print(f"warm start widened {widened} to {policy_obs_dim(args.reader)} inputs")
+        else:
+            model.set_parameters(str(args.init_from), exact_match=True, device="cpu")
         with torch.no_grad():
             for net in (model.policy.mlp_extractor.policy_net, model.policy.mlp_extractor.value_net):
                 net[0].weight[:, fresh] = 0.0
@@ -659,7 +734,7 @@ def main() -> None:
     params = run_params(vars(args), "spec")
     report = {"rows": [], "summary": {}}
     for kind in eval_kinds(args.scenes):
-        rows = evaluate(model, venv, kind, args.eval_n, params)
+        rows = evaluate(model, venv, kind, args.eval_n, params, args.reader)
         report["rows"] += rows
         report["summary"][kind] = summarize(rows)
     (out / "eval.json").write_text(json.dumps(report, indent=1))

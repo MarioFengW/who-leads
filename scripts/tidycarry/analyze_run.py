@@ -34,11 +34,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "src"))
 
-from train_ppo import EVAL_KEY, _obs, eval_kinds, eval_scenes, run_params  # noqa: E402
+from train_ppo import EVAL_KEY, Reader, _obs, eval_kinds, eval_scenes, run_params, task_of  # noqa: E402
 
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
 from who_leads.envs.tidycarry.replay import make_replay  # noqa: E402
-from who_leads.envs.tidycarry.scene import TASKS, in_the_way  # noqa: E402
+from who_leads.envs.tidycarry.scene import in_the_way  # noqa: E402
 
 
 def post_side(scene, path: np.ndarray) -> str | None:
@@ -150,13 +150,19 @@ def main() -> None:
     (out / "replays").mkdir(parents=True, exist_ok=True)
     rows = []
     for kind in kinds:
-        env = TidyCarryEnv(kind if kind in TASKS else "T1", params, record=True)
+        env = TidyCarryEnv(task_of(kind), params, record=True)
+        mem = Reader(cfg["reader"]) if cfg.get("reader") else None
         for i, sc in enumerate(eval_scenes(kind, a.n, params, a.key, a.scenes)):
             obs, info = env.reset(scene=sc)
+            if mem:
+                mem.reset()
             events: list[str] = []
             while True:
-                act, _ = model.predict(vn.normalize_obs(_obs(env, obs)), deterministic=True)
+                o = mem.obs(_obs(env, obs)) if mem else _obs(env, obs)
+                act, _ = model.predict(vn.normalize_obs(o), deterministic=True)
                 obs, _, term, trunc, info = env.step(act)
+                if mem:
+                    mem.push(obs, np.clip(act, -1.0, 1.0))
                 events += info["events"]
                 if term or trunc:
                     break
