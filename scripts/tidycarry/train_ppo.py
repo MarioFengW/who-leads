@@ -12,6 +12,8 @@ Team reward, the same number for both robots, per decision:
   - strain    optional (--r-strain, default 0 = off): grows from 0 at --strain-start (share of the
               grip limit, default 0.8) to r_strain at the limit, on the harder-loaded wrist. Off by
               default: a firm pull is how a robot tells its partner where to go.
+  - spin      optional (--r-spin K, default 0 = off): K x |bar yaw rate| (rad/s) while the bar
+              centre is within --spin-radius (default 1 m) of the goal: against spinning in place
   - idle      optional (--r-idle, default 0 = off): while the bar centre is outside the goal radius
               and stopped (xy speed <= --idle-speed, default 0.05 m/s): the "small cost for
               standing still" idea, against pairs that freeze in a standoff
@@ -31,7 +33,9 @@ noise, obstacle range 4 m). Training-only choices: --contact-ends (a collision e
 trips; default off: contacts are only recorded and cost --r-bump), --wrist-noise F,M and
 --obstacle-range R|none (default: the spec values) for warm-start ramps.
 Extra T1 kinds (training aids; eval always adds plain T1): T1clear (the post never in the way),
-T1small (post radius halved, 0.2-0.4 m).
+T1small (post radius halved, 0.2-0.4 m). T1e / T4e / T8e: training seeds in the exam's "eval" layout
+(start and goal zones at the two ends of the arena, >= 6 m, route-checked); they score as T1 / T4 /
+T8.
 
 Night-1 options (Dec 18): --init-from MODEL.zip warm-starts weights and normalizer stats (a
 checkpoint loads its own vecnormalize_<N>_steps.pkl); --penalty-ramp N scales bump, strain and fail
@@ -95,7 +99,8 @@ from who_leads.envs.tidycarry.scene import (  # noqa: E402
 STOP_SPEED = 0.05  # m/s, same as Params.success_speed
 EMPTY_TRIPS = {"empty-short": (1.0, 3.0), "empty-long": (3.0, 7.0)}
 T1_AIDS = ("T1clear", "T1small")
-SCENE_KINDS = tuple(t for t in TASKS if t != "Maze") + tuple(EMPTY_TRIPS) + T1_AIDS
+EXAM_LIKE = ("T1e", "T4e", "T8e")  # training seeds, the spec's "eval" layout (exam-style trips)
+SCENE_KINDS = tuple(t for t in TASKS if t != "Maze") + tuple(EMPTY_TRIPS) + T1_AIDS + EXAM_LIKE
 BASE_REACH = 0.37  # m, base centre to corner (0.54 x 0.50 base)
 EVAL_KEY = 7  # fixed held-out scenes: seeds TEST_SEED_BASE + EVAL_KEY * 100_000 + i
 SELECT_KEY = 8  # separate held-out scenes for picking a checkpoint (never the test scenes)
@@ -148,7 +153,16 @@ def run_params(cfg: dict, rules: str = "spec") -> Params:
     return train_params(argparse.Namespace(**cfg))
 
 
+def task_of(kind: str) -> str:
+    """The env task a scene kind runs as."""
+    if kind in TASKS:
+        return kind
+    return kind[:-1] if kind in EXAM_LIKE else "T1"
+
+
 def make_scene(kind: str, seed: int, params: Params, layout: str = "train") -> Scene:
+    if kind in EXAM_LIKE:
+        return scene_from_seed(kind[:-1], seed, params, "eval")
     if kind in EMPTY_TRIPS:
         return empty_scene(kind, seed, params)
     if kind == "T1clear":
@@ -163,7 +177,7 @@ def make_scene(kind: str, seed: int, params: Params, layout: str = "train") -> S
 
 
 def eval_kinds(spec: str) -> list[str]:
-    kinds = list(dict.fromkeys(parse_scenes(spec)[0]))
+    kinds = list(dict.fromkeys(k[:-1] if k in EXAM_LIKE else k for k in parse_scenes(spec)[0]))
     if any(k.startswith("T1") for k in kinds) and "T1" not in kinds:
         kinds.insert(0, "T1")
     return kinds
@@ -211,6 +225,7 @@ class Reward:
         self.success, self.fail = a.r_success, a.r_fail
         self.strain, self.strain_start = a.r_strain, a.strain_start
         self.idle, self.idle_speed = a.r_idle, a.idle_speed
+        self.spin, self.spin_radius = a.r_spin, a.spin_radius
 
     def __call__(self, prev_dist: float, info: dict, radius: float, scale: float = 1.0) -> float:
         """scale multiplies the punishments (bump, strain, fail): --penalty-ramp."""
@@ -221,6 +236,8 @@ class Reward:
             r += self.hold
         elif self.idle and info["goal_distance"] > radius and speed2 <= self.idle_speed**2:
             r -= self.idle
+        if self.spin and info["goal_distance"] < self.spin_radius:  # turning the bar near the goal
+            r -= scale * self.spin * abs(float(info["bar_ang_vel"][2]))
         if info["bumped"]:
             r -= self.bump * scale
         if self.strain:
@@ -306,7 +323,7 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
             frac = min(1.0, steps_done() / max(1, a.ramp_steps))
             p = (1 - frac) * p_start + frac * probs
         kind = kinds[rng.choice(len(kinds), p=p / p.sum())]
-        env.task = kind if kind in TASKS else "T1"
+        env.task = task_of(kind)
         seed = int(rng.integers(0, TEST_SEED_BASE))
         if a.noise_ramp:  # wrist noise 0 -> the run's value over the first N robot steps
             frac = min(1.0, steps_done() / a.noise_ramp)
@@ -474,7 +491,7 @@ def eval_scenes(kind: str, n: int, params: Params, key: int = EVAL_KEY,
 
 def evaluate(model, vecnorm, kind: str, n: int, params: Params) -> list[dict]:
     rows = []
-    env = TidyCarryEnv(kind if kind in TASKS else "T1", params)
+    env = TidyCarryEnv(task_of(kind), params)
     for sc in eval_scenes(kind, n, params):
         obs, info = env.reset(scene=sc)
         while True:
@@ -548,6 +565,9 @@ def main() -> None:
     ap.add_argument("--strain-start", type=float, default=0.8)  # share of limit
     ap.add_argument("--r-idle", type=float, default=0.0, help="cost per stopped decision off goal")
     ap.add_argument("--idle-speed", type=float, default=STOP_SPEED, help="m/s, 'stopped' for idle")
+    ap.add_argument("--r-spin", type=float, default=0.0,
+                    help="cost per rad/s of bar yaw rate while the bar centre is near the goal")
+    ap.add_argument("--spin-radius", type=float, default=1.0, help="m, near the goal (--r-spin)")
     ap.add_argument("--noise-ramp", type=int, default=0, help="wrist noise 0->full over N steps")
     ap.add_argument("--r-success", type=float, default=10.0)
     ap.add_argument("--r-fail", type=float, default=5.0)

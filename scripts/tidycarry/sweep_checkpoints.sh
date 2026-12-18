@@ -32,6 +32,7 @@ cfg = json.loads((run / "cmd.txt").read_text().split("\n", 1)[1])
 w = {}
 for part in cfg["scenes"].split(","):
     k, _, x = part.partition(":"); k = "T1" if k.startswith("T1") else k  # aids score as T1
+    k = k[:-1] if k in ("T4e", "T8e") else k  # exam-like kinds score as their task
     w[k] = w.get(k, 0) + float(x or 1)
 tot = sum(w.values()); scores = {}
 for t in sorted((run / "ck").glob("*/trips.jsonl")):
