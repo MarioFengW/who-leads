@@ -125,6 +125,30 @@ def test_eval_partner_switches(t4):
     assert "partner_yields" in out
 
 
+@pytest.mark.parametrize("pool", ["axis", "binary", "quad"])
+def test_partner_pools(pool, t4):
+    """Pool shares; binary leaders always at full strength; axis leaders of varied strength."""
+    from who_leads.rolecarry.partners import LEADER, PASSIVE, STEER
+
+    sc, rm = t4
+    fams, gains = [], []
+    for k in range(300):
+        p = RolePartner(np.random.default_rng(k), pool=pool)
+        p.reset(rm, DecisionTracker(rm), 1)
+        p.cur_j = 0
+        p._set_role()
+        fams.append(p.fam)
+        if p.fam in (LEADER, STEER):
+            gains.append(p.gain if p.tap == 0 else p.tap)
+    fams = np.array(fams)
+    if pool == "binary":
+        assert not (fams == STEER).any() and np.allclose(gains, 1.0)
+    if pool == "axis":
+        assert 0.15 < (fams == STEER).mean() < 0.35 and min(gains) < 0.5
+    assert 0.1 < (fams == PASSIVE).mean() < 0.45
+    assert ((fams == LEADER) | (fams == STEER)).mean() > 0.3
+
+
 def test_follow_pair_outcome():
     assert follow_pair_outcome([-1.0], [1.0], 0, -1.0) == "follow"
     assert follow_pair_outcome([1.0], [1.0], 0, -1.0) == "ignore"
@@ -197,6 +221,8 @@ def test_trainer_runs_end_to_end(tmp_path):
         "1",
         "--ckpt-every",
         "1",
+        "--pool",
+        "binary",
     ]
     out = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
     assert out.returncode == 0, out.stderr[-2000:]

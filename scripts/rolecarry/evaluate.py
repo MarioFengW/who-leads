@@ -4,6 +4,9 @@ and the follow test of g5b_adapt_eval.py; definitions in docs/rolecarry/EVAL.md)
 Subjects (--subject NAME=SPEC, repeatable): SPEC = a rolecarry checkpoint path, "geo" (RouteAgent:
 shortest route, ignores the partner) or "comply" (ComplianceAgent: gives way, no intent).
 
+Role scenarios (--roles): axis (default; leader_strong, leader_weak, leader_tap, follower, hesit;
+leader>follower, follower>leader, leader>mind), quad (the 2D names below), all.
+
 Sets (--set):
   spec    the spec's outcome table (success / detach / collision / drop / timeout, time, touches,
   contact
@@ -49,8 +52,12 @@ from who_leads.envs.tidycarry.scene import test_scenes
 from who_leads.rolecarry.agents import ComplianceAgent, RouteAgent
 from who_leads.rolecarry.bank import RouteCache
 from who_leads.rolecarry.evaluation import (
+    AXIS_FIXED,
+    AXIS_SWITCH,
     FIXED,
     FOLLOW_VARIANTS,
+    QUAD_FIXED,
+    QUAD_SWITCH,
     SWITCH,
     aggregate,
     follow_pair_outcome,
@@ -131,6 +138,12 @@ def main() -> None:
     ap.add_argument("--official", action="store_true", help="allow --scene-key 0 (team test set)")
     ap.add_argument("--tier", default="train", choices=["train", "val", "test"])
     ap.add_argument("--unseal", action="store_true")
+    ap.add_argument(
+        "--roles",
+        default="axis",
+        choices=["axis", "quad", "all"],
+        help="role scenarios of fixed / switch: axis (one-axis names), quad (2D names), all",
+    )
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--max-j", type=int, default=2)
     ap.add_argument("--variants", nargs="+", default=["base"], choices=sorted(FOLLOW_VARIANTS))
@@ -166,7 +179,12 @@ def main() -> None:
                 }
                 print(name, "spec", json.dumps(res["spec"]["all"]), flush=True)
             elif st in ("fixed", "switch"):
-                names = list(FIXED) if st == "fixed" else list(SWITCH)
+                if a.roles == "axis":
+                    names = list(AXIS_FIXED if st == "fixed" else AXIS_SWITCH)
+                elif a.roles == "quad":
+                    names = list(QUAD_FIXED if st == "fixed" else QUAD_SWITCH)
+                else:
+                    names = list(FIXED if st == "fixed" else SWITCH)
                 for sname in names:
                     if a.only and sname not in a.only:
                         continue

@@ -105,6 +105,24 @@ def parse_args(argv=None):
         default=0.0,
         help="2D v7b fix: share of episodes whose partner turns passive for good (off by default)",
     )
+    p.add_argument(
+        "--stop-at",
+        default=None,
+        help="'YYYY-MM-DDTHH:MM' local time: finish then (save final.pt) even if steps remain",
+    )
+    p.add_argument(
+        "--pool",
+        default="axis",
+        choices=["axis", "binary", "quad"],
+        help="partner pool: axis (one authority axis, leaders of varied strength; default), "
+        "binary (leaders always at full strength; control), quad (the 2D v7 five families)",
+    )
+    p.add_argument(
+        "--role-targets",
+        default="a",
+        choices=["a", "ae"],
+        help="role head targets: a = partner authority only (default), ae = (authority, effort)",
+    )
     # observation and reward (defaults = RECIPE.md)
     for f in fields(FeatureConfig):
         p.add_argument(
@@ -170,13 +188,17 @@ def main(argv=None) -> None:
             p_redraw_dec=args.p_redraw_dec,
             p_mind=args.p_mind,
             p_dead_end=args.p_dead_end,
+            pool=args.pool,
         ),
     )
     vec = VecCarry(wc, args.workers)
     N = vec.n
     obs_dim = fc.obs_dim
+    n_role = 2 if args.role_targets == "ae" else 1
     gd = g_dim(obs_dim)
-    actor = Actor(obs_dim, ACT_DIM, args.hidden, aux_dim=2 if args.role_aux_coef > 0 else 0).to(dev)
+    actor = Actor(
+        obs_dim, ACT_DIM, args.hidden, aux_dim=n_role if args.role_aux_coef > 0 else 0
+    ).to(dev)
     critic = Critic(obs_dim if args.no_priv else gd, args.hidden).to(dev)
     params_all = list(actor.parameters()) + list(critic.parameters())
     opt = torch.optim.Adam(params_all, lr=args.lr, eps=1e-5)
@@ -209,7 +231,12 @@ def main(argv=None) -> None:
     write_status(out, "running", it, env_steps)
     ck = None
     try:
-        while env_steps < args.total_steps:
+        stop_at = (
+            time.mktime(time.strptime(args.stop_at.replace("T", " "), "%Y-%m-%d %H:%M"))
+            if args.stop_at
+            else None
+        )
+        while env_steps < args.total_steps and (stop_at is None or time.time() < stop_at):
             it += 1
             t0 = time.time()
             S = args.seg
@@ -220,7 +247,7 @@ def main(argv=None) -> None:
             b_rew = torch.zeros(S, N, device=dev)
             b_val = torch.zeros(S, N, device=dev)
             b_done = torch.zeros(S, N, device=dev)
-            b_role = torch.zeros(S, N, 2, device=dev)
+            b_role = torch.zeros(S, N, n_role, device=dev)
             fin: list[dict] = []
             with torch.no_grad():
                 for t in range(S):
@@ -231,7 +258,7 @@ def main(argv=None) -> None:
                     b_obs[t], b_g[t], b_act[t] = o, g, a
                     b_lp[t] = d.log_prob(a).sum(-1)
                     b_val[t] = critic(crit_in(g))
-                    b_role[t] = torch.as_tensor(role_np, device=dev)
+                    b_role[t] = torch.as_tensor(role_np[:, :n_role], device=dev)
                     obs_np, g_np, role_np, rew, term, trunc, g_fin, summ = vec.step(a.cpu().numpy())
                     r = torch.as_tensor(rew, device=dev)
                     tr = torch.as_tensor(trunc, device=dev)
@@ -255,7 +282,7 @@ def main(argv=None) -> None:
             ret = adv + b_val
             M = S * N
             f_obs, f_g, f_act = b_obs.reshape(M, -1), b_g.reshape(M, -1), b_act.reshape(M, ACT_DIM)
-            f_lp, f_role = b_lp.reshape(M), b_role.reshape(M, 2)
+            f_lp, f_role = b_lp.reshape(M), b_role.reshape(M, n_role)
             f_adv, f_ret = adv.reshape(M), ret.reshape(M)
             f_adv = (f_adv - f_adv.mean()) / (f_adv.std() + 1e-8)
             env_steps += M
@@ -304,7 +331,7 @@ def main(argv=None) -> None:
                         with torch.no_grad():
                             err = (torch.sigmoid(lg) - f_role[idx]).abs().mean(0)
                             acc["role_err_a"] += err[0].item()
-                            acc["role_err_e"] += err[1].item()
+                            acc["role_err_e"] += err[-1].item() if n_role > 1 else 0.0
                     opt.zero_grad()
                     loss.backward()
                     nn.utils.clip_grad_norm_(params_all, args.max_grad_norm)

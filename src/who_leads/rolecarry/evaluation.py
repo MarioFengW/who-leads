@@ -43,6 +43,11 @@ FIXED = {
     "assist": (ASSIST, EFFICIENT, None),
     "passive": (PASSIVE, EFFICIENT, None),
     "hesit": (HESIT, EFFICIENT, None),
+    # one-axis names (the "axis" pool): leaders of different strength, and a follower
+    "leader_strong": (LEADER, TESTING, "strong"),
+    "leader_weak": (STEER, TESTING, "cont"),
+    "leader_tap": (STEER, TESTING, "tap"),
+    "follower": (PASSIVE, EFFICIENT, None),
 }
 SWITCH = (
     "leader>passive",
@@ -52,8 +57,22 @@ SWITCH = (
     "assist>leader",
     "leader>assist",
     "leader>mind",
+    "leader>follower",
+    "follower>leader",
 )
-NAME2FAM = {"leader": LEADER, "steer": STEER, "assist": ASSIST, "passive": PASSIVE, "hesit": HESIT}
+# the default role sets of the one-axis evaluation, and of the 2D four-cell evaluation
+AXIS_FIXED = ("leader_strong", "leader_weak", "leader_tap", "follower", "hesit")
+AXIS_SWITCH = ("leader>follower", "follower>leader", "leader>mind")
+QUAD_FIXED = ("leader_eff", "leader_test", "steer_cont", "steer_tap", "assist", "passive", "hesit")
+QUAD_SWITCH = SWITCH[:7]
+NAME2FAM = {
+    "leader": LEADER,
+    "steer": STEER,
+    "assist": ASSIST,
+    "passive": PASSIVE,
+    "follower": PASSIVE,
+    "hesit": HESIT,
+}
 WINDOWS = ((0.0, 1.0), (1.0, 3.0), (3.0, 6.0), (6.0, math.inf))  # s since the partner began leading
 FOLLOW_VARIANTS = {"base": {}, "weak": {"gain": 0.6}, "tap_slow": {"tap": (0.35, (1.5, 3.0))}}
 
@@ -221,7 +240,10 @@ class _Metrics:
                     self.cnt[k] += 1
         tgt = scripted.role_target()
         if r_hat is not None:
-            self.head_err += np.abs(np.asarray(r_hat) - tgt)
+            r_hat = np.asarray(r_hat)
+            err = np.zeros(2)
+            err[: len(r_hat)] = np.abs(r_hat - tgt[: len(r_hat)])
+            self.head_err += err
             self.head_n += 1
         fam_b = getattr(scripted, "fam_b", None)
         if fam_b is not None and getattr(scripted, "switched", False) and math.isnan(self.lat):

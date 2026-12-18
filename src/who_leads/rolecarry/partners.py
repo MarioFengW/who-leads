@@ -64,7 +64,16 @@ from who_leads.rolecarry.routes import DecisionTracker, RouteMap
 LEAD, FOLLOW, HES, STALL = range(4)
 LEADER, STEER, ASSIST, PASSIVE, HESIT = range(5)
 FAM_NAMES = ("leader", "steer", "assist", "passive", "hesit")
-FAM_P = (0.30, 0.20, 0.15, 0.20, 0.15)
+FAM_P = (0.30, 0.20, 0.15, 0.20, 0.15)  # "quad" pool (2D v7, the four role-map cells + hesitant)
+# Pools (`RolePartner(pool=...)`):
+#   "axis"   one axis, who decides: leaders 0.5 (half strong: intent 0.6-1 steady; half weak: steady
+#            0.15-0.5 or full-speed taps on 15-50 %), followers 0.35 (lazy followers, half take over
+#            after 5-25 s), hesitant 0.15. Leaders vary in how strongly they show their intent.
+#   "binary" the control: leaders always at full strength, steady; followers and hesitant as in
+#            "axis".
+#   "quad"   the 2D v7 pool (FAM_P over leader / steer / assist / passive / hesitant).
+POOLS = ("axis", "binary", "quad")
+POOL_LEAD, POOL_FOLLOW, POOL_HES = 0.5, 0.35, 0.15
 EFFICIENT, TESTING, DRAG = range(3)
 ROUTE_P = (0.4, 0.4, 0.2)
 INF = math.inf
@@ -141,6 +150,7 @@ class RolePartner:
         dwell: tuple[float, float] = (3.0, 60.0),
         p_redraw_dec: float = 0.5,
         p_mind: float = 0.25,
+        pool: str = "axis",
         style: dict | None = None,
         p_dead_end: float = 0.0,
         dead_end_after: tuple[float, float] = (0.0, 20.0),
@@ -151,6 +161,9 @@ class RolePartner:
         #  time drawn from dead_end_after (s) and stays passive to the end (no takeover, no more
         # switches)
         self.p_dead_end, self.dead_end_after = p_dead_end, dead_end_after
+        if pool not in POOLS:
+            raise ValueError(f"pool must be one of {POOLS}")
+        self.pool = pool
         self.params = params or Params()
         self.dt = self.params.decision_dt
         self.p_single, self.dwell, self.p_redraw_dec, self.p_mind = (
@@ -228,9 +241,25 @@ class RolePartner:
         self._last_bar_xy = np.asarray(routes.scene.start_center, float)
 
     # ------------------------------------------------------------------ roles
+    def _draw_family(self) -> int:
+        if self.pool == "quad":
+            return int(self.rng.choice(5, p=FAM_P))
+        x = self.rng.random()
+        if x < POOL_LEAD:
+            return self._draw_leader()
+        return PASSIVE if x < POOL_LEAD + POOL_FOLLOW else HESIT
+
+    def _draw_leader(self) -> int:
+        """A leading family for takeovers and the "axis" draw: strong (LEADER) or weak (STEER) in
+        "axis"; always LEADER in "binary" and in "quad" (as in 2D, where a passive partner took over
+        as LEADER)."""
+        if self.pool in ("binary", "quad"):
+            return LEADER
+        return LEADER if self.rng.random() < 0.5 else STEER
+
     def _set_role(self, fam: int | None = None) -> None:
         if fam is None:
-            fam = int(self.rng.choice(5, p=FAM_P))
+            fam = self._draw_family()
         lead_f = fam in (LEADER, STEER)
         ra = (
             self._u(0.6, 1.0)
@@ -251,6 +280,8 @@ class RolePartner:
             else self._u(0.6, 1.0)
         )
         tap_style = fam == STEER and self.rng.random() < 0.5
+        if fam == LEADER and self.pool == "binary":
+            re = 1.0  # the control: every leader at full strength
         self.gain = 1.0 if tap_style else max(re, 0.05)
         self.tap = re if tap_style else 0.0
         self.tap_period = self._u(0.4, 1.2)
@@ -334,7 +365,7 @@ class RolePartner:
             else:
                 self._set_role()
         if self.t >= self.takeover_t and self.fam == PASSIVE:
-            self._set_role(LEADER)
+            self._set_role(self._draw_leader())
 
     def _geometric_mind(self, bar_xy) -> None:
         j = self.cur_j
@@ -596,6 +627,8 @@ class EvalRolePartner(RolePartner):
         self.seg_end, self.takeover_t = INF, INF
         if fam in (LEADER, STEER):
             self.patience = INF
+        if style == "strong":
+            self.re, self.gain, self.tap = 1.0, 1.0, 0.0
         if fam == STEER:
             self.re = 0.3
             if style == "tap":
