@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # usage (on the host): bash .../sweep_checkpoints.sh CORES N RUN_ID...
 # Score every saved checkpoint and the final model of each run on N held-out trips per scene kind
-# (no replay files), then pick the best one by the run's own training mix and replay it in full (64
-# trips, replays) into RUN/analysis_best. The final model is replayed into RUN/analysis. Writes
+# (no replay files) from the PICKING scenes (SELECT_KEY, never the test scenes), then pick the best
+# one by the run's own training mix and replay it in full on the TEST scenes (64 trips, replays)
+# into RUN/analysis_best, so its test score is not inflated by the pick. The final model is replayed into RUN/analysis. Writes
 # RUN/best.json. nice 19 + taskset CORES; one process per core in CORES.
 set -euo pipefail
 cores=${1:?usage: sweep_checkpoints.sh CORES N RUN_ID...}; n=${2:?}; shift 2
@@ -10,12 +11,14 @@ REMOTE_ROOT=${REMOTE_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
 VENV_PY=${VENV_PY:-$REMOTE_ROOT/co-carry-lab/.venv/bin/python}
 D=$REMOTE_ROOT/who-leads-unified; R=$REMOTE_ROOT/runs/who-leads
 export PYTHONPATH="$D/src" OMP_NUM_THREADS=1 MUJOCO_GL=disable
+SELECT_KEY=8  # = train_ppo.SELECT_KEY
 np=$(OMP_NUM_THREADS= taskset -c "$cores" nproc)  # nproc follows OMP_NUM_THREADS
 A="nice -n 19 taskset -c $cores $VENV_PY $D/scripts/tidycarry/analyze_run.py"
 jobs=()
 for id in "$@"; do
+  rm -rf "$R/$id/ck"  # old scores may come from the test scenes
   for m in "$R/$id"/checkpoints/model_*_steps.zip "$R/$id/model.zip"; do
-    tag=$(basename "$m" .zip); jobs+=("$R/$id --model $m --n $n --no-replays --out ck/$tag")
+    tag=$(basename "$m" .zip); jobs+=("$R/$id --model $m --n $n --no-replays --key $SELECT_KEY --out ck/$tag")
   done
   jobs+=("$R/$id")  # final model, full replay into analysis/
 done
@@ -39,7 +42,7 @@ for t in sorted((run / "ck").glob("*/trips.jsonl")):
         s += wk / tot * (sum(x["outcome"] == "success" for x in r) / max(1, len(r)))
     scores[t.parent.name] = round(s, 3)
 best = max(scores, key=lambda k: (scores[k], k != "model"))
-(run / "best.json").write_text(json.dumps({"best": best, "scores": scores}, indent=1))
+(run / "best.json").write_text(json.dumps({"best": best, "pick_scenes": "SELECT_KEY", "scores": scores}, indent=1))
 print(best)
 EOF
 )

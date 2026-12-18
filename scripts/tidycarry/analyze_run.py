@@ -33,7 +33,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "src"))
 
-from train_ppo import _obs, eval_kinds, eval_scenes  # noqa: E402
+from train_ppo import EVAL_KEY, _obs, eval_kinds, eval_scenes  # noqa: E402
 
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
 from who_leads.envs.tidycarry.params import Params  # noqa: E402
@@ -119,6 +119,8 @@ def main() -> None:
     ap.add_argument("--model")
     ap.add_argument("--out", default="analysis")
     ap.add_argument("--no-replays", action="store_true")
+    ap.add_argument("--key", type=int, default=EVAL_KEY,
+                    help="scene set: EVAL_KEY = test, SELECT_KEY = checkpoint picking")
     a = ap.parse_args()
     from stable_baselines3 import PPO
     from stable_baselines3.common.vec_env import VecNormalize
@@ -141,7 +143,7 @@ def main() -> None:
     rows = []
     for kind in kinds:
         env = TidyCarryEnv(kind if kind in TASKS else "T1", params, record=True)
-        for i, sc in enumerate(eval_scenes(kind, a.n, params)):
+        for i, sc in enumerate(eval_scenes(kind, a.n, params, a.key)):
             obs, info = env.reset(scene=sc)
             events: list[str] = []
             while True:

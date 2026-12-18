@@ -85,6 +85,7 @@ T1_AIDS = ("T1clear", "T1small")
 SCENE_KINDS = tuple(t for t in TASKS if t != "Maze") + tuple(EMPTY_TRIPS) + T1_AIDS
 BASE_REACH = 0.37  # m, base centre to corner (0.54 x 0.50 base)
 EVAL_KEY = 7  # fixed held-out scenes: seeds TEST_SEED_BASE + EVAL_KEY * 100_000 + i
+SELECT_KEY = 8  # separate held-out scenes for picking a checkpoint (never the test scenes)
 OUTCOMES = ("success", "detach", "drop", "collision", "timeout")
 
 
@@ -411,8 +412,8 @@ def make_vec_env(args):
 # ------------------------------------------------------------------------------------------------
 
 
-def eval_scenes(kind: str, n: int, params: Params) -> list[Scene]:
-    base = TEST_SEED_BASE + EVAL_KEY * 100_000
+def eval_scenes(kind: str, n: int, params: Params, key: int = EVAL_KEY) -> list[Scene]:
+    base = TEST_SEED_BASE + key * 100_000
     return [make_scene(kind, base + i, params) for i in range(n)]
 
 
