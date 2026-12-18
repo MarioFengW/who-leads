@@ -9,7 +9,7 @@ set -euo pipefail
 cores=${1:?usage: sweep_checkpoints.sh CORES N RUN_ID...}; n=${2:?}; shift 2
 REMOTE_ROOT=${REMOTE_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}
 VENV_PY=${VENV_PY:-$REMOTE_ROOT/co-carry-lab/.venv/bin/python}
-D=$REMOTE_ROOT/who-leads-unified; R=$REMOTE_ROOT/runs/who-leads
+D=${CODE:-$REMOTE_ROOT/who-leads-unified}; R=$REMOTE_ROOT/runs/who-leads
 export PYTHONPATH="$D/src" OMP_NUM_THREADS=1 MUJOCO_GL=disable
 SELECT_KEY=8  # = train_ppo.SELECT_KEY
 np=$(OMP_NUM_THREADS= taskset -c "$cores" nproc)  # nproc follows OMP_NUM_THREADS
