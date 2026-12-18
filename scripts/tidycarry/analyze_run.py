@@ -13,6 +13,7 @@ post side), curve.json (training outcomes per 0.5M robot steps from outcomes.jso
 Scenarios (first that applies):
   success           stopped at the goal for 2 s
   grip_lost         a grip let go (detach) or the bar hit the floor
+  collided          a collision ended the trip (spec v3 rule: fast contact or one lasting > 1 s)
   frozen            the bar centre travelled < 0.3 m in the whole trip
   at_goal_unsettled timeout, but the bar was inside the goal circle at some point
   stalled_partway   timeout after reaching < 90% of the way, last 5 s nearly still (< 0.05 m/s)
@@ -100,6 +101,8 @@ def describe(env: TidyCarryEnv, info: dict, frames: list[dict], events: list[str
         s = "success"
     elif o in ("detach", "drop"):
         s = "grip_lost"
+    elif o == "collision":
+        s = "collided"
     elif row["path_len"] < 0.3:
         s = "frozen"
     elif row["entered_goal"]:
