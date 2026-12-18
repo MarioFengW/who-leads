@@ -128,12 +128,13 @@ def train_params(a) -> Params:
 
 
 def run_params(cfg: dict, rules: str = "spec") -> Params:
-    """Params to test a saved run (cfg = its cmd.txt arguments). "spec": the spec v3 evaluation
-    rules on the run's wrist (twist mode). "train": the rules it trained under; runs from before
-    spec v3 (no "wrist_noise" argument) get the old robot (374 N servo, free yaw without stiffness
-    or limit, no noise, no obstacle range, every contact a collision)."""
+    """Params to test a saved run (cfg = its cmd.txt arguments). "spec": the fixed spec v3 robot
+    and evaluation rules (Params()), whatever the run trained with. "train": the rules it trained
+    under (its twist mode and training choices); runs from before spec v3 (no "wrist_noise"
+    argument) get the old robot (374 N servo, free yaw without stiffness or limit, no noise, no
+    obstacle range, every contact a collision)."""
     if rules == "spec":
-        return Params(twist_mode=cfg["twist_mode"])
+        return Params()
     if rules != "train":
         raise ValueError(f"rules must be spec or train, got {rules!r}")
     if "wrist_noise" not in cfg:
@@ -447,10 +448,15 @@ def make_vec_env(args):
 # ------------------------------------------------------------------------------------------------
 
 
-def eval_scenes(kind: str, n: int, params: Params, key: int = EVAL_KEY) -> list[Scene]:
-    """Held-out scenes; T1 / T4 / T8 / Maze in the spec's "eval" layout."""
+def eval_scenes(kind: str, n: int, params: Params, key: int = EVAL_KEY,
+                scenes: str = "spec") -> list[Scene]:
+    """Held-out scenes. scenes="spec": T1 / T4 / T8 / Maze in the spec's "eval" layout (the
+    benchmark set). scenes="historical": the set used before spec v3 (same seeds, "train"
+    layout), to rerun old results."""
+    if scenes not in ("spec", "historical"):
+        raise ValueError(f"scenes must be spec or historical, got {scenes!r}")
     base = TEST_SEED_BASE + key * 100_000
-    layout = "eval" if kind in TASKS else "train"
+    layout = "eval" if kind in TASKS and scenes == "spec" else "train"
     return [make_scene(kind, base + i, params, layout) for i in range(n)]
 
 
@@ -469,6 +475,8 @@ def evaluate(model, vecnorm, kind: str, n: int, params: Params) -> list[dict]:
                      "success": info["outcome"] == "success",
                      "clean_success": info["outcome"] == "success" and bool(info["clean"]),
                      "bump_decisions": info["bump_decisions"], "time": round(info["time"], 3),
+                     "touch_count": info["touch_count"], "collision_count": info["collision_count"],
+                     "contact_time": round(info["contact_time"], 3),
                      "ok25": info["goal_distance"] <= params.success_radius})
     return rows
 
@@ -479,6 +487,11 @@ def summarize(rows: list[dict]) -> dict:
         out[k] = sum(r["outcome"] == k for r in rows)
     out["clean_success"] = sum(r["clean_success"] for r in rows)
     out["bumped_trips"] = sum(r["bump_decisions"] > 0 for r in rows)
+    n = max(1, len(rows))
+    out["mean_touch_count"] = round(sum(r["touch_count"] for r in rows) / n, 3)
+    out["mean_contact_time"] = round(sum(r["contact_time"] for r in rows) / n, 3)
+    ok = [r["time"] for r in rows if r["outcome"] == "success"]
+    out["mean_success_time"] = round(sum(ok) / len(ok), 2) if ok else None
     return out
 
 

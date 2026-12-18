@@ -192,3 +192,58 @@ def test_route_check_finds_a_closed_gap():
                  (3.0, 5.0), 0.0, (11.0, 5.0))
     assert route_length(open_) is not None and route_length(open_) > 8.0
     assert route_length(shut) is None
+
+
+def _hits_by_hand(pose, post, margin=0.05):
+    """Independent check: does a post (x, y, r) touch the pair rectangle (both bases and the bar,
+    2.14 x 0.50 m, plus margin) at bar pose (x, y, yaw)?"""
+    x, y, yaw = pose
+    dx, dy = post[0] - x, post[1] - y
+    u = math.cos(yaw) * dx + math.sin(yaw) * dy
+    v = -math.sin(yaw) * dx + math.cos(yaw) * dy
+    hu, hv = 0.8 + 0.27 + margin, 0.25 + margin
+    return math.hypot(max(abs(u) - hu, 0.0), max(abs(v) - hv, 0.0)) < post[2]
+
+
+def test_transition_blocked_between_two_clear_poses():
+    """A tiny post in the notch the pair sweeps moving diagonally by one grid cell: both end
+    poses are clear, the move is not."""
+    from who_leads.envs.tidycarry.scene import Scene, Shape, pair_hits, transition_clear
+
+    post = (5.0 + 1.20, 5.0 - 0.17, 0.005)
+    sc = Scene("T1", 0, (14.0, 10.0), (), (Shape("cylinder", post[:2], radius=post[2]),),
+               (5.0, 5.0), 0.0, (11.0, 5.0))
+    a, b = (5.0, 5.0, 0.0), (5.2, 5.2, 0.0)
+    assert not _hits_by_hand(a, post) and not _hits_by_hand(b, post)
+    assert any(_hits_by_hand((5.0 + 0.2 * f, 5.0 + 0.2 * f, 0.0), post)
+               for f in np.linspace(0, 1, 101))
+    shapes = sc.obstacles
+    assert not pair_hits(sc, a[:2], a[2], shapes, margin=0.05)
+    assert not pair_hits(sc, b[:2], b[2], shapes, margin=0.05)
+    assert not transition_clear(sc, a, b)
+    assert transition_clear(sc, a, (5.0, 5.2, 0.0))  # straight along y keeps it outside
+
+
+def test_route_moves_are_clear_by_an_independent_check():
+    from who_leads.envs.tidycarry.scene import route, test_scenes
+
+    for sc in test_scenes("T1", n=6):
+        length, poses = route(sc)
+        assert poses[0] == (*sc.start_center, sc.start_yaw)
+        assert poses[-1][:2] == sc.goal
+        post = (*sc.obstacles[0].center, sc.obstacles[0].radius)
+        for a, b in zip(poses, poses[1:], strict=False):
+            turn = (b[2] - a[2] + math.pi / 2) % math.pi - math.pi / 2
+            for f in np.linspace(0, 1, 41):
+                p = (a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1]), a[2] + f * turn)
+                assert not _hits_by_hand(p, post, margin=0.04)
+
+
+def test_route_needs_a_clear_start_pose():
+    from who_leads.envs.tidycarry.scene import Scene, Shape, route_length
+
+    # the post overlaps the pair at its start yaw; no fallback to a neighbouring yaw
+    sc = Scene("T1", 0, (14.0, 10.0), (), (Shape("cylinder", (5.9, 5.0), radius=0.3),),
+               (5.0, 5.0), 0.0, (11.0, 5.0))
+    assert route_length(sc) is None
+

@@ -457,3 +457,47 @@ def test_obstacle_list_stops_at_the_range():
     # every wall is >= 4.2 m away from both; only robot 1 has the post within 4 m
     assert present.sum(1).tolist() == [0, 1]
     assert (slots(near)[present == 0] == 0).all()
+
+
+@pytest.mark.parametrize("command, expect", [(0.28, "touch"), (0.296, "touch"),
+                                              (0.304, "collision"), (0.4, "collision")])
+def test_collision_threshold_uses_the_closing_speed(command, expect):
+    """Grasp speed = command x 0.5 m/s straight into the post: the onset speed is that closing
+    speed (before the contact solver acts), classified against 0.15 m/s."""
+    env = TidyCarryEnv("T1", Params(contact_ends_episode=False), record=True)
+    env.reset(scene=POST_AHEAD)
+    drive(env, command)
+    first = next(e for f in env.frames for e in f["events"] if e["type"] in ("touch", "collision"))
+    assert first["type"] == expect
+    assert first["v_n"] == pytest.approx(command * 0.5, abs=0.002)
+
+
+def test_leaving_and_coming_back_is_a_new_contact_with_its_own_check():
+    env = TidyCarryEnv("T1", Params(contact_ends_episode=False), record=True)
+    env.reset(scene=POST_AHEAD)
+    for s in [0.2] * 140 + [-0.4] * 30 + [0.0] * 20 + [1.0] * 40:  # touch, back off, hit hard
+        *_, terminated, _, info = env.step(np.array([[s, 0, 0], [-s, 0, 0]]))
+        if terminated:
+            break
+    kinds = [(e["type"], e.get("v_n")) for f in env.frames for e in f["events"]
+             if e["type"] in ("touch", "collision")]
+    assert kinds[0] == ("touch", pytest.approx(0.1, abs=0.002))
+    assert kinds[1][0] == "collision" and kinds[1][1] >= 0.15
+    assert info["touch_count"] == 1 and info["collision_count"] == 1
+
+
+def test_sliding_along_a_wall_for_over_a_second_is_a_collision():
+    """Both bases pressed sideways against a long wall while moving along it: one contact (MuJoCo
+    breaks it for a few ms at a time while sliding), a collision once it has lasted 1 s."""
+    wall = Scene("Maze", 1, (14.0, 10.0), (Shape("box", (7.0, 4.65), half=(5.0, 0.1)),), (),
+                 (4.0, 5.0), 0.0, (10.0, 5.0))
+    env = TidyCarryEnv("Maze", Params(), record=True)
+    env.reset(scene=wall)
+    for _ in range(100):
+        *_, terminated, _, info = env.step(np.array([[0.2, -0.1, 0], [-0.2, 0.1, 0]]))
+        if terminated:
+            break
+    assert info["outcome"] == "collision" and info["touch_count"] == 2
+    ev = [e for e in env.frames[-1]["events"] if e["type"] == "collision"]
+    assert ev and ev[0]["duration"] == pytest.approx(1.0, abs=0.01)
+    assert info["time"] == pytest.approx(1.0, abs=0.02)

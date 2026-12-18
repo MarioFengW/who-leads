@@ -1,8 +1,15 @@
-"""Stranger test: pair robots from different runs (each seat runs its own network and normalizer)
-on fixed held-out scenes, both seat orders, and classify every trip like analyze_run.py.
+"""Pairing test, and the spec v3 evaluation (spec section 6): pair robots from different runs
+(each seat runs its own network and normalizer) on fixed held-out scenes, every ordered pair (so
+both seat orders for different partners, self-pairs included), and classify every trip like
+analyze_run.py.
 
-    python scripts/tidycarry/cross_eval.py OUT.json --kind empty-long --n 64 \
-        NAME=MODEL.zip NAME2=MODEL2.zip ...
+Spec evaluation = the defaults: --rules spec (the fixed v3 robot and rules), --scenes spec (the
+eval-layout test set), --n 128 per task and seat order; run it once per task (--kind T1 / T4 / T8).
+Each pair reports success, detach, collision, drop, timeout, mean touch count, mean contact time
+and mean time of successful trips. Smaller --n, --rules train or --scenes historical are for
+debugging and rerunning pre-v3 results, not benchmark numbers.
+
+    python scripts/tidycarry/cross_eval.py OUT.json --kind T1 NAME=MODEL.zip NAME2=MODEL2.zip ...
 
 MODEL may be a run's model.zip (uses vecnormalize.pkl next to it) or checkpoints/model_<N>_steps.zip
 (uses the matching vecnormalize). Every ordered pair (A in seat 0, B in seat 1), self-pairs
@@ -28,7 +35,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "src"))
 
 from analyze_run import describe  # noqa: E402
-from train_ppo import _obs, eval_scenes, run_params  # noqa: E402
+from train_ppo import OUTCOMES, _obs, eval_scenes, run_params  # noqa: E402
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
 from who_leads.envs.tidycarry.scene import TASKS  # noqa: E402
 
@@ -51,15 +58,15 @@ def play(job) -> list[dict]:
     import torch
 
     torch.set_num_threads(1)
-    (na, pa), (nb, pb), kind, n, rules = job
+    (na, pa), (nb, pb), kind, n, rules, scene_set = job
     ma, va, cfa = load(pa)
     mb, vb, cfb = load(pb)
-    if cfa["twist_mode"] != cfb["twist_mode"]:
-        raise SystemExit(f"{na} and {nb} use different wrists")
-    params = run_params(cfa, rules)  # "train": seat 0's training rules
+    if rules == "train" and cfa["twist_mode"] != cfb["twist_mode"]:
+        raise SystemExit(f"{na} and {nb} trained with different wrists; use --rules spec")
+    params = run_params(cfa, rules)  # "spec": the fixed v3 robot; "train": seat 0's rules
     env = TidyCarryEnv(kind if kind in TASKS else "T1", params, record=True)
     rows = []
-    for i, sc in enumerate(eval_scenes(kind, n, params)):
+    for i, sc in enumerate(eval_scenes(kind, n, params, scenes=scene_set)):
         obs, info = env.reset(scene=sc)
         events = []
         while True:
@@ -79,23 +86,32 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("models", nargs="+", help="NAME=PATH")
-    ap.add_argument("--kind", default="empty-long")
-    ap.add_argument("--n", type=int, default=64)
+    ap.add_argument("--kind", default="T1", help="T1 / T4 / T8 (spec tasks), or a training kind")
+    ap.add_argument("--n", type=int, default=128, help="trips per ordered pair (spec: >= 128)")
     ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("--rules", default="spec", choices=("spec", "train"),
-                    help="spec: the spec v3 evaluation rules; train: seat 0's training rules")
+                    help="spec: the fixed v3 robot and rules; train: seat 0's training rules")
+    ap.add_argument("--scenes", default="spec", choices=("spec", "historical"),
+                    help="spec: eval-layout test scenes; historical: the pre-v3 test set")
     a = ap.parse_args()
     models = [tuple(m.split("=", 1)) for m in a.models]
-    jobs = [(x, y, a.kind, a.n, a.rules) for x, y in itertools.product(models, models)]
+    jobs = [(x, y, a.kind, a.n, a.rules, a.scenes) for x, y in itertools.product(models, models)]
     with mp.get_context("fork").Pool(a.jobs) as pool:
         trips = [r for rows in pool.map(play, jobs) for r in rows]
     pairs = []
     for (na, _), (nb, _) in itertools.product(models, models):
         rs = [r for r in trips if r["a"] == na and r["b"] == nb]
+        ok = [r["time"] for r in rs if r["outcome"] == "success"]
         pairs.append({"a": na, "b": nb, "kind": a.kind, "n": len(rs),
-                      "success": sum(r["outcome"] == "success" for r in rs),
+                      **{o: sum(r["outcome"] == o for r in rs) for o in OUTCOMES},
+                      "mean_touch_count": round(sum(r["touch_count"] for r in rs) / len(rs), 3),
+                      "mean_contact_time": round(sum(r["contact_time"] for r in rs) / len(rs), 3),
+                      "mean_success_time": round(sum(ok) / len(ok), 2) if ok else None,
                       "scenarios": dict(Counter(r["scenario"] for r in rs))})
-    Path(a.out).write_text(json.dumps({"pairs": pairs, "trips": trips}))
+    meta = {"rules": a.rules, "scenes": a.scenes, "n": a.n,
+            "benchmark": a.rules == "spec" and a.scenes == "spec" and a.n >= 128
+            and a.kind in ("T1", "T4", "T8")}
+    Path(a.out).write_text(json.dumps({"meta": meta, "pairs": pairs, "trips": trips}))
     names = [m[0] for m in models]
     print("seat0 \\ seat1  " + "  ".join(f"{x:>10s}" for x in names))
     for na in names:

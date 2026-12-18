@@ -96,16 +96,18 @@ class Params:
     success_speed: float = 0.05
     time_limit: float = 45.0  # s, used by generated scenes
     # --- contacts (spec v3 section 5) --------------------------------------------------------
-    # A contact = a base or the bar touching a wall/obstacle, or the two bases touching. Each
-    # contact (one pair of bodies, gaps shorter than contact_gap merged) is a "collision" if its
-    # normal relative speed at onset is >= collision_speed or it lasts longer than
-    # collision_duration; otherwise a "touch". contact_ends_episode=True (default, the evaluation
+    # A contact = a base or the bar touching a wall/obstacle, or the two bases touching: one pair
+    # of bodies touching, breaks up to contact_gap bridged (MuJoCo contact chatter: a base sliding
+    # along a wall loses contact for up to 22 ms at a time); a longer break ends it and the next
+    # touch is a new contact. It is a "collision" if its closing speed along the normal at onset
+    # (or at any re-touch) is >= collision_speed, or it lasts longer than collision_duration;
+    # otherwise a "touch". contact_ends_episode=True (default, the evaluation
     # rule) ends the episode at a collision; False (training choice) only records it. Touches
     # never end it. The bar touching the floor ("drop") always ends the episode.
     contact_ends_episode: bool = True
     collision_speed: float = 0.15  # m/s
     collision_duration: float = 1.0  # s
-    contact_gap: float = 0.1  # s
+    contact_gap: float = 0.03  # s
 
     # --- observation (spec v3 section 4) ------------------------------------------------------
     # Gaussian noise on the wrist wrench the robot senses (per axis, drawn every decision); the

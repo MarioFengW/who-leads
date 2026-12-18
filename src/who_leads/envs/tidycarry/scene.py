@@ -14,8 +14,9 @@ Two layouts of start and goal:
   trip 3-7 m in any direction, anywhere in the arena.
 - "eval" (spec v3 section 1; `test_scenes` uses it): start in x in [1.5, 4.0], goal in x in
   [10.0, 12.5], both y in [2, 8], left and right swapped for half the scenes; trip >= 6 m; and a
-  route must exist (`route_length`: the pair, both bases and the bar plus ROUTE_MARGIN, can move
-  from the start pose to the goal at some yaw on a grid). `Scene.meta` holds the route length.
+  route must exist (`route_length`: a grid search whose every move, from the exact start pose to
+  the exact goal, is checked with exact rectangles along the swept move). `Scene.meta` holds the
+  route length.
 Rules shared by all tasks:
 - start and goal bar centres >= 1 m from every wall;
 - the pair (both bases and the bar, plus PAIR_MARGIN) touches nothing at the start pose, and
@@ -318,12 +319,43 @@ def _shape_distance(points: np.ndarray, shapes) -> np.ndarray:
     return best
 
 
-@functools.lru_cache(maxsize=4096)
+def transition_clear(scene: Scene, a, b, params: Params | None = None,
+                     margin: float = ROUTE_MARGIN) -> bool:
+    """True if the pair (both bases and the bar, plus margin) can move from bar pose a to bar pose
+    b, poses (x, y, yaw), by moving and turning at the same time in a straight line, without
+    touching a wall or obstacle or leaving the arena. Exact rectangle tests (`pair_hits`) every
+    <= 2 cm and <= 1 degree along the move. The pair is the same turned by pi, so the shorter
+    turn mod pi is used."""
+    p = params or Params()
+    shapes = scene.walls + scene.obstacles
+    (x0, y0, t0), (x1, y1, t1) = a, b
+    turn = (t1 - t0 + math.pi / 2) % math.pi - math.pi / 2
+    n = max(1, math.ceil(math.hypot(x1 - x0, y1 - y0) / 0.02),
+            math.ceil(abs(turn) / math.radians(1)))
+    for i in range(n + 1):
+        f = i / n
+        if pair_hits(scene, (x0 + f * (x1 - x0), y0 + f * (y1 - y0)), t0 + f * turn, shapes,
+                     margin=margin, params=p):
+            return False
+    return True
+
+
 def route_length(scene: Scene, params: Params | None = None) -> float | None:
-    """Length (m, bar centre path) of the shortest route for the pair from its start pose to the
-    goal at any yaw, on a grid of ROUTE_CELL m and ROUTE_YAWS bar yaws (moves: 8 neighbours in xy,
-    or one yaw step in place), keeping ROUTE_MARGIN from every wall and obstacle. None if there is
-    none. A coarse check: it proves a route exists for a rigid pair, not that robots find it."""
+    """Length (m, bar centre path) of the verified route from `route`, or None."""
+    r = route(scene, params)
+    return None if r is None else r[0]
+
+
+@functools.lru_cache(maxsize=4096)
+def route(scene: Scene, params: Params | None = None):
+    """(length, poses) of a route for the pair from its exact start pose to the goal
+    (any final yaw), or None if none is found. Search: a grid of ROUTE_CELL m and ROUTE_YAWS bar
+    yaws (moves: 8 neighbours in xy, or one yaw step in place) whose nodes keep ROUTE_MARGIN from
+    every wall and obstacle (a raster estimate). Proof: every move of the returned route, from the
+    exact start pose to the first node and from the last node to the exact goal, is checked with
+    `transition_clear` (exact rectangles along the swept move); a move that fails is removed and
+    the search runs again. So a returned length is a verified route for a rigid pair; it does not
+    show that robots will find it, and None can mean the grid is too coarse for a tight route."""
     p = params or Params()
     w, h = scene.arena
     nx, ny = int(round(w / ROUTE_CELL)) + 1, int(round(h / ROUTE_CELL)) + 1
@@ -346,32 +378,81 @@ def route_length(scene: Scene, params: Params | None = None) -> float | None:
         iy = np.clip(np.rint(world.imag / FIELD_CELL).astype(int), 0, len(fy) - 1)
         free[k] = inside & (field[ix, iy].min(-1) >= need)
 
-    def cell(pt):
-        return int(round(pt[0] / ROUTE_CELL)), int(round(pt[1] / ROUTE_CELL))
+    def pose(node):
+        k, x, y = node
+        return (x * ROUTE_CELL, y * ROUTE_CELL, math.pi * k / ROUTE_YAWS)
 
-    sx, sy = cell(scene.start_center)
-    sk = int(round((scene.start_yaw % math.pi) / (math.pi / ROUTE_YAWS))) % ROUTE_YAWS
-    tx, ty = cell(scene.goal)
-    starts = [(sk, sx, sy)] if free[sk, sx, sy] else [
-        (k, sx, sy) for k in ((sk - 1) % ROUTE_YAWS, (sk + 1) % ROUTE_YAWS) if free[k, sx, sy]]
-    dist = {s: 0.0 for s in starts}
-    heap = [(0.0, s) for s in starts]
+    start = (*scene.start_center, scene.start_yaw)
+    sx, sy = (v / ROUTE_CELL for v in scene.start_center)
+    syaw = (scene.start_yaw % math.pi) / (math.pi / ROUTE_YAWS)
+    # entry nodes: the 4 grid cells around the start and the 2 yaws around its yaw, each joined
+    # to the exact start pose by a checked move
+    entries = {}
+    for x in {math.floor(sx), math.ceil(sx)}:
+        for y in {math.floor(sy), math.ceil(sy)}:
+            for k in {math.floor(syaw) % ROUTE_YAWS, math.ceil(syaw) % ROUTE_YAWS}:
+                node = (k, x, y)
+                if (0 <= x < nx and 0 <= y < ny and free[node]
+                        and transition_clear(scene, start, pose(node), p)):
+                    entries[node] = math.dist(scene.start_center, pose(node)[:2])
+    tx, ty = (v / ROUTE_CELL for v in scene.goal)
+    exits = {(x, y) for x in {math.floor(tx), math.ceil(tx)}
+             for y in {math.floor(ty), math.ceil(ty)}}
     moves = [(dx, dy, ROUTE_CELL * math.hypot(dx, dy)) for dx in (-1, 0, 1) for dy in (-1, 0, 1)
              if dx or dy]
-    while heap:
-        d0, (k, x, y) = heapq.heappop(heap)
-        if d0 > dist.get((k, x, y), math.inf):
-            continue
-        if (x, y) == (tx, ty):
-            return round(d0, 3)
-        nbrs = [((k, x + dx, y + dy), c) for dx, dy, c in moves]
-        nbrs += [(((k + s) % ROUTE_YAWS, x, y), 1e-3) for s in (-1, 1)]
-        for (k2, x2, y2), c in nbrs:
-            if 0 <= x2 < nx and 0 <= y2 < ny and free[k2, x2, y2]:
-                nd = d0 + c
-                if nd < dist.get((k2, x2, y2), math.inf):
-                    dist[(k2, x2, y2)] = nd
-                    heapq.heappush(heap, (nd, (k2, x2, y2)))
+    banned: set = set()  # moves (node, node) whose exact check failed
+    checked: set = set()  # moves that passed
+    for _ in range(200):
+        dist = dict(entries)
+        prev: dict = {}
+        heap = [(d0, n0) for n0, d0 in entries.items()]
+        heapq.heapify(heap)
+        end = None
+        while heap:
+            d0, node = heapq.heappop(heap)
+            if d0 > dist.get(node, math.inf):
+                continue
+            k, x, y = node
+            if (x, y) in exits:
+                if ("exit", node) in banned:
+                    pass
+                elif ("exit", node) in checked or transition_clear(
+                        scene, pose(node), (*scene.goal, pose(node)[2]), p):
+                    checked.add(("exit", node))
+                    end = node
+                    break
+                else:
+                    banned.add(("exit", node))
+            nbrs = [((k, x + dx, y + dy), c) for dx, dy, c in moves]
+            nbrs += [(((k + s) % ROUTE_YAWS, x, y), 1e-3) for s in (-1, 1)]
+            for n2, c in nbrs:
+                _, x2, y2 = n2
+                if (0 <= x2 < nx and 0 <= y2 < ny and free[n2] and (node, n2) not in banned):
+                    nd = d0 + c
+                    if nd < dist.get(n2, math.inf):
+                        dist[n2], prev[n2] = nd, node
+                        heapq.heappush(heap, (nd, n2))
+        if end is None:
+            return None
+        path = [end]
+        while path[-1] in prev:
+            path.append(prev[path[-1]])
+        path.reverse()
+        bad = None
+        for u, v in zip(path, path[1:], strict=False):
+            if (u, v) in checked:
+                continue
+            if transition_clear(scene, pose(u), pose(v), p):
+                checked.add((u, v))
+                checked.add((v, u))
+            else:
+                bad = (u, v)
+                break
+        if bad is None:
+            poses = [start] + [pose(n) for n in path] + [(*scene.goal, pose(end)[2])]
+            return round(dist[end] + math.dist(pose(end)[:2], scene.goal), 3), tuple(poses)
+        banned.add(bad)
+        banned.add(bad[::-1])
     return None
 
 
@@ -423,13 +504,14 @@ def _draw_start_goal(rng, arena, layout: str):
         start = _uniform_point(rng, arena)
         trip = rng.uniform(*TRIP_RANGE)
         heading = rng.uniform(-math.pi, math.pi)
-        return start, (start[0] + trip * math.cos(heading), start[1] + trip * math.sin(heading))
+        goal = (start[0] + trip * math.cos(heading), start[1] + trip * math.sin(heading))
+        return start, goal, heading
     w = arena[0]
     start = (float(rng.uniform(*EVAL_START_X)), float(rng.uniform(*EVAL_Y)))
     goal = (float(rng.uniform(*EVAL_GOAL_X)), float(rng.uniform(*EVAL_Y)))
     if rng.random() < 0.5:  # left and right swapped
         start, goal = (w - start[0], start[1]), (w - goal[0], goal[1])
-    return start, goal
+    return start, goal, math.atan2(goal[1] - start[1], goal[0] - start[0])
 
 
 def sample_scene(task: str, rng: np.random.Generator, params: Params | None = None,
@@ -449,10 +531,9 @@ def sample_scene(task: str, rng: np.random.Generator, params: Params | None = No
     if blocked is None:
         blocked = bool(rng.random() < IN_THE_WAY_SHARE)
     for _ in range(max_tries):
-        start, goal = _draw_start_goal(rng, arena, layout)
+        start, goal, heading = _draw_start_goal(rng, arena, layout)
         if layout == "eval" and math.dist(start, goal) < EVAL_MIN_TRIP:
             continue
-        heading = math.atan2(goal[1] - start[1], goal[0] - start[0])
         draft = Scene(task, seed, arena, walls, (), start, 0.0, goal, p.time_limit)
         if not (wall_clear(draft, start) and wall_clear(draft, goal)):
             continue

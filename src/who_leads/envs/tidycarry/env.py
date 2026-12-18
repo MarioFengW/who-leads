@@ -25,8 +25,11 @@ Outcomes (episode ends at the first one):
   of its reach.
 - "drop": the bar touches the floor (always ends the episode).
 - "collision" (spec v3 section 5): a contact (a base or the bar touching a wall or obstacle, or the
-  two bases touching; one pair of bodies, gaps shorter than contact_gap merged) whose normal
-  relative speed at onset is >= collision_speed, or that lasts longer than collision_duration.
+  two bases touching; one pair of bodies; breaks up to contact_gap = 30 ms are MuJoCo contact
+  chatter within one physical contact, a longer break ends it) whose closing speed along the
+  contact normal at onset (before the contact solver acts) is >= collision_speed, or that lasts
+  longer than collision_duration. Every re-touch, even within a contact, gets the speed check;
+  a body that leaves for longer than contact_gap and comes back starts a new contact.
   Ends the episode if Params.contact_ends_episode (default True, the evaluation rule); with False
   (a training choice) it is only recorded. Any other contact is a "touch": recorded, never fatal.
   info["bumped"] / info["bump_decisions"] count decisions with any contact; info["touch_count"],
@@ -106,6 +109,7 @@ class TidyCarryEnv:
         self._floor = m.geom("floor").id
         self._geom_body = m.geom_bodyid.copy()
         self._jacp = np.zeros((3, m.nv))
+        self._qvel_pre = np.zeros(m.nv)
         self._geom_label = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_GEOM, g) or ""
                             for g in range(m.ngeom)]
         for n in ROBOT_NAMES:
@@ -147,11 +151,11 @@ class TidyCarryEnv:
         self.substeps = 0  # MuJoCo substeps integrated; the clock
         self.step_dt = 0.0  # seconds integrated by the last decision
         self.bump_decisions = 0  # decisions with any contact
-        self._contacts: dict[tuple[str, str], dict] = {}  # open contacts by body pair
+        self._contacts: dict[tuple[str, str], dict] = {}  # contacts touching at the last substep
         self._touched = False  # any contact during the current decision
         self.touch_count = 0
         self.collision_count = 0
-        self.contact_time = 0.0
+        self._closed_contact_time = 0.0
         self._step_events: list[dict] = []  # structured events of the current physics step
         self._noise_rng = (np.random.default_rng([int(scene.seed), 977]) if scene.seed is not None
                            else np.random.default_rng(self._rng.integers(2**63)))
@@ -276,6 +280,9 @@ class TidyCarryEnv:
                 qfrc[vw] = max(-ycap, min(ycap, ygain * (cmd[2] - vel[vw])))
             if self.substep_hook is not None:
                 self.substep_hook(self)
+            # the velocity the contact solver will see: contact onsets are judged on it, since
+            # qvel after mj_step already holds the solver's impulse
+            self._qvel_pre[:] = qvel
             mujoco.mj_step(m, d)
             self.substeps += 1
             # wrist wrench norms; MuJoCo computes the sensors inside mj_step, before integrating,
@@ -325,9 +332,12 @@ class TidyCarryEnv:
 
     def _track_contacts(self) -> list[str]:
         """Classify contacts (spec v3 section 5); called after every substep with a contact or an
-        open one. Only event pairs can touch (see model.py). Returns new events as strings:
-        "drop", "touch:<a>/<b>" at a touch's onset, "collision:<a>/<b>" when a contact becomes a
-        collision (at onset if fast, or once it has lasted collision_duration)."""
+        open one. Only event pairs can touch (see model.py). A contact is one body pair touching,
+        breaks up to contact_gap bridged (chatter: sliding along a wall breaks contact for up to
+        22 ms at a time); a longer break ends it. Its duration is wall time from the first to the
+        last touching substep. Returns new events as strings: "drop", "touch:<a>/<b>" at a
+        contact's onset, "collision:<a>/<b>" when a contact becomes a collision (a fast onset or
+        re-touch, or once it has lasted collision_duration)."""
         p, d = self.params, self.data
         now, dt = self.time, p.substep
         active: dict[tuple[str, str], list[int]] = {}
@@ -341,16 +351,23 @@ class TidyCarryEnv:
                 continue
             pair = tuple(sorted((self._geom_label[g1], self._geom_label[g2])))
             active.setdefault(pair, []).append(k)
+        for pair, c in list(self._contacts.items()):
+            if pair not in active:
+                c["touching"] = False
+                if now - c["last"] > p.contact_gap + 1e-9:  # a real break: the contact is over
+                    self._closed_contact_time += c["last"] - c["start"]
+                    del self._contacts[pair]
         if active:
             self._touched = True
-            self.contact_time += dt
         for pair, ks in active.items():
             c = self._contacts.get(pair)
             body, other = _mover_first(pair)
-            if c is None or now - c["last"] > p.contact_gap + 1e-9:
-                vn = max(self._normal_speed(k) for k in ks)
+            fresh = c is None or not c["touching"]
+            vn = max(self._normal_speed(k) for k in ks) if fresh else 0.0
+            if c is None:
                 kind = "collision" if vn >= p.collision_speed else "touch"
-                self._contacts[pair] = {"start": now - dt, "last": now, "kind": kind}
+                self._contacts[pair] = {"start": now - dt, "last": now, "kind": kind,
+                                        "touching": True}
                 if kind == "touch":
                     self.touch_count += 1
                 else:
@@ -358,20 +375,28 @@ class TidyCarryEnv:
                 events.append(f"{kind}:{pair[0]}/{pair[1]}")
                 self._step_events.append({"type": kind, "body": body, "with": other,
                                           "v_n": round(vn, 4)})
-            else:
-                c["last"] = now
-                if c["kind"] == "touch" and now - c["start"] > p.collision_duration + 1e-9:
-                    c["kind"] = "collision"
-                    self.collision_count += 1
-                    events.append(f"collision:{pair[0]}/{pair[1]}")
-                    self._step_events.append({"type": "collision", "body": body, "with": other,
-                                              "duration": round(now - c["start"], 3)})
-        for pair in [q for q, c in self._contacts.items() if now - c["last"] > p.contact_gap]:
-            del self._contacts[pair]
+                continue
+            c["last"], c["touching"] = now, True
+            if c["kind"] == "touch" and (vn >= p.collision_speed
+                                         or now - c["start"] > p.collision_duration + 1e-9):
+                c["kind"] = "collision"
+                self.collision_count += 1
+                events.append(f"collision:{pair[0]}/{pair[1]}")
+                ev = {"type": "collision", "body": body, "with": other}
+                ev.update({"v_n": round(vn, 4)} if vn >= p.collision_speed
+                          else {"duration": round(now - c["start"], 3)})
+                self._step_events.append(ev)
         return events
 
+    @property
+    def contact_time(self) -> float:
+        """Seconds of contact so far: the summed durations of all contacts (closed and open)."""
+        return self._closed_contact_time + sum(c["last"] - c["start"]
+                                               for c in self._contacts.values())
+
     def _normal_speed(self, k: int) -> float:
-        """|relative velocity . contact normal| of the two bodies at contact k's point (m/s)."""
+        """Closing speed along contact k's normal at its point (m/s), from the velocity before the
+        substep's solve (contact geometry and Jacobians are from the same pre-step state)."""
         m, d = self.model, self.data
         con = d.contact[k]
         v = np.zeros(3)
@@ -380,7 +405,7 @@ class TidyCarryEnv:
             if b == 0:
                 continue
             mujoco.mj_jac(m, d, self._jacp, None, con.pos, b)
-            v += sign * (self._jacp @ d.qvel)
+            v += sign * (self._jacp @ self._qvel_pre)
         return abs(float(v @ con.frame[:3]))
 
     def _draw_noise(self) -> None:

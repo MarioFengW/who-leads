@@ -121,7 +121,9 @@ def main() -> None:
     ap.add_argument("--out", default="analysis")
     ap.add_argument("--no-replays", action="store_true")
     ap.add_argument("--rules", default="spec", choices=("spec", "train"),
-                    help="spec: the spec v3 evaluation rules; train: the run's own")
+                    help="spec: the spec v3 robot and evaluation rules; train: the run's own")
+    ap.add_argument("--scenes", default="spec", choices=("spec", "historical"),
+                    help="spec: eval-layout test scenes; historical: the pre-v3 test set")
     ap.add_argument("--key", type=int, default=EVAL_KEY,
                     help="scene set: EVAL_KEY = test, SELECT_KEY = checkpoint picking")
     a = ap.parse_args()
@@ -146,7 +148,7 @@ def main() -> None:
     rows = []
     for kind in kinds:
         env = TidyCarryEnv(kind if kind in TASKS else "T1", params, record=True)
-        for i, sc in enumerate(eval_scenes(kind, a.n, params, a.key)):
+        for i, sc in enumerate(eval_scenes(kind, a.n, params, a.key, a.scenes)):
             obs, info = env.reset(scene=sc)
             events: list[str] = []
             while True:
