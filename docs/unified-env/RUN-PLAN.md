@@ -30,6 +30,10 @@ Decisions from Dec 17 that every run below follows:
   give way against the pushing hand).
 - **The Reader**: a memory (one small recurrent layer) over the touch channel: own wrist force and
   torque, own last action, bar motion. Needed because a snapshot cannot tell a 1 s push from a bump.
+  *Deviation (Dec 18, first Reader runs V3_RD_*):* `--reader 5` is **not** a recurrent layer. It is
+  a fixed memory: the means of the same 18 touch numbers over the last five 0.2 s windows (1 s),
+  appended to a plain feed-forward policy. It tests "does 1 s of touch history help", not a learned
+  recurrent memory; a recurrent Reader is still open if the window version shows no gain.
 - **Knowledge = a private waypoint**: a point one robot privately wants the bar to pass through,
   given as 2 numbers in its goal-line frame plus a yes/no. Per trip, randomly: I have one, my partner
   has one, both (a real disagreement), or nobody.
