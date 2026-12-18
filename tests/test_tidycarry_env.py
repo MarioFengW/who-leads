@@ -472,6 +472,25 @@ def test_collision_threshold_uses_the_closing_speed(command, expect):
     assert first["v_n"] == pytest.approx(command * 0.5, abs=0.002)
 
 
+@pytest.mark.parametrize("v, closing", [(0.2, True), (-0.2, False)])
+@pytest.mark.parametrize("threshold", [0.15, 0.0])
+def test_onset_speed_counts_only_approach(v, closing, threshold):
+    """A post just touching robot 1's base front, the whole pair already moving at v m/s along x:
+    +v closes on the post, -v pulls away from it. Only the closing part counts (clamped at 0), so
+    a separating start is a touch under v* = 0.15 and still a collision under the old train
+    rule (threshold 0: every contact is a collision)."""
+    sc = Scene("T1", 1, (14.0, 10.0), (), (Shape("cylinder", (5.4696, 5.0), radius=0.4),),
+               (4.0, 5.0), 0.0, (10.0, 5.0))
+    env = TidyCarryEnv("T1", Params(contact_ends_episode=False, collision_speed=threshold),
+                       record=True)
+    env.reset(scene=sc)
+    env.data.qvel[[env._base_v[0][0], env._base_v[1][0], env._bar_v]] = v
+    env.step(np.zeros((2, 3)))
+    first = next(e for f in env.frames for e in f["events"] if e["type"] in ("touch", "collision"))
+    assert first["v_n"] == (pytest.approx(0.2, abs=0.01) if closing else 0.0)
+    assert first["type"] == ("collision" if closing or threshold == 0.0 else "touch")
+
+
 def test_leaving_and_coming_back_is_a_new_contact_with_its_own_check():
     env = TidyCarryEnv("T1", Params(contact_ends_episode=False), record=True)
     env.reset(scene=POST_AHEAD)

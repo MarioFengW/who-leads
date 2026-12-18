@@ -246,4 +246,3 @@ def test_route_needs_a_clear_start_pose():
     sc = Scene("T1", 0, (14.0, 10.0), (), (Shape("cylinder", (5.9, 5.0), radius=0.3),),
                (5.0, 5.0), 0.0, (11.0, 5.0))
     assert route_length(sc) is None
-

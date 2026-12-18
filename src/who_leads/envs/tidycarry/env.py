@@ -396,7 +396,8 @@ class TidyCarryEnv:
 
     def _normal_speed(self, k: int) -> float:
         """Closing speed along contact k's normal at its point (m/s), from the velocity before the
-        substep's solve (contact geometry and Jacobians are from the same pre-step state)."""
+        substep's solve (contact geometry and Jacobians are from the same pre-step state). The
+        normal points from geom1 to geom2, so (v1 - v2) . n > 0 is approach; separating gives 0."""
         m, d = self.model, self.data
         con = d.contact[k]
         v = np.zeros(3)
@@ -406,7 +407,7 @@ class TidyCarryEnv:
                 continue
             mujoco.mj_jac(m, d, self._jacp, None, con.pos, b)
             v += sign * (self._jacp @ self._qvel_pre)
-        return abs(float(v @ con.frame[:3]))
+        return max(0.0, float(v @ con.frame[:3]))
 
     def _draw_noise(self) -> None:
         """Sensor noise on each wrist's wrench for the coming decision (spec v3 4.1)."""
