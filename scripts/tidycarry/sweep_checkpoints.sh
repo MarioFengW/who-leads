@@ -13,16 +13,18 @@ D=${CODE:-$REMOTE_ROOT/who-leads-unified}; R=$REMOTE_ROOT/runs/who-leads
 export PYTHONPATH="$D/src" OMP_NUM_THREADS=1 MUJOCO_GL=disable
 SELECT_KEY=8  # = train_ppo.SELECT_KEY
 np=$(OMP_NUM_THREADS= taskset -c "$cores" nproc)  # nproc follows OMP_NUM_THREADS
-A="nice -n 19 taskset -c $cores $VENV_PY $D/scripts/tidycarry/analyze_run.py"
-jobs=()
+analyze() { nice -n 19 taskset -c "$cores" "$VENV_PY" "$D/scripts/tidycarry/analyze_run.py" "$@" > /dev/null; }
+export -f analyze; export cores VENV_PY D
+jobs=()  # one line per job: its analyze_run arguments, shell-quoted (paths may hold spaces)
 for id in "$@"; do
   rm -rf "$R/$id/ck"  # old scores may come from the test scenes
   for m in "$R/$id"/checkpoints/model_*_steps.zip "$R/$id/model.zip"; do
-    tag=$(basename "$m" .zip); jobs+=("$R/$id --model $m --n $n --no-replays --key $SELECT_KEY --out ck/$tag")
+    tag=$(basename "$m" .zip)
+    jobs+=("$(printf '%q ' "$R/$id" --model "$m" --n "$n" --no-replays --key "$SELECT_KEY" --out "ck/$tag")")
   done
-  jobs+=("$R/$id")  # final model, full replay into analysis/
+  jobs+=("$(printf '%q ' "$R/$id")")  # final model, full replay into analysis/
 done
-printf '%s\n' "${jobs[@]}" | xargs -P "$np" -I{} sh -c "$A {} > /dev/null"
+printf '%s\n' "${jobs[@]}" | xargs -d '\n' -P "$np" -n 1 bash -c 'eval "args=($1)"; analyze "${args[@]}"' _
 for id in "$@"; do
   best=$("$VENV_PY" - "$R/$id" <<'EOF'
 import json, sys
@@ -48,6 +50,6 @@ print(best)
 EOF
 )
   m="$R/$id/checkpoints/$best.zip"; [ "$best" = model ] && m="$R/$id/model.zip"
-  $A "$R/$id" --model "$m" --out analysis_best > /dev/null
+  analyze "$R/$id" --model "$m" --out analysis_best
   echo "$id best=$best"
 done
