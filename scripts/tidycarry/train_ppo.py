@@ -12,6 +12,9 @@ Team reward, the same number for both robots, per decision:
   - strain    optional (--r-strain, default 0 = off): grows from 0 at --strain-start (share of the
               grip limit, default 0.8) to r_strain at the limit, on the harder-loaded wrist. Off by
               default: a firm pull is how a robot tells its partner where to go.
+  - idle      optional (--r-idle, default 0 = off): while the bar centre is outside the goal radius
+              and stopped (xy speed <= --idle-speed, default 0.05 m/s): the "small cost for
+              standing still" idea, against pairs that freeze in a standoff
   + success   once, when the trip succeeds (stopped at the goal for 2 s)
   - fail      once, when a grip lets go (detach), the bar hits the floor (drop) or, with
               --contact-ends, at a collision
@@ -207,13 +210,17 @@ class Reward:
         self.progress, self.hold, self.bump = a.r_progress, a.r_hold, a.r_bump
         self.success, self.fail = a.r_success, a.r_fail
         self.strain, self.strain_start = a.r_strain, a.strain_start
+        self.idle, self.idle_speed = a.r_idle, a.idle_speed
 
     def __call__(self, prev_dist: float, info: dict, radius: float, scale: float = 1.0) -> float:
         """scale multiplies the punishments (bump, strain, fail): --penalty-ramp."""
         r = self.progress * (prev_dist - info["goal_distance"])
         vx, vy = info["bar_lin_vel"][:2]
-        if info["goal_distance"] <= radius and vx * vx + vy * vy <= STOP_SPEED**2:
+        speed2 = vx * vx + vy * vy
+        if info["goal_distance"] <= radius and speed2 <= STOP_SPEED**2:
             r += self.hold
+        elif self.idle and info["goal_distance"] > radius and speed2 <= self.idle_speed**2:
+            r -= self.idle
         if info["bumped"]:
             r -= self.bump * scale
         if self.strain:
@@ -301,6 +308,11 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
         kind = kinds[rng.choice(len(kinds), p=p / p.sum())]
         env.task = kind if kind in TASKS else "T1"
         seed = int(rng.integers(0, TEST_SEED_BASE))
+        if a.noise_ramp:  # wrist noise 0 -> the run's value over the first N robot steps
+            frac = min(1.0, steps_done() / a.noise_ramp)
+            env.params = dataclasses.replace(
+                params, wrist_noise_force=frac * params.wrist_noise_force,
+                wrist_noise_moment=frac * params.wrist_noise_moment)
         obs, info = env.reset(scene=make_scene(kind, seed, params))
         return _obs(env, obs), info["goal_distance"], kind
 
@@ -534,6 +546,9 @@ def main() -> None:
     ap.add_argument("--r-bump", type=float, default=0.2)  # Dec 18: 0.05 -> 0.2
     ap.add_argument("--r-strain", type=float, default=0.0)  # 0 = off
     ap.add_argument("--strain-start", type=float, default=0.8)  # share of limit
+    ap.add_argument("--r-idle", type=float, default=0.0, help="cost per stopped decision off goal")
+    ap.add_argument("--idle-speed", type=float, default=STOP_SPEED, help="m/s, 'stopped' for idle")
+    ap.add_argument("--noise-ramp", type=int, default=0, help="wrist noise 0->full over N steps")
     ap.add_argument("--r-success", type=float, default=10.0)
     ap.add_argument("--r-fail", type=float, default=5.0)
     ap.add_argument("--seed", type=int, default=0)
