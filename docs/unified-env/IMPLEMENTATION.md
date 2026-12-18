@@ -49,7 +49,7 @@ plot_replay("ep.json", "ep.png")               # 2D 俯視圖（需要 matplotli
 
 - **detach**：任一手腕 |F| > 22 N 或 |M| > 3.8 N·m，連續 10 個 2 ms 小步。手腕的力和力矩來自 MuJoCo 的力／力矩感測器，每個小步讀一次（所以 env 一次跑一個小步，伺服也在同一個 Python 迴圈裡；為了速度用純 Python 浮點數寫）。
 - **detach** 也包括：手腕繞垂直軸的角度（底盤相對棒子）超過 ±120°，手臂到極限。
-- **collision / touch**（spec v3 第 5 節）：底盤或棒子碰到牆或障礙物，或兩台底盤互碰。同一對物體的一次接觸（中斷不到 0.1 s 算同一次）如果開始時的法向相對速度 ≥ 0.15 m/s，或持續超過 1 s，就是 **collision**；其他是 **touch**。collision 預設結束這一趟（評估規則）；`Params(contact_ends_episode=False)` 時只記錄。touch 永遠不結束。`info["events"]` 裡是 `touch:<a>/<b>`（開始時）和 `collision:<a>/<b>`；`info["bumped"]` / `["bump_decisions"]` 算有任何接觸的決策數；`["touch_count"]`、`["collision_count"]`、`["contact_time"]` 是整趟的統計。**drop**：棒子碰地，永遠結束。
+- **collision / touch**（spec v3 第 5 節）：底盤或棒子碰到牆或障礙物，或兩台底盤互碰。同一對物體的一次接觸：中斷不超過 30 ms 算同一次（MuJoCo 在滑行時接觸會閃斷，實測最長 22 ms），中斷更久就結束，再碰到是新的一次。接觸開始或中途再次碰上時，沿法向的接近速度（用 `mj_step` 之前的速度，也就是接觸求解前）≥ 0.15 m/s，或持續超過 1 s（從第一次碰到算到最後一次碰到），就是 **collision**；其他是 **touch**。`contact_time` 是各次接觸時間相加。collision 預設結束這一趟（評估規則）；`Params(contact_ends_episode=False)` 時只記錄。touch 永遠不結束。`info["events"]` 裡是 `touch:<a>/<b>`（開始時）和 `collision:<a>/<b>`；`info["bumped"]` / `["bump_decisions"]` 算有任何接觸的決策數；`["touch_count"]`、`["collision_count"]`、`["contact_time"]` 是整趟的統計。**drop**：棒子碰地，永遠結束。
 - **success**：棒子在終點**停住** 2 秒：每次決策結束時，棒子中心離終點 0.25 m 內，而且棒子中心的水平速度 ≤ 0.05 m/s（`Params.success_speed`，最高速度的 10%）。連續 50 次決策都符合才算；任何一次不符合就重新計時。只是經過終點、沒停下來的不算。
 - **timeout**：45 秒（1125 次決策），回傳 `truncated=True`。
 - **時間**：用實際積分過的 MuJoCo 小步算。detach、drop、collision 在發生的那個小步就停，所以最後一次決策可能不滿 40 ms；`info["time"]`、replay 最後一幀的 `t`、`info["step_dt"]`（這次決策實際跑了多久）都是真正的時間。
@@ -82,9 +82,21 @@ plot_replay("ep.json", "ep.png")               # 2D 俯視圖（需要 matplotli
 
 全部以 detach 結束。rigid 和 free_yaw 幾乎都是被力拉脫（22 N 很低：靜止就用掉 9.4 N），stiff 大多是被力矩扭脫。
 
+## 評估流程（spec v3 第 6 節）
+
+| 用途 | 指令 | 說明 |
+|---|---|---|
+| **benchmark** | `cross_eval.py OUT.json --kind T1 A=model.zip B=model.zip ...`（T4、T8 各跑一次） | 預設值就是 spec：固定的 v3 機器人和規則（不管 run 訓練時用什麼）、評估場景、每個有序配對 128 趟（不同 partner 兩個座位都測，也含自己配自己）。每對回報 success / detach / collision / drop / timeout、平均輕碰次數、平均接觸時間、成功趟的平均時間；`meta.benchmark` 標出是否符合 spec |
+| 除錯、看軌跡 | `analyze_run.py RUN`（預設 64 趟） | 分類每一趟、存 replay；不是 benchmark |
+| 挑 checkpoint | `sweep_checkpoints.sh` | 用另一組場景（SELECT_KEY）挑，挑到的再用測試場景跑 |
+| 訓練結束自測 | `train_ppo.py` 寫的 `eval.json` | 只有自己配自己、`--eval-n` 趟；冒煙測試用 |
+| 重跑舊結果 | `--rules train --scenes historical` | 見下一節 |
+
+還沒有的：凍結的 partner 庫（兩邊各交的 agent）和腳本夥伴（被動跟隨、會側推）。目前的 probe 腳本夥伴只在 `probe.py` 裡。
+
 ## Spec v3 之前訓練的 run
 
-v3 之前的 run（`cmd.txt` 裡沒有 `wrist_noise`）是在舊機器人上訓練的：374 N、垂直軸 0 剛性且沒有轉角上限、沒有雜訊、沒有 R、任何接觸都算碰撞。`analyze_run.py` / `cross_eval.py` 預設用 spec 規則評估（舊機器人在雜訊和 R 下會失靈）；加 `--rules train` 就用它訓練時的規則重現舊數字（場景還是新的評估版）。`train_ppo.py --init-from` 可以從舊機器人接著練。
+v3 之前的 run（`cmd.txt` 裡沒有 `wrist_noise`）是在舊機器人上訓練的：374 N、垂直軸 0 剛性且沒有轉角上限、沒有雜訊、沒有 R、任何接觸都算碰撞。`analyze_run.py` / `cross_eval.py` 預設用 spec 規則評估（舊機器人在雜訊和 R 下會失靈）。加 `--rules train --scenes historical` 就用它訓練時的機器人和規則、在 v3 之前的測試場景上重跑（這組場景和舊程式產生的逐一相同，712 個場景驗證過）。只加 `--rules train` 的話，場景是新的評估版，數字不能跟舊結果比。`train_ppo.py --init-from` 可以從舊機器人接著練。
 
 ## 跟 spec 不同、或 spec 沒寫而我自己定的地方（v1 時期的紀錄；v3 的改動見上）
 

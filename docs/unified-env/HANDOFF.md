@@ -67,7 +67,8 @@ vs lines 2-6.
   for ramps); held-out tests use the eval layout and spec rules.
 - Every robot trained before v3 is an old-robot policy: under v3 it collapses (noise 0.3 N -> 0/64;
   R = 4 m without walls -> 0/64). Retrain from a warm start (`--init-from` repairs new channels).
-  `analyze_run.py` / `cross_eval.py --rules train` reproduce old-robot numbers on the new scenes.
+  `analyze_run.py` / `cross_eval.py --rules train --scenes historical` rerun old-robot results on
+  the old test scenes. The spec benchmark is `cross_eval.py` with its defaults (one call per task).
 - Test scenes changed (eval layout, longer trips 6-12 m), so v3 numbers do not compare with
   Night 1 numbers.
 - `EV_T1_lines` (cross-lineage T1 stranger matrix, old robot) is in
