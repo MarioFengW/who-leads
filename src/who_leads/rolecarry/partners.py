@@ -1,0 +1,673 @@
+"""Scripted partners on the 2D role map, ported from zsc-carry's `HumanPlayer` / `RolePlayer` (v7)
+to the TidyCarry robot: one partner drives one robot through its velocity actions.
+
+Role map (docs/rolecarry/RECIPE.md): a partner's *authority* a (how much it decides the direction)
+and *effort* e (how much of the carrying it does) are drawn independently, so neither the force it
+puts in nor any one scripted type tells the learner who leads. Every episode is a sequence of role
+*segments*:
+
+  family   share  a        e / how the effort shows                       behaviour (mode)
+  LEADER   0.30   0.6-1    intent speed 0.6-1.0                           lead its route; a >= 0.8
+  never yields,
+                                                                          else yields after 2-6 s
+                                                                          blocked
+  STEER    0.20   0.6-1    half: steady slow intent 0.15-0.5; half: full  lead, same routes /
+  patience
+                           speed taps, period 0.4-1.2 s, on 15-50 %
+  ASSIST   0.15   0-0.3    follows the bar's motion at speed 0.6-1.0      follow, never takes over
+  PASSIVE  0.20   0        no intent (only gives way to the bar's pull)   stall; half take over (->
+  LEADER)
+                                                                          after 5-25 s, half never
+  HESIT    0.15   0.3-0.6  0.3-1.0, push / pause                          hesitate; yields after
+  0.5-2 s
+
+Routes of leading families: efficient (the shorter side at each decision) 40 %, testing (a random
+side at every decision, may need doubling back) 40 %, off-goal drag 20 % (one of 5 directions in the
+trip frame for 4-20 s, then half carry on, half go silent). Changes of mind: 25 % of leading
+decisions flip the side at a geometric phase PRE / MID / POST (the evaluation's definitions, scaled
+to metres). Switches: at every new decision 50 % re-draw the role; every segment lasts 3-60 s
+(log-uniform), then 70 % re-draw the family, 30 % keep it and change their mind. 20 % of episodes
+keep one role throughout.
+
+What changed for the 3D robot (each choice is listed in docs/rolecarry/PORTING.md):
+- Actions are velocities, not forces, and the wrists tolerate about 2 cm of disagreement, so a
+  partner drives through a Driver (driver.py): its *wish* (a key press = intent speed x one of 8
+  world directions, like arrow keys on a top-down view) is smoothed, then mixed with following the
+  bar: command = (1 - c) x smoothed wish + c x the bar's velocity + a small correction toward the
+  bar's pull. c is drawn per family (LEADER 0.05-0.3, STEER 0.3-0.8, ASSIST 0.6-1, PASSIVE 0.85-1,
+  HESIT 0.3-0.7; 1 after a yield). A partner that presses no key "goes with the bar" (its wish is
+  the bar's velocity), except PASSIVE, whose wish is to stand still: a heavy, lazy follower, the 3D
+  version of the 2D dead weight (a velocity servo that never gives way would be a wall: 65 N > the
+  22 N grip). Reaction delay and wrong keys apply to the wish, not to the following (a robot
+  reflex).
+- A leader also turns the bar toward its direction of travel (lengthwise, the narrow way through
+  gaps); a follower follows the bar's turning.
+- Times are in seconds (2D steps were 0.1 s); lengths are scaled by LENGTH_SCALE = 3.6 (bar 1.8 m /
+  rod 0.5).
+
+Partners are map-aware scripts (they read the route fields and the bar's world state); they are not
+the policy under test, so this is allowed. The labels (role_target, leading, plan_dir, lead_t, priv)
+are for training only: the critic, the role head's targets and the reward.
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from who_leads.envs.tidycarry.obs import RobotView
+from who_leads.envs.tidycarry.params import Params
+from who_leads.rolecarry.driver import Driver
+from who_leads.rolecarry.routes import DecisionTracker, RouteMap
+
+LEAD, FOLLOW, HES, STALL = range(4)
+LEADER, STEER, ASSIST, PASSIVE, HESIT = range(5)
+FAM_NAMES = ("leader", "steer", "assist", "passive", "hesit")
+FAM_P = (0.30, 0.20, 0.15, 0.20, 0.15)
+EFFICIENT, TESTING, DRAG = range(3)
+ROUTE_P = (0.4, 0.4, 0.2)
+INF = math.inf
+LENGTH_SCALE = 3.6  # 3D metres per 2D unit (bar 1.8 m / rod 0.5)
+#  off-goal drag directions in the trip frame (lateral r, along u): right, left, back, back-left,
+# back-right
+DRIFT_DIRS = ((1.0, 0.0), (-1.0, 0.0), (0.0, -1.0), (-0.7071, -0.7071), (0.7071, -0.7071))
+STUCK_SPEED = 0.15  # m/s of progress along the own route below which a leader counts as blocked
+MOVING_SPEED = 0.10  # m/s of bar speed above which a follower sees motion
+VEL_TAU = 0.28  # s, follower's velocity average (2D: 0.7 decay per 0.1 s step)
+PRESS_EVERY = 0.1  # s, a hesitant partner redraws press / no press at this period
+#  lengthwise alignment of a leading script (turn per rad of error, cap). Off: with a follower that
+# only
+#  follows, a one-sided turn lags and swings the follower's end into posts (tuning notes in
+# PORTING.md)
+ALIGN_GAIN, ALIGN_MAX = 0.0, 0.4
+CLEAR_FULL = 0.6  # m of clearance from which a scripted driver goes full speed
+GOAL_SLOW, GOAL_HOLD = (
+    1.0,
+    0.08,
+)  # m: a leader slows down within GOAL_SLOW of the goal, stops within GOAL_HOLD
+PRIV_DIM = 18
+
+KEY_DIRS = np.array([(math.cos(k * math.pi / 4), math.sin(k * math.pi / 4)) for k in range(8)])
+
+# per-family following share c (new in 3D, see Driver)
+COMPLIANCE = {
+    LEADER: (0.05, 0.3),
+    STEER: (0.3, 0.8),
+    ASSIST: (0.6, 1.0),
+    PASSIVE: (0.85, 1.0),
+    HESIT: (0.3, 0.7),
+}
+
+#  training style (2D BASE, re-timed): delay 0-5 steps -> 0-0.5 s; wrong keys 0.02 per 0.1 s step ->
+# 0.2 / s,
+# each 1-3 steps -> 0.1-0.3 s; hesitation period 6-15 steps -> 0.6-1.5 s, duty 0.5
+TRAIN_STYLE = dict(
+    delay=(0.0, 0.5),
+    noise_rate=0.2,
+    noise_len=(0.1, 0.3),
+    hes_period=(0.6, 1.5),
+    hes_duty=0.5,
+    keys=True,
+)
+
+
+def slow_near_obstacles(routes: RouteMap, bar_xy) -> float:
+    """Speed factor of a scripted driver: 0.4 at the edge of the free cells, 1 from CLEAR_FULL m
+    inside."""
+    return float(np.clip(0.4 + 0.6 * routes.clearance(bar_xy) / CLEAR_FULL, 0.4, 1.0))
+
+
+def _wrap(a: float) -> float:
+    return (a + math.pi) % (2 * math.pi) - math.pi
+
+
+def _unit(v: np.ndarray) -> np.ndarray:
+    n = float(np.hypot(v[0], v[1]))
+    return v / n if n > 1e-9 else np.zeros(2)
+
+
+class RolePartner:
+    """One scripted partner (one env, one seat). `reset(...)` at the episode start, then once per
+    decision `act(view)` -> the robot's action (vx, vy, turn) in its own bar frame.
+
+    The caller updates the shared DecisionTracker with the bar position before calling act()."""
+
+    def __init__(
+        self,
+        rng: np.random.Generator,
+        params: Params | None = None,
+        p_single: float = 0.2,
+        dwell: tuple[float, float] = (3.0, 60.0),
+        p_redraw_dec: float = 0.5,
+        p_mind: float = 0.25,
+        style: dict | None = None,
+        p_dead_end: float = 0.0,
+        dead_end_after: tuple[float, float] = (0.0, 20.0),
+    ):
+        self.rng = rng
+        #  2D v7b (open fix, off by default): in p_dead_end of the episodes the partner turns
+        # passive at a
+        #  time drawn from dead_end_after (s) and stays passive to the end (no takeover, no more
+        # switches)
+        self.p_dead_end, self.dead_end_after = p_dead_end, dead_end_after
+        self.params = params or Params()
+        self.dt = self.params.decision_dt
+        self.p_single, self.dwell, self.p_redraw_dec, self.p_mind = (
+            p_single,
+            dwell,
+            p_redraw_dec,
+            p_mind,
+        )
+        self.style = dict(TRAIN_STYLE, **(style or {}))
+
+    # ------------------------------------------------------------------ helpers
+    def _u(self, lo: float, hi: float) -> float:
+        return float(lo + (hi - lo) * self.rng.random())
+
+    def _sign(self) -> float:
+        return -1.0 if self.rng.random() < 0.5 else 1.0
+
+    def _steps(self, seconds: float) -> int:
+        return max(0, int(round(seconds / self.dt)))
+
+    def _trip(self, v) -> np.ndarray:
+        """Trip-frame (lateral, along) vector -> world."""
+        return v[0] * self.routes.r + v[1] * self.routes.u
+
+    # ------------------------------------------------------------------ episode
+    def reset(self, routes: RouteMap, tracker: DecisionTracker, seat: int) -> None:
+        self.routes, self.tracker, self.seat = routes, tracker, seat
+        st = self.style
+        self.t = 0.0
+        self.delay = self._steps(self._u(*st["delay"]))
+        self.buf = [None] * (self.delay + 1)  # (wish velocity, wish turn, pressing), newest first
+        self.driver = Driver(self.params)
+        self.noise_left = 0.0
+        self.noise_dir = np.zeros(2)
+        self.cur_j = -2
+        self.mode, self.side, self.has_intent = FOLLOW, 1.0, False
+        self.counter, self.idle, self.hes_t = 0.0, 0.0, 0.0
+        self.prev_geo, self.started = 0.0, False
+        self.vel_ema = np.zeros(2)
+        self.omega_ema = 0.0
+        self.hes_press, self.hes_left = False, 0
+        self.n_yield, self.n_flip = 0, 0
+        self.lead_t = 0.0
+        self.plan_dir = np.zeros(2)
+        self.shaping_fid = 0
+        self.patience, self.impatience = INF, INF
+        self.hes_period = self._u(*st["hes_period"])
+        self.hes_duty = st["hes_duty"]
+        self.tap, self.tap_period, self.tap_ph = 0.0, 1.0, self._u(0, 100)
+        self.drift_t0, self.drift_len, self.drift_dir, self.drift_silent = (
+            INF,
+            0.0,
+            np.zeros(2),
+            False,
+        )
+        self.drifting, self.silent = False, False
+        self.fam, self.ra, self.re, self.gain, self.comp = PASSIVE, 0.0, 0.0, 1.0, 0.5
+        self.route, self.seg_end, self.takeover_t = EFFICIENT, INF, INF
+        self.single = self.rng.random() < self.p_single
+        self.t_dead = (
+            self._u(*self.dead_end_after)
+            if self.p_dead_end > 0 and self.rng.random() < self.p_dead_end
+            else INF
+        )
+        self.dead = False
+        self.init_role = True
+        self.mind_j, self.mind_phase, self.mind_p0, self.mind_side0, self.flipped = (
+            -9,
+            1,
+            math.nan,
+            1.0,
+            False,
+        )
+        self.last_cmd = np.zeros(3)  # last world command (vx, vy as fractions of max speed, turn)
+        self._last_bar_xy = np.asarray(routes.scene.start_center, float)
+
+    # ------------------------------------------------------------------ roles
+    def _set_role(self, fam: int | None = None) -> None:
+        if fam is None:
+            fam = int(self.rng.choice(5, p=FAM_P))
+        lead_f = fam in (LEADER, STEER)
+        ra = (
+            self._u(0.6, 1.0)
+            if lead_f
+            else self._u(0.0, 0.3)
+            if fam == ASSIST
+            else self._u(0.3, 0.6)
+            if fam == HESIT
+            else 0.0
+        )
+        re = (
+            self._u(0.15, 0.5)
+            if fam == STEER
+            else self._u(0.3, 1.0)
+            if fam == HESIT
+            else 0.0
+            if fam == PASSIVE
+            else self._u(0.6, 1.0)
+        )
+        tap_style = fam == STEER and self.rng.random() < 0.5
+        self.gain = 1.0 if tap_style else max(re, 0.05)
+        self.tap = re if tap_style else 0.0
+        self.tap_period = self._u(0.4, 1.2)
+        self.patience = (
+            (INF if ra >= 0.8 else self._u(2.0, 6.0))
+            if lead_f
+            else self._u(0.5, 2.0)
+            if fam == HESIT
+            else INF
+        )
+        self.impatience = INF
+        self.takeover_t = (
+            self.t + self._u(5.0, 25.0) if fam == PASSIVE and self.rng.random() < 0.5 else INF
+        )
+        self.mode = LEAD if lead_f else FOLLOW if fam == ASSIST else HES if fam == HESIT else STALL
+        lo, hi = COMPLIANCE[fam]
+        if fam == LEADER and ra >= 0.8:
+            hi = min(hi, 0.15)
+        self.comp = self._u(lo, hi)
+        self.fam, self.ra, self.re = fam, ra, re
+        self.route = int(self.rng.choice(3, p=ROUTE_P))
+        dw = math.exp(self._u(math.log(self.dwell[0]), math.log(self.dwell[1])))
+        self.seg_end = INF if self.single else self.t + dw
+        self.counter = self.idle = self.hes_t = self.lead_t = 0.0
+        self.mind_j = -9
+        self.drift_t0, self.drift_silent = INF, False
+        self._set_plan()
+
+    def _short_side(self, j: int) -> float:
+        c = self.routes.dec_cost[j]
+        return -1.0 if c[0] <= c[1] else 1.0
+
+    def _set_plan(self) -> None:
+        """Side / drag / change of mind for the current decision, from the route type."""
+        j = self.cur_j
+        dec = j >= 0
+        lead = self.mode in (LEAD, HES)
+        side = self._short_side(j) if dec and self.route == EFFICIENT else self._sign()
+        self.side = side if dec else 1.0
+        self.has_intent = self.mode == LEAD and dec
+        drag = lead and self.mode == LEAD and self.route == DRAG
+        if drag:
+            self.drift_t0 = self.t
+            self.drift_len = self._u(4.0, 20.0)
+            self.drift_dir = self._trip(DRIFT_DIRS[int(self.rng.integers(len(DRIFT_DIRS)))])
+            self.drift_silent = self.rng.random() < 0.5
+        else:
+            self.drift_t0, self.drift_silent = INF, False
+        mind = self.mode == LEAD and dec and not drag and self.rng.random() < self.p_mind
+        self.mind_j = j if mind else -9
+        self.mind_phase = int(self.rng.integers(1, 4))
+        self.mind_p0, self.flipped = math.nan, False
+        self.lead_t = 0.0
+
+    def _new_decision(self, j: int) -> None:
+        self.counter = self.idle = self.hes_t = 0.0
+        self.cur_j = j
+        if self.init_role:
+            self.init_role = False
+            self._set_role()
+        elif not self.single and not self.dead and self.rng.random() < self.p_redraw_dec:
+            self._set_role()
+        else:
+            self._set_plan()
+
+    def _timed_switches(self) -> None:
+        if self.dead:
+            return
+        if self.t >= self.t_dead and not self.init_role:
+            self.dead = True
+            self.single = True
+            self._set_role(PASSIVE)
+            self.takeover_t = self.seg_end = INF
+            return
+        if self.t >= self.seg_end and not self.init_role:
+            if self.rng.random() < 0.3 and self.mode == LEAD and self.cur_j >= 0:
+                self.side = -self.side  # same role, change of mind
+                self.counter, self.lead_t = 0.0, 0.0
+                dw = math.exp(self._u(math.log(self.dwell[0]), math.log(self.dwell[1])))
+                self.seg_end = self.t + dw
+            else:
+                self._set_role()
+        if self.t >= self.takeover_t and self.fam == PASSIVE:
+            self._set_role(LEADER)
+
+    def _geometric_mind(self, bar_xy) -> None:
+        j = self.cur_j
+        if not (self.mind_j == j and j >= 0 and not self.flipped and self.mode == LEAD):
+            return
+        p, lat_raw, need, along = self.tracker.geometry(j, bar_xy, self.params)
+        if math.isnan(self.mind_p0):
+            self.mind_p0, self.mind_side0 = p, self.side
+        lat = lat_raw * self.mind_side0
+        s = LENGTH_SCALE
+        if self.mind_phase == 1:
+            trig = p >= -0.45 * s and self.mind_p0 < -0.55 * s
+        elif self.mind_phase == 2:
+            trig = lat >= 0.5 * need and p < 0
+        else:
+            trig = p >= 0.05 * s and along < 0
+        if trig:
+            self.side = -self.side
+            self.flipped = True
+            self.counter, self.lead_t = 0.0, 0.0
+            self.n_flip += 1
+
+    # ------------------------------------------------------------------ acting
+    def _quant(self, d: np.ndarray) -> np.ndarray:
+        if float(np.hypot(*d)) < 1e-9:
+            return np.zeros(2)
+        if not self.style["keys"]:
+            return _unit(d)
+        return KEY_DIRS[int(np.argmax(KEY_DIRS @ d))]
+
+    def intent(
+        self, view: RobotView, bar_xy: np.ndarray, bar_v: np.ndarray
+    ) -> tuple[np.ndarray, float, bool]:
+        """The partner's wish this decision: (world velocity as a fraction of max speed, turn,
+        pressing). Not pressing = no key held: the robot goes with the bar. Updates the mode machine
+        (patience, yields, takeovers)."""
+        routes, tr = self.routes, self.tracker
+        j = tr.current
+        if j != self.cur_j:
+            self._new_decision(j)
+        rel_d = self.t - self.drift_t0
+        self.drifting = 0 <= rel_d < self.drift_len
+        self.silent = self.drift_silent and rel_d >= self.drift_len
+        frozen = self.drifting or self.silent
+        fid = routes.field_id(j if self.has_intent else -1, self.side)
+        geo = routes.value(bar_xy, fid)
+        stuck = self.started and (self.prev_geo - geo) < STUCK_SPEED * self.dt
+        self.prev_geo, self.started = geo, True
+        if self.mode == LEAD:
+            self.counter = (
+                self.counter + self.dt
+                if stuck and not frozen
+                else max(self.counter - 2 * self.dt, 0.0)
+            )
+            if self.counter > self.patience and j >= 0:  # yield: adopt the bar's lean and follow
+                rel = bar_xy - tr.centers[j]
+                lean = float(np.sign(rel @ routes.r)) or self.side
+                self.side, self.mode, self.has_intent = lean, FOLLOW, True
+                self.n_yield += 1
+                self.counter = 0.0
+                self.comp = 1.0
+        a = 1.0 - math.exp(-self.dt / VEL_TAU)
+        self.vel_ema += a * (bar_v[:2] - self.vel_ema)
+        self.omega_ema += a * (float(view.bar_ang_vel[2]) - self.omega_ema)
+        moving = float(np.hypot(*self.vel_ema)) > MOVING_SPEED
+        if self.mode == FOLLOW:
+            self.idle = self.idle + self.dt if not moving and not frozen else 0.0
+            if self.idle > self.impatience:
+                self.side = self._short_side(j) if j >= 0 else 1.0
+                self.mode, self.has_intent, self.idle = LEAD, j >= 0, 0.0
+        fid = routes.field_id(j if self.has_intent else -1, self.side)
+        self.shaping_fid = routes.field_id(-1, 1.0) if frozen else fid
+
+        u, turn, pressing = np.zeros(2), 0.0, False
+        if self.mode == LEAD:
+            d = routes.direction(bar_xy, fid)
+            u, pressing = self._quant(d), True
+            turn = self._align_turn(view, d)
+            u = u * slow_near_obstacles(routes, bar_xy)
+            if j < 0:  # final stretch: slow down into the goal and hold the bar still there
+                dist = math.dist(bar_xy, routes.scene.goal)
+                u = _unit(np.asarray(routes.scene.goal) - bar_xy) * min(1.0, dist / GOAL_SLOW)
+                if dist < GOAL_HOLD:
+                    u, turn = np.zeros(2), 0.0
+        elif self.mode == FOLLOW and moving and self.fam == ASSIST:
+            u, pressing = self._quant(self.vel_ema), True  # pushes along the bar's motion (effort)
+            turn = float(np.clip(self.omega_ema / self.params.yaw_rate_cap, -1, 1))
+        elif self.mode == HES:
+            self.hes_t += self.dt
+            if self.hes_left <= 0:
+                self.hes_press = self.rng.random() < self.hes_duty
+                self.hes_left = max(1, self._steps(PRESS_EVERY))
+            self.hes_left -= 1
+            hs = self.side if int(self.hes_t // self.hes_period) % 2 == 0 else -self.side
+            if self.hes_press:
+                d = routes.direction(bar_xy, routes.field_id(j if j >= 0 else -1, hs))
+                u, pressing = self._quant(d), True
+                turn = self._align_turn(view, d)
+        elif self.mode == STALL:
+            pressing = True  # passive: wishes to stand still (and follows by its share c)
+        # wrong keys
+        if self.noise_left <= 0 and self.rng.random() < self.style["noise_rate"] * self.dt:
+            self.noise_left = self._u(*self.style["noise_len"])
+            self.noise_dir = KEY_DIRS[int(self.rng.integers(8))]
+        if self.noise_left > 0:
+            u, turn, pressing = self.noise_dir.copy(), 0.0, True
+            self.noise_left -= self.dt
+        if self.drifting:
+            u, turn, pressing = self._quant(self.drift_dir), 0.0, True
+        if self.silent:
+            u, turn, pressing = np.zeros(2), 0.0, True
+        if self.tap > 0:
+            on = ((self.t + self.tap_ph) % self.tap_period) < self.tap * self.tap_period
+            if not on:
+                u, turn, pressing = np.zeros(2), 0.0, False
+        return u * self.gain, turn * max(self.gain, 0.3), pressing
+
+    def _align_turn(self, view: RobotView, d: np.ndarray) -> float:
+        """Turn the bar toward lengthwise along d (the nearer of the two lengthwise yaws)."""
+        if float(np.hypot(*d)) < 1e-9:
+            return 0.0
+        axis = view.bar_mat[:2, 0]
+        err = _wrap(2 * (math.atan2(d[1], d[0]) - math.atan2(axis[1], axis[0]))) / 2
+        return float(np.clip(ALIGN_GAIN * err, -ALIGN_MAX, ALIGN_MAX))
+
+    def follow_share(self) -> float:
+        """c of the Driver: 1 once the partner follows (after a yield), else its family's draw."""
+        if self.mode == FOLLOW and self.fam != ASSIST:
+            return 1.0
+        return self.comp
+
+    def act(self, view: RobotView) -> np.ndarray:
+        bar_xy = np.asarray(view.bar_pos[:2], float)
+        bar_v = np.asarray(view.bar_lin_vel[:2], float)
+        self._last_bar_xy = bar_xy
+        self._timed_switches()
+        self._geometric_mind(bar_xy)
+        was_lead = self.mode == LEAD
+        u, turn, pressing = self.intent(view, bar_xy, bar_v)
+        if was_lead and self.mode == FOLLOW:
+            self.ra = 0.2
+        u, turn, pressing = self._styled(u, turn, pressing, bar_xy)
+        # reaction delay on the wish (not on the following reflex)
+        self.buf = [(u, turn, pressing)] + self.buf[:-1]
+        delayed = self.buf[self.delay]
+        du, dturn, dpress = delayed if delayed is not None else (np.zeros(2), 0.0, False)
+        if not dpress:  # no key held: go with the bar
+            du, dturn = self.driver.bar_motion(view)
+        action = self.driver.step(view, du, dturn, self.follow_share())
+        x = np.asarray(view.bar_mat[:2, 0], float)
+        x = x / max(float(np.hypot(*x)), 1e-9)
+        y = np.array((-x[1], x[0]))
+        self.last_cmd = np.array((*(action[0] * x + action[1] * y), action[2]))
+        # labels (training only)
+        if self.leading():
+            d = self.drift_dir if self.drifting else self.routes.direction(bar_xy, self.shaping_fid)
+            self.plan_dir = _unit(np.asarray(d, float))
+            self.lead_t += self.dt
+        else:
+            self.plan_dir = np.zeros(2)
+            self.lead_t = 0.0
+        self.t += self.dt
+        return action
+
+    def _styled(
+        self, u: np.ndarray, turn: float, pressing: bool, bar_xy: np.ndarray
+    ) -> tuple[np.ndarray, float, bool]:
+        """Hook for the evaluation tiers (EvalRolePartner)."""
+        return u, turn, pressing
+
+    # ------------------------------------------------------------------ labels (training only)
+    def leading(self) -> bool:
+        return (self.mode == LEAD or self.drifting) and not self.silent
+
+    def role_target(self) -> np.ndarray:
+        if self.silent:
+            return np.zeros(2)
+        return np.array((self.ra, self.re))
+
+    def priv(self, frame: np.ndarray) -> np.ndarray:
+        """Privileged features for the critic, (PRIV_DIM,). `frame` (2, 2): rows = the learner's own
+        bar frame axes in the world, so the vectors are in the learner's frame (seat-symmetric)."""
+        mode = np.zeros(4)
+        mode[STALL if self.silent else self.mode] = 1.0
+        j = self.cur_j
+        if j >= 0:
+            rel = frame @ (self.routes.center(j) - self._last_bar_xy)
+        else:
+            rel = np.zeros(2)
+        pat = min(self.patience, 6.0) / 6.0
+        cnt = min(self.counter / min(max(self.patience, self.dt), 6.0), 2.0)
+        never = 1.0 if self.impatience == INF else 0.0
+        imp = min(self.impatience, 25.0) / 25.0
+        return np.concatenate(
+            (
+                mode,
+                (float(self.has_intent), self.side * self.has_intent, pat, cnt),
+                rel / 5.0,
+                (float(j >= 0), never, imp, float(self.drifting)),
+                self.role_target(),
+                (float(self.leading()), self.comp),
+            )
+        ).astype(np.float32)
+
+
+# -------------------------------------------------------------------------------------------------
+# evaluation partners: a fixed scenario, three tiers of style (docs/rolecarry/EVAL.md)
+# -------------------------------------------------------------------------------------------------
+
+TIERS = ("train", "val", "test")
+
+
+class EvalRolePartner(RolePartner):
+    """RolePartner with a fixed scenario: role A (and route) from the start, optionally role B at
+    t_switch (and back to A at t_back for the fast-switch tiers); no random switches or changes of
+    mind; leaders never yield (persistent intent). `forced_sides` {decision j: side} fixes a
+    leader's side per decision (the paired follow test)."""
+
+    def __init__(self, rng, params=None, tier: str = "train"):
+        if tier not in TIERS:
+            raise ValueError(f"tier must be one of {TIERS}")
+        style = dict(noise_rate=0.0)
+        if tier == "val":
+            style["delay"] = (0.7, 0.9)
+        else:
+            style["delay"] = (0.2, 0.4)
+        super().__init__(rng, params, p_single=1.0, p_redraw_dec=0.0, p_mind=0.0, style=style)
+        self.tier = tier
+
+    def setup(
+        self,
+        fam_a: int,
+        route: int,
+        style_a: str | None = None,
+        fam_b: int | str | None = None,
+        t_switch: float = INF,
+        style_b: str | None = None,
+        t_back: float = INF,
+        forced_sides: dict[int, float] | None = None,
+        gain: float | None = None,
+        tap: tuple[float, tuple[float, float]] | None = None,
+    ) -> None:
+        """Call after reset(). fam_b = "mind" flips the side at t_switch instead of changing role.
+        `gain` / `tap` override the intent speed / (share on, period range in s) of every role (the
+        held-out 'weak' and 'tap_slow' variants of the follow test)."""
+        self.fam_a, self.route_a, self.style_a = fam_a, route, style_a
+        self.fam_b, self.style_b = fam_b, style_b
+        self.t_switch, self.t_back = t_switch, t_back
+        self.switched = self.switched_back = False
+        self.forced_sides = dict(forced_sides or {})
+        self.gain_override, self.tap_override = gain, tap
+        self.rot = self._sign() * math.radians(35) if self.tier == "val" else 0.0
+        self.cont_dir = self.tier == "val" and self.rng.random() < 0.5
+        self.burst_on, self.burst_left = True, 0.0
+        self.seg_t0 = 0.0
+
+    def _apply_style(self, fam: int, style: str | None) -> None:
+        self.route = self.route_a
+        self.seg_end, self.takeover_t = INF, INF
+        if fam in (LEADER, STEER):
+            self.patience = INF
+        if fam == STEER:
+            self.re = 0.3
+            if style == "tap":
+                lo_hi = (1.5, 3.0) if self.tier == "val" else (0.4, 1.2)
+                self.tap = 0.35 if self.tier == "val" else 0.3
+                self.tap_period = self._u(*lo_hi)
+                self.gain = 1.0
+            else:
+                self.tap, self.gain = 0.0, 0.3
+        if self.gain_override is not None:
+            self.gain = self.gain_override
+        if self.tap_override is not None:
+            self.tap = self.tap_override[0]
+            self.tap_period = self._u(*self.tap_override[1])
+        self.seg_t0 = self.t
+        self._set_plan()
+        self.mind_j = -9
+
+    def _set_plan(self) -> None:
+        super()._set_plan()
+        j = self.cur_j
+        if j in getattr(self, "forced_sides", {}):
+            self.side = float(self.forced_sides[j])
+        self.drift_t0, self.drift_silent = INF, False
+        self.mind_j = -9
+
+    def _new_decision(self, j: int) -> None:
+        self.counter = self.idle = self.hes_t = 0.0
+        self.cur_j = j
+        if self.init_role:
+            self.init_role = False
+            self._set_role(self.fam_a)
+            self._apply_style(self.fam_a, self.style_a)
+        else:
+            self._set_plan()
+
+    def _timed_switches(self) -> None:
+        if self.fam_b is None or self.init_role:
+            return
+        if self.t >= self.t_switch and not self.switched:
+            self.switched = True
+            if self.fam_b == "mind":
+                if self.cur_j >= 0:
+                    self.side = -self.side
+                self.counter, self.lead_t = 0.0, 0.0
+            else:
+                self._set_role(self.fam_b)
+                self._apply_style(self.fam_b, self.style_b)
+        if (
+            self.t >= self.t_back
+            and self.switched
+            and not self.switched_back
+            and self.fam_b != "mind"
+        ):
+            self.switched_back = True
+            self._set_role(self.fam_a)
+            self._apply_style(self.fam_a, self.style_a)
+
+    def _styled(self, u, turn, pressing, bar_xy):
+        if self.tier == "val":
+            if self.cont_dir and self.mode == LEAD and float(np.hypot(*u)) > 0:
+                d = self.routes.direction(bar_xy, self.shaping_fid)
+                u = d * float(np.hypot(*u))
+            c, s = math.cos(self.rot), math.sin(self.rot)
+            u = np.array((c * u[0] - s * u[1], s * u[0] + c * u[1]))
+        if self.tier == "test":
+            self.burst_left -= self.dt
+            if self.burst_left <= 0:
+                self.burst_on = not self.burst_on
+                self.burst_left = self._u(0.3, 3.0)
+            fade = 1.0 - 0.8 * min(max((self.t - self.seg_t0) / 5.0, 0.0), 1.0)
+            u, turn = u * fade, turn * fade
+            if not self.burst_on and self.mode != STALL:
+                u, turn, pressing = np.zeros(2), 0.0, False
+        return u, turn, pressing

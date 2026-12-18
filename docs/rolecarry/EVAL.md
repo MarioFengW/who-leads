@@ -1,0 +1,117 @@
+# Evaluation protocol (rolecarry)
+
+Ported from the 2D protocol (zsc-carry `docs/19` §3, `g5b_role_eval.py`, `g5b_adapt_eval.py`), on the spec's
+rules. Code: `src/who_leads/rolecarry/evaluation.py`, `scripts/rolecarry/evaluate.py`.
+
+## Rules that do not move
+
+- **Spec rules.** `Params()` defaults: collisions end the episode, wrist noise, 4 m obstacle range, 45 s.
+  Training may use other rules (`--soft-contacts`); evaluation never does.
+- **Scenes.** The spec's fixed test scenes, `test_scenes(task, n, key)`:
+
+  | key | Use |
+  |---|---|
+  | 1 | **our validation set**: choosing checkpoints, comparing recipes |
+  | 0 | **the team's official test set**: final numbers only; `--official` is required |
+
+  Training scenes come from banks with seeds from 0, far below the test seeds (10⁹).
+- **Seats.** Both seats are always run.
+- **No partner information in the policy.** Checked by `tests/test_rolecarry.py`: changing the partner's
+  state does not change the observation.
+- **Selection rules are written before looking.** They are the 2D rules (below); the 3D thresholds are set
+  once the first batch exists, before its validation numbers are read.
+- **Sealed until a checkpoint is chosen** (the script refuses without `--unseal` / `--official`):
+  - the test tier;
+  - the team test set;
+  - the detour test (a partner that leads to a waypoint the policy never sees; to be ported);
+  - human play.
+
+## Sets
+
+| Set | 2D name | What |
+|---|---|---|
+| `spec` | — | the spec's outcome table with a given partner: self-play (`self`), another checkpoint (cross-play), the baselines `geo` / `comply`, or a scripted role (`role:<scenario>`) |
+| `fixed` | E1 | one scripted role for the whole episode: leader_eff, leader_test, steer_cont, steer_tap, assist, passive, hesit |
+| `switch` | E2 | role A, then role B at t ~ U(15, 35) s: leader>passive, passive>leader, leader>steer, steer>passive, assist>leader, leader>assist, leader>mind |
+| `follow` | E3 | paired counterfactual: two episodes identical up to decision j whose stubborn leader insists on opposite sides at j; follow = the bar passed j on the leader's side in both. Variants: base, weak (intent speed 0.6), tap_slow (taps on 35 % of 1.5–3 s) |
+
+Partner tiers (`--tier`). Each tier keeps the same roles but changes how they are expressed:
+
+| Tier | Style |
+|---|---|
+| train | the training styles; delay 0.2–0.4 s |
+| val | delay 0.7–0.9 s; ±35° direction offset; continuous direction for half the episodes; slow taps; after a switch, back to role A within 1.5–3 s |
+| test (sealed) | random bursts of 0.3–3 s; force fading to 20 % over 5 s after each segment start; after a switch, back within 0.5–1.5 s |
+
+## Metrics
+
+**Spec metrics.** These are unified across the team:
+- success, detach, collision, drop and timeout rates;
+- time of successful episodes;
+- touches and contact time.
+
+**Quality.** All terms use commanded bar velocities in the world plane, as fractions of the speed cap.
+
+| Metric | Definition |
+|---|---|
+| tug | mean relu(−a_s · a_p) |
+| tug_frac | share of steps where both push at > 120° |
+| strain_n | mean horizontal wrist force (N) |
+| path_ratio | bar path / route length, successful episodes only |
+| jerk | change of bar velocity |
+| jitter | change of the subject's action |
+
+**Role metrics.** These are measured from behaviour only.
+
+| Metric | Definition |
+|---|---|
+| effort_share | Σ relu(a_s · v) / Σ [relu(a_s · v) + relu(a_p · v)], v = bar velocity |
+| partner_auth | over the steps where the partner leads and its plan differs from the shortest route by > 45°: the share in which the bar moves closer to the plan than to the route |
+| goal_bias | mean a_s · (shortest-route direction) over the steps where the bar follows the partner's plan ("yields, but still wants the goal") |
+| resist_by_lead_time | mean relu(−a_s · plan) when the partner has been leading for 0–1 / 1–3 / 3–6 / > 6 s. Target: small, then near 0 ("resist a little, then yield"). In 2D, v6 grew over time (authority drift), v7 fell to 0.01 |
+| latency_median_s | after a switch, the time until the behaviour matches the new role for 0.5 s (see below) |
+| head_mae, head_latency_median_s | error of the role head's (a, e); time until \|â − a\| < 0.25 after a switch |
+
+What "matches the new role" means for the switch latency:
+
+| New role | Condition |
+|---|---|
+| leader, steer, or a change of mind | the bar moves along the plan (cos > 0.7) |
+| passive | the subject pushes toward the goal (> 0.5) |
+| assist | the subject pushes toward the goal (> 0.3) |
+
+## Selection rules
+
+The 2D rules, on validation, averaged over seeds. They are kept as the template; thresholds are revisited
+for 3D before the first validation read.
+1. Steer cell: follow ≥ 0.8, effort share ≥ 0.6.
+2. Passive cell and leader → passive: success ≥ 0.95.
+3. Leader cell: follow ≥ 0.9; tug not above the previous recipe.
+4. Median switch latency ≤ 3 s; POST (change of mind after commit) not below the previous recipe.
+5. Among checkpoints that meet 1–3: the best validation mean with the smallest seed spread.
+
+## Baselines measured so far (scripts only, before any training)
+
+Measured on validation scenes (key 1), 16 per task, both seats. These numbers were used to tune the
+scripted drivers (`PORTING.md`, "Scripted drivers").
+
+| Pair (subject + partner) | T1 | T4 | T8 |
+|---|---|---|---|
+| geo + geo (both follow the same route) | 16/16 | 16/16 | 11/16 |
+| comply + scripted leader (efficient route) | 11/16 | 9/16 | 4/16 |
+| geo + passive (leading a passive partner to the end) | 14/16 | 13/16 | 8/16 |
+| geo + scripted leader (two stubborn leaders) | 4/16 | 1/16 | 0/16 |
+| comply + passive (nobody leads) | 0/16 (timeouts) | 0/16 | 0/16 |
+
+The role-map pattern holds:
+- complementary roles succeed;
+- stubborn with stubborn fails;
+- passive with passive times out.
+
+Two limits are known and are next steps, not migration work:
+- scripted leaders with a purely following partner still hit posts (the follower's end swings when only
+  one robot steers the bar);
+- T8 is hard for the scripts.
+
+A small follow-test smoke (T1 + T4, 6 scenes each) gave comply 0.38–0.50 follow, with the rest "stuck"
+(collision or detach before the decision); geo 0.
