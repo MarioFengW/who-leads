@@ -14,7 +14,8 @@ debugging and rerunning pre-v3 results, not benchmark numbers.
 A robot may also be NAME=mirror:MODEL.zip (the model run through the left-right mirror,
 mirror.py: same skill, every left/right habit flipped) or NAME=script:STYLE (a scripted partner,
 partners.py; its personality is drawn per trip from a fixed seed, so every pair meets the same
-draws). Pairs of two scripted partners are skipped. Each pair row says how the two robots are
+draws). Pairs of two scripted partners are skipped, and with --focus A,B only pairs that seat A
+or B are played (the other robots are partners, not under test). Each pair row says how the two robots are
 related (lineage.py): "same root", "met" (one practised with the other's root), "strangers",
 "scripted" or "unresolved" (a lineage that cannot be traced); only "strangers" rows measure
 never-met partners.
@@ -173,21 +174,28 @@ def main() -> None:
                     help="spec: the fixed v3 robot and rules; train: seat 0's training rules")
     ap.add_argument("--scenes", default="spec", choices=("spec", "historical"),
                     help="spec: eval-layout test scenes; historical: the pre-v3 test set")
+    ap.add_argument("--focus", default="",
+                    help="comma list of NAMEs under test: only pairs with at least one of them "
+                         "in a seat are played (default: every pair)")
     a = ap.parse_args()
     models = [tuple(m.split("=", 1)) for m in a.models]
     if all(spec.startswith("script:") for _, spec in models):
         raise SystemExit("at least one trained model is needed")
+    focus = {f for f in a.focus.split(",") if f}
+    if focus - {n for n, _ in models}:
+        raise SystemExit(f"--focus names not among the models: {sorted(focus - {n for n, _ in models})}")
     trace = {name: (lineage(model_path(spec)) if model_path(spec) else None)
              for name, spec in models}
-    both_scripted = {(x, y) for (x, sx), (y, sy) in itertools.product(models, models)
-                     if sx.startswith("script:") and sy.startswith("script:")}
+    skipped = {(x, y) for (x, sx), (y, sy) in itertools.product(models, models)
+                     if (sx.startswith("script:") and sy.startswith("script:"))
+                     or (focus and x not in focus and y not in focus)}
     jobs = [(x, y, a.kind, a.n, a.rules, a.scenes) for x, y in itertools.product(models, models)
-            if (x[0], y[0]) not in both_scripted]
+            if (x[0], y[0]) not in skipped]
     with mp.get_context("fork").Pool(a.jobs) as pool:
         trips = [r for rows in pool.map(play, jobs) for r in rows]
     pairs = []
     for (na, _), (nb, _) in itertools.product(models, models):
-        if (na, nb) in both_scripted:
+        if (na, nb) in skipped:
             continue
         rs = [r for r in trips if r["a"] == na and r["b"] == nb]
         ok = [r["time"] for r in rs if r["outcome"] == "success"]
