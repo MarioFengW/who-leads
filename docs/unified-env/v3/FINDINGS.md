@@ -143,6 +143,42 @@ self, 128 T1 exam scenes each.
   and writes `lineage.json` into every new run. `cross_eval` labels each pair "same root", "met",
   "strangers" or "scripted"; only "strangers" pairs measure never-met partners.
 
+## Mirror and scripted-partner tests (Dec 19 15:20, train-root robots only)
+
+Test-root robots were kept out of these diagnostics so they stay unseen until the final judging.
+
+**Mirror test (`EV_v3_mirror1`, ws4)**: W2 stackC (goes left), stack2 and ent (go right), each also
+through the mirror; every ordered pair, 128 T1.
+
+| Pairing | Success | Main failures |
+|---|---|---|
+| self (incl. a mirrored robot with itself) | 92.7% | |
+| different family, **same side** (e.g. mirrored stackC + stack2) | **0.2%** (2/1024) | stuck at the goal 54%, crash 19%, grip 17% |
+| different family, opposite side | 0.0% | crash 57%, grip 20% |
+| same robot, opposite side (X + mirrored X) | 5.3% (clear trips 20%) | crash 58% |
+| stack2 + ent (both right, same root s1) | 0% | wander 39%, stuck at the goal 34% |
+
+The mirror flips the side cleanly (stackCm goes right 100/102) and keeps the skill (117/128 with
+itself). Matching the side does not make strangers work: it trades crashes at the post for failing
+to stop together at the goal. So the families differ in at least two private conventions: the
+side, and how to settle at the goal.
+
+**Scripted-partner tests (`EV_v3_scripted1` ws7: W2 nospin, nostrain, spin02, ent006;
+`EV_v3_scripted2` ws10: RD reader_s1/s2, noreader_s1/s2)**, both seats, 128 T1 each (256 trips per
+robot and style):
+
+| Partner | Success (8 robots) | What happens |
+|---|---|---|
+| easy (pure follower) | 0-10 / 256 | they cannot lead a follower: stuck at the goal, crash, wander. (Scripted firm + easy: 72-78%, so the follower can be led) |
+| firm | 43-109 / 256 | success when the firm side matches the robot's habit (26-70 / 106) and almost never otherwise (1-15 / 98); on disagreement they crash or lose grip before the post: no yielding, no winning |
+| mild (gives up when resisted) | 16-93 / 256 | same pattern; when the mild one gives up it becomes a follower, which they cannot lead |
+| changer | 45-94 / 256 | |
+| wrong | 0-7 / 256 | |
+
+Reader and no-Reader robots behave the same (firm: 77-80 vs 74-82). Today's robots are co-leaders
+that need a partner driving the same way with the same conventions: they can neither lead a
+follower nor follow a leader. That is what practice with scripted partners and a pool has to teach.
+
 ## What is next (agreed Dec 19)
 
 Focus: the stranger study (no T4/T8 for now).
