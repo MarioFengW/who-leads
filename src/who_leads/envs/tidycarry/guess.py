@@ -61,16 +61,50 @@ class GuessPolicy(ActorCriticPolicy):
         return self.guess_net(self.mlp_extractor.forward_actor(features))
 
 
+# The shuffle's generator: the run's seed with this tag as SeedSequence spawn key, which numpy
+# places after the seed padded to 4 words, so the key is [seed, 0, 0, 0, tag]. Every other
+# generator of the trainer and env is seeded from a list of at most 3 numbers and no spawn key
+# (lanes: [seed, lane] and [seed, lane, 77]; scenes: [99, s], [task, s], [task, s, layout] and
+# [task, 7, s]; env noise: [scene seed, 977]; fixed 0 and 1234), so none can start in its state
+# (a plain default_rng(seed) would: it equals lane 0's [seed, 0]).
+SHUFFLE_TAG = 0x67756573  # "gues" in ASCII
+
+
+def shuffle_rng(seed: int | None) -> np.random.Generator:
+    """The generator of the shuffled control run with this run seed (see SHUFFLE_TAG)."""
+    return np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(SHUFFLE_TAG,)))
+
+
+def shuffle_targets(tgt: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """tgt: (rows, 3) guess targets. Returns the same rows in an order drawn from `rng` (which
+    moves on, so the next call draws a new order); `tgt` itself is left as it was."""
+    return tgt[rng.permutation(len(tgt))]
+
+
 class GuessPPO(PPO):
     """PPO with an auxiliary guess phase after each update. `guess_log` returns the vec env's log of
-    (partner actions (N, 3), dones (N,)) for the rollout just collected, oldest first."""
+    (partner actions (N, 3), dones (N,)) for the rollout just collected, oldest first.
+
+    `guess_shuffle=True` is the control run: each phase permutes the target rows over the whole
+    rollout (`shuffle_targets`), so a row's target is the target of a row drawn at random from the
+    rollout (now and then its own, or one of the same lane) and its expected value is the
+    rollout-wide mean. The phase keeps the loss, hold term, steps and set of target values; what is
+    left of the partner is what the rollout's mix of partners carries on average. guess/loss and
+    guess/r2 are then against the shuffled targets (r2 near 0 or below: only the mean can be
+    learned); every phase also logs guess/shuffle (1 in a shuffled run, else 0). The order comes
+    from a generator of its own (`shuffle_rng`), seeded from the run's seed, carried from phase to
+    phase and saved with the model; without the flag none is made, so a run without it has every
+    attribute and number it had.
+    (GuessPolicy is kept on its line above: saved models record the line it starts on.)"""
 
     def __init__(self, *args, guess_coef: float = 1.0, guess_ahead: int = 25,
                  guess_epochs: int | None = None, guess_log=None, guess_clone: float = 1.0,
-                 **kwargs):
+                 guess_shuffle: bool = False, **kwargs):
         self.guess_coef, self.guess_ahead, self.guess_clone = guess_coef, guess_ahead, guess_clone
         self.guess_epochs, self.guess_log = guess_epochs, guess_log
         super().__init__(*args, **kwargs)
+        if guess_shuffle:
+            self.guess_shuffle_rng = shuffle_rng(self.seed)
 
     def _kl(self, obs: th.Tensor, old_mean: th.Tensor, old_std: th.Tensor) -> th.Tensor:
         """Mean KL(policy before the phase || policy now) over `obs` (diagonal Gaussians)."""
@@ -100,6 +134,9 @@ class GuessPPO(PPO):
         tgt = tgt.reshape(-1, 3)[mask.reshape(-1)]
         if len(tgt) == 0:
             return {}
+        rng = getattr(self, "guess_shuffle_rng", None)
+        if rng is not None:
+            tgt = shuffle_targets(tgt, rng)
         obs_t = th.as_tensor(obs, device=self.device)
         tgt_t = th.as_tensor(tgt, device=self.device)
         var = float(tgt_t.var(dim=0, unbiased=False).sum()) + 1e-8
@@ -123,7 +160,7 @@ class GuessPPO(PPO):
             final = float(((self.policy.guess(obs_t) - tgt_t) ** 2).sum(dim=1).mean())
             kl = float(self._kl(obs_t, old_mean, old_std))
         out = {"guess/loss": final, "guess/r2": 1.0 - final / var, "guess/rows": len(tgt),
-               "guess/kl": kl}
+               "guess/kl": kl, "guess/shuffle": int(rng is not None)}
         for k, v in out.items():
             self.logger.record(k, v)
         return out

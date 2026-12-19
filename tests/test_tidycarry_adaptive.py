@@ -314,6 +314,120 @@ def test_guess_phase_keeps_the_policy_with_the_clone_term():
     assert out[1.0][2] > 0.9, out  # and the guess is still learned
 
 
+def test_shuffle_targets_is_a_seeded_permutation():
+    """The control's shuffle: the same rows in another order, the same order for the same seed,
+    another for another seed or the next phase (the generator moves on), input left alone."""
+    pytest.importorskip("stable_baselines3")
+    from who_leads.envs.tidycarry.guess import shuffle_targets
+
+    tgt = np.random.default_rng(0).normal(size=(200, 3)).astype(np.float32)
+    keep = tgt.copy()
+    rng = np.random.default_rng(7)
+    first, second = shuffle_targets(tgt, rng), shuffle_targets(tgt, rng)
+    assert np.array_equal(tgt, keep)
+    for out in (first, second):
+        assert out.shape == tgt.shape and out.dtype == tgt.dtype
+        assert np.array_equal(np.unique(out, axis=0), np.unique(tgt, axis=0))  # same rows ...
+        assert np.mean(np.all(out == tgt, axis=1)) < 0.05  # ... nearly all of them moved
+    assert np.array_equal(shuffle_targets(tgt, np.random.default_rng(7)), first)
+    assert not np.array_equal(shuffle_targets(tgt, np.random.default_rng(8)), first)
+    assert not np.array_equal(second, first)
+
+
+def test_shuffle_generator_is_its_own_stream():
+    """The shuffle's generator shares no state with the lanes' generators (lanes.py: scenes
+    [seed, lane], partners [seed, lane, 77]; a plain default_rng(seed) would equal lane 0's) for
+    lanes 0-63, nor with default_rng(seed), and the same run seed gives the same shuffles."""
+    pytest.importorskip("stable_baselines3")
+    from who_leads.envs.tidycarry.guess import shuffle_rng, shuffle_targets
+
+    def first(rng):
+        return tuple(rng.integers(2**63, size=4))
+
+    for seed in (0, 1, 3, 42, 50, 101):
+        mine = first(shuffle_rng(seed))
+        others = {first(np.random.default_rng(seed))}
+        for lane in range(64):
+            others.add(first(np.random.default_rng([seed, lane])))
+            others.add(first(np.random.default_rng([seed, lane, 77])))
+        # default_rng(seed) is lane 0's [seed, 0] (trailing zeros do not count): 128 streams
+        assert len(others) == 2 * 64 and mine not in others, seed
+        tgt = np.arange(300.0).reshape(100, 3)
+        a, b = shuffle_rng(seed), shuffle_rng(seed)
+        for _ in range(3):  # phase after phase
+            assert np.array_equal(shuffle_targets(tgt, a), shuffle_targets(tgt, b))
+
+
+def _guess_phase(seed: int, clone: float, shuffle: bool) -> dict:
+    """The setup of the clone-term test above (gain-1 action head, std 0.3, learnable target, the
+    first guess phase), with or without the shuffle. Also returns r2 against the true targets
+    (with --guess-ahead 1 the target of a row is its own first 3 observation values) and the
+    number of optimizer steps the phase took."""
+    import torch as th
+
+    from who_leads.envs.tidycarry.guess import GuessPolicy, GuessPPO
+
+    venv = _noise_venv(seed, log=True)
+    model = GuessPPO(GuessPolicy, venv, n_steps=256, batch_size=128, n_epochs=1,
+                     guess_coef=1.0, guess_ahead=1, guess_epochs=40, guess_clone=clone,
+                     guess_shuffle=shuffle, guess_log=None, seed=0, verbose=0)
+    th.manual_seed(0)
+    th.nn.init.orthogonal_(model.policy.action_net.weight, gain=1.0)
+    with th.no_grad():
+        model.policy.log_std.fill_(np.log(0.3))
+    model.learn(256 * 2)  # one rollout and PPO update; no guess phase yet (no log)
+    model.guess_log = lambda: venv.log[-256:]
+    x = th.as_tensor(model.rollout_buffer.observations.reshape(-1, 4))
+    with th.no_grad():
+        before = model.policy.get_distribution(x).distribution.mean.clone()
+    steps = 0
+    step = model.policy.optimizer.step
+
+    def counted(*a, **k):
+        nonlocal steps
+        steps += 1
+        return step(*a, **k)
+
+    model.policy.optimizer.step = counted
+    res = model.train_guess()
+    with th.no_grad():
+        after = model.policy.get_distribution(x).distribution.mean
+        true = x[:, :3]
+        err = float(((model.policy.guess(x) - true) ** 2).sum(dim=1).mean())
+    var = float(true.var(dim=0, unbiased=False).sum())
+    return {"kl": res["guess/kl"], "drift": float((after - before).abs().max()),
+            "r2": res["guess/r2"], "r2_true": 1.0 - err / var, "steps": steps,
+            "shuffle": res["guess/shuffle"]}
+
+
+def test_guess_shuffle_learns_nothing_about_the_partner():
+    """With the targets shuffled the head learns nothing about the row it sees: r2 against the
+    true targets near 0 (unshuffled it is above 0.9), in the same number of optimizer steps, and
+    the clone term holds the policy by the same ratios as in the clone-term test. Observation
+    seeds 0-9: r2 against the true targets -0.088 to 0.130 shuffled (a linear fit to noise on 512
+    rows), 0.9975-0.9980 unshuffled; logged r2 (against the shuffled targets) 0.006-0.015; drift
+    ratio 0.07-0.16, KL ratio 0.003-0.007. The shuffled phase moves the actions less when free
+    (0.10-0.20, unshuffled 0.38-0.46), so that bar is lower here."""
+    pytest.importorskip("stable_baselines3")
+    plain = _guess_phase(0, 1.0, False)
+    free, held = _guess_phase(0, 0.0, True), _guess_phase(0, 1.0, True)
+    assert plain["r2_true"] > 0.9 and plain["shuffle"] == 0, plain
+    for out in (free, held):
+        assert abs(out["r2_true"]) < 0.2 and out["r2"] < 0.05 and out["shuffle"] == 1, out
+        assert out["steps"] == plain["steps"] == 40 * 4, (out, plain)  # 512 rows / 128, 40 epochs
+    assert free["drift"] > 0.05, free  # without the clone term the actions do move
+    assert held["kl"] < 0.1 * free["kl"], (held, free)
+    assert held["drift"] < 0.3 * free["drift"], (held, free)
+
+
+def test_guess_shuffle_refused_without_the_guess_head():
+    base = dict(lanes=2, pool="", pool_lanes=0, scripted="", scripted_lanes=0, pool_mirror=0.0,
+                self_mirror=0.0, reader=0, reader_long=0, guess_ahead=25, guess_shuffle=True)
+    with pytest.raises(SystemExit, match="guess-shuffle"):
+        tp.check_partner_args(argparse.Namespace(**base, guess_coef=0.0))
+    tp.check_partner_args(argparse.Namespace(**base, guess_coef=0.5))
+
+
 # --- warm starts keep every trained input where it was -----------------------------------------
 
 
@@ -537,6 +651,38 @@ def test_training_into_a_symlinked_source_folder_is_refused(tmp_path, where):
 
 
 # --- exploration noise: logged, set and bounded; the mean action never moves ---------------------
+
+
+def test_guess_shuffle_run_is_repeatable_and_logged(tmp_path):
+    """A short run with --guess-shuffle finishes and marks its guess rows guess/shuffle = 1; the
+    same command twice gives the same outcomes, progress.csv (bar the clock) and weights."""
+    pytest.importorskip("stable_baselines3")
+    import csv
+    import json
+
+    import torch as th
+    from stable_baselines3 import PPO
+
+    flags = ["--guess-coef", "0.5", "--guess-ahead", "5", "--guess-shuffle", "--robot-steps",
+             "384", "--log-every", "64"]
+    runs = [_train_source(tmp_path / name, flags).parent for name in ("a", "b")]
+    clock = {"time/fps", "time/time_elapsed"}
+
+    def rows(run):
+        with open(run / "progress.csv") as f:
+            prog = [{k: v for k, v in r.items() if k not in clock and not k.startswith("speed/")}
+                    for r in csv.DictReader(f)]
+        trips = [json.loads(x) for x in (run / "outcomes.jsonl").read_text().splitlines()]
+        for t in trips:
+            t.pop("elapsed_s")
+        return prog, trips
+
+    (prog, trips), (prog_b, trips_b) = rows(runs[0]), rows(runs[1])
+    guessed = [r for r in prog if r.get("guess/loss")]
+    assert guessed and all(r["guess/shuffle"] == "1" for r in guessed), prog
+    assert prog == prog_b and trips == trips_b
+    sa, sb = (PPO.load(str(r / "model.zip"), device="cpu").policy.state_dict() for r in runs)
+    assert sa.keys() == sb.keys() and all(th.equal(sa[k], sb[k]) for k in sa)
 
 
 def _stds(model: Path) -> np.ndarray:

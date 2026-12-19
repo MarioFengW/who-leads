@@ -68,10 +68,13 @@ Adaptive robots (Stage 2: lead or follow by feel; the earlier robots are "normal
 --reader W adds W windows of 0.2 s of the robot's own touch history; --reader-long L adds L windows
 of 1 s after them (5 = the last 5 s). --guess-coef C adds the guess head (guess.py): the robot also
 predicts its partner's mean action over the next --guess-ahead decisions (25 = 1 s), trained as an
-extra phase after each PPO update; never an input. --self-mirror P: in a self-play lane, with
-probability P per trip one seat (random) plays through the mirror, so the robot meets itself with
-every left-right habit flipped; its trips count under "<kind>~m". A pool partner with a Reader
-gets its own memory (in its own, possibly mirrored, frame).
+extra phase after each PPO update; never an input. --guess-shuffle is its control: the same phase
+with the target rows permuted over the rollout, so a row's target is that of a row drawn at random
+from the rollout, with the rollout-wide mean as its expected value; what is left of the partner is
+what the rollout's mix of partners carries on average (progress.csv: guess/shuffle). --self-mirror
+P: in a self-play lane, with probability P per trip one seat (random) plays through the mirror, so
+the robot meets itself with every left-right habit flipped; its trips count under "<kind>~m". A
+pool partner with a Reader gets its own memory (in its own, possibly mirrored, frame).
 
 Exploration noise: the policy draws each action from a Gaussian around its mean action with one
 learned standard deviation per action (forward, left, turn). --std-set F,L,T sets the three
@@ -247,6 +250,8 @@ def check_adaptive_args(a) -> None:
         raise SystemExit(f"--guess-clone must be finite and >= 0, got {clone}")
     if getattr(a, "guess_ahead", 25) < 1:
         raise SystemExit(f"--guess-ahead must be >= 1 decision, got {a.guess_ahead}")
+    if getattr(a, "guess_shuffle", False) and not coef:
+        raise SystemExit("--guess-shuffle needs the guess head (--guess-coef > 0)")
     std_args(a)
 
 
@@ -417,6 +422,8 @@ def main() -> None:
     ap.add_argument("--guess-clone", type=float, default=1.0,
                     help="guess phase: weight of KL(policy before || after) that keeps the "
                          "robot's actions where they were (0 = the old, collapsing phase)")
+    ap.add_argument("--guess-shuffle", action="store_true",
+                    help="control run: shuffle the guess targets across the rollout's rows")
     ap.add_argument("--std-set", default="",
                     help="F,L,T: set the action noise (standard deviations, not logs) after any "
                          "warm start")
@@ -484,7 +491,7 @@ def main() -> None:
         from who_leads.envs.tidycarry.guess import GuessPolicy, GuessPPO
         algo = std_bounded(GuessPPO, args.std_max) if args.std_max is not None else GuessPPO
         model = algo(GuessPolicy, venv, guess_coef=args.guess_coef,
-                     guess_clone=args.guess_clone,
+                     guess_clone=args.guess_clone, guess_shuffle=args.guess_shuffle,
                      guess_ahead=args.guess_ahead, guess_log=lambda: venv.venv.guess_log,
                      **ppo_kw)
     else:
