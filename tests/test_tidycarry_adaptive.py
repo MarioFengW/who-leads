@@ -233,3 +233,111 @@ def test_guess_head_learns_an_aligned_target(tmp_path):
     o = np.zeros((1, 4), np.float32)
     assert np.allclose(back.predict(o, deterministic=True)[0],
                        model.predict(o, deterministic=True)[0])
+
+
+# --- warm starts keep every trained input where it was -----------------------------------------
+
+
+def _pre_activation(W, mean, var, x):
+    return W @ ((x - mean) / np.sqrt(var + 1e-8))
+
+
+@pytest.mark.parametrize("src,new", [((0, 1), (1, 1)), ((5, 0), (5, 5)), ((0, 0), (2, 3)),
+                                     ((2, 1), (3, 2)), ((5, 5), (5, 5))])
+def test_input_map_keeps_the_first_layer_output(src, new):
+    """With the old columns moved by input_map and zero columns for new windows, the first layer
+    sees exactly what it saw before, on the same touch history."""
+    rng = np.random.default_rng(7)
+    n_old = tp.policy_obs_dim(*src)
+    W, mean, var = rng.normal(size=(8, n_old)), rng.normal(size=n_old), rng.uniform(.5, 2, n_old)
+    imap = tp.input_map(src, new)
+    n_new = tp.policy_obs_dim(*new)
+    W2, mean2, var2 = np.zeros((8, n_new)), np.zeros(n_new), np.ones(n_new)
+    W2[:, imap], mean2[imap], var2[imap] = W, mean, var
+    r_old, r_new = tp.Reader(src[0], long=src[1]), tp.Reader(new[0], long=new[1])
+    base = np.concatenate((rng.normal(size=(2, OBS_DIM)), np.full((2, 1), .3)), 1)
+    for _ in range(150):
+        o, a = _rows(rng)
+        r_old.push(o, a)
+        r_new.push(o, a)
+    assert np.allclose(_pre_activation(W, mean, var, r_old.obs(base)[0]),
+                       _pre_activation(W2, mean2, var2, r_new.obs(base)[0]), atol=1e-9)
+    if src[0] == new[0] or src[1] == 0:  # long windows appended (or none): old columns stay put
+        assert np.array_equal(imap, np.arange(n_old))
+
+
+@pytest.mark.parametrize("src,new", [((2, 0), (1, 0)), ((0, 2), (2, 0)), ((1, 1), (2, 0))])
+def test_input_map_refuses_dropping_or_relabelling_windows(src, new):
+    with pytest.raises(SystemExit, match="Reader layout"):
+        tp.input_map(src, new)
+
+
+@pytest.mark.parametrize("bad", [dict(guess_ahead=0), dict(guess_ahead=-3),
+                                 dict(guess_coef=-0.5), dict(guess_coef=float("nan")),
+                                 dict(guess_coef=float("inf")), dict(reader=-1),
+                                 dict(reader_long=-2)])
+def test_bad_adaptive_settings_refused(bad):
+    a = argparse.Namespace(lanes=2, pool="", pool_lanes=0, scripted="", scripted_lanes=0,
+                           pool_mirror=0.0, self_mirror=0.0, reader=0, reader_long=0,
+                           guess_coef=0.0, guess_ahead=25)
+    vars(a).update(bad)
+    with pytest.raises(SystemExit):
+        tp.check_partner_args(a)
+
+
+def test_window_targets_refuses_empty_window():
+    pytest.importorskip("stable_baselines3")
+    from who_leads.envs.tidycarry.guess import window_targets
+
+    with pytest.raises(ValueError):
+        window_targets(np.zeros((4, 1, 3)), np.zeros((4, 1), bool), 0)
+
+
+@pytest.mark.parametrize("src,new,guess", [(["--reader-long", "1"],
+                                            ["--reader", "1", "--reader-long", "1"], True),
+                                           (["--reader", "2"],
+                                            ["--reader", "2", "--reader-long", "2"], False)])
+def test_warm_start_acts_exactly_like_the_source(tmp_path, src, new, guess):
+    """A real checkpoint warm-started into a wider Reader layout (and a guess head) picks the same
+    deterministic action on the same touch history."""
+    pytest.importorskip("stable_baselines3")
+    import subprocess
+
+    import gymnasium as gym
+    from stable_baselines3 import PPO
+    from stable_baselines3.common.vec_env import DummyVecEnv
+
+    from who_leads.envs.tidycarry.guess import GuessPolicy
+
+    out = tmp_path / "src"
+    script = Path(tp.__file__)
+    subprocess.run([sys.executable, str(script), "--output-dir", str(out), "--lanes", "1",
+                    "--scenes", "empty-short", "--n-steps", "64", "--batch-size", "128",
+                    "--epochs", "1", "--eval-n", "1", "--robot-steps", "256", "--seed", "1",
+                    "--torch-threads", "1", *src], check=True, capture_output=True)
+    a = _parse(["--init-from", str(out / "model.zip"), *new]
+               + (["--guess-coef", "0.5"] if guess else []))
+    warm = tp.warm_start_normalizer(a)
+    n_new = tp.policy_obs_dim(a.reader, a.reader_long)
+
+    class Box(gym.Env):
+        observation_space = gym.spaces.Box(-np.inf, np.inf, (n_new,), np.float32)
+        action_space = gym.spaces.Box(-1, 1, (3,), np.float32)
+
+    kw = dict(policy_kwargs={"net_arch": [256, 256]}, seed=3, device="cpu")
+    model = PPO(GuessPolicy if guess else "MlpPolicy", DummyVecEnv([Box]), **kw)
+    tp.warm_start_policy(model, a, warm)
+    old_model, old_norm, old_reader = tp.load_partner(str(out / "model.zip"))
+    new_reader = tp.make_reader(a)
+    rng = np.random.default_rng(2)
+    for _ in range(60):
+        o, act = _rows(rng)
+        old_reader.push(o, act)
+        new_reader.push(o, act)
+    base = np.concatenate((rng.normal(size=(2, OBS_DIM)), np.full((2, 1), .5)), 1).astype(
+        np.float32)
+    x_old = old_norm.normalize_obs(old_reader.obs(base)[:1])
+    x_new = warm["norm"].normalize_obs(new_reader.obs(base)[:1])
+    a_old = old_model.predict(x_old, deterministic=True)[0]
+    a_new = model.predict(x_new, deterministic=True)[0]
+    assert np.allclose(a_old, a_new, atol=1e-6), (a_old, a_new)

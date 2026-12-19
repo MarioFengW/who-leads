@@ -30,6 +30,8 @@ def window_targets(acts: np.ndarray, dones: np.ndarray,
     """acts: (T, N, 3) partner actions per step, dones: (T, N) trip ended after that step.
     Returns targets (T, N, 3) = mean of acts[t : t + ahead] stopping after the first done, and a
     (T, N) mask: True when the window is full or the trip ended inside it."""
+    if ahead < 1:
+        raise ValueError(f"ahead must be >= 1 decision, got {ahead}")
     T, N = dones.shape
     tgt = np.zeros_like(acts, dtype=np.float32)
     mask = np.zeros((T, N), bool)
