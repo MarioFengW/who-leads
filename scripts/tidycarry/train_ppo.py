@@ -1183,7 +1183,7 @@ def main() -> None:
                          "old way, same data, slower)")
     ap.add_argument("--workers", type=int, default=0,
                     help="fast lanes: worker processes (0 = allowed cores - 1, at most --lanes)")
-    ap.add_argument("--prefetch", type=int, default=2,
+    ap.add_argument("--prefetch", type=int, default=4,
                     help="fast lanes: build the scenes of this many coming trips ahead (0 = off)")
     ap.add_argument("--spin-ms", type=float, default=5.0,
                     help="fast lanes: ms a worker polls for its next command before it blocks "

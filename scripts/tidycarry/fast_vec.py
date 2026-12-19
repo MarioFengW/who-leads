@@ -200,7 +200,7 @@ class FastLanes:
     is the first half of its guess-log entry). `pause_every`: decisions per rollout; after each,
     the workers are told a pause (the PPO update) follows."""
 
-    def __init__(self, a, workers: int = 0, ahead: int = 2, spin_ms: float = 5.0,
+    def __init__(self, a, workers: int = 0, ahead: int = 4, spin_ms: float = 5.0,
                  pause_every: int = 0):
         cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count()
         self.n_workers = min(a.lanes, workers or max(1, cores - 1))
