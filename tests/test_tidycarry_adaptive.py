@@ -501,3 +501,172 @@ def test_training_into_a_symlinked_source_folder_is_refused(tmp_path, where):
                            capture_output=True, text=True)
         assert r.returncode != 0 and "run folder" in r.stderr, r.stderr[-500:]
     assert {f: f.read_bytes() for f in run.rglob("*") if f.is_file()} == before
+
+
+# --- exploration noise: logged, set and bounded; the mean action never moves ---------------------
+
+
+def _stds(model: Path) -> np.ndarray:
+    from stable_baselines3 import PPO
+
+    return PPO.load(str(model), device="cpu").policy.log_std.detach().exp().numpy()
+
+
+def _std_rows(run: Path) -> np.ndarray:
+    import csv
+
+    with open(run / "progress.csv") as f:
+        rows = list(csv.DictReader(f))
+    return np.array([[float(r[f"train/std_{n}"]) for n in tp.ACTION_NAMES] for r in rows])
+
+
+def test_progress_logs_the_noise_of_each_action(tmp_path):
+    """Every progress.csv row, from the first, has the noise of forward, left and turn."""
+    pytest.importorskip("stable_baselines3")
+    model = _train_source(tmp_path / "src", [])
+    stds = _std_rows(model.parent)
+    assert len(stds) >= 2 and np.all(np.isfinite(stds)) and np.all(stds > 0), stds
+    assert np.allclose(stds[0], 1.0)  # SB3 starts every action at log_std 0
+
+
+def test_std_set_with_and_without_warm_start(tmp_path):
+    """--std-set gives the noise asked for (standard deviations, not logs), on a fresh model and
+    on a warm start (set after the warm start's weights are loaded). --lr 0 keeps it there."""
+    pytest.importorskip("stable_baselines3")
+    want = [0.2, 0.4, 0.1]
+    flags = ["--std-set", "0.2,0.4,0.1", "--lr", "0"]
+    fresh = _train_source(tmp_path / "fresh", flags)
+    warm = _train_source(tmp_path / "warm", ["--init-from", str(fresh), "--std-set", "1,2,3",
+                                             "--lr", "0"])
+    warm2 = _train_source(tmp_path / "warm2", ["--init-from", str(warm), *flags])
+    assert np.allclose(_stds(fresh), want, rtol=1e-6)
+    assert np.allclose(_stds(warm), [1, 2, 3], rtol=1e-6)
+    assert np.allclose(_stds(warm2), want, rtol=1e-6)
+    assert np.allclose(_std_rows(warm2.parent), want, rtol=1e-6)  # what the lanes acted with
+
+
+def test_std_max_bounds_the_noise_through_updates_and_guess_phases(tmp_path):
+    """--std-max 0.5 from a noise above the cap (--std-set 1,2,1), with a strong entropy bonus
+    that pushes the noise up every update: the lanes never act with more than 0.5, and the saved
+    model ends at or below it, also with the guess phase on."""
+    pytest.importorskip("stable_baselines3")
+    run = tmp_path / "cap"
+    model = _train_source(run, ["--std-set", "1.0,2.0,1.0", "--std-max", "0.5",
+                                "--ent-coef", "1.0", "--lr", "1e-3", "--guess-coef", "0.5",
+                                "--robot-steps", "384"])
+    rows = _std_rows(run)
+    assert len(rows) >= 3, rows  # three rollouts: rows 2 and 3 follow a PPO update + guess phase
+    assert np.all(rows <= 0.5 + 1e-6), rows
+    assert np.all(_stds(model) <= 0.5 + 1e-6), _stds(model)
+
+
+def test_std_flags_leave_the_mean_action_alone(tmp_path):
+    """The same warm start with and without --std-set / --std-max picks identical deterministic
+    actions on a fixed batch of inputs; only the noise differs."""
+    pytest.importorskip("stable_baselines3")
+    import gymnasium as gym
+    import torch
+    from stable_baselines3 import PPO
+    from stable_baselines3.common.vec_env import DummyVecEnv
+
+    source = _train_source(tmp_path / "src", [])
+    n = tp.policy_obs_dim(0, 0)
+
+    class Box(gym.Env):
+        observation_space = gym.spaces.Box(-np.inf, np.inf, (n,), np.float32)
+        action_space = gym.spaces.Box(-1, 1, (3,), np.float32)
+
+    x = np.random.default_rng(4).normal(size=(32, n)).astype(np.float32)
+    acts, noise, params = [], [], []
+    for extra in ([], ["--std-set", "0.2,3.0,0.1", "--std-max", "0.5"]):
+        a = _parse(["--init-from", str(source), *extra])
+        model = PPO("MlpPolicy", DummyVecEnv([Box]), policy_kwargs={"net_arch": [256, 256]},
+                    seed=3, device="cpu")
+        tp.warm_start_policy(model, a, tp.warm_start_normalizer(a))
+        tp.apply_std_args(model, a)
+        with torch.no_grad():
+            mean = model.policy.get_distribution(torch.as_tensor(x)).distribution.mean.numpy()
+        acts.append((model.predict(x, deterministic=True)[0], mean))
+        noise.append(model.policy.log_std.detach().exp().numpy())
+        params.append({k: v.clone() for k, v in model.policy.state_dict().items()})
+    assert np.array_equal(acts[0][0], acts[1][0]) and np.array_equal(acts[0][1], acts[1][1])
+    assert np.allclose(noise[1], [0.2, 0.5, 0.1], rtol=1e-6) and not np.allclose(noise[0], noise[1])
+    assert params[0].keys() == params[1].keys()
+    for k in params[0]:  # every weight but the noise is bit-identical
+        assert k == "log_std" or torch.equal(params[0][k], params[1][k]), k
+
+
+@pytest.mark.parametrize("bad", [["--std-set", "0.2,0.4"], ["--std-set", "0.2,0.4,0.1,0.1"],
+                                 ["--std-set", "0.2,0,0.1"], ["--std-set", "0.2,-1,0.1"],
+                                 ["--std-set", "a,b,c"], ["--std-set", "0.2,nan,0.1"],
+                                 ["--std-max", "0"], ["--std-max", "-0.5"], ["--std-max", "nan"],
+                                 ["--std-max", "inf"], ["--std-set", "1e-50,1e40,1"],
+                                 ["--std-set", "0.2,101,0.1"], ["--std-set", "0.2,0.4,9e-4"],
+                                 ["--std-max", "1e-100"], ["--std-max", "9e-4"],
+                                 ["--std-max", "101"]])
+def test_bad_std_flags_refused(bad):
+    with pytest.raises(SystemExit, match=bad[0].lstrip("-")) as err:
+        tp.check_adaptive_args(_parse(bad))
+    assert "[0.001, 100]" in str(err.value)  # the message states the range
+
+
+def test_std_range_ends_accepted():
+    a = _parse(["--std-set", "0.001,100,1", "--std-max", "100"])
+    tp.check_adaptive_args(a)
+    assert tp.std_args(a) == ([0.001, 100.0, 1.0], 100.0)
+
+
+def test_std_max_bounds_plain_ppo(tmp_path):
+    """No guess head: the clamp at the end of each update alone keeps the noise under the cap,
+    against an entropy bonus that pushes it up every update."""
+    pytest.importorskip("stable_baselines3")
+    run = tmp_path / "cap"
+    model = _train_source(run, ["--std-set", "1.0,2.0,1.0", "--std-max", "0.5",
+                                "--ent-coef", "1.0", "--lr", "1e-3", "--robot-steps", "384"])
+    rows = _std_rows(run)
+    assert len(rows) >= 3 and np.all(rows <= 0.5 + 1e-6), rows
+    assert np.all(_stds(model) <= 0.5 + 1e-6), _stds(model)
+
+
+def test_guess_phase_reference_is_inside_the_cap():
+    """The PPO update pushes the noise above the cap (strong entropy bonus); the guess phase
+    must still take its reference (the policy its clone term holds) with every std <= the cap."""
+    pytest.importorskip("stable_baselines3")
+    import gymnasium as gym
+    import torch
+    from stable_baselines3.common.vec_env import DummyVecEnv
+
+    from who_leads.envs.tidycarry.guess import GuessPolicy, GuessPPO
+
+    class Noise(gym.Env):
+        observation_space = gym.spaces.Box(-1, 1, (4,), np.float32)
+        action_space = gym.spaces.Box(-1, 1, (3,), np.float32)
+
+        def reset(self, seed=None, options=None):
+            super().reset(seed=seed)
+            self.t = 0
+            return self.observation_space.sample(), {}
+
+        def step(self, action):
+            self.t += 1
+            return self.observation_space.sample(), 0.0, self.t >= 50, False, {}
+
+    class Probe(GuessPPO):  # the std the guess phase starts from
+        def train_guess(self):
+            self.seen = self.policy.log_std.detach().exp().numpy().copy()
+            return super().train_guess()
+
+    rng = np.random.default_rng(1)
+    log = [(rng.uniform(-1, 1, (2, 3)).astype(np.float32), np.zeros(2, bool)) for _ in range(64)]
+    seen = {}
+    for cap in (None, 0.5):
+        algo = Probe if cap is None else tp.std_bounded(Probe, cap)
+        model = algo(GuessPolicy, DummyVecEnv([Noise, Noise]), n_steps=64, batch_size=64,
+                     n_epochs=2, learning_rate=1e-2, ent_coef=1.0, guess_coef=1.0,
+                     guess_ahead=1, guess_epochs=2, guess_log=lambda: log, seed=0, verbose=0)
+        with torch.no_grad():
+            model.policy.log_std.fill_(np.log(0.5))  # at the cap before the update
+        model.learn(64 * 2)  # one rollout, one update, one guess phase
+        seen[cap] = model.seen
+    assert np.all(seen[None] > 0.5 + 1e-4), seen  # the update did push the noise over the cap
+    assert np.all(seen[0.5] <= 0.5 + 1e-6), seen

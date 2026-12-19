@@ -73,6 +73,16 @@ probability P per trip one seat (random) plays through the mirror, so the robot 
 every left-right habit flipped; its trips count under "<kind>~m". A pool partner with a Reader
 gets its own memory (in its own, possibly mirrored, frame).
 
+Exploration noise: the policy draws each action from a Gaussian around its mean action with one
+learned standard deviation per action (forward, left, turn). --std-set F,L,T sets the three
+standard deviations (not logs) once, after any warm start. --std-max S holds every one at or below S
+whenever the lanes act: at start, before each guess phase and at the end of each update. Both take
+standard deviations in [1e-3, 100]. Both leave the mean action of the policy they are applied to
+unchanged, so a frozen model gives the same deterministic trips with and without them; a run
+trained with them collects different rollouts and so can learn a different policy. progress.csv
+gets train/std_forward, train/std_left and train/std_turn in every row: the noise the lanes acted
+with in the rollout of that row.
+
 Held-out strangers: at launch, the warm start (--init-from) and every pool partner are traced back
 to their roots (lineage.py); a run that would meet a TEST root of docs/unified-env/strangers.json,
 or whose provenance cannot be traced, refuses to start. --allow-heldout (never for stranger-study
@@ -505,6 +515,74 @@ def check_adaptive_args(a) -> None:
         raise SystemExit(f"--guess-clone must be finite and >= 0, got {clone}")
     if getattr(a, "guess_ahead", 25) < 1:
         raise SystemExit(f"--guess-ahead must be >= 1 decision, got {a.guess_ahead}")
+    std_args(a)
+
+
+ACTION_NAMES = ("forward", "left", "turn")
+
+
+STD_RANGE = (1e-3, 100.0)  # standard deviations the flags accept (float32 keeps them > 0, finite)
+
+
+def std_args(a) -> tuple[list[float] | None, float | None]:
+    """(--std-set as three standard deviations, --std-max), None when not given. Refuses bad
+    values."""
+    lo, hi = STD_RANGE
+    spec, cap = getattr(a, "std_set", ""), getattr(a, "std_max", None)
+    stds = None
+    if spec:
+        try:
+            stds = [float(x) for x in str(spec).split(",")]
+        except ValueError:
+            stds = []
+        if len(stds) != 3 or not all(lo <= x <= hi for x in stds):
+            raise SystemExit(f"--std-set must be F,L,T: three standard deviations in [{lo:g}, "
+                             f"{hi:g}], got {spec!r}")
+    if cap is not None and not lo <= cap <= hi:
+        raise SystemExit(f"--std-max must be a standard deviation in [{lo:g}, {hi:g}], got {cap}")
+    return stds, cap
+
+
+def clamp_std(policy, cap: float | None) -> None:
+    """--std-max: every standard deviation of `policy` at or below `cap` (the mean is untouched)."""
+    if cap is None:
+        return
+    import torch
+
+    with torch.no_grad():
+        policy.log_std.clamp_(max=math.log(cap))
+
+
+def apply_std_args(model, a) -> None:
+    """At start, after any warm start: --std-set, then --std-max."""
+    import torch
+
+    stds, cap = std_args(a)
+    if stds is not None:
+        log_std = model.policy.log_std
+        with torch.no_grad():
+            log_std.copy_(torch.log(torch.as_tensor(stds, dtype=log_std.dtype)))
+    clamp_std(model.policy, cap)
+
+
+def std_bounded(cls, cap: float):
+    """`cls` (PPO or GuessPPO) that holds the noise at or below `cap` (--std-max). Two clamps:
+    - after train(): the end of the whole update (GuessPPO runs its guess phase inside train()),
+      so the lanes never act with more noise than `cap`;
+    - at the start of the guess phase: the phase takes the policy as it finds it as the reference
+      its clone term holds, so the reference must already be inside the cap.
+    Only the training loop changes; saved models are plain."""
+
+    class StdBounded(cls):
+        def train(self) -> None:
+            super().train()
+            clamp_std(self.policy, cap)
+
+        def train_guess(self) -> dict:  # GuessPPO only: called inside train(), after the update
+            clamp_std(self.policy, cap)
+            return super().train_guess()
+
+    return StdBounded
 
 
 def check_output_dir(a) -> None:
@@ -1222,6 +1300,11 @@ def main() -> None:
     ap.add_argument("--guess-clone", type=float, default=1.0,
                     help="guess phase: weight of KL(policy before || after) that keeps the "
                          "robot's actions where they were (0 = the old, collapsing phase)")
+    ap.add_argument("--std-set", default="",
+                    help="F,L,T: set the action noise (standard deviations, not logs) after any "
+                         "warm start")
+    ap.add_argument("--std-max", type=float, default=None,
+                    help="hold every action's noise (standard deviation) at or below S")
     ap.add_argument("--noise-ramp", type=int, default=0, help="wrist noise 0->full over N steps")
     ap.add_argument("--r-success", type=float, default=10.0)
     ap.add_argument("--r-fail", type=float, default=5.0)
@@ -1282,14 +1365,17 @@ def main() -> None:
                   policy_kwargs={"net_arch": [int(x) for x in args.net.split(",")]})
     if args.guess_coef:
         from who_leads.envs.tidycarry.guess import GuessPolicy, GuessPPO
-        model = GuessPPO(GuessPolicy, venv, guess_coef=args.guess_coef,
-                         guess_clone=args.guess_clone,
-                         guess_ahead=args.guess_ahead, guess_log=lambda: venv.venv.guess_log,
-                         **ppo_kw)
+        algo = std_bounded(GuessPPO, args.std_max) if args.std_max is not None else GuessPPO
+        model = algo(GuessPolicy, venv, guess_coef=args.guess_coef,
+                     guess_clone=args.guess_clone,
+                     guess_ahead=args.guess_ahead, guess_log=lambda: venv.venv.guess_log,
+                     **ppo_kw)
     else:
-        model = PPO("MlpPolicy", venv, **ppo_kw)
+        algo = std_bounded(PPO, args.std_max) if args.std_max is not None else PPO
+        model = algo("MlpPolicy", venv, **ppo_kw)
     if warm:
         warm_start_policy(model, args, warm)
+    apply_std_args(model, args)
     model.set_logger(configure(str(out), ["csv"]))
     start = time.time()
 
@@ -1311,6 +1397,10 @@ def main() -> None:
             log = model.logger
             log.record("speed/collect_s", self.t_end - self.t_start)
             log.record("speed/update_s", self.update_s)
+            # the noise the lanes acted with (the row is written before the update that follows)
+            for name, std in zip(ACTION_NAMES, model.policy.log_std.detach().exp().tolist(),
+                                 strict=True):
+                log.record(f"train/std_{name}", std)
             lanes = getattr(venv.venv, "lanes", None)
             if lanes is not None:  # fast lanes: where the collection time went (per rollout)
                 now, was = lanes.stats(), self.stats
