@@ -323,12 +323,9 @@ def page(runs: list, studies: dict, now_t: float) -> str:
                      "</h2></summary><table>" + head
                      + "".join(arm_row(a, bar, by_name, now_t) for a in stopped) + "</table></details>")
     bar_txt = ", ".join(f"{CAT_NAME[c].split(' (')[0]} ≥ {int(v * 100)}%" for c, v in bar.items())
-    help_ = (f'<div class="help">Numbers are training success (%) over the last {WINDOW_M}M steps, '
-             f'mean of the seeds (hover a cell for each seed). <b>trend</b> = that minus the same window '
-             f'{TREND_GAP_M}M steps earlier: rising ≥ +5, falling ≤ −5. Columns are who the robot carried '
-             f'with: itself, its mirrored self, the frozen practice robots, and the five scripted styles. '
-             f'<b>Stranger-test bar</b>: {esc(bar_txt)} (seed mean). Click a row for curves '
-             f'(dashed grey = its base arm).</div>')
+    help_ = (f'<div class="help">Success % over the last {WINDOW_M}M training steps, seed mean '
+             f'(hover for each seed). Trend = vs {TREND_GAP_M}M earlier. Bar: {esc(bar_txt)}. '
+             f'Click a row for curves.</div>')
     return (f"<!doctype html><meta charset=utf-8><title>who-leads study</title>"
             f"<meta http-equiv=refresh content=180><style>{CSS}</style>"
             f"<h1>who-leads: arms side by side</h1><div class=muted>updated "
