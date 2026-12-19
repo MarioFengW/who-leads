@@ -70,13 +70,19 @@ UNKNOWN = "unknown:"
 
 def seed_root(cfg: dict) -> str:
     """Canonical root of a fresh run: the seed, the layer sizes as train_ppo parses them
-    (int per comma-separated item, so "256, 256" == "256,256") and the Reader width."""
+    (int per comma-separated item, so "256, 256" == "256,256"), the Reader widths and the guess
+    head: each changes the initial weights. Old configs (no long Reader, no guess) keep their
+    roots."""
     root = f"s{int(cfg.get('seed', 0))}"
     net = ",".join(str(int(x)) for x in str(cfg.get("net") or "256,256").split(","))
     if net != "256,256":
         root += f"/{net}"
     if int(cfg.get("reader") or 0):
         root += f"/r{int(cfg['reader'])}"
+    if int(cfg.get("reader_long") or 0):
+        root += f"/L{int(cfg['reader_long'])}"
+    if float(cfg.get("guess_coef") or 0):
+        root += "/g"
     return root
 
 

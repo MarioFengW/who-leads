@@ -64,6 +64,15 @@ lanes pair the learner with a scripted partner (partners.py: easy, firm, wrong, 
 style drawn per trip by weight, its personality (compliance, speed, side) drawn per trip, learner
 in a random seat, one seat per lane. Counted under "<kind>@s:<style>".
 
+Adaptive robots (Stage 2: lead or follow by feel; the earlier robots are "normal"):
+--reader W adds W windows of 0.2 s of the robot's own touch history; --reader-long L adds L windows
+of 1 s after them (5 = the last 5 s). --guess-coef C adds the guess head (guess.py): the robot also
+predicts its partner's mean action over the next --guess-ahead decisions (25 = 1 s), trained as an
+extra phase after each PPO update; never an input. --self-mirror P: in a self-play lane, with
+probability P per trip one seat (random) plays through the mirror, so the robot meets itself with
+every left-right habit flipped; its trips count under "<kind>~m". A pool partner with a Reader
+gets its own memory (in its own, possibly mirrored, frame).
+
 Held-out strangers: at launch, the warm start (--init-from) and every pool partner are traced back
 to their roots (lineage.py); a run that would meet a TEST root of docs/unified-env/strangers.json,
 or whose provenance cannot be traced, refuses to start. --allow-heldout (never for stranger-study
@@ -96,6 +105,7 @@ import math
 import multiprocessing as mp
 import sys
 import time
+from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -104,7 +114,12 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
-from who_leads.envs.tidycarry.mirror import mirror_action, mirror_obs  # noqa: E402
+from who_leads.envs.tidycarry.mirror import (  # noqa: E402
+    ACTION_SIGN,
+    OBS_SIGN,
+    mirror_action,
+    mirror_obs,
+)
 from who_leads.envs.tidycarry.obs import OBS_DIM  # noqa: E402
 from who_leads.envs.tidycarry.params import TWIST_MODES, Params  # noqa: E402
 from who_leads.envs.tidycarry.partners import STYLES, Scripted  # noqa: E402
@@ -232,7 +247,7 @@ def clearance_potential(env: TidyCarryEnv, k: float, dist: float) -> float:
 
 
 def normalized(weights, what: str) -> np.ndarray:
-    """Weights as probabilities, scaled by the largest first so huge finite weights don't overflow."""
+    """Weights as probabilities, scaled by the largest first so huge weights cannot overflow."""
     w = np.asarray(weights, float)
     if w.size == 0 or not np.all(np.isfinite(w)) or np.any(w < 0) or w.max() <= 0:
         raise SystemExit(f"{what}: weights must be finite, >= 0 and not all 0, got {list(weights)}")
@@ -296,23 +311,32 @@ def _obs(env: TidyCarryEnv, obs: np.ndarray) -> np.ndarray:
 
 TOUCH = np.r_[2:5, 14:26]  # obs.py: own velocity, bar linear + angular velocity, own wrist wrench
 TOUCH_DIM = len(TOUCH) + 3  # + own last action
-READER_WIDTH = 5  # decisions per window (0.2 s)
+TOUCH_SIGN = np.concatenate((OBS_SIGN[TOUCH], ACTION_SIGN))  # the mirror of one touch row
+READER_WIDTH = 5  # decisions per short window (0.2 s)
+LONG_WIDTH = 25  # decisions per long window (1 s)
 
 
 class Reader:
-    """--reader W: a memory of the touch channel (the Reader, RUN-PLAN Stage 2) as extra input.
-    Each robot gets the mean of its own touch channel (own velocity, bar motion, own wrist force
-    and torque, own last action) over each of the last W windows of READER_WIDTH decisions, most
-    recent first (W = 5: the last 1 s). Averaging tells a sustained push from a short bump. Zero at
+    """--reader W [--reader-long L]: a memory of the touch channel (the Reader, RUN-PLAN Stage 2)
+    as extra input. Each robot gets the mean of its own touch channel (own velocity, bar motion,
+    own wrist force and torque, own last action) over each of the last W short windows of
+    READER_WIDTH decisions (W = 5: the last 1 s), then over each of the last L long windows of
+    LONG_WIDTH decisions (L = 5: the last 5 s, 1 s per window), most recent first. Averaging tells
+    a sustained push from a short bump; the long windows hold a push that lasts seconds. Zero at
     the start of a trip. Only own-frame quantities, so seat symmetry holds."""
 
-    def __init__(self, windows: int, width: int = READER_WIDTH):
-        self.windows, self.width = windows, width
-        self.buf = np.zeros((windows * width, 2, TOUCH_DIM), np.float32)
+    def __init__(self, windows: int, width: int = READER_WIDTH, long: int = 0,
+                 long_width: int = LONG_WIDTH):
+        self.windows, self.width, self.long, self.long_width = windows, width, long, long_width
+        self.buf = np.zeros((max(windows * width, long * long_width, 1), 2, TOUCH_DIM), np.float32)
+
+    @property
+    def n_windows(self) -> int:
+        return self.windows + self.long
 
     @property
     def dim(self) -> int:
-        return self.windows * TOUCH_DIM
+        return self.n_windows * TOUCH_DIM
 
     def reset(self) -> None:
         self.buf[:] = 0.0
@@ -322,16 +346,48 @@ class Reader:
         self.buf = np.roll(self.buf, 1, axis=0)
         self.buf[0] = np.concatenate((env_obs[:, TOUCH], np.clip(act, -1.0, 1.0)), axis=1)
 
-    def features(self) -> np.ndarray:
-        w = self.buf.reshape(self.windows, self.width, 2, TOUCH_DIM).mean(axis=1)
+    def _means(self, n: int, width: int) -> np.ndarray:  # (2, n * TOUCH_DIM)
+        w = self.buf[:n * width].reshape(n, width, 2, TOUCH_DIM).mean(axis=1)
         return w.transpose(1, 0, 2).reshape(2, -1)
+
+    def features(self) -> np.ndarray:
+        return np.concatenate((self._means(self.windows, self.width),
+                               self._means(self.long, self.long_width)), axis=1)
 
     def obs(self, base: np.ndarray) -> np.ndarray:
         return np.concatenate((base, self.features()), axis=1)
 
 
-def policy_obs_dim(reader: int) -> int:
-    return OBS_DIM + 1 + reader * TOUCH_DIM
+def make_reader(cfg) -> Reader | None:
+    """The Reader a run's config asks for (dict or argparse namespace), or None."""
+    cfg = cfg if isinstance(cfg, dict) else vars(cfg)
+    w, long = int(cfg.get("reader") or 0), int(cfg.get("reader_long") or 0)
+    return Reader(w, long=long) if (w or long) else None
+
+
+def policy_obs_dim(reader: int, reader_long: int = 0) -> int:
+    return OBS_DIM + 1 + (reader + reader_long) * TOUCH_DIM
+
+
+def mirror_policy_obs(x: np.ndarray) -> np.ndarray:
+    """Mirror a learner input row (base observation, time left, Reader windows): what the same
+    robot would see in the mirrored world. The Reader holds window means of own-frame touch rows,
+    so each window mirrors like one touch row."""
+    out = mirror_obs(x)
+    n = (out.shape[-1] - OBS_DIM - 1) // TOUCH_DIM
+    out[..., OBS_DIM + 1:] *= np.tile(TOUCH_SIGN, n)
+    return out
+
+
+PARTNER_FRAME = np.array((-1.0, -1.0, 1.0), np.float32)  # partner's bar frame -> mine (x, y flip)
+
+
+def partner_in_my_frame(partner_act: np.ndarray, mirrored: bool = False) -> np.ndarray:
+    """The partner's executed (forward, left, turn) seen in my bar frame (x toward the partner):
+    both frames share the bar, the partner's x and y point the other way, the turn is the same.
+    Through the mirror (my seat mirrored) left and turn also flip."""
+    v = np.clip(partner_act, -1.0, 1.0) * PARTNER_FRAME
+    return v * ACTION_SIGN if mirrored else v
 
 
 def load_partner(path: str):
@@ -345,7 +401,9 @@ def load_partner(path: str):
     with open(vn, "rb") as f:
         norm = pickle.load(f)
     norm.training = False
-    return PPO.load(str(p), device="cpu"), norm
+    cmd = (p.parent if p.parent.name != "checkpoints" else p.parent.parent) / "cmd.txt"
+    cfg = json.loads(cmd.read_text().split("\n", 1)[1]) if cmd.exists() else {}
+    return PPO.load(str(p), device="cpu"), norm, make_reader(cfg)
 
 
 def pool_spec(a) -> list[tuple[str, str]]:
@@ -376,8 +434,10 @@ def check_partner_args(a) -> None:
         raise SystemExit("--lanes must be >= 1")
     if a.pool_lanes < 0 or a.scripted_lanes < 0:
         raise SystemExit("--pool-lanes and --scripted-lanes must be >= 0")
-    if not (math.isfinite(a.pool_mirror) and 0.0 <= a.pool_mirror <= 1.0):
-        raise SystemExit(f"--pool-mirror must be a probability in [0, 1], got {a.pool_mirror}")
+    for flag in ("pool_mirror", "self_mirror"):
+        x = getattr(a, flag, 0.0)
+        if not (math.isfinite(x) and 0.0 <= x <= 1.0):
+            raise SystemExit(f"--{flag.replace('_', '-')} must be a probability in [0, 1], got {x}")
     scripted_spec(a)
     if a.scripted and a.scripted_lanes < 1:
         raise SystemExit("--scripted needs --scripted-lanes K >= 1")
@@ -437,7 +497,7 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
     decisions = 0
     rng = np.random.default_rng([a.seed, lane])
     env = TidyCarryEnv(kinds[0], params)
-    reader = Reader(a.reader) if a.reader else None
+    reader = make_reader(a)
     reward = Reward(a)
     radius = params.success_radius
 
@@ -465,6 +525,9 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
         obs, info = env.reset(scene=make_scene(kind, seed, params))
         if reader:
             reader.reset()
+        for p in partners or ():
+            if len(p) > 3 and p[3] is not None:  # a pool partner's own Reader
+                p[3].reset()
         return _obs(env, obs), info["goal_distance"], kind
 
     def learner(base):  # what the learner sees: the base observation (+ the Reader's memory)
@@ -472,12 +535,15 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
 
     prng = np.random.default_rng([a.seed, lane, 77])
     seat, partner, mirrored = 0, None, False
+    flip = None  # self-play: the seat that plays this trip through the mirror (--self-mirror)
+    self_mirror = getattr(a, "self_mirror", 0.0)
     scripted = bool(partners) and isinstance(partners[0][1], Scripted)
     weights = normalized([p[2] for p in partners], "--scripted") if scripted else None
 
     def pick():  # after new_episode(): a scripted partner draws its personality from the scene
-        nonlocal seat, partner, mirrored
+        nonlocal seat, partner, mirrored, flip
         if not partners:
+            flip = int(prng.integers(2)) if self_mirror and prng.random() < self_mirror else None
             return
         seat = int(prng.integers(2))
         if scripted:
@@ -491,9 +557,23 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
     def partner_name() -> str:
         return partner[0] + ("~m" if mirrored else "")
 
+    def trip_name() -> str:
+        if partners:
+            return f"{kind}@{partner_name()}"
+        return f"{kind}~m" if flip is not None else kind
+
     def mine(o):
-        o = learner(o)
-        return o[seat:seat + 1] if partners else o
+        o = np.array(learner(o), np.float32)
+        if partners:
+            return o[seat:seat + 1]
+        if flip is not None:
+            o[flip] = mirror_policy_obs(o[flip])
+        return o
+
+    def guess_targets(act):  # each learner seat: its partner's executed action, in its own frame
+        if partners:
+            return partner_in_my_frame(act[1 - seat])[None]
+        return np.stack([partner_in_my_frame(act[1 - i], flip == i) for i in range(2)])
 
     obs, dist, kind = new_episode()
     pick()
@@ -508,17 +588,27 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
                 if scripted:
                     pa = partner[1].act(env)[None]
                 else:
-                    _, pm, pn = partner
-                    po = pobs[1 - seat:2 - seat]
-                    pa, _ = pm.predict(pn.normalize_obs(mirror_obs(po) if mirrored else po),
+                    _, pm, pn, pr = partner
+                    po = mirror_obs(pobs) if mirrored else pobs  # the partner's own view
+                    po = pr.obs(po) if pr else po
+                    pa, _ = pm.predict(pn.normalize_obs(po[1 - seat:2 - seat]),
                                        deterministic=True)
                     pa = mirror_action(pa) if mirrored else pa
                 act = np.zeros((2, 3), np.float32)
                 act[seat], act[1 - seat] = data[0], pa[0]
                 data = act
+            else:
+                data = np.array(data, np.float32).reshape(2, 3)
+                if flip is not None:  # that seat chose its action in the mirrored world
+                    data[flip] = mirror_action(data[flip])
             o, _, term, trunc, info = env.step(data)
+            data = np.asarray(data, np.float32).reshape(2, 3)
+            guess = guess_targets(data)
             if reader:
-                reader.push(o, np.asarray(data, np.float32).reshape(2, 3))
+                reader.push(o, data)
+            if partners and not scripted and partner[3] is not None:  # in its own (mirrored) frame
+                v = mirror_obs(o) if mirrored else o
+                partner[3].push(v, np.stack([mirror_action(x) for x in data]) if mirrored else data)
             if a.timeout_terminal and trunc:
                 term, trunc = True, False
             scale = min(1.0, steps_done() / a.penalty_ramp) if a.penalty_ramp else 1.0
@@ -532,17 +622,17 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
             ep = None
             if term or trunc:
                 ep = {"outcome": info["outcome"], "clean": bool(info["clean"]),
-                      "kind": f"{kind}@{partner_name()}" if partners else kind,
+                      "kind": trip_name(),
                       "time": info["time"], "bump_decisions": info["bump_decisions"]}
                 final = mine(o)
                 o, dist, kind = new_episode()
                 pick()
                 pobs = o
                 phi = clearance_potential(env, a.r_clear, a.clear_dist)
-                conn.send((mine(o), r, term, trunc, ep, final))
+                conn.send((mine(o), r, term, trunc, ep, final, guess))
             else:
                 pobs = o
-                conn.send((mine(o), r, False, False, None, None))
+                conn.send((mine(o), r, False, False, None, None, guess))
         elif cmd == "reset":
             obs, dist, kind = new_episode()
             pick()
@@ -571,11 +661,15 @@ def make_vec_env(args):
                 self.procs.append(p)
             self.n_lanes = n_lanes
             self.seats = [1 if lane_kind(args, lane) != "self" else 2 for lane in range(n_lanes)]
-            obs_space = gym.spaces.Box(-np.inf, np.inf, (policy_obs_dim(args.reader),), np.float32)
+            obs_space = gym.spaces.Box(-np.inf, np.inf,
+                                       (policy_obs_dim(args.reader, args.reader_long),), np.float32)
             act_space = gym.spaces.Box(-1.0, 1.0, (3,), np.float32)
             super().__init__(sum(self.seats), obs_space, act_space)
             self._actions = None
             self.episodes: list[dict] = []
+            # the guess head's data: per vec step, each learner seat's partner action (own frame)
+            # and whether the trip ended; one rollout's worth (guess.GuessPPO reads it)
+            self.guess_log: deque = deque(maxlen=args.n_steps)
 
         def reset(self):
             for c in self.conns:
@@ -590,10 +684,11 @@ def make_vec_env(args):
         def step_wait(self):
             for c, act in zip(self.conns, self._actions, strict=True):
                 c.send(("step", act))
-            obs, rews, dones, infos = [], [], [], []
+            obs, rews, dones, infos, guess = [], [], [], [], []
             for c, n in zip(self.conns, self.seats, strict=True):
-                o, r, term, trunc, ep, final = c.recv()
+                o, r, term, trunc, ep, final, g = c.recv()
                 obs.append(o)
+                guess.append(g)
                 rews += [r] * n
                 dones += [term or trunc] * n
                 for i in range(n):
@@ -605,6 +700,7 @@ def make_vec_env(args):
                             info["episode_outcome"] = ep
                             self.episodes.append(ep)
                     infos.append(info)
+            self.guess_log.append((np.concatenate(guess), np.array(dones)))
             return (np.concatenate(obs), np.array(rews, np.float32), np.array(dones), infos)
 
         def close(self):
@@ -648,10 +744,10 @@ def eval_scenes(kind: str, n: int, params: Params, key: int = EVAL_KEY,
     return [make_scene(kind, base + i, params, layout) for i in range(n)]
 
 
-def evaluate(model, vecnorm, kind: str, n: int, params: Params, reader: int = 0) -> list[dict]:
+def evaluate(model, vecnorm, kind: str, n: int, params: Params,
+             mem: Reader | None = None) -> list[dict]:
     rows = []
     env = TidyCarryEnv(task_of(kind), params)
-    mem = Reader(reader) if reader else None
     for sc in eval_scenes(kind, n, params):
         obs, info = env.reset(scene=sc)
         if mem:
@@ -708,6 +804,8 @@ def main() -> None:
     ap.add_argument("--pool-lanes", type=int, default=0)
     ap.add_argument("--pool-mirror", type=float, default=0.0,
                     help="probability a pool trip's partner runs through the mirror")
+    ap.add_argument("--self-mirror", type=float, default=0.0,
+                    help="probability a self-play trip has one seat (random) play mirrored")
     ap.add_argument("--scripted", default="", help="STYLE[:WEIGHT],... scripted partners")
     ap.add_argument("--scripted-lanes", type=int, default=0)
     ap.add_argument("--allow-heldout", action="store_true",
@@ -743,6 +841,11 @@ def main() -> None:
     ap.add_argument("--spin-radius", type=float, default=1.0, help="m, near the goal (--r-spin)")
     ap.add_argument("--reader", type=int, default=0,
                     help="Reader memory: windows of 0.2 s of own touch history as input (5 = 1 s)")
+    ap.add_argument("--reader-long", type=int, default=0,
+                    help="long Reader memory: windows of 1 s after the short ones (5 = 5 s)")
+    ap.add_argument("--guess-coef", type=float, default=0.0,
+                    help="guess head: predict the partner's next-second action (0 = off)")
+    ap.add_argument("--guess-ahead", type=int, default=25, help="guess window in decisions")
     ap.add_argument("--noise-ramp", type=int, default=0, help="wrist noise 0->full over N steps")
     ap.add_argument("--r-success", type=float, default=10.0)
     ap.add_argument("--r-fail", type=float, default=5.0)
@@ -790,31 +893,43 @@ def main() -> None:
             old = pickle.load(f)
         fresh = np.where(old.obs_rms.var < 1e-6)[0] if args.fresh_reset else np.zeros(0, int)
         old.obs_rms.mean[fresh], old.obs_rms.var[fresh] = 0.0, 1.0
-        n_old, n_new = old.obs_rms.mean.shape[0], policy_obs_dim(args.reader)
+        n_old, n_new = old.obs_rms.mean.shape[0], policy_obs_dim(args.reader, args.reader_long)
         if n_old < n_new:  # e.g. adding the Reader to a model without one: new inputs start silent
             old.obs_rms.mean = np.concatenate((old.obs_rms.mean, np.zeros(n_new - n_old)))
             old.obs_rms.var = np.concatenate((old.obs_rms.var, np.ones(n_new - n_old)))
         old.obs_rms.count = min(old.obs_rms.count, 1e4)
         old.ret_rms.count = min(old.ret_rms.count, 1e4)
         venv.obs_rms, venv.ret_rms = old.obs_rms, old.ret_rms
-    model = PPO("MlpPolicy", venv, n_steps=args.n_steps, batch_size=args.batch_size,
-                n_epochs=args.epochs, learning_rate=args.lr, gamma=args.gamma,
-                gae_lambda=args.gae_lambda, ent_coef=args.ent_coef, seed=args.seed, verbose=0,
-                policy_kwargs={"net_arch": [int(x) for x in args.net.split(",")]})
+    ppo_kw = dict(n_steps=args.n_steps, batch_size=args.batch_size, n_epochs=args.epochs,
+                  learning_rate=args.lr, gamma=args.gamma, gae_lambda=args.gae_lambda,
+                  ent_coef=args.ent_coef, seed=args.seed, verbose=0,
+                  policy_kwargs={"net_arch": [int(x) for x in args.net.split(",")]})
+    if args.guess_coef:
+        from who_leads.envs.tidycarry.guess import GuessPolicy, GuessPPO
+        model = GuessPPO(GuessPolicy, venv, guess_coef=args.guess_coef,
+                         guess_ahead=args.guess_ahead, guess_log=lambda: venv.venv.guess_log,
+                         **ppo_kw)
+    else:
+        model = PPO("MlpPolicy", venv, **ppo_kw)
     if args.init_from:
         from stable_baselines3.common.save_util import load_from_zip_file
         _, saved, _ = load_from_zip_file(str(args.init_from), device="cpu")
         state = saved["policy"]
         widened = []
-        for key, w in model.policy.state_dict().items():
+        mine = model.policy.state_dict()
+        for key, w in mine.items():
             if key in state and state[key].shape != w.shape:  # first layers: old inputs + zeros
                 assert key.endswith("0.weight") and state[key].shape[0] == w.shape[0], key
                 pad = torch.zeros(w.shape[0], w.shape[1] - state[key].shape[1])
                 state[key] = torch.cat((state[key], pad), dim=1)
                 widened.append(key)
-        if widened:
-            model.policy.load_state_dict(state)
-            print(f"warm start widened {widened} to {policy_obs_dim(args.reader)} inputs")
+        new_head = [k for k in mine if k not in state]  # a guess head the source did not have
+        dropped = [k for k in state if k not in mine]  # a guess head this run does not use
+        assert all(k.startswith("guess_net.") for k in new_head + dropped), new_head + dropped
+        state = {k: v for k, v in state.items() if k in mine}
+        if widened or new_head or dropped:
+            model.policy.load_state_dict({**mine, **state})
+            print(f"warm start widened {widened} to {n_new} inputs; new {new_head}")
         else:
             model.set_parameters(str(args.init_from), exact_match=True, device="cpu")
         with torch.no_grad():
@@ -861,7 +976,7 @@ def main() -> None:
     params = run_params(vars(args), "spec")
     report = {"rows": [], "summary": {}}
     for kind in eval_kinds(args.scenes):
-        rows = evaluate(model, venv, kind, args.eval_n, params, args.reader)
+        rows = evaluate(model, venv, kind, args.eval_n, params, make_reader(args))
         report["rows"] += rows
         report["summary"][kind] = summarize(rows)
     (out / "eval.json").write_text(json.dumps(report, indent=1))

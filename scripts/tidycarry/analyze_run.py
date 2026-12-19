@@ -34,7 +34,15 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "src"))
 
-from train_ppo import EVAL_KEY, Reader, _obs, eval_kinds, eval_scenes, run_params, task_of  # noqa: E402
+from train_ppo import (  # noqa: E402
+    EVAL_KEY,
+    _obs,
+    eval_kinds,
+    eval_scenes,
+    make_reader,
+    run_params,
+    task_of,
+)
 
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
 from who_leads.envs.tidycarry.replay import make_replay  # noqa: E402
@@ -151,7 +159,7 @@ def main() -> None:
     rows = []
     for kind in kinds:
         env = TidyCarryEnv(task_of(kind), params, record=True)
-        mem = Reader(cfg["reader"]) if cfg.get("reader") else None
+        mem = make_reader(cfg)
         for i, sc in enumerate(eval_scenes(kind, a.n, params, a.key, a.scenes)):
             obs, info = env.reset(scene=sc)
             if mem:

@@ -159,6 +159,9 @@ def test_seed_root_is_canonical():
     assert lin.seed_root({"seed": 6, "net": "256, 256"}) == lin.seed_root({"seed": 6}) == "s6"
     assert lin.seed_root({"seed": "6", "net": " 128,64 ", "reader": 5}) == "s6/128,64/r5"
     assert lin.seed_root({"seed": 6, "net": "256,256", "reader": 0}) == "s6"
+    adaptive = {"seed": 6, "reader": 5, "reader_long": 5, "guess_coef": 0.5}
+    assert lin.seed_root(adaptive) == "s6/r5/L5/g"
+    assert lin.seed_root({"seed": 6, "reader_long": 0, "guess_coef": 0.0}) == "s6"
 
 
 def test_missing_ancestor_uses_its_recorded_lineage(tree):

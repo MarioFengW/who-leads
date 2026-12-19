@@ -103,6 +103,14 @@ Built one change at a time on the Stage 1 base:
    tie without roles?)
 4. Guess head only if a probe shows the Reader's memory does not hold the partner's direction.
 
+*Dec 19 decisions (user):* robots trained to read their partner are called **adaptive**; every
+earlier robot is **normal**. The guess head is built now rather than after a probe (`--guess-coef`,
+`guess.py`; its r2 is logged every update, which doubles as the probe), along with a long Reader
+(`--reader-long`, 1 s windows) and mirrored self-play (`--self-mirror`: one seat plays through the
+mirror, so the robot meets its own habits flipped). Every adaptive run gets the mirror, the pool
+(`--pool-mirror`) and the scripted partners; test-root robots are never in training. At most 2
+seeds per arm at a time.
+
 Measures throughout: heading authority and span, yield latency, time to take vs time to give way,
 stranger success, clean success, detach, bumps.
 

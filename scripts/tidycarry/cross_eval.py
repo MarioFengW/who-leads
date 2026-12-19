@@ -44,7 +44,14 @@ sys.path.insert(0, str(HERE.parents[1] / "src"))
 
 from analyze_run import describe  # noqa: E402
 from lineage import lineage, pair_relation  # noqa: E402
-from train_ppo import OUTCOMES, Reader, _obs, eval_scenes, run_params, task_of  # noqa: E402
+from train_ppo import (  # noqa: E402
+    OUTCOMES,
+    _obs,
+    eval_scenes,
+    make_reader,
+    run_params,
+    task_of,
+)
 
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
 from who_leads.envs.tidycarry.mirror import mirror_action, mirror_obs  # noqa: E402
@@ -71,7 +78,7 @@ class ModelSeat:
     def __init__(self, path: str, mirrored: bool):
         self.model, self.norm, self.cfg = load(path)
         self.mirrored = mirrored
-        self.reader = Reader(self.cfg["reader"]) if self.cfg.get("reader") else None
+        self.reader = make_reader(self.cfg)
 
     def reset(self, env, seat: int, rng) -> None:
         self.seat = seat
