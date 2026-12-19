@@ -174,15 +174,17 @@ def main() -> None:
                     help="spec: the fixed v3 robot and rules; train: seat 0's training rules")
     ap.add_argument("--scenes", default="spec", choices=("spec", "historical"),
                     help="spec: eval-layout test scenes; historical: the pre-v3 test set")
-    ap.add_argument("--focus", default="",
+    ap.add_argument("--focus", default=None,
                     help="comma list of NAMEs under test: only pairs with at least one of them "
                          "in a seat are played (default: every pair)")
     a = ap.parse_args()
     models = [tuple(m.split("=", 1)) for m in a.models]
     if all(spec.startswith("script:") for _, spec in models):
         raise SystemExit("at least one trained model is needed")
-    focus = {f for f in a.focus.split(",") if f}
-    if focus - {n for n, _ in models}:
+    focus = None if a.focus is None else {f for f in a.focus.split(",") if f}
+    if focus is not None and not focus:
+        raise SystemExit(f"--focus {a.focus!r} names no robot (omit it to play every pair)")
+    if focus and focus - {n for n, _ in models}:
         raise SystemExit(f"--focus names not among the models: {sorted(focus - {n for n, _ in models})}")
     trace = {name: (lineage(model_path(spec)) if model_path(spec) else None)
              for name, spec in models}
