@@ -73,5 +73,7 @@ its private reward for its own spot is. Drawn fresh every trip.
 
 ### What exists today in the shared simulator
 
-- Exists: copy of itself (all running runs), quiet hand, pushy hand.
-- Not yet: easy-going, firm and right, firm but wrong, mild, mind-changer, frozen strangers, human.
+- Exists: copy of itself, quiet hand, pushy hand, frozen strangers (`--pool`, optionally
+  mirrored with `--pool-mirror`), and since Dec 19 scripted easy-going, firm, firm-but-wrong
+  ("wrong"), mild and mind-changer ("changer") partners (`partners.py`, `--scripted`).
+- Not yet: human. Exact left-right mirror test: passed Dec 19 (`tests/test_tidycarry_mirror.py`).

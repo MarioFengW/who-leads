@@ -67,6 +67,12 @@ trip ramp).
 
 ## Stage 1: a base that carries with strangers (Principle 1)
 
+**Status Dec 19** (details: `v3/FINDINGS.md`): T1 self-play is solved (56-64/64). The first
+stranger test: self 87%, different families 5.5%, fresh robot with others 0%. Built: exact mirror,
+scripted partners, held-out stranger rule (`strangers.json`: test roots s2, s6, s14, s15, s21,
+s22). Next: mirror test and scripted-partner test of the current robots, then pool + scripted
+training judged only against test roots.
+
 - `TC_self_s1..s6`: plain self-play base, 6 starting numbers (the stranger pool and the baseline).
 - `TC_poolbase_s11/s12`: practise with frozen robots from s1-s3 (mirrored), judged only against
   s4-s6 (never met).
