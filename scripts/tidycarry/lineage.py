@@ -75,9 +75,10 @@ def pool_paths(cfg: dict) -> list[str]:
 
 
 def _rel(run: Path, cfg: dict | None = None) -> str:
-    """The run's folder path under runs/who-leads: from the path itself, else from the
-    output_dir in its cmd.txt (a copy elsewhere), else just the folder name."""
-    for p in (str(run), str(cfg.get("output_dir", "")) if cfg else ""):
+    """The run's folder path under runs/who-leads: from the output_dir in its cmd.txt (right for
+    copies too, e.g. models gathered into an eval folder), else from the path itself, else just
+    the folder name."""
+    for p in (str(cfg.get("output_dir", "")) if cfg else "", str(run)):
         if MARK in p:
             return p.split(MARK, 1)[1].strip("/")
     return run.name
