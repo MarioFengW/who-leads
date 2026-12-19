@@ -293,30 +293,35 @@ def test_window_targets_refuses_empty_window():
         window_targets(np.zeros((4, 1, 3)), np.zeros((4, 1), bool), 0)
 
 
-@pytest.mark.parametrize("src,new,guess", [(["--reader-long", "1"],
-                                            ["--reader", "1", "--reader-long", "1"], True),
-                                           (["--reader", "2"],
-                                            ["--reader", "2", "--reader-long", "2"], False)])
-def test_warm_start_acts_exactly_like_the_source(tmp_path, src, new, guess):
-    """A real checkpoint warm-started into a wider Reader layout (and a guess head) picks the same
-    deterministic action on the same touch history."""
-    pytest.importorskip("stable_baselines3")
+def _train_source(out: Path, extra: list[str]) -> Path:
     import subprocess
 
+    subprocess.run([sys.executable, str(Path(tp.__file__)), "--output-dir", str(out), "--lanes",
+                    "1", "--scenes", "empty-short", "--n-steps", "64", "--batch-size", "128",
+                    "--epochs", "1", "--eval-n", "1", "--robot-steps", "256", "--seed", "1",
+                    "--torch-threads", "1", *extra], check=True, capture_output=True)
+    return out / "model.zip"
+
+
+def _copy_without_cmd(model: Path, dest: Path) -> Path:
+    import shutil
+
+    dest.mkdir()
+    for name in ("model.zip", "vecnormalize.pkl"):
+        shutil.copy(model.parent / name, dest / name)
+    return dest / "model.zip"
+
+
+def _acts_like(source: Path, src_layout: tuple[int, int], argv: list[str]) -> None:
+    """Warm-start a fresh model from `source` with `argv`; it must pick the source's action on
+    the same touch history."""
     import gymnasium as gym
     from stable_baselines3 import PPO
     from stable_baselines3.common.vec_env import DummyVecEnv
 
     from who_leads.envs.tidycarry.guess import GuessPolicy
 
-    out = tmp_path / "src"
-    script = Path(tp.__file__)
-    subprocess.run([sys.executable, str(script), "--output-dir", str(out), "--lanes", "1",
-                    "--scenes", "empty-short", "--n-steps", "64", "--batch-size", "128",
-                    "--epochs", "1", "--eval-n", "1", "--robot-steps", "256", "--seed", "1",
-                    "--torch-threads", "1", *src], check=True, capture_output=True)
-    a = _parse(["--init-from", str(out / "model.zip"), *new]
-               + (["--guess-coef", "0.5"] if guess else []))
+    a = _parse(["--init-from", str(source), *argv])
     warm = tp.warm_start_normalizer(a)
     n_new = tp.policy_obs_dim(a.reader, a.reader_long)
 
@@ -325,10 +330,11 @@ def test_warm_start_acts_exactly_like_the_source(tmp_path, src, new, guess):
         action_space = gym.spaces.Box(-1, 1, (3,), np.float32)
 
     kw = dict(policy_kwargs={"net_arch": [256, 256]}, seed=3, device="cpu")
-    model = PPO(GuessPolicy if guess else "MlpPolicy", DummyVecEnv([Box]), **kw)
+    model = PPO(GuessPolicy if a.guess_coef else "MlpPolicy", DummyVecEnv([Box]), **kw)
     tp.warm_start_policy(model, a, warm)
-    old_model, old_norm, old_reader = tp.load_partner(str(out / "model.zip"))
-    new_reader = tp.make_reader(a)
+    old_model, old_norm, _ = tp.load_partner(str(source))
+    old_reader = tp.Reader(src_layout[0], long=src_layout[1])
+    new_reader = tp.make_reader(a) or tp.Reader(0)
     rng = np.random.default_rng(2)
     for _ in range(60):
         o, act = _rows(rng)
@@ -336,8 +342,45 @@ def test_warm_start_acts_exactly_like_the_source(tmp_path, src, new, guess):
         new_reader.push(o, act)
     base = np.concatenate((rng.normal(size=(2, OBS_DIM)), np.full((2, 1), .5)), 1).astype(
         np.float32)
-    x_old = old_norm.normalize_obs(old_reader.obs(base)[:1])
-    x_new = warm["norm"].normalize_obs(new_reader.obs(base)[:1])
-    a_old = old_model.predict(x_old, deterministic=True)[0]
-    a_new = model.predict(x_new, deterministic=True)[0]
+    a_old = old_model.predict(old_norm.normalize_obs(old_reader.obs(base)[:1]),
+                              deterministic=True)[0]
+    a_new = model.predict(warm["norm"].normalize_obs(new_reader.obs(base)[:1]),
+                          deterministic=True)[0]
     assert np.allclose(a_old, a_new, atol=1e-6), (a_old, a_new)
+
+
+@pytest.mark.parametrize("src,new", [((0, 1), ["--reader", "1", "--reader-long", "1",
+                                               "--guess-coef", "0.5"]),
+                                     ((2, 0), ["--reader", "2", "--reader-long", "2"])])
+def test_warm_start_acts_exactly_like_the_source(tmp_path, src, new):
+    """A real checkpoint warm-started into a wider Reader layout (and a guess head) picks the same
+    deterministic action on the same touch history."""
+    pytest.importorskip("stable_baselines3")
+    model = _train_source(tmp_path / "src", ["--reader", str(src[0]), "--reader-long", str(src[1])])
+    _acts_like(model, src, new)
+
+
+def test_copied_checkpoint_needs_its_layout(tmp_path):
+    """Without cmd.txt the width cannot tell short windows from long ones: a Reader source needs
+    --init-layout (checked against cmd.txt when there is one); a base-only copy needs nothing."""
+    pytest.importorskip("stable_baselines3")
+    model = _train_source(tmp_path / "src", ["--reader-long", "1"])
+    copy = _copy_without_cmd(model, tmp_path / "copy")
+    with pytest.raises(SystemExit, match="init-layout"):
+        tp.warm_start_normalizer(_parse(["--init-from", str(copy), "--reader", "1"]))
+    _acts_like(copy, (0, 1), ["--init-layout", "0,1", "--reader", "1", "--reader-long", "1"])
+    with pytest.raises(SystemExit, match="disagrees"):
+        tp.warm_start_normalizer(_parse(["--init-from", str(model), "--init-layout", "1,0",
+                                         "--reader", "1"]))
+    plain = _copy_without_cmd(_train_source(tmp_path / "plain", []), tmp_path / "plain_copy")
+    _acts_like(plain, (0, 0), ["--reader", "1", "--reader-long", "1"])
+
+
+def test_warm_start_reads_the_source_layout_before_writing_cmd(tmp_path):
+    """Training into the source's own folder must not read back its own new cmd.txt."""
+    pytest.importorskip("stable_baselines3")
+    model = _train_source(tmp_path / "src", ["--reader-long", "1"])
+    out = _train_source(tmp_path / "src", ["--init-from", str(model), "--reader", "1",
+                                           "--reader-long", "1"])
+    cfg = tp.run_cfg(out)
+    assert cfg["init_layout"] == "0,1" and cfg["reader"] == 1

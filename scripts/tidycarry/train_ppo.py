@@ -802,15 +802,21 @@ def warm_start_normalizer(args) -> dict:
     old.obs_rms.mean[fresh], old.obs_rms.var[fresh] = 0.0, 1.0
     n_old, n_new = old.obs_rms.mean.shape[0], policy_obs_dim(args.reader, args.reader_long)
     src_cfg = run_cfg(src)
+    given = tuple(int(x) for x in args.init_layout.split(",")) if args.init_layout else None
+    if given is not None and (len(given) != 2 or min(given) < 0):
+        raise SystemExit(f"--init-layout must be SHORT,LONG windows, got {args.init_layout!r}")
     if src_cfg is not None:
         src_layout = reader_layout(src_cfg)
-    elif n_old == OBS_DIM + 1:
+        if given is not None and given != src_layout:
+            raise SystemExit(f"--init-layout {given} disagrees with {src}'s cmd.txt {src_layout}")
+    elif given is not None:
+        src_layout = given
+    elif n_old == OBS_DIM + 1:  # no Reader inputs: nothing to place
         src_layout = (0, 0)
-    elif n_old == n_new:  # a copied model without cmd.txt: same width, assume the same layout
-        src_layout = reader_layout(args)
-    else:
-        raise SystemExit(f"warm start: {src} has {n_old} inputs and no cmd.txt to tell its "
-                         f"Reader layout; cannot map it to {n_new} inputs")
+    else:  # width alone cannot tell short windows from long ones
+        raise SystemExit(f"warm start: {src} has Reader inputs ({n_old} in all) but no cmd.txt "
+                         f"to tell its layout; pass --init-layout SHORT,LONG")
+    args.init_layout = f"{src_layout[0]},{src_layout[1]}"  # recorded in this run's cmd.txt
     imap = input_map(src_layout, reader_layout(args))
     if len(imap) != n_old:
         raise SystemExit(f"warm start: {src} has {n_old} inputs, its config says {len(imap)}")
@@ -910,6 +916,9 @@ def main() -> None:
     ap.add_argument("--output-dir", required=True)
     ap.add_argument("--scenes", default="T1")
     ap.add_argument("--init-from", default="", help="warm start: model zip (+ its vecnormalize)")
+    ap.add_argument("--init-layout", default="",
+                    help="warm start: SHORT,LONG Reader windows of the source when it has no "
+                         "cmd.txt (read from its cmd.txt otherwise)")
     ap.add_argument("--fresh-reset", action="store_true",
                     help="warm start: reset channels constant in the source (see docstring)")
     ap.add_argument("--penalty-ramp", type=int, default=0, help="bump/strain/fail 0->full over N")
@@ -991,6 +1000,8 @@ def main() -> None:
     from stable_baselines3.common.vec_env import VecNormalize
 
     torch.set_num_threads(args.torch_threads)
+    # read the source's layout before this run writes a cmd.txt (it may share the folder)
+    warm = warm_start_normalizer(args) if args.init_from else None
     out = Path(args.output_dir)
     (out / "checkpoints").mkdir(parents=True, exist_ok=True)
     (out / "cmd.txt").write_text(" ".join(sys.argv) + "\n" + json.dumps(vars(args), indent=1))
@@ -998,7 +1009,6 @@ def main() -> None:
 
     venv = VecNormalize(make_vec_env(args), norm_obs=True, norm_reward=not args.no_norm_reward,
                         gamma=args.gamma)
-    warm = warm_start_normalizer(args) if args.init_from else None
     if warm:
         venv.obs_rms, venv.ret_rms = warm["norm"].obs_rms, warm["norm"].ret_rms
     ppo_kw = dict(n_steps=args.n_steps, batch_size=args.batch_size, n_epochs=args.epochs,
