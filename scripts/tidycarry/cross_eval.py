@@ -23,7 +23,19 @@ never-met partners.
 MODEL may be a run's model.zip (uses vecnormalize.pkl next to it) or checkpoints/model_<N>_steps.zip
 (uses the matching vecnormalize). Every ordered pair (A in seat 0, B in seat 1), self-pairs
 included, is played on the same n scenes. Pass --jobs to run pairs in parallel processes.
-OUT.json: {"pairs": [{"a", "b", "kind", "n", "success", "scenarios": {...}}], "trips": [...]}.
+OUT.json: {"pairs": [{"a", "b", "kind", "n", "success", "scenarios": {...}, "phases": {...}}],
+"trips": [...], "key", "scene_set"}.
+
+--key K picks the scene set (default EVAL_KEY, the test scenes; SELECT_KEY = the picking scenes,
+for every decision before the final test). OUT.json names it at top level: "key" and "scene_set"
+("test", "picking" or "other"), and the printed summary says it too. --scenes historical reruns
+pre-v3 results, which all used the test scenes, so it takes no other key. Keys are >= 0 and --n at
+most 100000 (check_key), so no scene comes from the training seeds or from another key's set.
+meta.benchmark is true only on the test key.
+
+Every failed trip gets its phase (analyze_run.phase, AUDIT-SPEC section 3): "launch" (grip loss or
+collision in the first 4 s), "pass" (never entered the goal circle), "settle" (entered it but
+failed); successes get null. Each pair counts them in "phases".
 """
 
 from __future__ import annotations
@@ -43,10 +55,12 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "src"))
 
-from analyze_run import describe  # noqa: E402
+from analyze_run import PHASES, describe, phase  # noqa: E402
 from lineage import lineage, pair_relation  # noqa: E402
 from train_ppo import (  # noqa: E402
+    EVAL_KEY,
     OUTCOMES,
+    SELECT_KEY,
     _obs,
     eval_scenes,
     make_reader,
@@ -129,11 +143,41 @@ def model_path(spec: str) -> str | None:
     return spec.split(":", 1)[1] if spec.startswith("mirror:") else spec
 
 
+def scene_label(key: int) -> str:
+    """Plain name of a scene key, so picking-scene results are never read as test results."""
+    return {EVAL_KEY: "test", SELECT_KEY: "picking"}.get(key, "other")
+
+
+def run_meta(a, trace: dict) -> dict:
+    """OUT.json "meta". benchmark is true only for the spec test: spec rules, spec scenes, the test
+    key (EVAL_KEY), n >= 128 and a spec task; picking-scene results are never benchmark numbers."""
+    return {"rules": a.rules, "scenes": a.scenes, "n": a.n,
+            "benchmark": a.rules == "spec" and a.scenes == "spec" and a.key == EVAL_KEY
+            and a.n >= 128 and a.kind in ("T1", "T4", "T8"),
+            "lineage": trace}
+
+
+def check_key(a) -> None:
+    """Refuse scene sets that leave the test-seed range or overlap another key's scenes. Scene i of
+    key K uses seed TEST_SEED_BASE + K * 100_000 + i: a negative key reaches below TEST_SEED_BASE,
+    the seeds training draws from, and n > 100_000 runs into key K + 1 (EVAL_KEY into SELECT_KEY).
+    Seeds above TEST_SEED_BASE hold no other reserved range, so a large key is allowed."""
+    if a.key < 0:
+        raise SystemExit(f"--key {a.key}: keys must be >= 0 (a negative key reaches the seeds "
+                         "below TEST_SEED_BASE that training scenes use)")
+    if a.n > 100_000:
+        raise SystemExit(f"--n {a.n}: at most 100000 trips per pair (more would use the scenes "
+                         "of the next key)")
+    if a.scenes == "historical" and a.key != EVAL_KEY:
+        raise SystemExit("--scenes historical reruns pre-v3 results on the test scenes; "
+                         f"it takes no --key other than {EVAL_KEY}")
+
+
 def play(job) -> list[dict]:
     import torch
 
     torch.set_num_threads(1)
-    (na, pa), (nb, pb), kind, n, rules, scene_set = job
+    (na, pa), (nb, pb), kind, n, rules, scene_set, key = job
     seats = [make_seat(pa), make_seat(pb)]
     cfgs = [x.cfg for x in seats if isinstance(x, ModelSeat)]
     if rules == "train" and len({c["twist_mode"] for c in cfgs}) > 1:
@@ -142,7 +186,7 @@ def play(job) -> list[dict]:
     env = TidyCarryEnv(task_of(kind), params, record=True)
     rng = np.random.default_rng(1234)  # scripted personalities: the same draws for every pair
     rows = []
-    for i, sc in enumerate(eval_scenes(kind, n, params, scenes=scene_set)):
+    for i, sc in enumerate(eval_scenes(kind, n, params, key, scene_set)):
         obs, info = env.reset(scene=sc)
         for j, x in enumerate(seats):
             x.reset(env, j, rng)
@@ -158,8 +202,10 @@ def play(job) -> list[dict]:
                 break
         partner = {f"seat{j}": x.partner.info for j, x in enumerate(seats)
                    if isinstance(x, ScriptSeat)}
-        rows.append({"a": na, "b": nb, "kind": kind, "i": i, **partner,
-                     **describe(env, info, env.frames, events)})
+        row = {"a": na, "b": nb, "kind": kind, "i": i, **partner,
+               **describe(env, info, env.frames, events)}
+        row["phase"] = phase(row)
+        rows.append(row)
     return rows
 
 
@@ -177,7 +223,11 @@ def main() -> None:
     ap.add_argument("--focus", default=None,
                     help="comma list of NAMEs under test: only pairs with at least one of them "
                          "in a seat are played (default: every pair)")
+    ap.add_argument("--key", type=int, default=EVAL_KEY,
+                    help=f"scene set: {EVAL_KEY} (EVAL_KEY) = test, {SELECT_KEY} (SELECT_KEY) = "
+                         "picking scenes for decisions before the final test")
     a = ap.parse_args()
+    check_key(a)
     models = [tuple(m.split("=", 1)) for m in a.models]
     if all(spec.startswith("script:") for _, spec in models):
         raise SystemExit("at least one trained model is needed")
@@ -191,8 +241,8 @@ def main() -> None:
     skipped = {(x, y) for (x, sx), (y, sy) in itertools.product(models, models)
                      if (sx.startswith("script:") and sy.startswith("script:"))
                      or (focus and x not in focus and y not in focus)}
-    jobs = [(x, y, a.kind, a.n, a.rules, a.scenes) for x, y in itertools.product(models, models)
-            if (x[0], y[0]) not in skipped]
+    jobs = [(x, y, a.kind, a.n, a.rules, a.scenes, a.key)
+            for x, y in itertools.product(models, models) if (x[0], y[0]) not in skipped]
     with mp.get_context("fork").Pool(a.jobs) as pool:
         trips = [r for rows in pool.map(play, jobs) for r in rows]
     pairs = []
@@ -207,23 +257,29 @@ def main() -> None:
                       "mean_touch_count": round(sum(r["touch_count"] for r in rs) / len(rs), 3),
                       "mean_contact_time": round(sum(r["contact_time"] for r in rs) / len(rs), 3),
                       "mean_success_time": round(sum(ok) / len(ok), 2) if ok else None,
-                      "scenarios": dict(Counter(r["scenario"] for r in rs))})
-    meta = {"rules": a.rules, "scenes": a.scenes, "n": a.n,
-            "benchmark": a.rules == "spec" and a.scenes == "spec" and a.n >= 128
-            and a.kind in ("T1", "T4", "T8")}
-    meta["lineage"] = trace
-    Path(a.out).write_text(json.dumps({"meta": meta, "pairs": pairs, "trips": trips}))
+                      "scenarios": dict(Counter(r["scenario"] for r in rs)),
+                      "phases": {ph: sum(r["phase"] == ph for r in rs) for ph in PHASES}})
+    meta = run_meta(a, trace)
+    label = scene_label(a.key)
+    Path(a.out).write_text(json.dumps({"meta": meta, "pairs": pairs, "trips": trips,
+                                       "key": a.key, "scene_set": label}))
     names = [m[0] for m in models]
+    print(f"scenes: {label} (key {a.key}), {a.kind}, n {a.n} per ordered pair")
     print("seat0 \\ seat1  " + "  ".join(f"{x:>10s}" for x in names))
     cell = {(p["a"], p["b"]): p for p in pairs}
     for na in names:
         print(f"{na:>13s}  " + "  ".join(
             f"{cell[(na, nb)]['success'] if (na, nb) in cell else '-':>10}" for nb in names))
+    for p in pairs:
+        print(f"{p['a']:>13s} + {p['b']:<13s} success {p['success']}/{p['n']}, "
+              f"failed {p['n'] - p['success']}: "
+              + "  ".join(f"{ph} {p['phases'][ph]}" for ph in PHASES))
     for rel in ("same root", "met", "strangers", "scripted", "unresolved"):
         rows = [p for p in pairs if p["relation"] == rel and p["a"] != p["b"]]
         if rows:
             ok, n = sum(p["success"] for p in rows), sum(p["n"] for p in rows)
-            print(f"{rel:>10s}: {ok}/{n} = {ok / n:.1%} over {len(rows)} ordered pairs")
+            print(f"{rel:>10s}: {ok}/{n} = {ok / n:.1%} over {len(rows)} ordered pairs "
+                  f"({label} scenes)")
 
 
 if __name__ == "__main__":

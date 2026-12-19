@@ -123,6 +123,25 @@ def describe(env: TidyCarryEnv, info: dict, frames: list[dict], events: list[str
     return row
 
 
+LAUNCH_S = 4.0  # a grip loss or collision up to this trip time is a launch failure
+LAUNCH_OUTCOMES = ("detach", "drop", "collision")
+
+
+def phase(row: dict) -> str | None:
+    """Where a trip failed (AUDIT-SPEC section 3), from a describe() row: None for a success;
+    "launch" if it ended by detach, drop or collision at time <= LAUNCH_S; else "pass" if the bar
+    never entered the goal circle, "settle" if it did. The row time is rounded to 0.01 s by
+    describe(), so a trip that ended at 4.002 s counts as launch; that is accepted."""
+    if row["outcome"] == "success":
+        return None
+    if row["outcome"] in LAUNCH_OUTCOMES and row["time"] <= LAUNCH_S:
+        return "launch"
+    return "settle" if row["entered_goal"] else "pass"
+
+
+PHASES = ("launch", "pass", "settle")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("run_dir")
