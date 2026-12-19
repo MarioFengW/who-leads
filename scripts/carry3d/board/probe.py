@@ -58,14 +58,24 @@ def outcomes(path):
     if not rows:
         return out
     bins = {}
+    cats = {}  # per million: partner category -> [episodes, successes] (study.py categories)
     for r in rows:
         k = int(r.get("robot_steps", 0) // 1_000_000)
+        c = cats.setdefault(k, {})
+        for key, ns in (r.get("by_kind") or {}).items():
+            cat = (key.split("@s:", 1)[1].removesuffix("~m") if "@s:" in key else
+                   "pool" if "@" in key else "self~m" if key.endswith("~m") else "self")
+            v = c.setdefault(cat, [0, 0])
+            v[0] += ns[0]
+            v[1] += ns[1]
         b = bins.setdefault(k, [0, 0, 0, 0])
         b[0] += r.get("episodes", 0)
         b[1] += r.get("success", 0)
         b[2] += r.get("collision", 0) + r.get("detach", 0) + r.get("drop", 0)
         b[3] += r.get("timeout", 0)
     out["per_million"] = [[k] + bins[k] for k in sorted(bins)]  # [M, episodes, success, crash, timeout]
+    if any(cats.values()):
+        out["by_cat"] = [[k, cats[k]] for k in sorted(cats)]
     last = rows[-1]
     out["last"] = last
     el = [r.get("elapsed_s", 0) for r in rows[-31:]]

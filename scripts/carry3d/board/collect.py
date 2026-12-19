@@ -30,6 +30,7 @@ REPO = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 
 import status as S
+import study
 from log import fold, read
 
 
@@ -177,6 +178,7 @@ def build_run(host: str, folder: dict | None, live: dict | None, note: dict | No
     known = run["steps"] is not None  # other trainers' outcomes files: no step count, no curve
     run["rate"] = oc.get("recent_rate") if known else None
     run["per_million"] = (oc.get("per_million") or []) if known else []
+    run["by_cat"] = (oc.get("by_cat") or []) if known else []
     modes = {m: v for m, v in ((folder.get("eval") or {}).get("modes") or {}).items() if m != "?"}
     run["eval"] = modes or None
     run["auto_bar"] = folder.get("bar")
@@ -610,6 +612,12 @@ def main() -> None:
     require_local()
     OUT.mkdir(parents=True, exist_ok=True)
     b = collect()
+    try:
+        write_atomic(OUT / "study.html", study.page(b["runs"], study.load_studies(), time.time()))
+    except Exception as e:  # the study page must never stop the board
+        print(f"study page failed: {type(e).__name__}: {e}")
+    for r in b["runs"]:
+        r.pop("by_cat", None)  # only the study page uses it; keep board.json small
     write_atomic(OUT / "board.json", json.dumps(b, indent=1, ensure_ascii=False))
     write_atomic(OUT / "index.html", page(b))
     up = sum(1 for h in b["hosts"].values() if h.get("reachable"))

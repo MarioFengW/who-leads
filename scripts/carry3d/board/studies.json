@@ -1,0 +1,30 @@
+{
+  "about": "Arms for the study page (study.py). An arm = run id without _sN; a continuation _sNc is '<arm> (cont)'. label = plain words, base = arm drawn dashed in its curves, offset_m = steps the run started from (continuations). bar = the stranger-test bar on the seed mean.",
+  "prefixes": ["V3_AD", "V3_ST"],
+  "bar": {"self": 0.85, "firm": 0.70, "mild": 0.70, "changer": 0.70},
+  "groups": [
+    {"title": "Adaptive wave 3: 50M (queued, start as earlier runs end)", "arms": [
+      {"arm": "V3_AD3_M1", "base": "V3_AD_m5", "label": "m5, but every self-play trip has one mirrored seat (no shared private habit possible)"},
+      {"arm": "V3_AD3_S2i", "base": "V3_AD_m5", "label": "m5, started from stack2 (goes right) instead of stackC (goes left)"},
+      {"arm": "V3_AD3_AP", "base": "V3_AD_m5", "label": "m5, practice robots also include the adaptive m5 and m0"},
+      {"arm": "V3_AD3_E10", "base": "V3_AD_m5", "label": "m5 with 3x more exploration (entropy 0.01)"},
+      {"arm": "V3_AD3_PH", "base": "V3_AD_m5", "label": "m5 with twice the practice-robot lanes (8), less self-play"}
+    ]},
+    {"title": "Adaptive wave 2: 16M", "arms": [
+      {"arm": "V3_AD2_L", "base": "V3_AD_m5", "label": "m5 + long reader (also sees the last 1 s of the partner)"},
+      {"arm": "V3_AD2_LG", "base": "V3_AD_m5", "label": "m5 + long reader + guess head (predicts the partner 1 s ahead)"},
+      {"arm": "V3_AD2_G", "base": "V3_AD_m5", "label": "m5 + guess head"},
+      {"arm": "V3_AD2_m5E", "base": "V3_AD_m5", "label": "m5 with twice as many easy (fully compliant) scripted partners"}
+    ]},
+    {"title": "Continuations: 16M -> 40M", "arms": [
+      {"arm": "V3_AD_m5 (cont)", "base": "V3_AD_m5", "offset_m": 16, "label": "m5 trained on from its 16M model"},
+      {"arm": "V3_AD_m0 (cont)", "base": "V3_AD_m0", "offset_m": 16, "label": "m0 trained on from its 16M model"}
+    ]},
+    {"title": "Adaptive wave 1 and normal baselines: 16M", "arms": [
+      {"arm": "V3_AD_m5", "base": "V3_ST_reader", "label": "adaptive base: reader 5, mirrored self-play, practice robots + scripted partners"},
+      {"arm": "V3_AD_m0", "base": "V3_ST_noreader", "label": "adaptive base without the reader"},
+      {"arm": "V3_ST_reader", "label": "normal: reader 5, no mirrored self-play"},
+      {"arm": "V3_ST_noreader", "label": "normal: no reader, no mirrored self-play"}
+    ]}
+  ]
+}

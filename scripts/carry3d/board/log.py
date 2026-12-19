@@ -52,7 +52,14 @@ def fold(entries: list[dict]) -> dict:
     agents: dict[str, dict] = {}
     for e in entries:
         kind = e.get("kind")
-        if kind in ("run", "verdict", "stop", "restart") and e.get("id"):
+        # agent ledgers also write "launch" (= run), "result" (= verdict) and "note" rows
+        kind = {"launch": "run", "result": "verdict"}.get(kind, kind)
+        if kind == "note" and e.get("id") not in runs:  # a note alone never makes a run
+            continue
+        if kind == "note":  # ... and never replaces the run's title
+            e = {"kind": "note", "id": e["id"], "ts": e.get("ts"), "by": e.get("by"),
+                 "last_note": e.get("title") or e.get("note")}
+        if kind in ("run", "verdict", "stop", "restart", "note") and e.get("id"):
             r = runs.setdefault(e["id"], {"id": e["id"]})
             for k, v in e.items():
                 if k in ("kind", "ts", "by", "id") or v in (None, ""):
