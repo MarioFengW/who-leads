@@ -406,6 +406,29 @@ def test_warm_start_acts_exactly_like_the_source(tmp_path, src, new):
     _acts_like(model, src, new)
 
 
+def test_warm_start_keeps_the_saved_normalizer(tmp_path):
+    """A continuation must see its inputs scaled as in training: the saved sample counts stay
+    (a cap of 1e4 let the first rollouts overwrite the statistics and a frozen 16M policy fell
+    from ~40% to ~5% success). --warm-norm-count N caps them only when asked; bad N is refused."""
+    import pickle
+
+    pytest.importorskip("stable_baselines3")
+    model = _train_source(tmp_path / "src", ["--reader", "1"])
+    with open(model.parent / "vecnormalize.pkl", "rb") as f:
+        saved = pickle.load(f)
+    warm = tp.warm_start_normalizer(_parse(["--init-from", str(model), "--reader", "1"]))
+    assert warm["norm"].obs_rms.count == saved.obs_rms.count
+    assert warm["norm"].ret_rms.count == saved.ret_rms.count
+    assert np.array_equal(warm["norm"].obs_rms.mean, saved.obs_rms.mean)
+    cap = min(10.0, saved.obs_rms.count / 2)
+    capped = tp.warm_start_normalizer(_parse(["--init-from", str(model), "--reader", "1",
+                                              "--warm-norm-count", str(cap)]))
+    assert capped["norm"].obs_rms.count == cap
+    for bad in ("-1", "nan", "inf"):
+        with pytest.raises(SystemExit, match="warm-norm-count"):
+            tp.check_adaptive_args(_parse(["--warm-norm-count", bad]))
+
+
 def test_copied_checkpoint_needs_its_layout(tmp_path):
     """Without cmd.txt the width cannot tell short windows from long ones: a Reader source needs
     --init-layout (checked against cmd.txt when there is one); a base-only copy needs nothing."""

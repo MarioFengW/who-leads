@@ -497,6 +497,9 @@ def check_adaptive_args(a) -> None:
     coef = getattr(a, "guess_coef", 0.0)
     if not (math.isfinite(coef) and coef >= 0.0):
         raise SystemExit(f"--guess-coef must be finite and >= 0, got {coef}")
+    cap = getattr(a, "warm_norm_count", 0.0)
+    if not (math.isfinite(cap) and cap >= 0.0):
+        raise SystemExit(f"--warm-norm-count must be finite and >= 0, got {cap}")
     clone = getattr(a, "guess_clone", 1.0)
     if not (math.isfinite(clone) and clone >= 0.0):
         raise SystemExit(f"--guess-clone must be finite and >= 0, got {clone}")
@@ -1064,8 +1067,10 @@ def warm_start_normalizer(args) -> dict:
         mean, var = np.zeros(n_new), np.ones(n_new)  # new inputs start silent
         mean[imap], var[imap] = old.obs_rms.mean, old.obs_rms.var
         old.obs_rms.mean, old.obs_rms.var = mean, var
-    old.obs_rms.count = min(old.obs_rms.count, 1e4)
-    old.ret_rms.count = min(old.ret_rms.count, 1e4)
+    cap = getattr(args, "warm_norm_count", 0.0)
+    if cap:  # opt-in only: a small count lets the first rollouts overwrite the saved statistics
+        old.obs_rms.count = min(old.obs_rms.count, cap)
+        old.ret_rms.count = min(old.ret_rms.count, cap)
     return {"norm": old, "imap": imap, "fresh": imap[fresh], "n_old": n_old, "n_new": n_new}
 
 
@@ -1159,6 +1164,10 @@ def main() -> None:
     ap.add_argument("--init-layout", default="",
                     help="warm start: SHORT,LONG Reader windows of the source when it has no "
                          "cmd.txt (read from its cmd.txt otherwise)")
+    ap.add_argument("--warm-norm-count", type=float, default=0.0,
+                    help="warm start: cap the source normalizer's sample count at N so it re-adapts "
+                         "fast (0 = keep the saved count, the default; a cap of 1e4 made a frozen "
+                         "16M policy drop from ~40%% to ~5%% success within 100k steps)")
     ap.add_argument("--fresh-reset", action="store_true",
                     help="warm start: reset channels constant in the source (see docstring)")
     ap.add_argument("--penalty-ramp", type=int, default=0, help="bump/strain/fail 0->full over N")
