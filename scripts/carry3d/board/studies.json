@@ -1,5 +1,5 @@
 {
-  "about": "Arms for the study page (study.py). An arm = run id without _sN; a continuation _sNc is '<arm> (cont)'. label = plain words, base = arm drawn dashed in its curves, offset_m = steps the run started from (continuations). bar = the stranger-test bar on the seed mean.",
+  "about": "Arms for the study page (study.py). An arm = run id without _sN; a continuation _sNc is '<arm> (cont)'. label = plain words, base = arm drawn dashed in its curves, offset_m = steps the run started from (continuations). bar = the stranger-test bar on the seed mean; seeds = expected seed count for the bar (default 2).",
   "prefixes": [
     "V3_AD",
     "V3_ST"

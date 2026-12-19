@@ -613,11 +613,11 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     b = collect()
     try:
-        write_atomic(OUT / "study.html", study.page(b["runs"], study.load_studies(), time.time()))
-    except Exception as e:  # the study page must never stop the board
-        print(f"study page failed: {type(e).__name__}: {e}")
+        b["study"] = study.study_data(b["runs"], study.load_studies())
+    except Exception as e:  # the study view must never stop the board
+        print(f"study data failed: {type(e).__name__}: {e}")
     for r in b["runs"]:
-        r.pop("by_cat", None)  # only the study page uses it; keep board.json small
+        r.pop("by_cat", None)  # only the study view uses it (via b["study"]); keep runs small
     write_atomic(OUT / "board.json", json.dumps(b, indent=1, ensure_ascii=False))
     write_atomic(OUT / "index.html", page(b))
     up = sum(1 for h in b["hosts"].values() if h.get("reachable"))
