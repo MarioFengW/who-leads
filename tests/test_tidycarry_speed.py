@@ -1,6 +1,11 @@
 """The speed work (docs/unified-env/v3/SPEED.md) changes no number: the faster code against the
-code it replaces. The old route search and the old guess-target loop are kept here as references;
-the old lanes are still in train_ppo (`_worker_body`, `--vec-env pipe`)."""
+code it replaces. The code of commit fdd3e59 is kept here, unchanged, as the reference: the route
+search (`_old_route`), the guess-target loop (`_old_window_targets`), the lane worker loop
+(`_old_worker_body`) and how the vec env put the lanes' answers together (`_old_vec_stream`).
+
+A new lane feature goes into train_ppo.Lane (both vec envs run it). If it is off by default, these
+tests keep passing and prove the old settings still give the old numbers; to cover the feature
+itself, add it to `_old_worker_body` too (or to the argument lists below once it is proven)."""
 
 import argparse
 import dataclasses
@@ -14,12 +19,15 @@ import numpy as np
 import pytest
 
 from who_leads.envs.tidycarry import scene as sc
+from who_leads.envs.tidycarry.env import TidyCarryEnv
+from who_leads.envs.tidycarry.mirror import mirror_action, mirror_obs
 from who_leads.envs.tidycarry.params import Params
 from who_leads.envs.tidycarry.partners import Scripted
 from who_leads.envs.tidycarry.scene import (
     ROUTE_CELL,
     ROUTE_MARGIN,
     ROUTE_YAWS,
+    TEST_SEED_BASE,
     Scene,
     Shape,
     route,
@@ -32,6 +40,20 @@ from who_leads.envs.tidycarry.scene import (
 sys.path.insert(0, str(Path(__file__).parents[1] / "scripts" / "tidycarry"))
 import fast_vec as fv  # noqa: E402
 import train_ppo as tp  # noqa: E402
+from train_ppo import (  # noqa: E402  (the names the old worker loop uses)
+    Reward,
+    _obs,
+    clearance_potential,
+    make_reader,
+    make_scene,
+    mirror_policy_obs,
+    normalized,
+    parse_scenes,
+    partner_in_my_frame,
+    task_of,
+    train_params,
+    transitions_per_step,
+)
 
 # -------------------------------------------------------------------------------------------------
 # scenes: the route check
@@ -275,12 +297,219 @@ def _parse(argv):
     return cap["a"]
 
 
+def _old_worker_body(conn, lane: int, a, partners=None) -> None:
+    """train_ppo._worker_body as it was before the speed work (commit fdd3e59), unchanged: the
+    whole lane in one loop behind a pipe. The reference for train_ppo.Lane."""
+    params = train_params(a)
+    kinds, probs = parse_scenes(a.scenes)
+    p_start = None
+    if a.ramp_from:
+        k0, p0 = parse_scenes(a.ramp_from)
+        kinds = list(dict.fromkeys(kinds + k0))
+        p_end = np.zeros(len(kinds))
+        for k, w in zip(*parse_scenes(a.scenes), strict=True):
+            p_end[kinds.index(k)] += w
+        p_start = np.zeros(len(kinds))
+        for k, w in zip(k0, p0, strict=True):
+            p_start[kinds.index(k)] += w
+        probs = p_end
+    decisions = 0
+    rng = np.random.default_rng([a.seed, lane])
+    env = TidyCarryEnv(kinds[0], params)
+    reader = make_reader(a)
+    reward = Reward(a)
+    radius = params.success_radius
+
+    seats_total = transitions_per_step(a)
+
+    def steps_done() -> int:  # PPO transitions so far (lanes step in lockstep), = num_timesteps
+        return decisions * seats_total
+
+    def set_noise() -> None:  # wrist noise 0 -> the run's value over the first N PPO transitions
+        if a.noise_ramp:  # the env draws the next observation's noise from env.params
+            frac = min(1.0, steps_done() / a.noise_ramp)
+            env.params = dataclasses.replace(
+                params, wrist_noise_force=frac * params.wrist_noise_force,
+                wrist_noise_moment=frac * params.wrist_noise_moment)
+
+    def new_episode():
+        p = probs
+        if p_start is not None:
+            frac = min(1.0, steps_done() / max(1, a.ramp_steps))
+            p = (1 - frac) * p_start + frac * probs
+        kind = kinds[rng.choice(len(kinds), p=p / p.sum())]
+        env.task = task_of(kind)
+        seed = int(rng.integers(0, TEST_SEED_BASE))
+        set_noise()
+        obs, info = env.reset(scene=make_scene(kind, seed, params))
+        if reader:
+            reader.reset()
+        for p in partners or ():
+            if len(p) > 3 and p[3] is not None:  # a pool partner's own Reader
+                p[3].reset()
+        return _obs(env, obs), info["goal_distance"], kind
+
+    def learner(base):  # what the learner sees: the base observation (+ the Reader's memory)
+        return reader.obs(base) if reader else base
+
+    prng = np.random.default_rng([a.seed, lane, 77])
+    seat, partner, mirrored = 0, None, False
+    flip = None  # self-play: the seat that plays this trip through the mirror (--self-mirror)
+    self_mirror = getattr(a, "self_mirror", 0.0)
+    scripted = bool(partners) and isinstance(partners[0][1], Scripted)
+    weights = normalized([p[2] for p in partners], "--scripted") if scripted else None
+
+    def pick():  # after new_episode(): a scripted partner draws its personality from the scene
+        nonlocal seat, partner, mirrored, flip
+        if not partners:
+            flip = int(prng.integers(2)) if self_mirror and prng.random() < self_mirror else None
+            return
+        seat = int(prng.integers(2))
+        if scripted:
+            partner = partners[int(prng.choice(len(partners), p=weights))]
+            partner[1].reset(env, 1 - seat, prng)
+            mirrored = False
+        else:
+            partner = partners[int(prng.integers(len(partners)))]
+            mirrored = bool(a.pool_mirror) and bool(prng.random() < a.pool_mirror)
+
+    def partner_name() -> str:
+        return partner[0] + ("~m" if mirrored else "")
+
+    def trip_name() -> str:
+        if partners:
+            return f"{kind}@{partner_name()}"
+        return f"{kind}~m" if flip is not None else kind
+
+    def mine(o):
+        o = np.array(learner(o), np.float32)
+        if partners:
+            return o[seat:seat + 1]
+        if flip is not None:
+            o[flip] = mirror_policy_obs(o[flip])
+        return o
+
+    def guess_targets(act):  # each learner seat: its partner's executed action, in its own frame
+        if partners:
+            return partner_in_my_frame(act[1 - seat])[None]
+        return np.stack([partner_in_my_frame(act[1 - i], flip == i) for i in range(2)])
+
+    obs, dist, kind = new_episode()
+    pick()
+    pobs = obs
+    phi = clearance_potential(env, a.r_clear, a.clear_dist)
+    while True:
+        cmd, data = conn.recv()
+        if cmd == "step":
+            decisions += 1
+            set_noise()
+            if partners:
+                if scripted:
+                    pa = partner[1].act(env)[None]
+                else:
+                    _, pm, pn, pr = partner
+                    po = mirror_obs(pobs) if mirrored else pobs  # the partner's own view
+                    po = pr.obs(po) if pr else po
+                    pa, _ = pm.predict(pn.normalize_obs(po[1 - seat:2 - seat]),
+                                       deterministic=True)
+                    pa = mirror_action(pa) if mirrored else pa
+                act = np.zeros((2, 3), np.float32)
+                act[seat], act[1 - seat] = data[0], pa[0]
+                data = act
+            else:
+                data = np.array(data, np.float32).reshape(2, 3)
+                if flip is not None:  # that seat chose its action in the mirrored world
+                    data[flip] = mirror_action(data[flip])
+            o, _, term, trunc, info = env.step(data)
+            data = np.asarray(data, np.float32).reshape(2, 3)
+            guess = guess_targets(data)
+            if reader:
+                reader.push(o, data)
+            if partners and not scripted and partner[3] is not None:  # in its own (mirrored) frame
+                v = mirror_obs(o) if mirrored else o
+                partner[3].push(v, np.stack([mirror_action(x) for x in data]) if mirrored else data)
+            if a.timeout_terminal and trunc:
+                term, trunc = True, False
+            scale = min(1.0, steps_done() / a.penalty_ramp) if a.penalty_ramp else 1.0
+            r = reward(dist, info, radius, scale)
+            if a.r_clear:
+                phi2 = 0.0 if term else clearance_potential(env, a.r_clear, a.clear_dist)
+                r += a.gamma * phi2 - phi
+                phi = phi2
+            dist = info["goal_distance"]
+            o = _obs(env, o)
+            ep = None
+            if term or trunc:
+                ep = {"outcome": info["outcome"], "clean": bool(info["clean"]),
+                      "kind": trip_name(),
+                      "time": info["time"], "bump_decisions": info["bump_decisions"]}
+                final = mine(o)
+                o, dist, kind = new_episode()
+                pick()
+                pobs = o
+                phi = clearance_potential(env, a.r_clear, a.clear_dist)
+                conn.send((mine(o), r, term, trunc, ep, final, guess))
+            else:
+                pobs = o
+                conn.send((mine(o), r, False, False, None, None, guess))
+        elif cmd == "reset":
+            obs, dist, kind = new_episode()
+            pick()
+            pobs = obs
+            phi = clearance_potential(env, a.r_clear, a.clear_dist)
+            conn.send(mine(obs))
+        elif cmd == "close":
+            conn.close()
+            return
+
+
+def _old_vec_stream(a, old_partners, actions):
+    """What LaneVecEnv (commit fdd3e59) returned step by step, without processes: every lane's old
+    worker loop is played with its share of the actions, then the answers are put together
+    exactly as its `reset` and `step_wait` did. Returns ([reset obs, (obs, rewards, dones, infos,
+    guess, dones) per step], trip records)."""
+    seats = [1 if tp.lane_kind(a, lane) != "self" else 2 for lane in range(a.lanes)]
+    cut = np.cumsum([0] + seats)
+    sent = []
+    for lane in range(a.lanes):
+        mine = [("step", np.asarray(x).reshape(-1, 3)[cut[lane]:cut[lane + 1]]) for x in actions]
+        pipe = _Pipe([("reset", None)] + mine)
+        with pytest.raises(EOFError):
+            _old_worker_body(pipe, lane, a, old_partners(lane))
+        sent.append(pipe.sent)
+    out, episodes = [np.concatenate([s[0] for s in sent])], []
+    for t in range(1, len(actions) + 1):
+        obs, rews, dones, infos, guess = [], [], [], [], []
+        for s, n in zip(sent, seats, strict=True):
+            o, r, term, trunc, ep, final, g = s[t]
+            obs.append(o)
+            guess.append(g)
+            rews += [r] * n
+            dones += [term or trunc] * n
+            for i in range(n):
+                info = {}
+                if ep is not None:
+                    info["terminal_observation"] = final[i]
+                    info["TimeLimit.truncated"] = bool(trunc and not term)
+                    if i == 0:
+                        info["episode_outcome"] = ep
+                        episodes.append(ep)
+                infos.append(info)
+        out.append((np.concatenate(obs), np.array(rews, np.float32), np.array(dones), infos,
+                    np.concatenate(guess), np.array(dones)))
+    return out, episodes
+
+
 @pytest.fixture
 def short_trips(monkeypatch):
-    """Trips of at most 2 s, so a short test also meets the time limit."""
+    """Trips of at most 2 s, so a short test also meets the time limit (old and new lanes)."""
     real = tp.train_params
-    monkeypatch.setattr(tp, "train_params",
-                        lambda a: dataclasses.replace(real(a), time_limit=2.0))
+
+    def short(a):
+        return dataclasses.replace(real(a), time_limit=2.0)
+
+    monkeypatch.setattr(tp, "train_params", short)
+    monkeypatch.setitem(globals(), "train_params", short)  # the name _old_worker_body uses
 
 
 def _actions(seats: int, steps: int, seed: int) -> list[np.ndarray]:
@@ -344,8 +573,8 @@ def _lane_streams(a, lane: int, old_partners, new_partners, steps: int, ahead: i
     acts = _actions(seats, steps, seed=lane)
     pipe = _Pipe([("reset", None)] + [("step", x) for x in acts])
     with pytest.raises(EOFError):
-        tp._worker_body(pipe, lane, a, old_partners)
-    new = fv.Lane(a, lane, new_partners, ahead)
+        _old_worker_body(pipe, lane, a, old_partners)
+    new = tp.Lane(a, lane, new_partners, ahead)
     got = [new.reset()]
     for t, x in enumerate(acts):
         if t % 3 == 0:  # some spare moments, as between decisions
@@ -355,19 +584,12 @@ def _lane_streams(a, lane: int, old_partners, new_partners, steps: int, ahead: i
     return pipe.sent, got
 
 
-@pytest.mark.parametrize("argv,kind,ahead", [(ADAPTIVE, "self", 2), (ADAPTIVE, "scripted", 0),
-                                             (EVERYTHING, "self", 3), (EVERYTHING, "scripted", 2)])
-def test_fast_lane_sends_what_the_old_worker_sent(short_trips, argv, kind, ahead):
-    """Observations, rewards, ends, trip records, final observations and guess targets of one
-    lane, step by step over many trips: the old worker loop against fast_vec.Lane."""
-    extra = ["--scripted", "easy:2,firm:2,mild:1,changer:1,wrong:1", "--scripted-lanes", "8"]
-    a = _parse(argv + ["--lanes", "8"] + (extra if kind == "scripted" else []))
-    lane = 3
-    assert tp.lane_kind(a, lane) == kind
-    old_partners = ([(f"s:{s}", Scripted(s), w) for s, w in tp.scripted_spec(a)]
-                    if kind == "scripted" else None)
-    old, new = _lane_streams(a, lane, old_partners, fv.lane_partners(a, lane, None), 420, ahead)
-    assert len(old) == len(new) == 421
+def _old_scripted(a):
+    return [(f"s:{s}", Scripted(s), w) for s, w in tp.scripted_spec(a)]
+
+
+def _check_lane(old, new, a, steps: int) -> None:
+    assert len(old) == len(new) == steps + 1
     for t, (x, y) in enumerate(zip(old, new, strict=True)):
         assert _same(x, y), f"step {t}"
     trips = [x[4] for x in old[1:] if x[4]]
@@ -375,9 +597,36 @@ def test_fast_lane_sends_what_the_old_worker_sent(short_trips, argv, kind, ahead
     assert any(x[3] for x in old[1:]) != bool(a.timeout_terminal)  # truncations, unless terminal
 
 
+@pytest.mark.parametrize("argv,kind,ahead", [(ADAPTIVE, "self", 2), (ADAPTIVE, "scripted", 0),
+                                             (EVERYTHING, "self", 3), (EVERYTHING, "scripted", 2)])
+def test_lane_sends_what_the_old_worker_sent(short_trips, argv, kind, ahead):
+    """Observations, rewards, ends, trip records, final observations and guess targets of one
+    lane, step by step over many trips: the old worker loop against train_ppo.Lane."""
+    extra = ["--scripted", "easy:2,firm:2,mild:1,changer:1,wrong:1", "--scripted-lanes", "8"]
+    a = _parse(argv + ["--lanes", "8"] + (extra if kind == "scripted" else []))
+    lane = 3
+    assert tp.lane_kind(a, lane) == kind
+    old, new = _lane_streams(a, lane, _old_scripted(a) if kind == "scripted" else None,
+                             tp.lane_partners(a, lane, None), 420, ahead)
+    _check_lane(old, new, a, 420)
+
+
+def test_pipe_worker_is_the_lane(short_trips):
+    """`--vec-env pipe` is a loop around the same Lane."""
+    a = _parse(ADAPTIVE + ["--lanes", "2"])
+    acts = _actions(2, 150, seed=1)
+    cmds = [("reset", None)] + [("step", x) for x in acts]
+    old, new = _Pipe(cmds), _Pipe(cmds)
+    for body, pipe in ((_old_worker_body, old), (tp._worker_body, new)):
+        with pytest.raises(EOFError):
+            body(pipe, 1, a)
+    assert len(new.sent) == 151 and all(_same(x, y) for x, y in zip(old.sent, new.sent,
+                                                                    strict=True))
+
+
 def test_looking_ahead_leaves_the_scene_stream_alone():
     a = _parse(ADAPTIVE + ["--lanes", "2"])
-    lane = fv.Lane(a, 0, None, ahead=3)
+    lane = tp.Lane(a, 0, None, ahead=3)
     lane.reset()
     state = lane.rng.bit_generator.state
     coming = [lane._draw(lane.rng) for _ in range(3)]
@@ -443,7 +692,7 @@ def test_frozen_partner_acts_like_predict(tmp_path):
     rng = np.random.default_rng(0)
     for i, (reader, guess) in enumerate((((0, 0), False), ((2, 1), True))):
         model, norm, _ = tp.load_partner(_partner(tmp_path / f"p{i}", reader, i, guess))
-        frozen = fv.FrozenPartner(model, norm)
+        frozen = tp.FrozenPartner(model, norm)
         assert frozen.direct
         for _ in range(200):
             row = rng.normal(0, 2, (1, tp.policy_obs_dim(*reader))).astype(np.float32)
@@ -451,12 +700,11 @@ def test_frozen_partner_acts_like_predict(tmp_path):
             assert _same(frozen.act(row), want)
 
 
-def _vec_stream(a, steps: int):
+def _vec_stream(a, actions):
     venv = tp.make_vec_env(a)
     try:
-        acts = _actions(venv.num_envs, steps, seed=9)
         out = [venv.reset()]
-        for x in acts:
+        for x in actions:
             venv.step_async(x)
             obs, rews, dones, infos = venv.step_wait()
             out.append((obs, rews, dones, infos, *venv.guess_log[-1]))
@@ -465,37 +713,72 @@ def _vec_stream(a, steps: int):
         venv.close()
 
 
-@pytest.mark.parametrize("argv", [ADAPTIVE, EVERYTHING])
-def test_fast_vec_env_gives_the_pipe_vec_env_stream(tmp_path, short_trips, argv):
-    """Pool lanes (a plain partner and one with its own Reader, half the trips mirrored),
-    scripted lanes and self-play lanes together: what SB3 gets from the fast lanes, with
-    different worker counts, with and without building scenes ahead and polling, equals what it
-    gets from the old per-lane pipes."""
-    pytest.importorskip("stable_baselines3")
+def _pool_args(tmp_path, argv):
     pool = (f"plain={_partner(tmp_path / 'plain', (0, 0), 1)},"
             f"reads={_partner(tmp_path / 'reads', (2, 1), 2, guess=True)}")
-    base = argv + ["--lanes", "7", "--pool", pool, "--pool-lanes", "2", "--pool-mirror", "0.5",
+    return argv + ["--lanes", "7", "--pool", pool, "--pool-lanes", "2", "--pool-mirror", "0.5",
                    "--scripted", "easy:2,firm:2,mild:1,changer:1,wrong:1", "--scripted-lanes",
                    "2", "--n-steps", "50"]
-    steps = 260
-    old, old_trips = _vec_stream(_parse(base + ["--vec-env", "pipe"]), steps)
+
+
+def _old_partners(a):
+    """lane -> the partners the old `_worker` gave its worker loop: (name, SB3 model, normalizer,
+    the partner's own Reader) for a pool lane, scripted partners for a scripted lane."""
+    pool = [(name, *tp.load_partner(path)[:2], path) for name, path in tp.pool_spec(a)]
+
+    def of(lane: int):
+        kind = tp.lane_kind(a, lane)
+        if kind == "pool":
+            return [(name, model, norm, tp.make_reader(tp.run_cfg(path) or {}))
+                    for name, model, norm, path in pool]
+        return _old_scripted(a) if kind == "scripted" else None
+
+    return of
+
+
+@pytest.mark.parametrize("argv", [ADAPTIVE, EVERYTHING])
+def test_pool_lane_sends_what_the_old_worker_sent(tmp_path, short_trips, argv):
+    """A lane with frozen partners (one with its own Reader, half the trips mirrored): the old
+    worker loop with SB3's predict against train_ppo.Lane with FrozenPartner."""
+    pytest.importorskip("stable_baselines3")
+    a = _parse(_pool_args(tmp_path, argv))
+    old, new = _lane_streams(a, 1, _old_partners(a)(1), tp.lane_partners(a, 1, tp.load_pool(a)),
+                             420, 2)
+    _check_lane(old, new, a, 420)
+    names = {x[4]["kind"] for x in old[1:] if x[4]}
+    assert any("@plain" in k for k in names) and any("@reads" in k for k in names)
+    assert any(k.endswith("~m") for k in names) and any(not k.endswith("~m") for k in names)
+
+
+@pytest.mark.parametrize("argv", [ADAPTIVE, EVERYTHING])
+def test_both_vec_envs_give_the_old_stream(tmp_path, short_trips, argv):
+    """Pool lanes, scripted lanes and self-play lanes together: what SB3 gets from the pipes and
+    from the fast lanes (different worker counts, with and without building scenes ahead and
+    polling) equals what the old vec env returned, step by step: observations, rewards, dones,
+    info dicts (final observations, truncation flags, trip records), guess-log entries and the
+    list of trips."""
+    pytest.importorskip("stable_baselines3")
+    base = _pool_args(tmp_path, argv)
+    a = _parse(base)
+    actions = _actions(tp.transitions_per_step(a), 260, seed=9)
+    old, old_trips = _old_vec_stream(a, _old_partners(a), actions)
     assert len(old_trips) >= 25
     names = {e["kind"] for e in old_trips}
     assert any("@plain" in k for k in names) and any("@reads" in k for k in names)
     assert any(k.endswith("~m") and "@" in k for k in names)  # a mirrored pool partner
     assert any(k.endswith("~m") and "@" not in k for k in names)  # a mirrored self-play seat
     assert any("@s:" in k for k in names)
-    for fast in (["--workers", "3"], ["--workers", "1", "--prefetch", "0"],
-                 ["--workers", "7", "--spin-ms", "0", "--prefetch", "1"]):
-        new, new_trips = _vec_stream(_parse(base + fast), steps)
+    for how in (["--vec-env", "pipe"], ["--workers", "3"], ["--workers", "1", "--prefetch", "0"],
+                ["--workers", "7", "--spin-ms", "0", "--prefetch", "1"]):
+        new, new_trips = _vec_stream(_parse(base + how), actions)
         for t, (x, y) in enumerate(zip(old, new, strict=True)):
-            assert _same(x, y), f"{fast}: step {t}"
-        assert _same(old_trips, new_trips), fast
+            assert _same(x, y), f"{how}: step {t}"
+        assert _same(old_trips, new_trips), how
 
 
 def test_a_failing_lane_stops_the_trainer(monkeypatch):
     a = _parse(["--lanes", "2", "--scenes", "empty-short"])
-    monkeypatch.setattr(fv.Lane, "step", lambda self, data: 1 / 0)
+    monkeypatch.setattr(tp.Lane, "step", lambda self, data: 1 / 0)
     lanes = fv.FastLanes(a, workers=2)
     try:
         lanes.reset()

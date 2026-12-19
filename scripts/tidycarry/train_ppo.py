@@ -87,6 +87,15 @@ decisions, since all lanes step together. Before 2026-12-19 the ramps counted 2 
 runs ramped a little early, and --noise-ramp changed the noise only at trip starts (now every
 decision).
 
+Speed (docs/unified-env/v3/SPEED.md): a lane's trips are defined in one place, `Lane`; the two
+vec envs only differ in how lanes are run. --vec-env fast (default, fast_vec.py): --workers
+processes hold several lanes each (default: one per allowed core, less one for the trainer; pick
+--lanes as a multiple), shared memory, polling instead of sleeping (--spin-ms), the next trips'
+scenes built ahead in spare moments (--prefetch). --vec-env pipe: one process and pipe per lane, as
+before 2026-12-19. Both give the same numbers for the same arguments. --torch-threads is the PPO
+update's thread count, --collect-threads (default 1) the one used while collecting. progress.csv
+gets speed/* columns (seconds collecting, updating, waiting for the lanes, per rollout).
+
 Writes into --output-dir: cmd.txt (arguments), progress.csv (SB3 logger), outcomes.jsonl (one row
 per --log-every robot steps: episodes and outcome counts since the last row, the run board reads
 it), checkpoints/model_<steps>_steps.zip + vecnormalize_<steps>_steps.pkl, model.zip +
@@ -99,6 +108,7 @@ are the same brain so one order is enough).
 from __future__ import annotations
 
 import argparse
+import copy
 import dataclasses
 import json
 import math
@@ -527,186 +537,309 @@ def lane_kind(a, lane: int) -> str:
     return "scripted" if lane < k_pool + k_script else "self"
 
 
-def _worker(conn, lane: int, args_dict: dict) -> None:
-    a = argparse.Namespace(**args_dict)
-    kind = lane_kind(a, lane)
-    if kind == "pool":
-        import torch
-
-        torch.set_num_threads(1)
-        partners = [(name, *load_partner(path)) for name, path in pool_spec(a)]
-    elif kind == "scripted":
-        partners = [(f"s:{style}", Scripted(style), w) for style, w in scripted_spec(a)]
-    else:
-        _worker_body(conn, lane, a)
-        return
-    _worker_body(conn, lane, a, partners)
-
-
 def transitions_per_step(a) -> int:
     """PPO transitions per vec step: 2 per self-play lane, 1 per partner lane (one learner seat)."""
     return sum(1 if lane_kind(a, lane) != "self" else 2 for lane in range(a.lanes))
 
 
-def _worker_body(conn, lane: int, a, partners=None) -> None:
-    params = train_params(a)
-    kinds, probs = parse_scenes(a.scenes)
-    p_start = None
-    if a.ramp_from:
-        k0, p0 = parse_scenes(a.ramp_from)
-        kinds = list(dict.fromkeys(kinds + k0))
-        p_end = np.zeros(len(kinds))
-        for k, w in zip(*parse_scenes(a.scenes), strict=True):
-            p_end[kinds.index(k)] += w
-        p_start = np.zeros(len(kinds))
-        for k, w in zip(k0, p0, strict=True):
-            p_start[kinds.index(k)] += w
-        probs = p_end
-    decisions = 0
-    rng = np.random.default_rng([a.seed, lane])
-    env = TidyCarryEnv(kinds[0], params)
-    reader = make_reader(a)
-    reward = Reward(a)
-    radius = params.success_radius
+class FrozenPartner:
+    """A frozen pool partner's action for one observation row: the numbers of
+    `model.predict(norm.normalize_obs(row), deterministic=True)` (SB3), computed with the policy's
+    own layers. Checked against `predict` on sample rows when it is built; a policy it cannot
+    reproduce exactly keeps using `predict`."""
 
-    seats_total = transitions_per_step(a)
+    def __init__(self, model, norm):
+        import torch
 
-    def steps_done() -> int:  # PPO transitions so far (lanes step in lockstep), = num_timesteps
-        return decisions * seats_total
+        self.torch, self.model, self.norm = torch, model, norm
+        pol = model.policy
+        self.direct = False
+        try:
+            self.actor, self.head = pol.mlp_extractor.policy_net, pol.action_net
+            self.low, self.high = pol.action_space.low, pol.action_space.high
+            self.mean, self.clip = norm.obs_rms.mean, norm.clip_obs
+            self.scale = np.sqrt(norm.obs_rms.var + norm.epsilon)
+            rng = np.random.default_rng(0)
+            rows = self.mean + rng.normal(size=(8, len(self.mean))) * np.sqrt(norm.obs_rms.var)
+            rows = np.concatenate((rows, np.zeros((1, len(self.mean))))).astype(np.float32)
+            pol.set_training_mode(False)
+            self.direct = bool(norm.norm_obs) and all(
+                np.array_equal(self._direct(r[None]), self._predict(r[None])) for r in rows)
+        except Exception:  # an unusual policy: keep SB3's own path
+            self.direct = False
 
-    def set_noise() -> None:  # wrist noise 0 -> the run's value over the first N PPO transitions
-        if a.noise_ramp:  # the env draws the next observation's noise from env.params
-            frac = min(1.0, steps_done() / a.noise_ramp)
-            env.params = dataclasses.replace(
-                params, wrist_noise_force=frac * params.wrist_noise_force,
-                wrist_noise_moment=frac * params.wrist_noise_moment)
+    def _predict(self, row: np.ndarray) -> np.ndarray:
+        return self.model.predict(self.norm.normalize_obs(row), deterministic=True)[0]
 
-    def new_episode():
-        p = probs
-        if p_start is not None:
-            frac = min(1.0, steps_done() / max(1, a.ramp_steps))
-            p = (1 - frac) * p_start + frac * probs
-        kind = kinds[rng.choice(len(kinds), p=p / p.sum())]
+    def _direct(self, row: np.ndarray) -> np.ndarray:
+        x = np.clip((row - self.mean) / self.scale, -self.clip, self.clip).astype(np.float32)
+        with self.torch.no_grad():
+            out = self.head(self.actor(self.torch.as_tensor(x))).numpy()
+        return np.clip(out, self.low, self.high)
+
+    def act(self, row: np.ndarray) -> np.ndarray:
+        """row: (1, inputs) float32, the partner's own view. Returns (1, 3) float32."""
+        return self._direct(row) if self.direct else self._predict(row)
+
+
+def load_pool(a) -> list[tuple]:
+    """(name, FrozenPartner, Reader config) of every --pool partner, loaded once per worker."""
+    out = []
+    for name, path in pool_spec(a):
+        model, norm, _ = load_partner(path)
+        out.append((name, FrozenPartner(model, norm), run_cfg(path) or {}))
+    return out
+
+
+def lane_partners(a, lane: int, pool: list[tuple] | None):
+    """A lane's partners: its own state (a pool partner's Reader, a scripted partner's
+    personality) on the worker's shared models."""
+    kind = lane_kind(a, lane)
+    if kind == "pool":
+        return [(name, actor, make_reader(cfg)) for name, actor, cfg in pool]
+    if kind == "scripted":
+        return [(f"s:{style}", Scripted(style), w) for style, w in scripted_spec(a)]
+    return None
+
+
+class Lane:
+    """One lane: one env, its scene and partner draws, the learner's Reader, the reward and the
+    guess targets. The one place where a lane's trips are defined: both vec envs drive it (the
+    pipe worker `_worker_body` and the fast workers of fast_vec.py), so a change here changes
+    both. `reset()` returns the learner's first observations; `step(actions)` returns (obs,
+    reward, terminated, truncated, trip record, final obs, guess targets).
+
+    partners: None (self-play, two learner seats), [(name, FrozenPartner, Reader | None), ...]
+    (a pool lane) or [(name, Scripted, weight), ...] (a scripted lane); `lane_partners` builds
+    them. ahead: trips to look ahead for scenes worth building early (`_plan`, `prefetch`); it
+    never changes what a trip is.
+
+    The order of every random draw and env call is the one of the worker loop before the speed
+    work (commit fdd3e59); tests/test_tidycarry_speed.py keeps that loop and compares every
+    number."""
+
+    def __init__(self, a, lane: int, partners=None, ahead: int = 0):
+        self.a, self.lane, self.partners, self.ahead = a, lane, partners, ahead
+        self.params = train_params(a)
+        kinds, probs = parse_scenes(a.scenes)
+        self.p_start = None
+        if a.ramp_from:
+            k0, p0 = parse_scenes(a.ramp_from)
+            kinds = list(dict.fromkeys(kinds + k0))
+            p_end = np.zeros(len(kinds))
+            for k, w in zip(*parse_scenes(a.scenes), strict=True):
+                p_end[kinds.index(k)] += w
+            self.p_start = np.zeros(len(kinds))
+            for k, w in zip(k0, p0, strict=True):
+                self.p_start[kinds.index(k)] += w
+            probs = p_end
+        self.kinds, self.probs = kinds, probs
+        self.decisions = 0
+        self.rng = np.random.default_rng([a.seed, lane])
+        self.env = TidyCarryEnv(kinds[0], self.params)
+        self.reader = make_reader(a)
+        self.reward = Reward(a)
+        self.radius = self.params.success_radius
+        self.seats_total = transitions_per_step(a)
+        self.prng = np.random.default_rng([a.seed, lane, 77])
+        self.seat, self.partner, self.mirrored = 0, None, False
+        self.flip = None  # self-play: the seat that plays this trip through the mirror
+        self.self_mirror = getattr(a, "self_mirror", 0.0)
+        self.scripted = bool(partners) and isinstance(partners[0][1], Scripted)
+        self.weights = (normalized([p[2] for p in partners], "--scripted")
+                        if self.scripted else None)
+        self.jobs: dict = {}  # (kind, seed) -> the scene of a coming trip, or its unfinished build
+        self.misses = 0  # trips whose scene was not ready (built on the spot)
+        self._begin()
+
+    # -- trips ------------------------------------------------------------------------------------
+
+    def steps_done(self) -> int:  # PPO transitions so far (lanes step in lockstep)
+        return self.decisions * self.seats_total
+
+    def _set_noise(self) -> None:  # wrist noise 0 -> the run's value over the first N transitions
+        a = self.a
+        if a.noise_ramp:
+            frac = min(1.0, self.steps_done() / a.noise_ramp)
+            self.env.params = dataclasses.replace(
+                self.params, wrist_noise_force=frac * self.params.wrist_noise_force,
+                wrist_noise_moment=frac * self.params.wrist_noise_moment)
+
+    def _draw(self, rng: np.random.Generator) -> tuple[str, int]:
+        """One trip's scene kind and seed from `rng`, with the mix of kinds as it is now."""
+        p = self.probs
+        if self.p_start is not None:
+            frac = min(1.0, self.steps_done() / max(1, self.a.ramp_steps))
+            p = (1 - frac) * self.p_start + frac * self.probs
+        kind = self.kinds[rng.choice(len(self.kinds), p=p / p.sum())]
+        return kind, int(rng.integers(0, TEST_SEED_BASE))
+
+    def _scene(self, kind: str, seed: int) -> Scene:
+        job = self.jobs.get((kind, seed))
+        if isinstance(job, Scene):
+            return job
+        self.misses += kind in EXAM_LIKE
+        if job is None:
+            return make_scene(kind, seed, self.params)
+        while True:  # started but not finished: finish it now
+            try:
+                next(job)
+            except StopIteration as done:
+                return done.value
+
+    def _plan(self) -> None:
+        """Look `ahead` trips ahead on a copy of the scene stream and queue the scenes worth
+        building early (the kinds with a route check)."""
+        if not self.ahead:
+            return
+        peek, want = copy.deepcopy(self.rng), {}
+        for _ in range(self.ahead):
+            key = self._draw(peek)
+            if key[0] in EXAM_LIKE and key not in want:
+                want[key] = self.jobs.get(key) or make_scene_steps(*key, self.params)
+        self.jobs = want
+
+    def prefetch(self, depth: int) -> bool:
+        """Do one slice of work on the scene `depth` trips ahead; False if it needs none."""
+        if depth >= len(self.jobs):
+            return False
+        key = list(self.jobs)[depth]
+        job = self.jobs[key]
+        if isinstance(job, Scene):
+            return False
+        try:
+            next(job)
+        except StopIteration as done:
+            self.jobs[key] = done.value
+        return True
+
+    def _new_episode(self):
+        kind, seed = self._draw(self.rng)
+        env = self.env
         env.task = task_of(kind)
-        seed = int(rng.integers(0, TEST_SEED_BASE))
-        set_noise()
-        obs, info = env.reset(scene=make_scene(kind, seed, params))
-        if reader:
-            reader.reset()
-        for p in partners or ():
-            if len(p) > 3 and p[3] is not None:  # a pool partner's own Reader
-                p[3].reset()
+        self._set_noise()
+        obs, info = env.reset(scene=self._scene(kind, seed))
+        self._plan()
+        if self.reader:
+            self.reader.reset()
+        for p in self.partners or ():
+            if not self.scripted and p[2] is not None:  # a pool partner's own Reader
+                p[2].reset()
         return _obs(env, obs), info["goal_distance"], kind
 
-    def learner(base):  # what the learner sees: the base observation (+ the Reader's memory)
-        return reader.obs(base) if reader else base
-
-    prng = np.random.default_rng([a.seed, lane, 77])
-    seat, partner, mirrored = 0, None, False
-    flip = None  # self-play: the seat that plays this trip through the mirror (--self-mirror)
-    self_mirror = getattr(a, "self_mirror", 0.0)
-    scripted = bool(partners) and isinstance(partners[0][1], Scripted)
-    weights = normalized([p[2] for p in partners], "--scripted") if scripted else None
-
-    def pick():  # after new_episode(): a scripted partner draws its personality from the scene
-        nonlocal seat, partner, mirrored, flip
+    def _pick(self) -> None:  # after _new_episode(): a scripted partner draws from the scene
+        prng, partners = self.prng, self.partners
         if not partners:
-            flip = int(prng.integers(2)) if self_mirror and prng.random() < self_mirror else None
+            self.flip = (int(prng.integers(2))
+                         if self.self_mirror and prng.random() < self.self_mirror else None)
             return
-        seat = int(prng.integers(2))
-        if scripted:
-            partner = partners[int(prng.choice(len(partners), p=weights))]
-            partner[1].reset(env, 1 - seat, prng)
-            mirrored = False
+        self.seat = int(prng.integers(2))
+        if self.scripted:
+            self.partner = partners[int(prng.choice(len(partners), p=self.weights))]
+            self.partner[1].reset(self.env, 1 - self.seat, prng)
+            self.mirrored = False
         else:
-            partner = partners[int(prng.integers(len(partners)))]
-            mirrored = bool(a.pool_mirror) and bool(prng.random() < a.pool_mirror)
+            self.partner = partners[int(prng.integers(len(partners)))]
+            self.mirrored = bool(self.a.pool_mirror) and bool(prng.random() < self.a.pool_mirror)
 
-    def partner_name() -> str:
-        return partner[0] + ("~m" if mirrored else "")
+    def _begin(self) -> np.ndarray:
+        obs, self.dist, self.kind = self._new_episode()
+        self._pick()
+        self.pobs = obs
+        self.phi = clearance_potential(self.env, self.a.r_clear, self.a.clear_dist)
+        return obs
 
-    def trip_name() -> str:
-        if partners:
-            return f"{kind}@{partner_name()}"
-        return f"{kind}~m" if flip is not None else kind
+    def _trip_name(self) -> str:
+        if self.partners:
+            return f"{self.kind}@{self.partner[0]}{'~m' if self.mirrored else ''}"
+        return f"{self.kind}~m" if self.flip is not None else self.kind
 
-    def mine(o):
-        o = np.array(learner(o), np.float32)
-        if partners:
-            return o[seat:seat + 1]
-        if flip is not None:
-            o[flip] = mirror_policy_obs(o[flip])
+    def _mine(self, o: np.ndarray) -> np.ndarray:
+        o = np.array(self.reader.obs(o) if self.reader else o, np.float32)
+        if self.partners:
+            return o[self.seat:self.seat + 1]
+        if self.flip is not None:
+            o[self.flip] = mirror_policy_obs(o[self.flip])
         return o
 
-    def guess_targets(act):  # each learner seat: its partner's executed action, in its own frame
-        if partners:
-            return partner_in_my_frame(act[1 - seat])[None]
-        return np.stack([partner_in_my_frame(act[1 - i], flip == i) for i in range(2)])
+    def _guess_targets(self, act: np.ndarray) -> np.ndarray:
+        if self.partners:
+            return partner_in_my_frame(act[1 - self.seat])[None]
+        return np.stack([partner_in_my_frame(act[1 - i], self.flip == i) for i in range(2)])
 
-    obs, dist, kind = new_episode()
-    pick()
-    pobs = obs
-    phi = clearance_potential(env, a.r_clear, a.clear_dist)
+    # -- the two commands -------------------------------------------------------------------------
+
+    def reset(self) -> np.ndarray:
+        return self._mine(self._begin())
+
+    def step(self, data: np.ndarray):
+        a, env, partners, seat = self.a, self.env, self.partners, self.seat
+        self.decisions += 1
+        self._set_noise()
+        if partners:
+            if self.scripted:
+                pa = self.partner[1].act(env)[None]
+            else:
+                _, actor, memory = self.partner
+                po = mirror_obs(self.pobs) if self.mirrored else self.pobs  # the partner's view
+                po = memory.obs(po) if memory else po
+                pa = actor.act(po[1 - seat:2 - seat])
+                pa = mirror_action(pa) if self.mirrored else pa
+            act = np.zeros((2, 3), np.float32)
+            act[seat], act[1 - seat] = data[0], pa[0]
+            data = act
+        else:
+            data = np.array(data, np.float32).reshape(2, 3)
+            if self.flip is not None:  # that seat chose its action in the mirrored world
+                data[self.flip] = mirror_action(data[self.flip])
+        o, _, term, trunc, info = env.step(data)
+        guess = self._guess_targets(data)
+        if self.reader:
+            self.reader.push(o, data)
+        if partners and not self.scripted and self.partner[2] is not None:  # in its own frame
+            v = mirror_obs(o) if self.mirrored else o
+            self.partner[2].push(
+                v, np.stack([mirror_action(x) for x in data]) if self.mirrored else data)
+        if a.timeout_terminal and trunc:
+            term, trunc = True, False
+        scale = min(1.0, self.steps_done() / a.penalty_ramp) if a.penalty_ramp else 1.0
+        r = self.reward(self.dist, info, self.radius, scale)
+        if a.r_clear:
+            phi2 = 0.0 if term else clearance_potential(env, a.r_clear, a.clear_dist)
+            r += a.gamma * phi2 - self.phi
+            self.phi = phi2
+        self.dist = info["goal_distance"]
+        o = _obs(env, o)
+        if term or trunc:
+            ep = {"outcome": info["outcome"], "clean": bool(info["clean"]),
+                  "kind": self._trip_name(),
+                  "time": info["time"], "bump_decisions": info["bump_decisions"]}
+            final = self._mine(o)
+            return self._mine(self._begin()), r, term, trunc, ep, final, guess
+        self.pobs = o
+        return self._mine(o), r, False, False, None, None, guess
+
+
+def _worker(conn, lane: int, args_dict: dict) -> None:
+    a = argparse.Namespace(**args_dict)
+    pool = None
+    if lane_kind(a, lane) == "pool":
+        import torch
+
+        torch.set_num_threads(1)
+        pool = load_pool(a)
+    _worker_body(conn, lane, a, lane_partners(a, lane, pool))
+
+
+def _worker_body(conn, lane: int, a, partners=None) -> None:
+    """One lane behind a pipe (`--vec-env pipe`): answer "step" and "reset" from its Lane."""
+    ln = Lane(a, lane, partners)
     while True:
         cmd, data = conn.recv()
         if cmd == "step":
-            decisions += 1
-            set_noise()
-            if partners:
-                if scripted:
-                    pa = partner[1].act(env)[None]
-                else:
-                    _, pm, pn, pr = partner
-                    po = mirror_obs(pobs) if mirrored else pobs  # the partner's own view
-                    po = pr.obs(po) if pr else po
-                    pa, _ = pm.predict(pn.normalize_obs(po[1 - seat:2 - seat]),
-                                       deterministic=True)
-                    pa = mirror_action(pa) if mirrored else pa
-                act = np.zeros((2, 3), np.float32)
-                act[seat], act[1 - seat] = data[0], pa[0]
-                data = act
-            else:
-                data = np.array(data, np.float32).reshape(2, 3)
-                if flip is not None:  # that seat chose its action in the mirrored world
-                    data[flip] = mirror_action(data[flip])
-            o, _, term, trunc, info = env.step(data)
-            data = np.asarray(data, np.float32).reshape(2, 3)
-            guess = guess_targets(data)
-            if reader:
-                reader.push(o, data)
-            if partners and not scripted and partner[3] is not None:  # in its own (mirrored) frame
-                v = mirror_obs(o) if mirrored else o
-                partner[3].push(v, np.stack([mirror_action(x) for x in data]) if mirrored else data)
-            if a.timeout_terminal and trunc:
-                term, trunc = True, False
-            scale = min(1.0, steps_done() / a.penalty_ramp) if a.penalty_ramp else 1.0
-            r = reward(dist, info, radius, scale)
-            if a.r_clear:
-                phi2 = 0.0 if term else clearance_potential(env, a.r_clear, a.clear_dist)
-                r += a.gamma * phi2 - phi
-                phi = phi2
-            dist = info["goal_distance"]
-            o = _obs(env, o)
-            ep = None
-            if term or trunc:
-                ep = {"outcome": info["outcome"], "clean": bool(info["clean"]),
-                      "kind": trip_name(),
-                      "time": info["time"], "bump_decisions": info["bump_decisions"]}
-                final = mine(o)
-                o, dist, kind = new_episode()
-                pick()
-                pobs = o
-                phi = clearance_potential(env, a.r_clear, a.clear_dist)
-                conn.send((mine(o), r, term, trunc, ep, final, guess))
-            else:
-                pobs = o
-                conn.send((mine(o), r, False, False, None, None, guess))
+            conn.send(ln.step(data))
         elif cmd == "reset":
-            obs, dist, kind = new_episode()
-            pick()
-            pobs = obs
-            phi = clearance_potential(env, a.r_clear, a.clear_dist)
-            conn.send(mine(obs))
+            conn.send(ln.reset())
         elif cmd == "close":
             conn.close()
             return
