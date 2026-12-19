@@ -79,6 +79,19 @@ def parse_args(argv=None):
         "--gamma", type=float, default=0.998, help="2D 0.995 per 0.1 s -> 0.998 per 0.04 s"
     )
     p.add_argument("--lam", type=float, default=0.98, help="2D 0.95 per 0.1 s -> 0.98 per 0.04 s")
+    p.add_argument(
+        "--action-repeat",
+        type=int,
+        default=1,
+        help="hold each learner action for k decisions (gamma and lam stay per decision: PPO uses "
+        "gamma^k and lam^k per action; --total-steps and env_steps count decisions)",
+    )
+    p.add_argument(
+        "--start-curriculum",
+        default=None,
+        help="reverse start curriculum (curriculum.StartCurriculum kwargs as JSON, '{}' = "
+        "defaults); off by default",
+    )
     p.add_argument("--clip", type=float, default=0.2)
     p.add_argument("--epochs", type=int, default=5)
     p.add_argument("--minibatches", type=int, default=8)
@@ -88,13 +101,27 @@ def parse_args(argv=None):
     p.add_argument("--hidden", type=int, default=256)
     p.add_argument("--mu-penalty", type=float, default=1.0, help="coef * mean(relu(|mu| - 1)^2)")
     p.add_argument("--min-std", type=float, default=0.1)
+    p.add_argument(
+        "--std-anneal",
+        default=None,
+        help="FROM,TO: cap the action std, log-linear from FROM to TO over --total-steps (the "
+        "learner then has to do without its exploration noise by the end)",
+    )
     p.add_argument("--role-aux-coef", type=float, default=0.2)
     p.add_argument(
         "--no-priv", action="store_true", help="critic without the partner's privileged state"
     )
+    p.add_argument(
+        "--critic-goal",
+        action="store_true",
+        help="critic also sees the bar centre to the goal and the success hold time (runner.g_dim)",
+    )
     p.add_argument("--ckpt-every", type=int, default=25)
     p.add_argument("--latest-every", type=int, default=5)
     p.add_argument("--resume", default=None, help="a latest.pt / ckpt of this run")
+    p.add_argument(
+        "--init", default=None, help="start from another run's checkpoint (actor + critic only)"
+    )
     # partner pool
     p.add_argument("--p-single", type=float, default=0.2)
     p.add_argument("--p-redraw-dec", type=float, default=0.5)
@@ -190,12 +217,17 @@ def main(argv=None) -> None:
             p_dead_end=args.p_dead_end,
             pool=args.pool,
         ),
+        action_repeat=args.action_repeat,
+        start_curriculum=json.loads(args.start_curriculum) if args.start_curriculum else None,
+        critic_goal=args.critic_goal,
     )
+    K = max(1, args.action_repeat)
+    gamma, lam = args.gamma**K, args.lam**K  # per learner action
     vec = VecCarry(wc, args.workers)
     N = vec.n
     obs_dim = fc.obs_dim
     n_role = 2 if args.role_targets == "ae" else 1
-    gd = g_dim(obs_dim)
+    gd = g_dim(obs_dim, args.critic_goal)
     actor = Actor(
         obs_dim, ACT_DIM, args.hidden, aux_dim=n_role if args.role_aux_coef > 0 else 0
     ).to(dev)
@@ -203,6 +235,26 @@ def main(argv=None) -> None:
     params_all = list(actor.parameters()) + list(critic.parameters())
     opt = torch.optim.Adam(params_all, lr=args.lr, eps=1e-5)
     env_steps, it = 0, 0
+    if args.init and not args.resume:
+        ck = torch.load(args.init, map_location=dev, weights_only=False)
+        actor.load_state_dict(ck["actor"]["state_dict"])
+        critic.load_state_dict(ck["critic"])
+
+    def std_cap() -> float | None:
+        if not args.std_anneal:
+            return None
+        lo, hi = (float(x) for x in args.std_anneal.split(","))
+        frac = min(1.0, env_steps / args.total_steps)
+        return float(np.exp((1 - frac) * np.log(lo) + frac * np.log(hi)))
+
+    def clamp_std() -> None:
+        with torch.no_grad():
+            if args.min_std > 0:
+                actor.log_std.clamp_(min=float(np.log(args.min_std)))
+            cap = std_cap()
+            if cap is not None:
+                actor.log_std.clamp_(max=float(np.log(cap)))
+
     if args.resume:
         ck = torch.load(args.resume, map_location=dev, weights_only=False)
         actor.load_state_dict(ck["actor"]["state_dict"])
@@ -210,6 +262,10 @@ def main(argv=None) -> None:
         if "optimizer" in ck:
             opt.load_state_dict(ck["optimizer"])
         env_steps, it = ck["env_steps"], ck["iteration"]
+        cur_states = ck.get("curriculum")
+        if args.start_curriculum and cur_states and len(cur_states) == args.workers:
+            vec.load_curriculum_state(cur_states)  # keep the levels reached before the stop
+    clamp_std()  # an --init / --resume std may start above the annealing cap
     cfg = {
         "args": vars(args),
         "features": fc.to_dict(),
@@ -264,7 +320,7 @@ def main(argv=None) -> None:
                     tr = torch.as_tensor(trunc, device=dev)
                     if trunc.any():  # time-out: bootstrap r += gamma V(s_T)
                         vT = critic(crit_in(torch.as_tensor(g_fin, device=dev)))
-                        r = torch.where(tr, r + args.gamma * vT, r)
+                        r = torch.where(tr, r + gamma * vT, r)
                     b_rew[t] = r
                     b_done[t] = torch.as_tensor(term | trunc, device=dev).float()
                     fin += summ
@@ -275,8 +331,8 @@ def main(argv=None) -> None:
             nxt_val = last_v
             for t in reversed(range(S)):
                 nonterm = 1.0 - b_done[t]
-                delta = b_rew[t] + args.gamma * nxt_val * nonterm - b_val[t]
-                nxt_adv = delta + args.gamma * args.lam * nonterm * nxt_adv
+                delta = b_rew[t] + gamma * nxt_val * nonterm - b_val[t]
+                nxt_adv = delta + gamma * lam * nonterm * nxt_adv
                 adv[t] = nxt_adv
                 nxt_val = b_val[t]
             ret = adv + b_val
@@ -285,7 +341,7 @@ def main(argv=None) -> None:
             f_lp, f_role = b_lp.reshape(M), b_role.reshape(M, n_role)
             f_adv, f_ret = adv.reshape(M), ret.reshape(M)
             f_adv = (f_adv - f_adv.mean()) / (f_adv.std() + 1e-8)
-            env_steps += M
+            env_steps += M * K  # decisions
             t1 = time.time()
             mb = M // args.minibatches
             acc = {
@@ -336,9 +392,7 @@ def main(argv=None) -> None:
                     loss.backward()
                     nn.utils.clip_grad_norm_(params_all, args.max_grad_norm)
                     opt.step()
-                    if args.min_std > 0:
-                        with torch.no_grad():
-                            actor.log_std.clamp_(min=float(np.log(args.min_std)))
+                    clamp_std()
                     with torch.no_grad():
                         acc["mu_sat"] += (d.mean.abs() > 1).float().mean().item()
                         acc["kl"] += ((ratio - 1) - (lp - f_lp[idx])).mean().item()
@@ -355,7 +409,7 @@ def main(argv=None) -> None:
                 "time": round(time.time() - t_start, 1),
                 "t_roll": round(t_roll, 2),
                 "t_upd": round(t_upd, 2),
-                "fps": round(M / (t_roll + t_upd)),
+                "fps": round(M * K / (t_roll + t_upd)),
                 **row,
                 "std": round(actor.log_std.exp().mean().item(), 4),
                 **{k: round(v / n_upd, 5) for k, v in acc.items()},
@@ -381,6 +435,8 @@ def main(argv=None) -> None:
                 reward=rc.to_dict(),
                 iteration=it,
                 env_steps=env_steps,
+                action_repeat=K,
+                curriculum=vec.curriculum_state() if args.start_curriculum else None,
             )
             if it % args.ckpt_every == 0:
                 save_checkpoint(out / f"ckpt_{it:04d}.pt", actor, fc, **ck)
@@ -426,6 +482,11 @@ def summarize(fin: list[dict]) -> dict:
     )
     for t in ("T1", "T4", "T8", "Maze"):
         out["success_" + t] = mean("success", lambda e, t=t: e["task"] == t)
+    # reverse start curriculum: episodes from the scene's own start, mean skip, worker levels
+    out["success_full"] = mean("success", lambda e: e.get("start_skip", 0.0) <= 0)
+    out["n_full"] = sum(1 for e in fin if e.get("start_skip", 0.0) <= 0)
+    out["start_skip"] = mean("start_skip", lambda e: "start_skip" in e)
+    out["cur_level"] = mean("cur_level", lambda e: "cur_level" in e)
     return out
 
 

@@ -69,7 +69,7 @@ from who_leads.rolecarry.partners import LEADER, TESTING
 _STATE: dict = {}
 
 
-def make_agent(spec: str, cache: RouteCache):
+def make_agent(spec: str, cache: RouteCache, stochastic: bool = False, raw_mean: bool = False):
     if spec == "geo":
         return RouteAgent(cache=cache)
     if spec == "comply":
@@ -79,17 +79,20 @@ def make_agent(spec: str, cache: RouteCache):
     torch.set_num_threads(1)
     from who_leads.rolecarry.policy import RoleCarryAgent
 
-    return RoleCarryAgent.load(spec)
+    return RoleCarryAgent.load(spec, deterministic=not stochastic, raw_mean=raw_mean)
 
 
-def _init(subject_spec: str, partner_spec: str | None):
+def _init(
+    subject_spec: str, partner_spec: str | None, stochastic: bool = False, raw_mean: bool = False
+):
     cache = RouteCache()
     _STATE["cache"] = cache
-    _STATE["subject"] = make_agent(subject_spec, cache)
+    _STATE["stochastic"] = stochastic
+    _STATE["subject"] = make_agent(subject_spec, cache, stochastic, raw_mean)
     _STATE["partner"] = None
     if partner_spec and not partner_spec.startswith("role:"):
         _STATE["partner"] = make_agent(
-            subject_spec if partner_spec == "self" else partner_spec, cache
+            subject_spec if partner_spec == "self" else partner_spec, cache, stochastic, raw_mean
         )
 
 
@@ -107,6 +110,10 @@ def _job(job: dict) -> dict:
         kw["role"] = job["role_obj"]
     if job.get("overrides"):
         kw["partner_overrides"] = job["overrides"]
+    if _STATE.get("stochastic"):
+        import torch
+
+        torch.manual_seed(2 * int(job["rng_seed"]) + int(job["seat"]))  # same draws for any worker
     out = run_episode(scene, routes, job["seat"], _STATE["subject"], **kw)
     out["task"] = scene.task
     out["scene_seed"] = scene.seed
@@ -114,10 +121,13 @@ def _job(job: dict) -> dict:
     return {**{k: job[k] for k in ("tag",) if k in job}, **out}
 
 
-def run_jobs(subject_spec, partner_spec, jobs, workers):
+def run_jobs(subject_spec, partner_spec, jobs, workers, stochastic=False, raw_mean=False):
     ctx = mp.get_context("forkserver")
     with ProcessPoolExecutor(
-        workers, mp_context=ctx, initializer=_init, initargs=(subject_spec, partner_spec)
+        workers,
+        mp_context=ctx,
+        initializer=_init,
+        initargs=(subject_spec, partner_spec, stochastic, raw_mean),
     ) as pool:
         return list(pool.map(_job, jobs, chunksize=max(1, len(jobs) // (workers * 8) or 1)))
 
@@ -148,6 +158,14 @@ def main() -> None:
     ap.add_argument("--max-j", type=int, default=2)
     ap.add_argument("--variants", nargs="+", default=["base"], choices=sorted(FOLLOW_VARIANTS))
     ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument(
+        "--stochastic",
+        action="store_true",
+        help="sample checkpoint actions (default: the expected executed action E[clip(a)])",
+    )
+    ap.add_argument(
+        "--raw-mean", action="store_true", help="deterministic clip(mu) (before Dec 19)"
+    )
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     a = ap.parse_args()
     if a.scene_key == 0 and not a.official:
@@ -171,7 +189,7 @@ def main() -> None:
                     for i, s in enumerate(scenes[t])
                     for seat in (0, 1)
                 ]
-                eps = run_jobs(spec, a.partner, jobs, a.workers)
+                eps = run_jobs(spec, a.partner, jobs, a.workers, a.stochastic, a.raw_mean)
                 res["spec"] = {
                     "partner": a.partner,
                     "all": aggregate(eps),
@@ -200,7 +218,7 @@ def main() -> None:
                         for i, s in enumerate(scenes[t])
                         for seat in (0, 1)
                     ]
-                    eps = run_jobs(spec, None, jobs, a.workers)
+                    eps = run_jobs(spec, None, jobs, a.workers, a.stochastic, a.raw_mean)
                     res[sname] = aggregate(eps)
                     print(name, sname, json.dumps(res[sname]), flush=True)
             elif st == "follow":
@@ -244,7 +262,7 @@ def follow_test(spec: str, scenes: dict, a) -> dict:
                             )
                         )
                     keys.append((t, i, j, var))
-    eps = run_jobs(spec, None, jobs, a.workers)
+    eps = run_jobs(spec, None, jobs, a.workers, a.stochastic, a.raw_mean)
     by = {e["tag"]: e for e in eps}
     per = {}
     for t, i, j, var in keys:

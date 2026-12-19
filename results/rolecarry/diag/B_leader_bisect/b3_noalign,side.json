@@ -1,0 +1,36 @@
+{
+ "n": 96,
+ "return": 1.266,
+ "collision": 0.333,
+ "detach": 0.031,
+ "success": 0.396,
+ "timeout": 0.24,
+ "success_by_task": {
+  "T1": 0.469,
+  "T4": 0.344,
+  "T8": 0.375
+ },
+ "by_family": {
+  "leader": {
+   "n": 52,
+   "success": 0.558,
+   "collision": 0.327,
+   "detach": 0.019,
+   "timeout": 0.096
+  },
+  "steer": {
+   "n": 44,
+   "success": 0.205,
+   "collision": 0.341,
+   "detach": 0.045,
+   "timeout": 0.409
+  }
+ },
+ "kinds": {
+  "collision:partner": 30,
+  "timeout:?": 23,
+  "detach:partner": 3,
+  "collision:bar": 1,
+  "collision:own": 1
+ }
+}

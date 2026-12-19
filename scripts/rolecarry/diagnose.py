@@ -63,7 +63,7 @@ class LazyAgent:
         return self.driver.step(view, np.zeros(2), 0.0, self.c)
 
 
-def make_subject(name: str, params: Params, stochastic: bool):
+def make_subject(name: str, params: Params, stochastic: bool, raw_mean: bool = False):
     if name.startswith("lazy"):
         return LazyAgent(params, float(name[4:] or 0.9))
     if name == "geo":
@@ -74,7 +74,7 @@ def make_subject(name: str, params: Params, stochastic: bool):
         return ZeroAgent()
     from who_leads.rolecarry.policy import RoleCarryAgent
 
-    return RoleCarryAgent.load(name, params, deterministic=not stochastic)
+    return RoleCarryAgent.load(name, params, deterministic=not stochastic, raw_mean=raw_mean)
 
 
 def fail_kind(info: dict, seat: int) -> str:

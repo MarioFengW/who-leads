@@ -81,6 +81,18 @@ class Actor(nn.Module):
         a = d.mean if deterministic else d.sample()
         return a, d.log_prob(a).sum(-1)
 
+    @torch.no_grad()
+    def expected_action(self, obs: torch.Tensor) -> torch.Tensor:
+        """E[clip(a, -1, 1)] for a ~ N(mu, std): the mean of the command the env executes in
+        training. With a wide std it is smaller than clip(mu) wherever mu is near a bound."""
+        d = self.dist(obs)
+        mu, sd = d.mean, d.stddev
+        n = Normal(torch.zeros_like(mu), torch.ones_like(mu))
+        lo, hi = (-1.0 - mu) / sd, (1.0 - mu) / sd
+        p_lo, p_hi = n.cdf(lo), n.cdf(hi)
+        f_lo, f_hi = n.log_prob(lo).exp(), n.log_prob(hi).exp()
+        return mu * (p_hi - p_lo) + sd * (f_lo - f_hi) - p_lo + (1.0 - p_hi)
+
 
 class Critic(nn.Module):
     def __init__(self, in_dim: int, hidden: int = 256):
@@ -124,7 +136,11 @@ def load_actor(path: str | Path, device: str = "cpu") -> tuple[Actor, FeatureCon
 
 class RoleCarryAgent:
     """A trained actor in one seat: builds its own observation from `robot_view` and keeps its
-    memory."""
+    memory.
+
+    Deterministic mode acts the expected executed action E[clip(a, -1, 1)]
+    (`Actor.expected_action`), the average of what the policy did in training; `raw_mean=True` acts
+    clip(mu) instead (the behaviour before Dec 19, which over-pulls where mu is near a bound)."""
 
     def __init__(
         self,
@@ -132,26 +148,49 @@ class RoleCarryAgent:
         feature_config: FeatureConfig,
         params: Params | None = None,
         deterministic: bool = True,
+        action_repeat: int = 1,
+        raw_mean: bool = False,
     ):
         self.actor = actor.eval()
         self.features = FeatureBuilder(params, feature_config)
         self.deterministic = deterministic
+        self.raw_mean = raw_mean
         self.last_obs: np.ndarray | None = None
+        #  hold each action for k decisions, as in training (the observation is still built every
+        # decision, so the force history is the same)
+        self.action_repeat = max(1, int(action_repeat))
+        self._held: np.ndarray | None = None
+        self._age = 0
 
     @classmethod
-    def load(cls, path: str | Path, params: Params | None = None, deterministic: bool = True):
-        actor, fc, _ = load_actor(path)
-        return cls(actor, fc, params, deterministic)
+    def load(
+        cls,
+        path: str | Path,
+        params: Params | None = None,
+        deterministic: bool = True,
+        raw_mean: bool = False,
+    ):
+        actor, fc, ck = load_actor(path)
+        return cls(actor, fc, params, deterministic, int(ck.get("action_repeat", 1)), raw_mean)
 
     def reset(self, scene: Scene) -> None:
         self.features.reset(scene)
+        self._held, self._age = None, 0
 
     @torch.no_grad()
     def act(self, view: RobotView) -> np.ndarray:
         obs = self.features.observe(view)
+        if self._held is not None and self._age < self.action_repeat:
+            self._age += 1
+            return self._held
         self.last_obs = obs
-        a, _ = self.actor.act(torch.as_tensor(obs).unsqueeze(0), self.deterministic)
-        return a[0].numpy().astype(float).clip(-1.0, 1.0)
+        x = torch.as_tensor(obs).unsqueeze(0)
+        if self.deterministic and not self.raw_mean:
+            a = self.actor.expected_action(x)
+        else:
+            a, _ = self.actor.act(x, self.deterministic)
+        self._held, self._age = a[0].numpy().astype(float).clip(-1.0, 1.0), 1
+        return self._held
 
     @torch.no_grad()
     def role(self) -> np.ndarray | None:

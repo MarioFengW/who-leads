@@ -1,0 +1,6 @@
+== F_cur_cg_hold  n=48  collision 0.31  detach 0.21  success 0.29  timeout 0.19
+   kinds {'collision:own': 14, 'timeout:?': 9, 'detach:own': 7, 'detach:partner': 3, 'collision:partner': 1}
+   collision n= 15 t=7.03 d0=10.09 d_end=8.11 e_end=6.62 e_min=6.62 reach_frac=0.00 in_r=0.0s still_in_r=0.0s hold=0.0s v_in_r=None still_far=0.2s v=0.31 flip=0.0 sat=0.0 f_max=17.25
+   detach    n= 10 t=6.19 d0=9.53 d_end=8.45 e_end=6.9 e_min=6.9 reach_frac=0.00 in_r=0.0s still_in_r=0.0s hold=0.0s v_in_r=None still_far=0.2s v=0.29 flip=0.0 sat=0.0 f_max=22.84
+   success   n= 14 t=32.07 d0=9.65 d_end=0.21 e_end=0.18 e_min=0.14 reach_frac=1.00 in_r=4.4s still_in_r=2.47s hold=2.0s v_in_r=0.06 still_far=0.2s v=0.31 flip=0.03 sat=0.0 f_max=18.49
+   timeout   n=  9 t=45.0 d0=9.49 d_end=0.43 e_end=0.42 e_min=0.4 reach_frac=0.00 in_r=0.0s still_in_r=0.0s hold=0.0s v_in_r=None still_far=0.2s v=0.24 flip=0.07 sat=0.0 f_max=17.94

@@ -7,6 +7,7 @@ from __future__ import annotations
 import math
 import subprocess
 import sys
+from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -199,10 +200,14 @@ def test_checkpoint_roundtrip(tmp_path):
     env.reset(scene=sc)
     agent.reset(sc)
     a = agent.act(robot_view(env.raw_state(), 1))
-    with torch.no_grad():
-        ref = actor.mu(torch.as_tensor(agent.last_obs).unsqueeze(0))[0].numpy().clip(-1, 1)
-    np.testing.assert_allclose(a, ref, atol=1e-6)
+    x = torch.as_tensor(agent.last_obs).unsqueeze(0)
+    np.testing.assert_allclose(a, actor.expected_action(x)[0].numpy(), atol=1e-6)
     assert agent.role().shape == (2,)
+    raw = RoleCarryAgent.load(tmp_path / "a.pt", raw_mean=True)  # the old clip(mu)
+    raw.reset(sc)
+    a = raw.act(robot_view(env.raw_state(), 1))
+    with torch.no_grad():
+        np.testing.assert_allclose(a, actor.mu(x)[0].numpy().clip(-1, 1), atol=1e-6)
 
 
 def test_trainer_runs_end_to_end(tmp_path):
@@ -255,3 +260,192 @@ def test_trainer_runs_end_to_end(tmp_path):
     res = run_episode(sc, cache.get(sc), 1, agent, role=scenario("leader_eff"))
     assert res["outcome"] in ("success", "detach", "collision", "timeout", "drop")
     assert Params().decision_dt == pytest.approx(0.04)
+
+
+def test_advanced_start(t4):
+    """The reverse-curriculum start lies further down field 0, in a pose that touches nothing, and
+    an env episode starts there."""
+    from who_leads.envs.tidycarry.scene import pair_hits
+    from who_leads.rolecarry.curriculum import advanced_start
+
+    sc, rm = t4
+    total = rm.value(sc.start_center, 0)
+    assert advanced_start(sc, rm, 0.0) == (sc, 0.0)
+    for skip in (0.3, 0.8):
+        s2, done = advanced_start(sc, rm, skip)
+        assert 0.0 < done <= skip + 0.05
+        assert rm.value(s2.start_center, 0) < total
+        assert rm.value(s2.start_center, 0) >= 1.5 - 0.1
+        assert not pair_hits(s2, s2.start_center, s2.start_yaw, s2.walls + s2.obstacles)
+        assert (s2.goal, s2.obstacles) == (sc.goal, sc.obstacles)
+        ep = CarryEpisode(RolePartner(np.random.default_rng(0), pool="passive"))
+        ep.reset(s2, rm, 0)
+        _, _, term, _, info = ep.step(np.zeros(3))
+        assert not term, info["outcome"]
+
+
+def test_start_curriculum_schedule():
+    from who_leads.rolecarry.curriculum import StartCurriculum
+
+    c = StartCurriculum(skip0=0.5, p_normal=0.0, step=0.25, up=0.5, window=4)
+    rng = np.random.default_rng(0)
+    assert c.draw(rng) == 0.5
+    for ok in (True, True, False, False):  # 0.5 >= up: one step down
+        c.record(0.5, ok)
+    assert c.level == pytest.approx(0.25)
+    for _ in range(4):
+        c.record(0.0, False)  # normal starts do not count
+    for _ in range(4):
+        c.record(0.25, False)  # failures never raise the level
+    assert c.level == pytest.approx(0.25)
+    for _ in range(4):
+        c.record(0.25, True)
+    assert c.level == 0.0 and c.draw(rng) == 0.0
+    c2 = StartCurriculum(skip0=0.5, p_normal=0.0, step=0.25, up=0.5, window=4)
+    c.level, c.recent = 0.3, deque([True, False], maxlen=4)
+    c2.load_state(c.state())
+    assert c2.level == 0.3 and list(c2.recent) == [True, False] and c2.recent.maxlen == 4
+
+
+def test_agent_action_repeat(tmp_path):
+    """A checkpoint trained with action repeat k holds each action for k decisions in evaluation,
+    while it still builds its observation every decision."""
+    from who_leads.rolecarry.policy import Actor, RoleCarryAgent, save_checkpoint
+
+    fc = FeatureConfig()
+    save_checkpoint(tmp_path / "a.pt", Actor(fc.obs_dim, aux_dim=1), fc, action_repeat=3)
+    agent = RoleCarryAgent.load(tmp_path / "a.pt", deterministic=False)
+    assert agent.action_repeat == 3
+    sc = scene_from_seed("T1", 2, layout="eval")
+    env = TidyCarryEnv("T1")
+    env.reset(scene=sc)
+    agent.reset(sc)
+    acts = []
+    for _ in range(7):
+        acts.append(agent.act(robot_view(env.raw_state(), 1)).copy())
+        env.step(np.stack([np.zeros(3), acts[-1]]))
+    assert all(np.array_equal(acts[0], a) for a in acts[1:3])
+    assert all(np.array_equal(acts[3], a) for a in acts[4:6])
+    assert not np.array_equal(acts[0], acts[3])
+
+
+def test_trainer_action_repeat_and_curriculum(tmp_path):
+    """Smoke test: action repeat 3, the reverse start curriculum, the critic's goal terms and the
+    hold shaping through train.py."""
+    build("T1", 2, tmp_path / "banks", seed0=20, workers=2, verbose=False)
+    cmd = [
+        sys.executable,
+        str(REPO / "scripts" / "rolecarry" / "train.py"),
+        *("--name smoke --bank-n 2 --bank-seed0 20 --tasks T1:1 --workers 1").split(),
+        *("--envs-per-worker 2 --seg 8 --total-steps 96 --minibatches 2 --epochs 1").split(),
+        *("--pool passive --action-repeat 3 --critic-goal --r-hold-potential 1").split(),
+        "--out",
+        str(tmp_path / "runs"),
+        "--bank-root",
+        str(tmp_path / "banks"),
+        "--start-curriculum",
+        '{"skip0": 0.8, "p_normal": 0.0}',
+    ]
+    out = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    assert out.returncode == 0, out.stderr[-2000:]
+    run = tmp_path / "runs" / "smoke"
+    import csv
+
+    rows = list(csv.DictReader(open(run / "log.csv")))
+    assert len(rows) == 2 and int(rows[-1]["env_steps"]) == 96  # 2 x 8 x 2 actions x 3
+    import torch
+
+    ck = torch.load(run / "final.pt", weights_only=False)
+    assert ck["action_repeat"] == 3 and ck["reward"]["hold_potential"] == 1.0
+    assert ck["critic"]["v.0.weight"].shape[1] == g_dim(FeatureConfig().obs_dim, True)
+    assert len(ck["curriculum"]) == 1 and ck["curriculum"][0]["level"] == 0.8
+    # a resume restores the worker levels saved in the checkpoint
+    ck["curriculum"][0]["level"] = 0.5
+    torch.save(ck, run / "edited.pt")
+    cmd[cmd.index("96")] = "144"
+    out = subprocess.run(
+        [*cmd, "--resume", str(run / "edited.pt")], capture_output=True, text=True, timeout=600
+    )
+    assert out.returncode == 0, out.stderr[-2000:]
+    rows = list(csv.DictReader(open(run / "log.csv")))
+    assert int(rows[-1]["env_steps"]) == 144
+    assert torch.load(run / "final.pt", weights_only=False)["curriculum"][0]["level"] == 0.5
+    # --init starts a new run from that checkpoint; --std-anneal caps the std down to TO
+    cmd[cmd.index("smoke")] = "smoke_init"
+    cmd[cmd.index("144")] = "96"
+    out = subprocess.run(
+        [*cmd, "--init", str(run / "final.pt"), "--std-anneal", "0.5,0.2"],
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    assert out.returncode == 0, out.stderr[-2000:]
+    ck2 = torch.load(tmp_path / "runs" / "smoke_init" / "final.pt", weights_only=False)
+    assert ck2["env_steps"] == 96 and ck2["iteration"] == 2
+    assert ck2["actor"]["state_dict"]["log_std"].exp().max().item() <= 0.2 + 1e-5
+
+
+def test_expected_action():
+    """Deterministic acting = E[clip(a)] under the policy's Gaussian, not clip(mu)."""
+    import torch
+
+    from who_leads.rolecarry.policy import Actor
+
+    actor = Actor(4)
+    with torch.no_grad():
+        actor.mu[-1].weight.zero_()
+        actor.mu[-1].bias.copy_(torch.tensor([-0.9, 0.0, 2.0]))
+        actor.log_std.copy_(torch.log(torch.tensor([0.5, 0.5, 0.5])))
+    obs = torch.zeros(1, 4)
+    e = actor.expected_action(obs)[0]
+    torch.manual_seed(0)
+    mc = actor.dist(obs.expand(200000, 4)).sample().clamp(-1, 1).mean(0)
+    assert torch.allclose(e, mc, atol=0.01)
+    assert -0.9 < e[0].item() < -0.6 and abs(e[1].item()) < 1e-6 and 0.9 < e[2].item() < 1.0
+    with torch.no_grad():
+        actor.log_std.fill_(np.log(1e-3))
+    assert torch.allclose(actor.expected_action(obs)[0], torch.tensor([-0.9, 0.0, 1.0]), atol=1e-4)
+
+
+def test_critic_goal_terms(t4):
+    sc, rm = t4
+    ep = CarryEpisode(RolePartner(np.random.default_rng(3), pool="passive"), critic_goal=True)
+    ep.reset(sc, rm, seat=0)
+    g = ep.g()
+    assert g.shape == (g_dim(ep.obs_dim, True),)
+    assert g_dim(ep.obs_dim, True) == g_dim(ep.obs_dim) + 4
+    dist = math.dist(sc.start_center, sc.goal)
+    assert g[-2] == pytest.approx(min(dist, 1.0), abs=0.05) and g[-1] == 0.0
+
+
+def test_hold_potential_telescopes(t4):
+    """Bar placed on the goal, both robots still: the hold fills up to success; the hold shaping
+    pays 1/50 per held decision and takes it all back on the terminal decision."""
+    import dataclasses
+
+    sc, rm = t4
+    on_goal = dataclasses.replace(sc, start_center=tuple(sc.goal))
+    rows = {}
+    for w in (0.0, 1.0):
+        from who_leads.rolecarry.runner import RewardConfig
+
+        ep = CarryEpisode(
+            RolePartner(np.random.default_rng(3), pool="passive"),
+            reward=RewardConfig(hold_potential=w),
+            critic_goal=True,
+        )
+        ep.reset(on_goal, rm, seat=0)
+        rs, gs = [], []
+        while True:
+            _, r, term, trunc, info = ep.step(np.zeros(3))
+            rs.append(r)
+            gs.append(ep.g()[-1])
+            if term or trunc:
+                break
+        assert info["outcome"] == "success"
+        rows[w] = (np.array(rs), gs)
+    diff = rows[1.0][0] - rows[0.0][0]
+    assert diff.sum() == pytest.approx(0.0, abs=1e-6)
+    assert diff.max() == pytest.approx(0.04 / 2.0, abs=1e-6)
+    assert diff[-1] < -0.9
+    assert max(rows[1.0][1]) > 0.9

@@ -23,6 +23,14 @@ The reward is ours alone (the spec shares no reward; TidyCarryEnv returns 0). Pe
                  bar velocity (world, fraction of max speed), plan = the partner's plan direction,
                  ramp from 0 to 1 between role_tug_delay and role_tug_delay + role_tug_ramp seconds
                  of leading (so a short initial resistance is free: "resist a little, then yield")
+    hold         + hold_potential (phi' - phi), phi = min(time held still at the goal,
+                 success_hold) / success_hold (the env's time_in_goal), phi' = 0 on the terminal
+                 decision: a
+                 potential-based shaping of the success rule's 2 s hold (off by default)
+
+Critic input (`g`): the learner's obs, the partner's privileged features and last command, and with
+`critic_goal` four more numbers the success rule depends on: the bar centre to the goal in the own
+bar frame (/ POS_SCALE), that distance capped at 1 m, and time_in_goal / success_hold.
 """
 
 from __future__ import annotations
@@ -33,7 +41,7 @@ from dataclasses import asdict, dataclass
 import numpy as np
 
 from who_leads.envs.tidycarry import Params, TidyCarryEnv
-from who_leads.envs.tidycarry.obs import robot_view
+from who_leads.envs.tidycarry.obs import POS_SCALE, robot_view
 from who_leads.envs.tidycarry.scene import Scene
 from who_leads.rolecarry.features import FeatureBuilder, FeatureConfig
 from who_leads.rolecarry.partners import LENGTH_SCALE, PRIV_DIM, RolePartner
@@ -57,15 +65,19 @@ class RewardConfig:
     role_tug_per_s: float = 0.2
     role_tug_delay: float = 1.0
     role_tug_ramp: float = 2.0
+    hold_potential: float = 0.0
 
     def to_dict(self) -> dict:
         return asdict(self)
 
 
-def g_dim(obs_dim: int) -> int:
+GOAL_PRIV_DIM = 4
+
+
+def g_dim(obs_dim: int, critic_goal: bool = False) -> int:
     """Critic input: learner obs + partner privileged features + the partner's last world command
-    (3)."""
-    return obs_dim + PRIV_DIM + 3
+    (3) + with critic_goal the bar-centre goal terms (GOAL_PRIV_DIM)."""
+    return obs_dim + PRIV_DIM + 3 + (GOAL_PRIV_DIM if critic_goal else 0)
 
 
 def own_frame(view) -> np.ndarray:
@@ -90,6 +102,7 @@ class CarryEpisode:
         reward: RewardConfig | None = None,
         features: FeatureConfig | None = None,
         record: bool = False,
+        critic_goal: bool = False,
     ):
         self.params = params or Params()
         self.env = TidyCarryEnv("T1", self.params, record=record)
@@ -97,6 +110,7 @@ class CarryEpisode:
         self.reward_cfg = reward or RewardConfig()
         self.features = FeatureBuilder(self.params, features)
         self.obs: np.ndarray | None = None
+        self.critic_goal = critic_goal
 
     @property
     def obs_dim(self) -> int:
@@ -118,6 +132,7 @@ class CarryEpisode:
         self._prev_geo = 0.0
         self._prev_bar = np.asarray(raw["bar_pos"][:2], float)
         self.partner_cmd = np.zeros(3)
+        self.time_in_goal = 0.0
         self.stats = dict(
             ret=0.0,
             progress=0.0,
@@ -136,7 +151,20 @@ class CarryEpisode:
     def g(self) -> np.ndarray:
         frame = own_frame(self.view)
         cmd = np.concatenate((frame @ self.partner.last_cmd[:2], self.partner.last_cmd[2:]))
-        return np.concatenate((self.obs, self.partner.priv(frame), cmd)).astype(np.float32)
+        parts = [self.obs, self.partner.priv(frame), cmd]
+        if self.critic_goal:
+            d = np.asarray(self.view.goal, float) - np.asarray(self.view.bar_pos[:2], float)
+            dist = float(np.hypot(*d))
+            parts.append(
+                np.array(
+                    (
+                        *(frame @ d / POS_SCALE),
+                        min(dist, 1.0),
+                        min(self.time_in_goal, self.params.success_hold) / self.params.success_hold,
+                    )
+                )
+            )
+        return np.concatenate(parts).astype(np.float32)
 
     def role_target(self) -> np.ndarray:
         return self.partner.role_target().astype(np.float32)
@@ -177,6 +205,13 @@ class CarryEpisode:
             r += cfg.success
         if outcome in FAIL_OUTCOMES:
             r -= cfg.fail
+        hold = p.success_hold
+        tig = float(info.get("time_in_goal", 0.0))
+        if cfg.hold_potential:
+            phi_old = min(self.time_in_goal, hold) / hold
+            phi_new = 0.0 if term else min(tig, hold) / hold
+            r += cfg.hold_potential * (phi_new - phi_old)
+        self.time_in_goal = tig
         r -= cfg.time_per_s * dt
         if info["bumped"]:
             r -= cfg.contact_per_s * dt

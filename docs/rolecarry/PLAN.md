@@ -121,6 +121,28 @@ Proposed order (to agree with the user):
    winner.
 4. Then rerun batch 1 (axis vs binary), and the quad arm only if compute is free.
 
+### Decision (Dec 19, 14:10): stay with pure RL; speed up exploration, not imitation
+
+The `D_*` ablations (passive pool, 8M decisions) did not learn to lead: entropy and soft contacts do
+not help. The user chose to stay with pure RL as in the 2D line (no behaviour cloning / DAgger) and
+to try two training-only changes that do not touch the env, the observation, the reward or the
+evaluation:
+
+1. **Action repeat** (`--action-repeat 3`): the policy holds each action for 3 decisions (0.12 s).
+   The env still runs at 25 Hz. This puts the policy back near the 2D time scale (0.1 s steps):
+   episodes are 3× shorter in actions, and exploration noise is no longer averaged away at 25 Hz.
+   γ and λ stay per decision (PPO uses γ³, λ³). The checkpoint stores k; `RoleCarryAgent` holds its
+   actions the same way in evaluation.
+2. **Reverse start curriculum** (`--start-curriculum`, `curriculum.py`): 75 % of training episodes
+   start 80 % of the way along the route (field 0, a pose that touches nothing); each worker moves the
+   start back by 0.1 whenever 20 curriculum episodes succeed ≥ 50 %. 25 % always start at the scene's
+   own start. The start comes from the route map, not from anyone's actions; evaluation always uses
+   the scene's start.
+
+Runs `E_rep3` (1) and `E_rep3_rev` (1 + 2): passive pool, entropy 0.005, seed 11, 7 workers each,
+8M decisions, val evaluation as for `D_*`. Gate: training success from the scene's own start
+(`success_full`) ≥ 0.3 → carry the recipe to the full pool once the scripted leader is fixed.
+
 ## Timeline
 
 | Date | Milestone |
@@ -139,3 +161,84 @@ Proposed order (to agree with the user):
 - Cross-play adapter for Lucas's SB3 agents.
 - 3D demo; what the human robot does with no keys pressed (a lazy follower, like the passive partner).
 - Throughput work if needed (the partner, Driver and features are pure Python, about 1.2 ms per decision).
+
+## Decision (Dec 19, 16:00): make the finish learnable, as an ablation
+
+The replay diagnosis (`results/rolecarry/diag/SUMMARY.md` section F) found that the bottleneck is
+the success rule's still 2 s hold, not travel. The critic never learned the success reward, and the
+curriculum never moved. Principle: the reward and the critic must see what the success rule sees.
+The actor's observation stays as it is: holding still needs no memory, so no actor hold timer.
+
+Three runs, same seed, passive pool, action repeat 3, 12M decisions, one change added at a time:
+
+| run | change |
+|---|---|
+| `F_cur` | B: curriculum threshold `up` 0.5 -> 0.3 (Florensa's 0.1-0.9 band of good starts) |
+| `F_cur_cg` | B + A2: the critic also sees the bar centre to the goal and `time_in_goal` (`--critic-goal`) |
+| `F_cur_cg_hold` | B + A2 + A1: potential-based hold shaping, phi = time_in_goal / 2 s, weight 1 (`--r-hold-potential 1`); needs A2 so the potential is in the critic's state |
+
+What to read: success near the goal, whether `cur_level` moves back, `success_full`, the critic's V
+on geo's hold states (`F_trace/critic_probe.py`), and val against geo. Gate as before:
+`success_full >= 0.3`.
+
+## Decision (Dec 19, 22:30): the mean action over-pulls; act the expected action, then anneal
+
+The user chose to fix the over-pulling deterministic action first (route following later).
+
+Diagnosis (`F_cur_cg_hold`, 48 real starts, passive partner): the mean action detaches 0.71, the
+sampled policy 0.15. Scaling the sampled noise by 0.25 / 0.5 / 0.75 gives detach 0.42 / 0.15 / 0.06.
+The policy pulls with mu near the bound (a0 about -0.9) and trains on clipped Gaussian samples, so
+the command the env executed on average, E[clip(a, -1, 1)], is weaker than clip(mu). Acting
+E[clip(a)] deterministically gives detach 0.21 and success 0.29 (best so far from real starts).
+
+Changes:
+- `RoleCarryAgent` deterministic mode now acts `Actor.expected_action` (E[clip(a)]); `raw_mean=True`
+  / `--raw-mean` (evaluate.py, trace.py) reproduces the old clip(mu). Results before Dec 19 22:30
+  labelled deterministic used clip(mu).
+- Training side: `train.py --init CKPT` (new run from a checkpoint's actor + critic) and
+  `--std-anneal FROM,TO` (log-linear cap on the std over the run), so the policy must keep its
+  force in check without its exploration noise.
+
+Runs (from `F_cur_cg_hold/final.pt`, real starts, passive pool, critic goal + hold 1, 8M decisions,
+CPU because the GPU quota is below the keeper's guard):
+
+| run | difference |
+|---|---|
+| `G_cont` | control: same settings, ent 0.005, std free |
+| `G_anneal` | ent 0, std capped 0.45 -> 0.15 |
+
+Read: training success / detach on real starts (the noise shrinks in `G_anneal`, so its training
+numbers become those of the near-deterministic policy); val follower deterministic (expected
+action) vs `F_cur_cg_hold` with the same action; `G_anneal` sampled vs deterministic should
+converge. Gate unchanged: `success_full >= 0.3`.
+
+## Decision (Dec 20, 01:20): route starts, overnight protocol
+
+The user chose to fix the start-of-route collisions by starting part of the training episodes at
+random points along the route. Not allowed (user: cheating): any route direction or subgoal in the
+actor's observation. Route fields stay on the training side (start states, reward, critic).
+
+Implementation: `StartCurriculum` gains a fixed `uniform` mode (with probability `p_normal` the
+scene's own start, otherwise skip ~ U(lo, hi) down field 0 via `advanced_start`, which keeps the
+bar's yaw relative to the route); the training log adds real-start outcome rates
+(`collision_full`, `detach_full`, `timeout_full`).
+
+Night runs (from `G_cont/final.pt`, std 0.41; passive pool, critic goal, hold 1, action repeat 3,
+12M decisions, ent 0, std annealed 0.41 -> 0.15):
+
+| run | starts | seed |
+|---|---|---|
+| `H_ctrl` | real starts only | 13 |
+| `H_route` | half real, half U(0.05, 0.8) along the route | 13 |
+| `H_route_s2` | same as `H_route` | 14 |
+
+Pre-registered reading: primary = real-start collision and `success_full` over the last 2M
+decisions; secondary = real-start traces (n 48: collision, route vs straight cosine). Route starts
+"help" only if both seeds beat `H_ctrl` by more than the noise (training rates +-0.03, val +-0.1).
+Each run gets one val evaluation (key 1, tier val); selection uses training-scene metrics only.
+
+Overnight protocol (user): keep 8 GPU-h for the day (keeper `gpu_guard` 30,600 s); if the runs
+fail, diagnose (step through replays when the cause is unclear) and try an improvement directly;
+a change of direction is allowed if the method itself fails; the four-quadrant role training and
+evaluation of the original plan is the last resort. Everything is reported in the morning with the
+reasoning.
