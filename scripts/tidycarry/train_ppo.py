@@ -478,9 +478,10 @@ def check_output_dir(a) -> None:
     out = Path(a.output_dir).resolve()
     sources = ([a.init_from] if a.init_from else []) + [path for _, path in pool_spec(a)]
     for src in sources:
-        p = Path(src)
-        run = (p.parent.parent if p.parent.name == "checkpoints" else p.parent).resolve()
-        if out == run:
+        runs = set()
+        for p in (Path(src), Path(src).resolve()):  # as spelled, and the file a symlink points at
+            runs.add((p.parent.parent if p.parent.name == "checkpoints" else p.parent).resolve())
+        if out in runs:
             raise SystemExit(f"--output-dir {a.output_dir} is the run folder of {src}; train into "
                              "a new folder (the source run stays untouched)")
 

@@ -402,3 +402,27 @@ def test_training_into_the_source_folder_is_refused(tmp_path, where):
     lin.lineage.cache_clear()
     assert lin.lineage(str(run / "model.zip"))["root"] == "s1/L1"
     tp.check_output_dir(_parse(["--init-from", str(src)]))  # elsewhere: fine
+
+
+@pytest.mark.parametrize("where", ["model.zip", "checkpoints/model_256_steps.zip"])
+def test_training_into_a_symlinked_source_folder_is_refused(tmp_path, where):
+    """An export folder of file symlinks back to the source run: training into the source folder
+    from the export (warm start or pool partner) is refused; the originals stay byte-identical."""
+    pytest.importorskip("stable_baselines3")
+    import subprocess
+
+    run = tmp_path / "src"
+    _train_source(run, ["--checkpoint-every", "256"])
+    before = {f: f.read_bytes() for f in run.rglob("*") if f.is_file()}
+    export = tmp_path / "export"
+    (export / "checkpoints").mkdir(parents=True)
+    names = [where, where.replace("model", "vecnormalize").replace(".zip", ".pkl"), "cmd.txt"]
+    for name in names:
+        (export / name).symlink_to(run / name)
+    for extra in (["--init-from", str(export / where)],
+                  ["--pool", f"x={export / where}", "--pool-lanes", "1"]):
+        r = subprocess.run([sys.executable, str(Path(tp.__file__)), "--output-dir", str(run),
+                            "--lanes", "2", "--reader", "1", "--robot-steps", "128", *extra],
+                           capture_output=True, text=True)
+        assert r.returncode != 0 and "run folder" in r.stderr, r.stderr[-500:]
+    assert {f: f.read_bytes() for f in run.rglob("*") if f.is_file()} == before
