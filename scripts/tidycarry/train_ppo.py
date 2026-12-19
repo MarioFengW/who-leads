@@ -231,6 +231,15 @@ def clearance_potential(env: TidyCarryEnv, k: float, dist: float) -> float:
     return -k * pen
 
 
+def normalized(weights, what: str) -> np.ndarray:
+    """Weights as probabilities, scaled by the largest first so huge finite weights don't overflow."""
+    w = np.asarray(weights, float)
+    if w.size == 0 or not np.all(np.isfinite(w)) or np.any(w < 0) or w.max() <= 0:
+        raise SystemExit(f"{what}: weights must be finite, >= 0 and not all 0, got {list(weights)}")
+    w = w / w.max()
+    return w / w.sum()
+
+
 def parse_scenes(spec: str) -> tuple[list[str], np.ndarray]:
     kinds, weights = [], []
     for part in spec.split(","):
@@ -239,8 +248,7 @@ def parse_scenes(spec: str) -> tuple[list[str], np.ndarray]:
             raise SystemExit(f"unknown scene kind {name!r}; choose from {SCENE_KINDS}")
         kinds.append(name)
         weights.append(float(w) if w else 1.0)
-    p = np.array(weights)
-    return kinds, p / p.sum()
+    return kinds, normalized(weights, "--scenes")
 
 
 class Reward:
@@ -357,6 +365,8 @@ def scripted_spec(a) -> list[tuple[str, float]]:
         if not (math.isfinite(weight) and weight > 0):
             raise SystemExit(f"--scripted: weight of {style!r} must be finite and > 0, got {w!r}")
         out.append((style, weight))
+    if out:
+        normalized([w for _, w in out], "--scripted")
     return out
 
 
@@ -463,7 +473,7 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
     prng = np.random.default_rng([a.seed, lane, 77])
     seat, partner, mirrored = 0, None, False
     scripted = bool(partners) and isinstance(partners[0][1], Scripted)
-    weights = np.array([p[2] for p in partners], float) if scripted else None
+    weights = normalized([p[2] for p in partners], "--scripted") if scripted else None
 
     def pick():  # after new_episode(): a scripted partner draws its personality from the scene
         nonlocal seat, partner, mirrored
@@ -471,7 +481,7 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
             return
         seat = int(prng.integers(2))
         if scripted:
-            partner = partners[int(prng.choice(len(partners), p=weights / weights.sum()))]
+            partner = partners[int(prng.choice(len(partners), p=weights))]
             partner[1].reset(env, 1 - seat, prng)
             mirrored = False
         else:

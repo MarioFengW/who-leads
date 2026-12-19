@@ -109,7 +109,9 @@ def _known(run: Path, cfg: dict | None) -> dict | None:
     f = run / "lineage.json"
     if f.exists():
         t = json.loads(f.read_text())
-        if "root" in t:
+        # records from before the bypass was traced ({"note": "--allow-heldout: not checked"}) hold
+        # a seed root, not the real ancestry: ignore them and follow the ancestor instead
+        if "root" in t and "note" not in t:
             return {"root": t["root"], "met": sorted(set(t.get("met", [])) | {t["root"]})}
     key = _rel(run, cfg)
     alias = registry().get("aliases", {}).get(key)

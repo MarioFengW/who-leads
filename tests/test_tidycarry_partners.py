@@ -167,6 +167,26 @@ def test_missing_ancestor_uses_its_recorded_lineage(tree):
     assert t["root"] == "s42" and t["met"] == ["s42", "s5"]
 
 
+def test_old_unchecked_bypass_record_is_ignored(tree, monkeypatch):
+    """A record written by the old --allow-heldout ({"note": ..., "root": seed root}) is not the
+    real ancestry: the copy follows its ancestor (index here) or is unresolved."""
+    reg = {"test_roots": ["s6"], "train_roots": ["s1"]}
+    legacy = {"note": "--allow-heldout: not checked", "root": "s1"}
+    copy = _run(tree["root"], "copyG", init_from="/h/runs/who-leads/_init/v3n2src/line6r/m.zip")
+    (copy.parent / "lineage.json").write_text(json.dumps(legacy))
+    index = {"_init/v3n2src/line6r": {"root": "s6", "met": ["s6"]}}
+    monkeypatch.setattr(lin, "_index", lambda: index)
+    assert lin.lineage(str(copy))["root"] == "s6"
+    with pytest.raises(SystemExit):
+        lin.check_training("", [str(copy)], reg)
+    lin.lineage.cache_clear()
+    monkeypatch.setattr(lin, "_index", dict)
+    t = lin.lineage(str(copy))
+    assert not t["resolved"] and t["root"].startswith("unknown:")
+    with pytest.raises(SystemExit, match="cannot be traced"):
+        lin.check_training(str(copy), [], reg)
+
+
 # --- scripted lanes in train_ppo ------------------------------------------------------------
 
 
@@ -187,6 +207,15 @@ def _args(**kw):
 def test_bad_partner_settings_are_refused_before_workers(bad):
     with pytest.raises(SystemExit):
         tp.check_partner_args(_args(**bad))
+
+
+def test_huge_weights_do_not_overflow():
+    spec = tp.scripted_spec(_args(scripted="firm:1e308,easy:1e308", scripted_lanes=2))
+    p = tp.normalized([w for _, w in spec], "--scripted")
+    assert np.allclose(p, [0.5, 0.5])
+    assert np.allclose(tp.parse_scenes("T1:1e308,T1e:1e308")[1], [0.5, 0.5])
+    with pytest.raises(SystemExit):
+        tp.parse_scenes("T1:0,T1e:0")
 
 
 def test_all_partner_lanes_stay_allowed():
