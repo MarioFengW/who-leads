@@ -11,6 +11,13 @@ debugging and rerunning pre-v3 results, not benchmark numbers.
 
     python scripts/tidycarry/cross_eval.py OUT.json --kind T1 NAME=MODEL.zip NAME2=MODEL2.zip ...
 
+A robot may also be NAME=mirror:MODEL.zip (the model run through the left-right mirror,
+mirror.py: same skill, every left/right habit flipped) or NAME=script:STYLE (a scripted partner,
+partners.py; its personality is drawn per trip from a fixed seed, so every pair meets the same
+draws). Pairs of two scripted partners are skipped. Each pair row says how the two robots are
+related (lineage.py): "same root", "met" (one practised with the other's root), "strangers" or
+"scripted"; only "strangers" rows measure never-met partners.
+
 MODEL may be a run's model.zip (uses vecnormalize.pkl next to it) or checkpoints/model_<N>_steps.zip
 (uses the matching vecnormalize). Every ordered pair (A in seat 0, B in seat 1), self-pairs
 included, is played on the same n scenes. Pass --jobs to run pairs in parallel processes.
@@ -35,9 +42,12 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "src"))
 
 from analyze_run import describe  # noqa: E402
+from lineage import lineage, pair_relation  # noqa: E402
 from train_ppo import OUTCOMES, Reader, _obs, eval_scenes, run_params, task_of  # noqa: E402
 
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
+from who_leads.envs.tidycarry.mirror import mirror_action, mirror_obs  # noqa: E402
+from who_leads.envs.tidycarry.partners import Scripted  # noqa: E402
 
 
 def load(path: str):
@@ -54,40 +64,92 @@ def load(path: str):
     return PPO.load(str(p), device="cpu"), norm, cfg
 
 
+class ModelSeat:
+    """A trained robot in one seat, with its own Reader memory, optionally through the mirror."""
+
+    def __init__(self, path: str, mirrored: bool):
+        self.model, self.norm, self.cfg = load(path)
+        self.mirrored = mirrored
+        self.reader = Reader(self.cfg["reader"]) if self.cfg.get("reader") else None
+
+    def reset(self, env, seat: int, rng) -> None:
+        self.seat = seat
+        if self.reader:
+            self.reader.reset()
+
+    def view(self, x: np.ndarray) -> np.ndarray:
+        return mirror_obs(x) if self.mirrored else x
+
+    def act(self, env, o: np.ndarray) -> np.ndarray:
+        v = self.view(o)
+        v = self.reader.obs(v) if self.reader else v
+        a, _ = self.model.predict(self.norm.normalize_obs(v[self.seat:self.seat + 1]),
+                                  deterministic=True)
+        return mirror_action(a[0]) if self.mirrored else a[0]
+
+    def push(self, env_obs: np.ndarray, act: np.ndarray) -> None:
+        if self.reader:  # memory in the robot's own (possibly mirrored) frame
+            self.reader.push(self.view(env_obs), mirror_action(act) if self.mirrored else act)
+
+
+class ScriptSeat:
+    def __init__(self, style: str):
+        self.partner = Scripted(style)
+
+    def reset(self, env, seat: int, rng) -> None:
+        self.partner.reset(env, seat, rng)
+
+    def act(self, env, o: np.ndarray) -> np.ndarray:
+        return self.partner.act(env)
+
+    def push(self, env_obs: np.ndarray, act: np.ndarray) -> None:
+        pass
+
+
+def make_seat(spec: str):
+    if spec.startswith("script:"):
+        return ScriptSeat(spec.split(":", 1)[1])
+    if spec.startswith("mirror:"):
+        return ModelSeat(spec.split(":", 1)[1], mirrored=True)
+    return ModelSeat(spec, mirrored=False)
+
+
+def model_path(spec: str) -> str | None:
+    if spec.startswith("script:"):
+        return None
+    return spec.split(":", 1)[1] if spec.startswith("mirror:") else spec
+
+
 def play(job) -> list[dict]:
     import torch
 
     torch.set_num_threads(1)
     (na, pa), (nb, pb), kind, n, rules, scene_set = job
-    ma, va, cfa = load(pa)
-    mb, vb, cfb = load(pb)
-    if rules == "train" and cfa["twist_mode"] != cfb["twist_mode"]:
+    seats = [make_seat(pa), make_seat(pb)]
+    cfgs = [x.cfg for x in seats if isinstance(x, ModelSeat)]
+    if rules == "train" and len({c["twist_mode"] for c in cfgs}) > 1:
         raise SystemExit(f"{na} and {nb} trained with different wrists; use --rules spec")
-    params = run_params(cfa, rules)  # "spec": the fixed v3 robot; "train": seat 0's rules
+    params = run_params(cfgs[0], rules)  # "spec": the fixed v3 robot; "train": a model's rules
     env = TidyCarryEnv(task_of(kind), params, record=True)
+    rng = np.random.default_rng(1234)  # scripted personalities: the same draws for every pair
     rows = []
-    mems = [Reader(c["reader"]) if c.get("reader") else None for c in (cfa, cfb)]  # per model
     for i, sc in enumerate(eval_scenes(kind, n, params, scenes=scene_set)):
         obs, info = env.reset(scene=sc)
-        for m in mems:
-            if m:
-                m.reset()
+        for j, x in enumerate(seats):
+            x.reset(env, j, rng)
         events = []
         while True:
             o = _obs(env, obs)
-            oa = mems[0].obs(o) if mems[0] else o
-            ob = mems[1].obs(o) if mems[1] else o
-            act_a, _ = ma.predict(va.normalize_obs(oa[:1]), deterministic=True)
-            act_b, _ = mb.predict(vb.normalize_obs(ob[1:]), deterministic=True)
-            act = np.concatenate((act_a, act_b))
+            act = np.stack([x.act(env, o) for x in seats]).astype(np.float32)
             obs, _, term, trunc, info = env.step(act)
-            for m in mems:
-                if m:
-                    m.push(obs, np.clip(act, -1.0, 1.0))
+            for x in seats:
+                x.push(obs, np.clip(act, -1.0, 1.0))
             events += info["events"]
             if term or trunc:
                 break
-        rows.append({"a": na, "b": nb, "kind": kind, "i": i,
+        partner = {f"seat{j}": x.partner.info for j, x in enumerate(seats)
+                   if isinstance(x, ScriptSeat)}
+        rows.append({"a": na, "b": nb, "kind": kind, "i": i, **partner,
                      **describe(env, info, env.frames, events)})
     return rows
 
@@ -105,14 +167,24 @@ def main() -> None:
                     help="spec: eval-layout test scenes; historical: the pre-v3 test set")
     a = ap.parse_args()
     models = [tuple(m.split("=", 1)) for m in a.models]
-    jobs = [(x, y, a.kind, a.n, a.rules, a.scenes) for x, y in itertools.product(models, models)]
+    if all(spec.startswith("script:") for _, spec in models):
+        raise SystemExit("at least one trained model is needed")
+    trace = {name: (lineage(model_path(spec)) if model_path(spec) else None)
+             for name, spec in models}
+    both_scripted = {(x, y) for (x, sx), (y, sy) in itertools.product(models, models)
+                     if sx.startswith("script:") and sy.startswith("script:")}
+    jobs = [(x, y, a.kind, a.n, a.rules, a.scenes) for x, y in itertools.product(models, models)
+            if (x[0], y[0]) not in both_scripted]
     with mp.get_context("fork").Pool(a.jobs) as pool:
         trips = [r for rows in pool.map(play, jobs) for r in rows]
     pairs = []
     for (na, _), (nb, _) in itertools.product(models, models):
+        if (na, nb) in both_scripted:
+            continue
         rs = [r for r in trips if r["a"] == na and r["b"] == nb]
         ok = [r["time"] for r in rs if r["outcome"] == "success"]
         pairs.append({"a": na, "b": nb, "kind": a.kind, "n": len(rs),
+                      "relation": pair_relation(trace[na], trace[nb]),
                       **{o: sum(r["outcome"] == o for r in rs) for o in OUTCOMES},
                       "mean_touch_count": round(sum(r["touch_count"] for r in rs) / len(rs), 3),
                       "mean_contact_time": round(sum(r["contact_time"] for r in rs) / len(rs), 3),
@@ -121,13 +193,19 @@ def main() -> None:
     meta = {"rules": a.rules, "scenes": a.scenes, "n": a.n,
             "benchmark": a.rules == "spec" and a.scenes == "spec" and a.n >= 128
             and a.kind in ("T1", "T4", "T8")}
+    meta["lineage"] = trace
     Path(a.out).write_text(json.dumps({"meta": meta, "pairs": pairs, "trips": trips}))
     names = [m[0] for m in models]
     print("seat0 \\ seat1  " + "  ".join(f"{x:>10s}" for x in names))
+    cell = {(p["a"], p["b"]): p for p in pairs}
     for na in names:
         print(f"{na:>13s}  " + "  ".join(
-            f"{next(p['success'] for p in pairs if p['a'] == na and p['b'] == nb):>10d}"
-            for nb in names))
+            f"{cell[(na, nb)]['success'] if (na, nb) in cell else '-':>10}" for nb in names))
+    for rel in ("same root", "met", "strangers", "scripted"):
+        rows = [p for p in pairs if p["relation"] == rel and p["a"] != p["b"]]
+        if rows:
+            ok, n = sum(p["success"] for p in rows), sum(p["n"] for p in rows)
+            print(f"{rel:>10s}: {ok}/{n} = {ok / n:.1%} over {len(rows)} ordered pairs")
 
 
 if __name__ == "__main__":

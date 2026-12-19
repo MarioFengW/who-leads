@@ -1,0 +1,37 @@
+{
+  "about": [
+    "Held-out stranger rule for the stranger study (Dec 19). A robot's root is its initial weights:",
+    "the seed (+ net, + Reader width) of the first run in its warm-start chain, read from cmd.txt.",
+    "Runs with the same root started from identical weights, so they count as relatives.",
+    "TEST roots are never-met strangers: no training run may warm-start from them or practise",
+    "with them (or with anything that has their root), directly or through an ancestor.",
+    "scripts/tidycarry/lineage.py enforces it at train_ppo launch and cross_eval reports, per",
+    "pair, whether the two robots share a root or one has practised with the other's root.",
+    "Members on Dec 19 (for reading only; the check uses roots):",
+    "  s1  = TC_nopost_s1 and everything warm-started from it (stackC, stack1/2/4, ent, combo,",
+    "        all W2 except line6, all RD runs), V3_S_scratch_s1, V3_S_scratchidle_s1",
+    "  s5  = N1_O_nopost_s5 (line5)        s6  = N1_O_nopost_s6 (line6, W2_line6)",
+    "  s2  = V3_S_scratch_s2 (and _c)      s11-s15 = V3_S2_scratch*      s21, s22 = V3_SS_*",
+    "Known pollution: V3_RD_* practised with line6r (s6), so they may not be tested against s6.",
+    "aliases: copies made without cmd.txt (folder under runs/who-leads -> root): line5r = V3_A_line5_s1_r at 25M, stack4r = V3_A_stack4_s1_r at 25M."
+  ],
+  "test_roots": [
+    "s2",
+    "s6",
+    "s14",
+    "s15",
+    "s21",
+    "s22"
+  ],
+  "train_roots": [
+    "s1",
+    "s5",
+    "s11",
+    "s12",
+    "s13"
+  ],
+  "aliases": {
+    "_init/v3n2src/line5r": "s5",
+    "_init/v3n2src/stack4r": "s1"
+  }
+}

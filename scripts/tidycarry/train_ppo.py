@@ -55,7 +55,19 @@ end (no bootstrap).
 Partner pool (--pool NAME=MODEL.zip,... --pool-lanes K): the first K lanes pair the learner with
 a frozen partner (its own network and normalizer, deterministic), drawn per trip, the learner in a
 random seat; those lanes give the learner one seat only. Other lanes stay self-play. outcomes.jsonl
-counts pool trips under "<kind>@<partner>".
+counts pool trips under "<kind>@<partner>" ("<kind>@<partner>~m" when mirrored).
+--pool-mirror P: each pool trip, with probability P the partner runs through the left-right mirror
+(mirror.py: it keeps its skill but flips every left/right habit).
+
+Scripted partners (--scripted STYLE[:WEIGHT],... --scripted-lanes K): the K lanes after the pool
+lanes pair the learner with a scripted partner (partners.py: easy, firm, wrong, mild, changer),
+style drawn per trip by weight, its personality (compliance, speed, side) drawn per trip, learner
+in a random seat, one seat per lane. Counted under "<kind>@s:<style>".
+
+Held-out strangers: at launch, the warm start (--init-from) and every pool partner are traced back
+to their roots (lineage.py); a run that would meet a TEST root of docs/unified-env/strangers.json
+refuses to start (--allow-heldout overrides, never for stranger-study runs). The trace is written
+to OUTPUT/lineage.json.
 
 Gradual difficulty: --ramp-from SPEC --ramp-steps N starts each trip from the SPEC mix and shifts
 linearly to the --scenes mix over the first N robot steps. "Robot steps" here and in
@@ -91,8 +103,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
+from who_leads.envs.tidycarry.mirror import mirror_action, mirror_obs  # noqa: E402
 from who_leads.envs.tidycarry.obs import OBS_DIM  # noqa: E402
 from who_leads.envs.tidycarry.params import TWIST_MODES, Params  # noqa: E402
+from who_leads.envs.tidycarry.partners import STYLES, Scripted  # noqa: E402
 from who_leads.envs.tidycarry.scene import (  # noqa: E402
     TASKS,
     TEST_SEED_BASE,
@@ -329,14 +343,36 @@ def pool_spec(a) -> list[tuple[str, str]]:
     return [tuple(x.split("=", 1)) for x in a.pool.split(",")] if a.pool else []
 
 
+def scripted_spec(a) -> list[tuple[str, float]]:
+    out = []
+    for part in a.scripted.split(",") if a.scripted else []:
+        style, _, w = part.partition(":")
+        if style not in STYLES:
+            raise SystemExit(f"--scripted: unknown style {style!r} (styles: {STYLES})")
+        out.append((style, float(w or 1)))
+    return out
+
+
+def lane_kind(a, lane: int) -> str:
+    """'pool' for the first --pool-lanes lanes (with --pool), 'scripted' for the next
+    --scripted-lanes (with --scripted), else 'self'."""
+    k_pool = min(a.pool_lanes, a.lanes) if a.pool else 0
+    k_script = a.scripted_lanes if a.scripted else 0
+    if lane < k_pool:
+        return "pool"
+    return "scripted" if lane < k_pool + k_script else "self"
+
+
 def _worker(conn, lane: int, args_dict: dict) -> None:
     a = argparse.Namespace(**args_dict)
-    pool_lane = lane < a.pool_lanes and bool(a.pool)
-    if pool_lane:
+    kind = lane_kind(a, lane)
+    if kind == "pool":
         import torch
 
         torch.set_num_threads(1)
         partners = [(name, *load_partner(path)) for name, path in pool_spec(a)]
+    elif kind == "scripted":
+        partners = [(f"s:{style}", Scripted(style), w) for style, w in scripted_spec(a)]
     else:
         _worker_body(conn, lane, a)
         return
@@ -344,9 +380,8 @@ def _worker(conn, lane: int, args_dict: dict) -> None:
 
 
 def transitions_per_step(a) -> int:
-    """PPO transitions per vec step: 2 per self-play lane, 1 per pool lane (one learner seat)."""
-    k = min(a.pool_lanes, a.lanes) if a.pool else 0
-    return 2 * a.lanes - k
+    """PPO transitions per vec step: 2 per self-play lane, 1 per partner lane (one learner seat)."""
+    return sum(1 if lane_kind(a, lane) != "self" else 2 for lane in range(a.lanes))
 
 
 def _worker_body(conn, lane: int, a, partners=None) -> None:
@@ -400,12 +435,25 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
         return reader.obs(base) if reader else base
 
     prng = np.random.default_rng([a.seed, lane, 77])
-    seat, partner = 0, None
+    seat, partner, mirrored = 0, None, False
+    scripted = bool(partners) and isinstance(partners[0][1], Scripted)
+    weights = np.array([p[2] for p in partners], float) if scripted else None
 
-    def pick():
-        nonlocal seat, partner
-        if partners:
-            seat, partner = int(prng.integers(2)), partners[int(prng.integers(len(partners)))]
+    def pick():  # after new_episode(): a scripted partner draws its personality from the scene
+        nonlocal seat, partner, mirrored
+        if not partners:
+            return
+        seat = int(prng.integers(2))
+        if scripted:
+            partner = partners[int(prng.choice(len(partners), p=weights / weights.sum()))]
+            partner[1].reset(env, 1 - seat, prng)
+            mirrored = False
+        else:
+            partner = partners[int(prng.integers(len(partners)))]
+            mirrored = bool(a.pool_mirror) and bool(prng.random() < a.pool_mirror)
+
+    def partner_name() -> str:
+        return partner[0] + ("~m" if mirrored else "")
 
     def mine(o):
         o = learner(o)
@@ -421,8 +469,14 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
             decisions += 1
             set_noise()
             if partners:
-                _, pm, pn = partner
-                pa, _ = pm.predict(pn.normalize_obs(pobs[1 - seat:2 - seat]), deterministic=True)
+                if scripted:
+                    pa = partner[1].act(env)[None]
+                else:
+                    _, pm, pn = partner
+                    po = pobs[1 - seat:2 - seat]
+                    pa, _ = pm.predict(pn.normalize_obs(mirror_obs(po) if mirrored else po),
+                                       deterministic=True)
+                    pa = mirror_action(pa) if mirrored else pa
                 act = np.zeros((2, 3), np.float32)
                 act[seat], act[1 - seat] = data[0], pa[0]
                 data = act
@@ -442,7 +496,7 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
             ep = None
             if term or trunc:
                 ep = {"outcome": info["outcome"], "clean": bool(info["clean"]),
-                      "kind": f"{kind}@{partner[0]}" if partners else kind,
+                      "kind": f"{kind}@{partner_name()}" if partners else kind,
                       "time": info["time"], "bump_decisions": info["bump_decisions"]}
                 final = mine(o)
                 o, dist, kind = new_episode()
@@ -480,8 +534,7 @@ def make_vec_env(args):
                 self.conns.append(parent)
                 self.procs.append(p)
             self.n_lanes = n_lanes
-            k = args.pool_lanes if args.pool else 0
-            self.seats = [1 if lane < k else 2 for lane in range(n_lanes)]
+            self.seats = [1 if lane_kind(args, lane) != "self" else 2 for lane in range(n_lanes)]
             obs_space = gym.spaces.Box(-np.inf, np.inf, (policy_obs_dim(args.reader),), np.float32)
             act_space = gym.spaces.Box(-1.0, 1.0, (3,), np.float32)
             super().__init__(sum(self.seats), obs_space, act_space)
@@ -617,6 +670,12 @@ def main() -> None:
     ap.add_argument("--clear-dist", type=float, default=0.5, help="m, shaping starts below this")
     ap.add_argument("--pool", default="", help="NAME=MODEL.zip,... frozen practice partners")
     ap.add_argument("--pool-lanes", type=int, default=0)
+    ap.add_argument("--pool-mirror", type=float, default=0.0,
+                    help="probability a pool trip's partner runs through the mirror")
+    ap.add_argument("--scripted", default="", help="STYLE[:WEIGHT],... scripted partners")
+    ap.add_argument("--scripted-lanes", type=int, default=0)
+    ap.add_argument("--allow-heldout", action="store_true",
+                    help="skip the held-out stranger check (never for stranger-study runs)")
     ap.add_argument("--no-norm-reward", action="store_true")
     ap.add_argument("--timeout-terminal", action="store_true")
     ap.add_argument("--ramp-from", default="", help="start mix for gradual difficulty")
@@ -662,6 +721,19 @@ def main() -> None:
         parse_scenes(args.ramp_from)
     if args.init_from and not Path(args.init_from).exists():
         raise SystemExit(f"--init-from {args.init_from} not found")
+    scripted_spec(args)
+    if args.scripted and args.scripted_lanes < 1:
+        raise SystemExit("--scripted needs --scripted-lanes K >= 1")
+    if sum(lane_kind(args, lane) != "self" for lane in range(args.lanes)) >= args.lanes:
+        raise SystemExit("pool + scripted lanes must leave at least one self-play lane")
+    from lineage import check_training, seed_root
+
+    pool = [path for _, path in pool_spec(args)]
+    if args.allow_heldout:
+        trace = {"note": "--allow-heldout: not checked"}
+    else:
+        trace = check_training(args.init_from, pool) if (args.init_from or pool) else {}
+    trace["root"] = trace["init_from"]["root"] if trace.get("init_from") else seed_root(vars(args))
 
     import torch
     from stable_baselines3 import PPO
@@ -673,6 +745,7 @@ def main() -> None:
     out = Path(args.output_dir)
     (out / "checkpoints").mkdir(parents=True, exist_ok=True)
     (out / "cmd.txt").write_text(" ".join(sys.argv) + "\n" + json.dumps(vars(args), indent=1))
+    (out / "lineage.json").write_text(json.dumps(trace, indent=1))
 
     venv = VecNormalize(make_vec_env(args), norm_obs=True, norm_reward=not args.no_norm_reward,
                         gamma=args.gamma)
