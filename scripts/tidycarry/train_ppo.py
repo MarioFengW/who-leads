@@ -479,6 +479,17 @@ def scripted_spec(a) -> list[tuple[str, float]]:
     return out
 
 
+def check_speed_args(a) -> None:
+    """Refuse bad fast-lane settings in the parent, before run files or workers exist."""
+    if getattr(a, "workers", 0) < 0 or getattr(a, "prefetch", 0) < 0:
+        raise SystemExit("--workers and --prefetch must be >= 0")
+    if getattr(a, "collect_threads", 1) < 1 or getattr(a, "torch_threads", 1) < 1:
+        raise SystemExit("--collect-threads and --torch-threads must be >= 1")
+    spin = getattr(a, "spin_ms", 0.0)
+    if not (math.isfinite(spin) and spin >= 0.0):
+        raise SystemExit(f"--spin-ms must be finite and >= 0, got {spin}")
+
+
 def check_adaptive_args(a) -> None:
     """Refuse bad Reader and guess settings in the parent, before any worker starts."""
     if getattr(a, "reader", 0) < 0 or getattr(a, "reader_long", 0) < 0:
@@ -508,6 +519,7 @@ def check_output_dir(a) -> None:
 def check_partner_args(a) -> None:
     """Refuse bad partner settings in the parent, before any worker starts."""
     check_adaptive_args(a)
+    check_speed_args(a)
     if a.lanes < 1:
         raise SystemExit("--lanes must be >= 1")
     if a.pool_lanes < 0 or a.scripted_lanes < 0:
@@ -545,8 +557,9 @@ def transitions_per_step(a) -> int:
 class FrozenPartner:
     """A frozen pool partner's action for one observation row: the numbers of
     `model.predict(norm.normalize_obs(row), deterministic=True)` (SB3), computed with the policy's
-    own layers. Checked against `predict` on sample rows when it is built; a policy it cannot
-    reproduce exactly keeps using `predict`."""
+    own layers. Only for the exact layer types train_ppo builds (MlpPolicy or GuessPolicy, a plain
+    flatten feature extractor over a flat Box, a diagonal Gaussian action, no squashing), and only
+    if it also matches `predict` on sample rows; any other policy keeps using `predict`."""
 
     def __init__(self, model, norm):
         import torch
@@ -555,6 +568,8 @@ class FrozenPartner:
         pol = model.policy
         self.direct = False
         try:
+            if not self.known_layout(pol):
+                return
             self.actor, self.head = pol.mlp_extractor.policy_net, pol.action_net
             self.low, self.high = pol.action_space.low, pol.action_space.high
             self.mean, self.clip = norm.obs_rms.mean, norm.clip_obs
@@ -567,6 +582,27 @@ class FrozenPartner:
                 np.array_equal(self._direct(r[None]), self._predict(r[None])) for r in rows)
         except Exception:  # an unusual policy: keep SB3's own path
             self.direct = False
+
+    @staticmethod
+    def known_layout(pol) -> bool:
+        """True only for the exact policy structure `_direct` reproduces: obs -> flatten (no-op on a
+        flat Box) -> actor MLP -> action_net -> clip. Subclasses or custom extractors are refused
+        by type, not by sampling, since a sample cannot prove equality on every input."""
+        import gymnasium as gym
+        from stable_baselines3.common.distributions import DiagGaussianDistribution
+        from stable_baselines3.common.policies import ActorCriticPolicy
+        from stable_baselines3.common.torch_layers import FlattenExtractor
+
+        from who_leads.envs.tidycarry.guess import GuessPolicy
+
+        extractors = {pol.features_extractor, getattr(pol, "pi_features_extractor", None)}
+        return (type(pol) in (ActorCriticPolicy, GuessPolicy)
+                and all(type(e) is FlattenExtractor for e in extractors)
+                and type(pol.action_dist) is DiagGaussianDistribution
+                and not pol.squash_output
+                and isinstance(pol.observation_space, gym.spaces.Box)
+                and len(pol.observation_space.shape) == 1
+                and isinstance(pol.action_space, gym.spaces.Box))
 
     def _predict(self, row: np.ndarray) -> np.ndarray:
         return self.model.predict(self.norm.normalize_obs(row), deterministic=True)[0]

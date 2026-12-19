@@ -700,6 +700,58 @@ def test_frozen_partner_acts_like_predict(tmp_path):
             assert _same(frozen.act(row), want)
 
 
+def test_frozen_partner_refuses_custom_layers():
+    """A policy with its own feature extractor (here: flips obs[:, 0] above 5) must keep SB3's
+    predict, even if sample rows happen to agree; it must act like predict everywhere."""
+    pytest.importorskip("stable_baselines3")
+    import gymnasium as gym
+    import torch
+    from stable_baselines3 import PPO
+    from stable_baselines3.common.torch_layers import BaseFeaturesExtractor
+    from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
+
+    class Flip(BaseFeaturesExtractor):
+        def __init__(self, space):
+            super().__init__(space, space.shape[0])
+
+        def forward(self, x):
+            x = x.clone()
+            x[:, 0] = torch.where(x[:, 0] > 5, -x[:, 0], x[:, 0])
+            return x
+
+    class Box(gym.Env):
+        observation_space = gym.spaces.Box(-np.inf, np.inf, (4,), np.float32)
+        action_space = gym.spaces.Box(-1, 1, (3,), np.float32)
+
+    norm = VecNormalize(DummyVecEnv([Box]), norm_obs=True, clip_obs=1e9)
+    norm.training = False
+    model = PPO("MlpPolicy", norm, seed=0, device="cpu",
+                policy_kwargs={"features_extractor_class": Flip, "net_arch": [8]})
+    with torch.no_grad():
+        model.policy.action_net.weight.mul_(50.0)
+    frozen = tp.FrozenPartner(model, norm)
+    assert not frozen.direct
+    row = np.array([[8.0, 0.0, 0.0, 0.0]], np.float32)
+    want = model.predict(norm.normalize_obs(row), deterministic=True)[0]
+    assert _same(frozen.act(row), want)
+
+
+@pytest.mark.parametrize("bad", [["--workers", "-1"], ["--prefetch", "-2"],
+                                 ["--collect-threads", "0"], ["--torch-threads", "0"],
+                                 ["--spin-ms", "nan"], ["--spin-ms", "-1"],
+                                 ["--spin-ms", "inf"]])
+def test_bad_speed_settings_refused_before_any_write(tmp_path, bad):
+    out = tmp_path / "run"
+    with pytest.raises(SystemExit):
+        tp.check_partner_args(_parse(bad))
+    import subprocess
+
+    r = subprocess.run([sys.executable, str(Path(tp.__file__)), "--output-dir", str(out),
+                        "--lanes", "2", "--robot-steps", "64", *bad], capture_output=True,
+                       text=True)
+    assert r.returncode != 0 and not out.exists(), r.stderr[-300:]
+
+
 def _vec_stream(a, actions):
     venv = tp.make_vec_env(a)
     try:
