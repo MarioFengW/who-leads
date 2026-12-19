@@ -1,0 +1,60 @@
+{
+ "args": {
+  "subjects": [
+   "comply"
+  ],
+  "pools": [
+   "leaders"
+  ],
+  "n": 96,
+  "chunk": 12,
+  "workers": 4,
+  "dead_end": 0.15,
+  "soft_contacts": false,
+  "stochastic": false,
+  "seed": 7,
+  "no_quant": true,
+  "align_gain": null,
+  "style": "{}",
+  "out": "results/rolecarry/diag/A_noquant.json"
+ },
+ "cells": {
+  "comply|leaders": {
+   "n": 96,
+   "return": -0.021,
+   "collision": 0.531,
+   "detach": 0.073,
+   "success": 0.094,
+   "timeout": 0.302,
+   "success_by_task": {
+    "T1": 0.188,
+    "T4": 0.094,
+    "T8": 0.0
+   },
+   "by_family": {
+    "leader": {
+     "n": 48,
+     "success": 0.188,
+     "collision": 0.625,
+     "detach": 0.042,
+     "timeout": 0.146
+    },
+    "steer": {
+     "n": 48,
+     "success": 0.0,
+     "collision": 0.438,
+     "detach": 0.104,
+     "timeout": 0.458
+    }
+   },
+   "kinds": {
+    "collision:partner": 38,
+    "timeout:?": 29,
+    "collision:own": 11,
+    "detach:partner": 5,
+    "detach:own": 2,
+    "collision:bar": 2
+   }
+  }
+ }
+}

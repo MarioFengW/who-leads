@@ -8,12 +8,17 @@ This is the 3D continuation of the zsc-carry research line (VMAS 2D, Dec 9–17)
 shared TidyCarry env under the unified spec v3: two TidyBots, a 1.8 m bar, velocity actions at 25 Hz,
 the spec's observation rules and evaluation rules.
 
-**Status (Dec 18):** ported, tested, **not trained yet**. Next steps are at the bottom.
+**Status (Dec 19):** ported and tested. Batch 1 (axis vs binary pool) did not learn the task.
+The diagnosis found an exploration failure, and scripted leaders that lead badly in 3D. Diagnostic
+runs are in progress. See `PLAN.md` (plan and decisions), `PROGRESS.md` (log) and `HANDOVER.md`
+(state for a new session).
 
 ## Reading order
 
 | Page | What |
 |---|---|
+| `HANDOVER.md` | start here in a new session: state, rules, open decisions |
+| `PLAN.md` / `PROGRESS.md` | the plan and its decision rules / the day-by-day log |
 | `MIGRATION.md` | where this branch comes from, what moved from zsc-carry and how, what did not |
 | `legacy-2d/HISTORY-2D.md` | the 2D research path and the rules kept from it |
 | `legacy-2d/FINDINGS-2D.md` | the 2D numbers behind the recipe (v7 batch, ablations) |

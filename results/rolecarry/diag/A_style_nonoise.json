@@ -1,0 +1,145 @@
+{
+ "args": {
+  "subjects": [
+   "comply",
+   "geo"
+  ],
+  "pools": [
+   "leaders",
+   "passive"
+  ],
+  "n": 96,
+  "chunk": 12,
+  "workers": 7,
+  "dead_end": 0.15,
+  "soft_contacts": false,
+  "stochastic": false,
+  "seed": 7,
+  "style": "{\"noise_rate\": 0}",
+  "out": "results/rolecarry/diag/A_style_nonoise.json"
+ },
+ "cells": {
+  "comply|leaders": {
+   "n": 96,
+   "return": -0.365,
+   "collision": 0.552,
+   "detach": 0.104,
+   "success": 0.052,
+   "timeout": 0.292,
+   "success_by_task": {
+    "T1": 0.125,
+    "T4": 0.031,
+    "T8": 0.0
+   },
+   "by_family": {
+    "leader": {
+     "n": 49,
+     "success": 0.102,
+     "collision": 0.673,
+     "detach": 0.061,
+     "timeout": 0.163
+    },
+    "steer": {
+     "n": 47,
+     "success": 0.0,
+     "collision": 0.426,
+     "detach": 0.149,
+     "timeout": 0.426
+    }
+   },
+   "kinds": {
+    "collision:partner": 39,
+    "timeout:?": 28,
+    "collision:own": 9,
+    "collision:bar": 5,
+    "detach:own": 5,
+    "detach:partner": 5
+   }
+  },
+  "comply|passive": {
+   "n": 96,
+   "return": -0.454,
+   "timeout": 1.0,
+   "success_by_task": {
+    "T1": 0.0,
+    "T4": 0.0,
+    "T8": 0.0
+   },
+   "by_family": {
+    "passive": {
+     "n": 96,
+     "success": 0.0,
+     "collision": 0.0,
+     "detach": 0.0,
+     "timeout": 1.0
+    }
+   },
+   "kinds": {
+    "timeout:?": 96
+   }
+  },
+  "geo|leaders": {
+   "n": 96,
+   "return": -0.465,
+   "collision": 0.146,
+   "detach": 0.792,
+   "success": 0.062,
+   "success_by_task": {
+    "T1": 0.094,
+    "T4": 0.062,
+    "T8": 0.031
+   },
+   "by_family": {
+    "leader": {
+     "n": 45,
+     "success": 0.044,
+     "collision": 0.089,
+     "detach": 0.867,
+     "timeout": 0.0
+    },
+    "steer": {
+     "n": 51,
+     "success": 0.078,
+     "collision": 0.196,
+     "detach": 0.725,
+     "timeout": 0.0
+    }
+   },
+   "kinds": {
+    "detach:own": 54,
+    "detach:partner": 22,
+    "collision:partner": 10,
+    "collision:own": 4
+   }
+  },
+  "geo|passive": {
+   "n": 96,
+   "return": 2.986,
+   "collision": 0.167,
+   "detach": 0.042,
+   "success": 0.781,
+   "timeout": 0.01,
+   "success_by_task": {
+    "T1": 0.844,
+    "T4": 0.844,
+    "T8": 0.656
+   },
+   "by_family": {
+    "passive": {
+     "n": 96,
+     "success": 0.781,
+     "collision": 0.167,
+     "detach": 0.042,
+     "timeout": 0.01
+    }
+   },
+   "kinds": {
+    "collision:own": 13,
+    "detach:own": 3,
+    "collision:partner": 3,
+    "detach:partner": 1,
+    "timeout:?": 1
+   }
+  }
+ }
+}

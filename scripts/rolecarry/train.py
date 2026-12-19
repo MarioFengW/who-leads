@@ -113,7 +113,7 @@ def parse_args(argv=None):
     p.add_argument(
         "--pool",
         default="axis",
-        choices=["axis", "binary", "quad"],
+        choices=["axis", "binary", "quad", "passive", "leaders"],
         help="partner pool: axis (one authority axis, leaders of varied strength; default), "
         "binary (leaders always at full strength; control), quad (the 2D v7 five families)",
     )

@@ -52,3 +52,49 @@ Newest first. Plan and decision rules: `PLAN.md`.
     the geo and comply baselines;
   - GPU guard: GPU use stops when the quota left drops below 10 h (the night uses at most 14 of the
     16 GPU-h allowed).
+
+## 2026-12-19 morning: batch 1 results
+
+- 07:00 All four runs stopped on `--stop-at` and wrote `final.pt` (15.6–17.0M decisions; no restarts
+  after 01:55). Evaluations ran 07:00–08:14 (`results/rolecarry/batch1/`). GPU quota left at 11:03:
+  17.5 h.
+- **Neither arm learned the task.** Spec self-play success 0 on all runs; best partner cell
+  (leader_strong) 0.04–0.09; with a passive follower 0. Collisions dominate (0.34–0.72). Geo baseline:
+  0.93 self-play, 0.75 with a passive follower. Training success plateaus at 0.03–0.08 from about 6M
+  decisions while the policy std falls to 0.15.
+- PLAN.md rules 3 and 4 apply: fix learning first. Full table: `results/rolecarry/batch1/SUMMARY.md`.
+- Seed 3 and the quad arm are not run; they wait for the learning fix.
+
+## 2026-12-19 late morning: diagnosis
+
+- New tool `scripts/rolecarry/diagnose.py`: runs a learner (scripted or checkpoint) on the *training*
+  distribution and breaks outcomes down by partner family and by who failed. It has diagnostic
+  overrides: partner style, `ALIGN_GAIN`, `ROUTE_P`, key quantisation, `RolePartner` kwargs, and a
+  `lazyC` subject. New diagnostic pools `--pool passive` (always passive, no takeover) and
+  `--pool leaders` (always a leader), in `partners.py` and `train.py`; test `test_diagnostic_pools`.
+- 11:05–11:45 CPU diagnosis (`results/rolecarry/diag/SUMMARY.md`, raw `A_*.json` / `.log`):
+  1. Leading a passive partner is feasible and correctly rewarded: geo gets 0.79 on the passive pool
+     (return 3.0). Batch 1 policies get 0.00–0.01 (return 0.2): they creep and time out, or hit with
+     their own robot. **Optimisation / exploration failure** (std collapsed to 0.15, entropy coef 0).
+  2. **The pool's leaders cannot be followed.** A compliant follower succeeds 0.08, and the leader's
+     own robot hits obstacles. Even the simplest leader (efficient route, no switches, no change of
+     mind) gets only 0.34 with comply. With the pool's own passive behaviour as follower (`lazy0.9`):
+     0.22 for strong leaders, while geo leads the same follower to 0.79. Noise, delay, quantisation,
+     drags and bar alignment are not the cause. **The scripted leader's controller is the cause**;
+     differences from geo are still to be checked (see SUMMARY.md, reading 3).
+  3. Weak (steer) leaders never finish alone (too slow for 45 s); the follower has to add effort.
+     There is no scripted ceiling for that yet.
+- 11:19 Four diagnostic training runs on GPU 3 (GPU 2 is busy with other users), 3 workers each, 8M
+  decisions or 15:45, under the keeper:
+  - `D_pass_base` (passive pool);
+  - `D_pass_ent` (+ `--ent-coef 0.005`);
+  - `D_pass_soft` (+ ent + `--soft-contacts`);
+  - `D_axis_ent` (axis pool + ent).
+  Evaluations are queued (`evalq.txt`, val, n = 16 per task, base variant). Queue copies are in
+  `runs/rolecarry/queue.diag` and `evalq.diag`; batch 1's are in `queue.batch1` and `evalq.batch1`.
+  `gpu_index` = 3, `gpu_guard` = 41000 s (GPU use stops when 11.4 h are left), `eval_max` = 1.
+- Crontab: the one-shot `eval_max` line is removed. The keeper line (every 5 min, flock) and the old
+  idle zsc-carry G5b watchdog line remain.
+- Committed locally (not pushed), at the user's request:
+  - the code above, the docs, and `HANDOVER.md`;
+  - `results/rolecarry/batch1/` and `results/rolecarry/diag/A_*`.

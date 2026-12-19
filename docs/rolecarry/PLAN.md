@@ -91,12 +91,43 @@ Evaluated on our validation scenes (key 1), validation tier, both seats.
    shows a gap the effort axis could explain (it follows weak leaders but works against an assisting
    partner).
 
+### What batch 1 actually was and what it showed (Dec 19)
+
+- 2 arms × **2** seeds, not 3: the user's cgroup allows 16 CPUs. 15.6–17.0M decisions per run.
+- Rules 3 and 4 fired: spec self-play success 0, passive-partner success 0. Axis vs binary is not
+  readable. Details in `results/rolecarry/batch1/SUMMARY.md`.
+
+## Diagnosis (Dec 19) and what it changes
+
+Full tables: `results/rolecarry/diag/SUMMARY.md`. Two separate problems:
+
+1. **The policy does not learn to lead**, although leading is feasible (geo 0.79 on the training
+   passive pool) and correctly rewarded. This is exploration / optimisation: the std collapsed with
+   entropy coefficient 0, and half of the episodes are near-unwinnable (point 2), which drowns the
+   signal.
+2. **The scripted leaders are bad leaders in 3D.** An ideal follower reaches only 0.08–0.34 with
+   them, because the leader's own robot hits obstacles. Geo leads the same follower to 0.79. A
+   follower cannot learn "yield to the leader" from episodes the leader loses anyway.
+
+Proposed order (to agree with the user):
+1. Training ablations `D_*` (running): passive pool ± entropy ± soft contacts, and axis + entropy.
+   They show whether PPO can learn to lead at all, and with what.
+2. **Fix the scripted leader** so that a lazy follower (`lazy0.9`) reaches ≥ 0.7 with a strong leader.
+   This is a change to the partner pool, so it is a framing-level change: check it against the
+   one-axis framing, and do not patch case by case. Candidate: drive the leader with the same
+   controller as geo (field, alignment, no own following share), keeping intent strength and timing
+   as the only role variables.
+3. A curriculum: lead a passive partner first, then the full pool. Or warm-start from the `D_pass_*`
+   winner.
+4. Then rerun batch 1 (axis vs binary), and the quad arm only if compute is free.
+
 ## Timeline
 
 | Date | Milestone |
 |---|---|
 | Dec 19 (night) | batch 1 trained and evaluated (CPU eval in the morning) |
-| Dec 19–20 | read batch 1 with the user; batch 2 (fixes or quad); team cross-play with Lucas's agents (adapter) |
+| Dec 19 | batch 1 read: neither arm learned. Diagnosis (scripted leaders, exploration); `D_*` ablations |
+| Dec 19–20 | fix the leader script + learning recipe; rerun batch 1; team cross-play with Lucas's agents (adapter) |
 | Dec 21 | soft poster deadline: 2D story + first 3D numbers + figures (role results, resistance over lead time, replays) |
 | Dec 22–27 | 3D demo app (MuJoCo first and third person, keyboard partner, role display), final checkpoints, sealed tests |
 | Dec 28 | poster and demo |

@@ -149,6 +149,23 @@ def test_partner_pools(pool, t4):
     assert ((fams == LEADER) | (fams == STEER)).mean() > 0.3
 
 
+@pytest.mark.parametrize("pool", ["passive", "leaders"])
+def test_diagnostic_pools(pool, t4):
+    """Diagnostic pools: always passive (no takeover), or always a leader of axis strength."""
+    from who_leads.rolecarry.partners import INF, LEADER, PASSIVE, STEER
+
+    sc, rm = t4
+    for k in range(100):
+        p = RolePartner(np.random.default_rng(k), pool=pool)
+        p.reset(rm, DecisionTracker(rm), 1)
+        p.cur_j = 0
+        p._set_role()
+        if pool == "passive":
+            assert p.fam == PASSIVE and p.takeover_t == INF
+        else:
+            assert p.fam in (LEADER, STEER)
+
+
 def test_follow_pair_outcome():
     assert follow_pair_outcome([-1.0], [1.0], 0, -1.0) == "follow"
     assert follow_pair_outcome([1.0], [1.0], 0, -1.0) == "ignore"

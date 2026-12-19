@@ -72,7 +72,7 @@ FAM_P = (0.30, 0.20, 0.15, 0.20, 0.15)  # "quad" pool (2D v7, the four role-map 
 #   "binary" the control: leaders always at full strength, steady; followers and hesitant as in
 #            "axis".
 #   "quad"   the 2D v7 pool (FAM_P over leader / steer / assist / passive / hesitant).
-POOLS = ("axis", "binary", "quad")
+POOLS = ("axis", "binary", "quad", "passive", "leaders")  # last two: diagnostics only
 POOL_LEAD, POOL_FOLLOW, POOL_HES = 0.5, 0.35, 0.15
 EFFICIENT, TESTING, DRAG = range(3)
 ROUTE_P = (0.4, 0.4, 0.2)
@@ -244,6 +244,10 @@ class RolePartner:
     def _draw_family(self) -> int:
         if self.pool == "quad":
             return int(self.rng.choice(5, p=FAM_P))
+        if self.pool == "passive":  # diagnostic: the learner always leads a passive partner
+            return PASSIVE
+        if self.pool == "leaders":  # diagnostic: the learner always follows (axis leader strengths)
+            return self._draw_leader()
         x = self.rng.random()
         if x < POOL_LEAD:
             return self._draw_leader()
@@ -294,7 +298,9 @@ class RolePartner:
         )
         self.impatience = INF
         self.takeover_t = (
-            self.t + self._u(5.0, 25.0) if fam == PASSIVE and self.rng.random() < 0.5 else INF
+            self.t + self._u(5.0, 25.0)
+            if fam == PASSIVE and self.pool != "passive" and self.rng.random() < 0.5
+            else INF
         )
         self.mode = LEAD if lead_f else FOLLOW if fam == ASSIST else HES if fam == HESIT else STALL
         lo, hi = COMPLIANCE[fam]
