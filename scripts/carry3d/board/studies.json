@@ -92,6 +92,18 @@
           "base": "V3_AD2_G",
           "offset_m": 16,
           "label": "G (guess head) trained on from its 16M model (ws5, after LG)"
+        },
+        {
+          "arm": "V3_AD2c_m5E",
+          "base": "V3_AD2_m5E",
+          "offset_m": 16,
+          "label": "m5E (more easy partners) trained on from 16M (ws10, after PH)"
+        },
+        {
+          "arm": "V3_STc_reader",
+          "base": "V3_ST_reader",
+          "offset_m": 16,
+          "label": "normal control: ST reader trained on from 16M (ws2, after M1)"
         }
       ]
     },
