@@ -9,7 +9,10 @@ training signal, never an input.
 The head is one linear layer on the actor's last hidden layer, so learning to guess shapes the
 features the policy acts on. After each normal PPO update, `GuessPPO` runs `epochs` passes of
 mean-squared guess loss (times `coef`) over the rollout through the policy's own optimizer (an
-auxiliary phase, as in phasic policy gradient). Rows whose 1 s window runs past the end of the
+auxiliary phase, as in phasic policy gradient). As in phasic policy gradient, the phase also pays
+`clone` x KL(policy before the phase || policy now): without it the guess loss drags the actor
+layers and the robot forgets how to carry (Dec 19: every --guess-coef run fell to ~0 training
+success within 1-2M steps while the same runs without the guess rose to ~40%). Rows whose 1 s window runs past the end of the
 rollout without the trip ending have no full target and are skipped. Logged per update: guess/loss
 and guess/r2 (1 - loss / variance of the targets: 0 = no better than always guessing the mean).
 
@@ -62,10 +65,17 @@ class GuessPPO(PPO):
     (partner actions (N, 3), dones (N,)) for the rollout just collected, oldest first."""
 
     def __init__(self, *args, guess_coef: float = 1.0, guess_ahead: int = 25,
-                 guess_epochs: int | None = None, guess_log=None, **kwargs):
-        self.guess_coef, self.guess_ahead = guess_coef, guess_ahead
+                 guess_epochs: int | None = None, guess_log=None, guess_clone: float = 1.0,
+                 **kwargs):
+        self.guess_coef, self.guess_ahead, self.guess_clone = guess_coef, guess_ahead, guess_clone
         self.guess_epochs, self.guess_log = guess_epochs, guess_log
         super().__init__(*args, **kwargs)
+
+    def _kl(self, obs: th.Tensor, old_mean: th.Tensor, old_std: th.Tensor) -> th.Tensor:
+        """Mean KL(policy before the phase || policy now) over `obs` (diagonal Gaussians)."""
+        new = self.policy.get_distribution(obs).distribution
+        old = th.distributions.Normal(old_mean, old_std)
+        return th.distributions.kl_divergence(old, new).sum(dim=1).mean()
 
     def _excluded_save_params(self) -> list[str]:
         return [*super()._excluded_save_params(), "guess_log"]  # a live view of the vec env
@@ -92,18 +102,27 @@ class GuessPPO(PPO):
         obs_t = th.as_tensor(obs, device=self.device)
         tgt_t = th.as_tensor(tgt, device=self.device)
         var = float(tgt_t.var(dim=0, unbiased=False).sum()) + 1e-8
+        with th.no_grad():  # the policy before this phase: the clone term holds it there
+            old = self.policy.get_distribution(obs_t).distribution
+            old_mean, old_std = old.mean.clone(), old.stddev.clone()
         self.policy.set_training_mode(True)
         n_epochs = self.guess_epochs or self.n_epochs
         for _ in range(n_epochs):
             for idx in th.randperm(len(tgt_t), device=self.device).split(self.batch_size):
                 loss = ((self.policy.guess(obs_t[idx]) - tgt_t[idx]) ** 2).sum(dim=1).mean()
+                total = self.guess_coef * loss
+                if self.guess_clone:
+                    total = total + self.guess_clone * self._kl(obs_t[idx], old_mean[idx],
+                                                                old_std[idx])
                 self.policy.optimizer.zero_grad()
-                (self.guess_coef * loss).backward()
+                total.backward()
                 th.nn.utils.clip_grad_norm_(self.policy.parameters(), self.max_grad_norm)
                 self.policy.optimizer.step()
         with th.no_grad():
             final = float(((self.policy.guess(obs_t) - tgt_t) ** 2).sum(dim=1).mean())
-        out = {"guess/loss": final, "guess/r2": 1.0 - final / var, "guess/rows": len(tgt)}
+            kl = float(self._kl(obs_t, old_mean, old_std))
+        out = {"guess/loss": final, "guess/r2": 1.0 - final / var, "guess/rows": len(tgt),
+               "guess/kl": kl}
         for k, v in out.items():
             self.logger.record(k, v)
         return out

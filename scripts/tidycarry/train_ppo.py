@@ -497,6 +497,9 @@ def check_adaptive_args(a) -> None:
     coef = getattr(a, "guess_coef", 0.0)
     if not (math.isfinite(coef) and coef >= 0.0):
         raise SystemExit(f"--guess-coef must be finite and >= 0, got {coef}")
+    clone = getattr(a, "guess_clone", 1.0)
+    if not (math.isfinite(clone) and clone >= 0.0):
+        raise SystemExit(f"--guess-clone must be finite and >= 0, got {clone}")
     if getattr(a, "guess_ahead", 25) < 1:
         raise SystemExit(f"--guess-ahead must be >= 1 decision, got {a.guess_ahead}")
 
@@ -1207,6 +1210,9 @@ def main() -> None:
     ap.add_argument("--guess-coef", type=float, default=0.0,
                     help="guess head: predict the partner's next-second action (0 = off)")
     ap.add_argument("--guess-ahead", type=int, default=25, help="guess window in decisions")
+    ap.add_argument("--guess-clone", type=float, default=1.0,
+                    help="guess phase: weight of KL(policy before || after) that keeps the "
+                         "robot's actions where they were (0 = the old, collapsing phase)")
     ap.add_argument("--noise-ramp", type=int, default=0, help="wrist noise 0->full over N steps")
     ap.add_argument("--r-success", type=float, default=10.0)
     ap.add_argument("--r-fail", type=float, default=5.0)
@@ -1268,6 +1274,7 @@ def main() -> None:
     if args.guess_coef:
         from who_leads.envs.tidycarry.guess import GuessPolicy, GuessPPO
         model = GuessPPO(GuessPolicy, venv, guess_coef=args.guess_coef,
+                         guess_clone=args.guess_clone,
                          guess_ahead=args.guess_ahead, guess_log=lambda: venv.venv.guess_log,
                          **ppo_kw)
     else:

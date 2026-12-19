@@ -235,6 +235,52 @@ def test_guess_head_learns_an_aligned_target(tmp_path):
                        model.predict(o, deterministic=True)[0])
 
 
+def test_guess_phase_keeps_the_policy_with_the_clone_term():
+    """Without the clone term the guess phase moves the robot's actions (the Dec 19 collapse);
+    with it the policy stays close (small KL) and the guess is still learned."""
+    pytest.importorskip("stable_baselines3")
+    import gymnasium as gym
+    from stable_baselines3.common.vec_env import DummyVecEnv
+
+    from who_leads.envs.tidycarry.guess import GuessPolicy, GuessPPO
+
+    class Noise(gym.Env):
+        observation_space = gym.spaces.Box(-1, 1, (4,), np.float32)
+        action_space = gym.spaces.Box(-1, 1, (3,), np.float32)
+
+        def reset(self, seed=None, options=None):
+            super().reset(seed=seed)
+            self.t = 0
+            return self.observation_space.sample(), {}
+
+        def step(self, action):
+            self.t += 1
+            return self.observation_space.sample(), 0.0, self.t >= 50, False, {}
+
+    out = {}
+    for clone in (0.0, 1.0):
+        venv = DummyVecEnv([Noise, Noise])
+        rng = np.random.default_rng(1)
+        log = [(rng.uniform(-1, 1, (2, 3)).astype(np.float32), np.zeros(2, bool))
+               for _ in range(256)]
+        model = GuessPPO(GuessPolicy, venv, n_steps=256, batch_size=128, n_epochs=1,
+                         guess_coef=1.0, guess_ahead=1, guess_epochs=40, guess_clone=clone,
+                         guess_log=lambda log=log: log, seed=0, verbose=0)
+        model.learn(256 * 2)  # one rollout (and one guess phase on random targets)
+        obs = model.rollout_buffer.observations.reshape(-1, 4)
+        import torch as th
+
+        x = th.as_tensor(obs)
+        with th.no_grad():
+            before = model.policy.get_distribution(x).distribution.mean.clone()
+        res = model.train_guess()
+        with th.no_grad():
+            after = model.policy.get_distribution(x).distribution.mean
+        out[clone] = (res["guess/kl"], float((after - before).abs().max()))
+    assert out[1.0][0] < 0.1 * out[0.0][0], out
+    assert out[1.0][1] < 0.3 * out[0.0][1], out
+
+
 # --- warm starts keep every trained input where it was -----------------------------------------
 
 
