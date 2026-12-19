@@ -12,9 +12,10 @@ mean-squared guess loss (times `coef`) over the rollout through the policy's own
 auxiliary phase, as in phasic policy gradient). As in phasic policy gradient, the phase also pays
 `clone` x KL(policy before the phase || policy now): without it the guess loss drags the actor
 layers and the robot forgets how to carry (Dec 19: every --guess-coef run fell to ~0 training
-success within 1-2M steps while the same runs without the guess rose to ~40%). Rows whose 1 s window runs past the end of the
-rollout without the trip ending have no full target and are skipped. Logged per update: guess/loss
-and guess/r2 (1 - loss / variance of the targets: 0 = no better than always guessing the mean).
+success within 1-2M steps while the same runs without the guess rose to ~40%). Rows whose 1 s
+window runs past the end of the rollout without the trip ending have no full target and are
+skipped. Logged per update: guess/loss, guess/r2 (1 - loss / variance of the targets: 0 = no
+better than always guessing the mean) and guess/kl (how far the phase moved the policy).
 
 A model saved with GuessPolicy loads anywhere this module is importable; acting ignores the head.
 """
