@@ -509,6 +509,8 @@ def short_trips(monkeypatch):
         return dataclasses.replace(real(a), time_limit=2.0)
 
     monkeypatch.setattr(tp, "train_params", short)
+    import lanes
+    monkeypatch.setattr(lanes, "train_params", short)  # the name Lane reads (lanes.py)
     monkeypatch.setitem(globals(), "train_params", short)  # the name _old_worker_body uses
 
 
