@@ -13,6 +13,7 @@
     "  s5  = N1_O_nopost_s5 (line5)        s6  = N1_O_nopost_s6 (line6, W2_line6)",
     "  s2  = V3_S_scratch_s2 (and _c)      s11-s15 = V3_S2_scratch*      s21, s22 = V3_SS_*",
     "  s30-s33 = V3_G1_* (family B roots, Dec 20; s30 and s31 started Dec 20, s32 and s33 reserved)",
+    "  s40 = V3_N512_s40 (a 512,512 network from scratch, Dec 20: is the 256,256 network too small?)",
     "Known pollution: V3_RD_* practised with line6r (s6), so they may not be tested against s6.",
     "aliases: copies made without cmd.txt (folder under runs/who-leads -> root): line5r = V3_A_line5_s1_r at 25M, stack4r = V3_A_stack4_s1_r at 25M."
   ],
@@ -33,7 +34,8 @@
     "s30",
     "s31",
     "s32",
-    "s33"
+    "s33",
+    "s40"
   ],
   "aliases": {
     "_init/v3n2src/line5r": "s5",
