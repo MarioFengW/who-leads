@@ -471,6 +471,20 @@ def check_adaptive_args(a) -> None:
         raise SystemExit(f"--guess-ahead must be >= 1 decision, got {a.guess_ahead}")
 
 
+def check_output_dir(a) -> None:
+    """Refuse an output folder that is the run folder of the warm start or of a pool partner:
+    the new run would overwrite the model, normalizer and cmd.txt it starts from (and its lineage
+    would point at itself)."""
+    out = Path(a.output_dir).resolve()
+    sources = ([a.init_from] if a.init_from else []) + [path for _, path in pool_spec(a)]
+    for src in sources:
+        p = Path(src)
+        run = (p.parent.parent if p.parent.name == "checkpoints" else p.parent).resolve()
+        if out == run:
+            raise SystemExit(f"--output-dir {a.output_dir} is the run folder of {src}; train into "
+                             "a new folder (the source run stays untouched)")
+
+
 def check_partner_args(a) -> None:
     """Refuse bad partner settings in the parent, before any worker starts."""
     check_adaptive_args(a)
@@ -985,6 +999,7 @@ def main() -> None:
     if args.init_from and not Path(args.init_from).exists():
         raise SystemExit(f"--init-from {args.init_from} not found")
     check_partner_args(args)
+    check_output_dir(args)
     from lineage import check_training, seed_root
 
     pool = [path for _, path in pool_spec(args)]

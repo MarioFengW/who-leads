@@ -376,11 +376,29 @@ def test_copied_checkpoint_needs_its_layout(tmp_path):
     _acts_like(plain, (0, 0), ["--reader", "1", "--reader-long", "1"])
 
 
-def test_warm_start_reads_the_source_layout_before_writing_cmd(tmp_path):
-    """Training into the source's own folder must not read back its own new cmd.txt."""
+@pytest.mark.parametrize("where", ["model.zip", "checkpoints/model_256_steps.zip"])
+def test_training_into_the_source_folder_is_refused(tmp_path, where):
+    """--output-dir equal to the warm start's (or a pool partner's) run folder is refused before
+    anything is written: the source model, normalizer and cmd.txt stay intact and its lineage
+    still resolves."""
     pytest.importorskip("stable_baselines3")
-    model = _train_source(tmp_path / "src", ["--reader-long", "1"])
-    out = _train_source(tmp_path / "src", ["--init-from", str(model), "--reader", "1",
-                                           "--reader-long", "1"])
-    cfg = tp.run_cfg(out)
-    assert cfg["init_layout"] == "0,1" and cfg["reader"] == 1
+    import subprocess
+
+    import lineage as lin
+
+    run = tmp_path / "src"
+    _train_source(run, ["--reader-long", "1", "--checkpoint-every", "256"])
+    before = {f: f.read_bytes() for f in run.rglob("*") if f.is_file()}
+    src = run / where
+    assert src.exists()
+    for extra in (["--init-from", str(src)], ["--pool", f"x={src}", "--pool-lanes", "1"]):
+        r = subprocess.run([sys.executable, str(Path(tp.__file__)), "--output-dir",
+                            str(tmp_path / "src"), "--lanes", "2", "--reader", "1",
+                            "--reader-long", "1", "--robot-steps", "128", *extra],
+                           capture_output=True, text=True)
+        assert r.returncode != 0 and "run folder" in r.stderr, r.stderr[-500:]
+    after = {f: f.read_bytes() for f in run.rglob("*") if f.is_file()}
+    assert after == before
+    lin.lineage.cache_clear()
+    assert lin.lineage(str(run / "model.zip"))["root"] == "s1/L1"
+    tp.check_output_dir(_parse(["--init-from", str(src)]))  # elsewhere: fine
