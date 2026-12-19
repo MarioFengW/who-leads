@@ -125,6 +125,41 @@ def test_training_that_meets_a_test_root_is_refused(tree):
     assert lin.check_training(tree["A"], [tree["E"]], reg)["met"] == ["s3"]
 
 
+def test_untraceable_provenance_fails_closed(tree):
+    """A copied model with no cmd.txt (and no index entry) is unknown: refused as a partner or
+    warm start, recorded with allow=True, and never labelled strangers."""
+    reg = {"test_roots": ["s9"], "train_roots": ["s3"]}
+    copy = tree["root"] / "elsewhere" / "copied"
+    copy.mkdir(parents=True)
+    m = str(copy / "model.zip")
+    t = lin.lineage(m)
+    assert t["root"].startswith("unknown:") and not t["resolved"]
+    with pytest.raises(SystemExit, match="cannot be traced"):
+        lin.check_training("", [m], reg)
+    with pytest.raises(SystemExit, match="cannot be traced"):
+        lin.check_training(m, [], reg)
+    lost = _run(tree["root"], "G", seed=4, pool=f"x={copy}/model.zip")  # ancestor's partner
+    child = _run(tree["root"], "H", init_from=str(lost))
+    with pytest.raises(SystemExit, match="cannot be traced"):
+        lin.check_training(str(child), [], reg)
+    report = lin.check_training(m, [tree["D"]], reg, allow=True)
+    assert report["checked"] is False and report["test_roots_met"] == ["s9"]
+    assert report["unresolved"] == [t["root"]] and report["init_from"]["root"] == t["root"]
+    assert lin.pair_relation(t, lin.lineage(tree["A"])) == "unresolved"
+
+
+def test_allow_records_the_real_root_of_a_held_out_warm_start(tree):
+    reg = {"test_roots": ["s9"], "train_roots": []}
+    report = lin.check_training(tree["D"], [], reg, allow=True)
+    assert report["init_from"]["root"] == "s9" and report["test_roots_met"] == ["s9"]
+
+
+def test_seed_root_is_canonical():
+    assert lin.seed_root({"seed": 6, "net": "256, 256"}) == lin.seed_root({"seed": 6}) == "s6"
+    assert lin.seed_root({"seed": "6", "net": " 128,64 ", "reader": 5}) == "s6/128,64/r5"
+    assert lin.seed_root({"seed": 6, "net": "256,256", "reader": 0}) == "s6"
+
+
 def test_missing_ancestor_uses_its_recorded_lineage(tree):
     gone = _run(tree["root"], "F", init_from="/h/runs/who-leads/missing/model.zip").parent
     (gone / "lineage.json").write_text(json.dumps({"root": "s42", "met": ["s5"]}))
@@ -140,6 +175,25 @@ def _args(**kw):
                            pool_mirror=0.0)
     vars(a).update(kw)
     return a
+
+
+@pytest.mark.parametrize("bad", [
+    dict(scripted="firm:0,easy:0", scripted_lanes=2), dict(scripted="firm:-1", scripted_lanes=1),
+    dict(scripted="firm:nan", scripted_lanes=1), dict(scripted="firm:inf", scripted_lanes=1),
+    dict(scripted="firm:x", scripted_lanes=1), dict(scripted="firm", scripted_lanes=0),
+    dict(scripted_lanes=2), dict(pool="x=m.zip", pool_lanes=-1, scripted="firm", scripted_lanes=2),
+    dict(pool="x=m.zip", pool_lanes=3, scripted="firm", scripted_lanes=2),
+    dict(pool_mirror=1.5), dict(pool_mirror=float("nan")), dict(lanes=0)])
+def test_bad_partner_settings_are_refused_before_workers(bad):
+    with pytest.raises(SystemExit):
+        tp.check_partner_args(_args(**bad))
+
+
+def test_all_partner_lanes_stay_allowed():
+    tp.check_partner_args(_args(pool="x=m.zip", pool_lanes=4))
+    tp.check_partner_args(_args(pool="x=m.zip", pool_lanes=9))  # more than lanes: all pool
+    tp.check_partner_args(_args(pool="x=m.zip", pool_lanes=2, scripted="firm", scripted_lanes=2))
+    assert tp.transitions_per_step(_args(pool="x=m.zip", pool_lanes=4)) == 4
 
 
 def test_lane_kinds_and_transition_count():

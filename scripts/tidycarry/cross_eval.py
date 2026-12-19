@@ -15,8 +15,9 @@ A robot may also be NAME=mirror:MODEL.zip (the model run through the left-right 
 mirror.py: same skill, every left/right habit flipped) or NAME=script:STYLE (a scripted partner,
 partners.py; its personality is drawn per trip from a fixed seed, so every pair meets the same
 draws). Pairs of two scripted partners are skipped. Each pair row says how the two robots are
-related (lineage.py): "same root", "met" (one practised with the other's root), "strangers" or
-"scripted"; only "strangers" rows measure never-met partners.
+related (lineage.py): "same root", "met" (one practised with the other's root), "strangers",
+"scripted" or "unresolved" (a lineage that cannot be traced); only "strangers" rows measure
+never-met partners.
 
 MODEL may be a run's model.zip (uses vecnormalize.pkl next to it) or checkpoints/model_<N>_steps.zip
 (uses the matching vecnormalize). Every ordered pair (A in seat 0, B in seat 1), self-pairs
@@ -201,7 +202,7 @@ def main() -> None:
     for na in names:
         print(f"{na:>13s}  " + "  ".join(
             f"{cell[(na, nb)]['success'] if (na, nb) in cell else '-':>10}" for nb in names))
-    for rel in ("same root", "met", "strangers", "scripted"):
+    for rel in ("same root", "met", "strangers", "scripted", "unresolved"):
         rows = [p for p in pairs if p["relation"] == rel and p["a"] != p["b"]]
         if rows:
             ok, n = sum(p["success"] for p in rows), sum(p["n"] for p in rows)

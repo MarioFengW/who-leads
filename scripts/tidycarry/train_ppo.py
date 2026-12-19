@@ -65,9 +65,10 @@ style drawn per trip by weight, its personality (compliance, speed, side) drawn 
 in a random seat, one seat per lane. Counted under "<kind>@s:<style>".
 
 Held-out strangers: at launch, the warm start (--init-from) and every pool partner are traced back
-to their roots (lineage.py); a run that would meet a TEST root of docs/unified-env/strangers.json
-refuses to start (--allow-heldout overrides, never for stranger-study runs). The trace is written
-to OUTPUT/lineage.json.
+to their roots (lineage.py); a run that would meet a TEST root of docs/unified-env/strangers.json,
+or whose provenance cannot be traced, refuses to start. --allow-heldout (never for stranger-study
+runs) starts it anyway but still records the real lineage, with "checked": false and the test or
+unknown roots met. The trace is written to OUTPUT/lineage.json.
 
 Gradual difficulty: --ramp-from SPEC --ramp-steps N starts each trip from the SPEC mix and shifts
 linearly to the --scenes mix over the first N robot steps. "Robot steps" here and in
@@ -349,8 +350,33 @@ def scripted_spec(a) -> list[tuple[str, float]]:
         style, _, w = part.partition(":")
         if style not in STYLES:
             raise SystemExit(f"--scripted: unknown style {style!r} (styles: {STYLES})")
-        out.append((style, float(w or 1)))
+        try:
+            weight = float(w or 1)
+        except ValueError:
+            raise SystemExit(f"--scripted: weight of {style!r} is not a number: {w!r}") from None
+        if not (math.isfinite(weight) and weight > 0):
+            raise SystemExit(f"--scripted: weight of {style!r} must be finite and > 0, got {w!r}")
+        out.append((style, weight))
     return out
+
+
+def check_partner_args(a) -> None:
+    """Refuse bad partner settings in the parent, before any worker starts."""
+    if a.lanes < 1:
+        raise SystemExit("--lanes must be >= 1")
+    if a.pool_lanes < 0 or a.scripted_lanes < 0:
+        raise SystemExit("--pool-lanes and --scripted-lanes must be >= 0")
+    if not (math.isfinite(a.pool_mirror) and 0.0 <= a.pool_mirror <= 1.0):
+        raise SystemExit(f"--pool-mirror must be a probability in [0, 1], got {a.pool_mirror}")
+    scripted_spec(a)
+    if a.scripted and a.scripted_lanes < 1:
+        raise SystemExit("--scripted needs --scripted-lanes K >= 1")
+    if a.scripted_lanes and not a.scripted:
+        raise SystemExit("--scripted-lanes needs --scripted STYLE,...")
+    k_pool = min(a.pool_lanes, a.lanes) if a.pool else 0
+    if a.scripted and k_pool + a.scripted_lanes > a.lanes:
+        raise SystemExit(f"{k_pool} pool + {a.scripted_lanes} scripted lanes exceed --lanes "
+                         f"{a.lanes}")
 
 
 def lane_kind(a, lane: int) -> str:
@@ -721,18 +747,13 @@ def main() -> None:
         parse_scenes(args.ramp_from)
     if args.init_from and not Path(args.init_from).exists():
         raise SystemExit(f"--init-from {args.init_from} not found")
-    scripted_spec(args)
-    if args.scripted and args.scripted_lanes < 1:
-        raise SystemExit("--scripted needs --scripted-lanes K >= 1")
-    if sum(lane_kind(args, lane) != "self" for lane in range(args.lanes)) >= args.lanes:
-        raise SystemExit("pool + scripted lanes must leave at least one self-play lane")
+    check_partner_args(args)
     from lineage import check_training, seed_root
 
     pool = [path for _, path in pool_spec(args)]
-    if args.allow_heldout:
-        trace = {"note": "--allow-heldout: not checked"}
-    else:
-        trace = check_training(args.init_from, pool) if (args.init_from or pool) else {}
+    # --allow-heldout still records the real lineage (and any test or unknown roots met)
+    trace = check_training(args.init_from, pool, allow=args.allow_heldout) \
+        if (args.init_from or pool) else {"checked": True, "met": []}
     trace["root"] = trace["init_from"]["root"] if trace.get("init_from") else seed_root(vars(args))
 
     import torch

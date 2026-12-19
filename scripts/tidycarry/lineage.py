@@ -16,6 +16,10 @@ folder is not on this host: a run's own lineage.json (train_ppo writes it at lau
 then the "aliases" of strangers.json (copies made without cmd.txt), then
 docs/unified-env/lineage_index.json (old runs, keyed by folder path under runs/who-leads,
 built by `--index CMD_TREE`); otherwise the root is "unknown:<folder>".
+
+Unresolved provenance fails closed: a lineage with any "unknown:" root (its own or one it met) has
+"resolved": False; `check_training` refuses it (unless allow=True, which records it) and
+`pair_relation` labels such a pair "unresolved", never "strangers".
 """
 
 from __future__ import annotations
@@ -61,13 +65,23 @@ def _cfg(run: Path) -> dict | None:
         return None
 
 
+UNKNOWN = "unknown:"
+
+
 def seed_root(cfg: dict) -> str:
-    root = f"s{cfg.get('seed')}"
-    if str(cfg.get("net", "256,256")) != "256,256":
-        root += f"/{cfg['net']}"
-    if cfg.get("reader"):
-        root += f"/r{cfg['reader']}"
+    """Canonical root of a fresh run: the seed, the layer sizes as train_ppo parses them
+    (int per comma-separated item, so "256, 256" == "256,256") and the Reader width."""
+    root = f"s{int(cfg.get('seed', 0))}"
+    net = ",".join(str(int(x)) for x in str(cfg.get("net") or "256,256").split(","))
+    if net != "256,256":
+        root += f"/{net}"
+    if int(cfg.get("reader") or 0):
+        root += f"/r{int(cfg['reader'])}"
     return root
+
+
+def resolved(t: dict) -> bool:
+    return not any(r.startswith(UNKNOWN) for r in [t["root"], *t["met"]])
 
 
 def pool_paths(cfg: dict) -> list[str]:
@@ -120,7 +134,7 @@ def lineage(model: str) -> dict:
             partners += [str(localize(p, run)) for p in pool_paths(cfg)] if cfg else []
             break
         if cfg is None:
-            root = f"unknown:{name}"
+            root = f"{UNKNOWN}{name}"
             break
         partners += [str(localize(p, run)) for p in pool_paths(cfg)]
         if not cfg.get("init_from"):
@@ -129,8 +143,13 @@ def lineage(model: str) -> dict:
         run = run_dir(localize(cfg["init_from"], run))
     else:
         raise SystemExit(f"lineage of {model}: warm-start chain longer than 100 runs")
-    met = {root} | extra | {lineage(p)["root"] for p in partners}
-    return {"chain": chain, "root": root, "met": sorted(met), "partners": partners}
+    met = {root} | extra
+    for p in partners:  # a partner's root, or its unknown marker if it cannot be traced
+        t = lineage(p)
+        met |= {t["root"]} | {r for r in t["met"] if r.startswith(UNKNOWN)}
+    out = {"chain": chain, "root": root, "met": sorted(met), "partners": partners}
+    out["resolved"] = resolved(out)
+    return out
 
 
 def _reachable(cfg: dict, run: Path) -> bool:
@@ -152,25 +171,38 @@ def registry(path: Path = REGISTRY) -> dict:
     return json.loads(path.read_text())
 
 
-def check_training(init_from: str, pool: list[str], reg: dict | None = None) -> dict:
-    """What a new run would meet (its warm start's lineage and its partners' roots). Raises
-    SystemExit if any of it is a test root."""
+def check_training(init_from: str, pool: list[str], reg: dict | None = None,
+                   allow: bool = False) -> dict:
+    """What a new run would meet: its warm start's lineage and its partners' lineages. Raises
+    SystemExit if any of it is a test root or cannot be traced (unknown), unless allow=True, which
+    returns the same report with "checked": False and the problems listed."""
     reg = reg if reg is not None else registry()
-    report = {"init_from": lineage(init_from) if init_from else None,
-              "partners": {p: lineage(p)["root"] for p in pool}}
-    met = set(report["init_from"]["met"] if init_from else []) | set(report["partners"].values())
-    report["met"] = sorted(met)
+    init = lineage(init_from) if init_from else None
+    partners = {p: lineage(p) for p in pool}
+    met = set(init["met"] if init else [])
+    for t in partners.values():
+        met |= {t["root"]} | {r for r in t["met"] if r.startswith(UNKNOWN)}
+    report = {"init_from": init, "partners": {p: t["root"] for p, t in partners.items()},
+              "met": sorted(met)}
     bad = sorted(met & set(reg["test_roots"]))
-    if bad:
-        raise SystemExit(f"held-out strangers would be met in training: roots {bad} are TEST roots "
-                         f"in {REGISTRY.name}; report: {json.dumps(report, indent=1)}")
+    unknown = sorted(r for r in met if r.startswith(UNKNOWN))
+    report.update(checked=not allow, test_roots_met=bad, unresolved=unknown)
+    if (bad or unknown) and not allow:
+        why = (f"roots {bad} are TEST roots in {REGISTRY.name}" if bad else "") + \
+              ("; " if bad and unknown else "") + \
+              (f"provenance cannot be traced: {unknown}" if unknown else "")
+        raise SystemExit(f"held-out stranger check failed: {why}; report: "
+                         f"{json.dumps(report, indent=1)}")
     return report
 
 
 def pair_relation(a: dict | None, b: dict | None) -> str:
-    """'same root', 'met' (one practised with the other's root), 'strangers', or 'scripted'."""
+    """'same root', 'met' (one practised with the other's root), 'strangers', 'scripted', or
+    'unresolved' (either lineage has an unknown root: never counted as strangers)."""
     if a is None or b is None:
         return "scripted"
+    if not (resolved(a) and resolved(b)):
+        return "unresolved"
     if a["root"] == b["root"]:
         return "same root"
     if b["root"] in a["met"] or a["root"] in b["met"]:
