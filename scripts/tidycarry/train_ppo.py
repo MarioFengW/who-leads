@@ -124,14 +124,14 @@ from who_leads.envs.tidycarry.obs import OBS_DIM  # noqa: E402
 from who_leads.envs.tidycarry.params import TWIST_MODES, Params  # noqa: E402
 from who_leads.envs.tidycarry.partners import STYLES, Scripted  # noqa: E402
 from who_leads.envs.tidycarry.scene import (  # noqa: E402
+    _TASK_CODE,
     TASKS,
     TEST_SEED_BASE,
     Scene,
     Shape,
-    _TASK_CODE,
-    blocked_by_seed,
     sample_scene,
     scene_from_seed,
+    scene_from_seed_steps,
     wall_clear,
 )
 
@@ -215,6 +215,14 @@ def make_scene(kind: str, seed: int, params: Params, layout: str = "train") -> S
     return scene_from_seed(kind, seed, params, layout)
 
 
+def make_scene_steps(kind: str, seed: int, params: Params):
+    """`make_scene` (training layout) in slices: a generator that returns the same scene. Only
+    the exam-like kinds have work worth slicing (their route check, scene.route_steps)."""
+    if kind in EXAM_LIKE:
+        return (yield from scene_from_seed_steps(kind[:-1], seed, params, "eval"))
+    return make_scene(kind, seed, params)
+
+
 def eval_kinds(spec: str) -> list[str]:
     kinds = list(dict.fromkeys(k[:-1] if k in EXAM_LIKE else k for k in parse_scenes(spec)[0]))
     if any(k.startswith("T1") for k in kinds) and "T1" not in kinds:
@@ -291,7 +299,8 @@ class Reward:
             lim_f, lim_m = info["detach_limits"]
             peak = info["peak_wrench_norm"]  # (2, 2): |F|, |M| per wrist this decision
             load = float(max(peak[:, 0].max() / lim_f, peak[:, 1].max() / lim_m))
-            r -= scale * self.strain * max(0.0, (load - self.strain_start) / (1 - self.strain_start))
+            over = (load - self.strain_start) / (1 - self.strain_start)
+            r -= scale * self.strain * max(0.0, over)
         if info["outcome"] == "success":
             r += self.success
         elif info["outcome"] in ("detach", "drop", "collision"):  # collision: --contact-ends
@@ -783,7 +792,51 @@ def make_vec_env(args):
         def env_is_wrapped(self, wrapper_class, indices=None):
             return [False] * len(self._get_indices(indices))
 
-    return LaneVecEnv(args.lanes)
+    class FastVecEnv(VecEnv):
+        """The fast lanes (fast_vec.py) as an SB3 vec env: the same data as LaneVecEnv."""
+
+        def __init__(self):
+            from fast_vec import FastLanes
+
+            self.lanes = FastLanes(args, workers=args.workers, ahead=args.prefetch,
+                                   spin_ms=args.spin_ms, pause_every=args.n_steps)
+            obs_space = gym.spaces.Box(-np.inf, np.inf,
+                                       (policy_obs_dim(args.reader, args.reader_long),), np.float32)
+            super().__init__(self.lanes.n_seats, obs_space,
+                             gym.spaces.Box(-1.0, 1.0, (3,), np.float32))
+            self._actions = None
+            self.episodes = self.lanes.episodes
+            self.guess_log: deque = deque(maxlen=args.n_steps)
+
+        def reset(self):
+            return self.lanes.reset()
+
+        def step_async(self, actions):
+            self._actions = actions
+
+        def step_wait(self):
+            obs, rews, dones, infos, guess = self.lanes.step(self._actions)
+            self.guess_log.append((guess, dones.copy()))
+            return obs, rews, dones, infos
+
+        def close(self):
+            self.lanes.close()
+
+        def get_attr(self, name, indices=None):
+            return [None] * len(self._get_indices(indices))
+
+        def set_attr(self, name, value, indices=None):
+            pass
+
+        def env_method(self, name, *a, indices=None, **k):
+            return [None] * len(self._get_indices(indices))
+
+        def env_is_wrapped(self, wrapper_class, indices=None):
+            return [False] * len(self._get_indices(indices))
+
+    if getattr(args, "vec_env", "fast") == "pipe":
+        return LaneVecEnv(args.lanes)
+    return FastVecEnv()
 
 
 # ------------------------------------------------------------------------------------------------
@@ -989,7 +1042,19 @@ def main() -> None:
     ap.add_argument("--r-success", type=float, default=10.0)
     ap.add_argument("--r-fail", type=float, default=5.0)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--torch-threads", type=int, default=4)
+    ap.add_argument("--torch-threads", type=int, default=4, help="threads of the PPO update")
+    ap.add_argument("--collect-threads", type=int, default=1,
+                    help="torch threads while collecting (the policy on one small batch)")
+    ap.add_argument("--vec-env", default="fast", choices=("fast", "pipe"),
+                    help="fast: fast_vec.py (default); pipe: one process and pipe per lane (the "
+                         "old way, same data, slower)")
+    ap.add_argument("--workers", type=int, default=0,
+                    help="fast lanes: worker processes (0 = allowed cores - 1, at most --lanes)")
+    ap.add_argument("--prefetch", type=int, default=2,
+                    help="fast lanes: build the scenes of this many coming trips ahead (0 = off)")
+    ap.add_argument("--spin-ms", type=float, default=5.0,
+                    help="fast lanes: ms a worker polls for its next command before it blocks "
+                         "(0 = block at once)")
     ap.add_argument("--checkpoint-every", type=int, default=1_000_000)
     ap.add_argument("--log-every", type=int, default=50_000)
     ap.add_argument("--eval-n", type=int, default=64)
@@ -1047,6 +1112,30 @@ def main() -> None:
         def __init__(self):
             super().__init__()
             self.next_log, self.next_ckpt, self.seen = args.log_every, args.checkpoint_every, 0
+            self.t_start, self.t_end, self.update_s, self.stats = 0.0, 0.0, 0.0, None
+
+        def _on_rollout_start(self) -> None:
+            now = time.time()
+            self.update_s = now - self.t_end if self.t_end else 0.0  # the update just done
+            self.t_start = now
+            torch.set_num_threads(args.collect_threads)
+
+        def _on_rollout_end(self) -> None:  # the PPO update follows: it gets the cores
+            torch.set_num_threads(args.torch_threads)
+            self.t_end = time.time()
+            log = model.logger
+            log.record("speed/collect_s", self.t_end - self.t_start)
+            log.record("speed/update_s", self.update_s)
+            lanes = getattr(venv.venv, "lanes", None)
+            if lanes is not None:  # fast lanes: where the collection time went (per rollout)
+                now, was = lanes.stats(), self.stats
+                d = {k: now[k] - was[k] if was else now[k] for k in now}
+                self.stats = now
+                log.record("speed/env_wait_s", d["step_wait_s"])
+                log.record("speed/worker_step_s", float(d["worker_step_s"].sum()))
+                log.record("speed/worker_step_max_s", float(d["worker_step_s"].max()))
+                log.record("speed/prefetch_s", float(d["prefetch_s"].sum()))
+                log.record("speed/scenes_not_ready", int(d["scenes_not_ready"].sum()))
 
         def _on_step(self) -> bool:
             n = self.num_timesteps
