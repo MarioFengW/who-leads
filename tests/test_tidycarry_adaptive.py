@@ -235,18 +235,18 @@ def test_guess_head_learns_an_aligned_target(tmp_path):
                        model.predict(o, deterministic=True)[0])
 
 
-def test_guess_phase_keeps_the_policy_with_the_clone_term():
-    """Without the clone term the guess phase moves the robot's actions (the Dec 19 collapse);
-    with it the policy stays close (small KL) and the guess is still learned."""
-    pytest.importorskip("stable_baselines3")
+def _noise_venv(seed: int, log: bool = False):
+    """Two envs of random observations whose Boxes are seeded (Env.reset does not seed them), so
+    every run sees the same numbers. log=True also keeps, per step, each row's first 3
+    observation values as the partner action (`.log`): a target the guess head can learn."""
     import gymnasium as gym
-    from stable_baselines3.common.vec_env import DummyVecEnv
-
-    from who_leads.envs.tidycarry.guess import GuessPolicy, GuessPPO
+    from stable_baselines3.common.vec_env import DummyVecEnv, VecEnvWrapper
 
     class Noise(gym.Env):
-        observation_space = gym.spaces.Box(-1, 1, (4,), np.float32)
         action_space = gym.spaces.Box(-1, 1, (3,), np.float32)
+
+        def __init__(self):
+            self.observation_space = gym.spaces.Box(-1, 1, (4,), np.float32, seed=seed)
 
         def reset(self, seed=None, options=None):
             super().reset(seed=seed)
@@ -257,28 +257,61 @@ def test_guess_phase_keeps_the_policy_with_the_clone_term():
             self.t += 1
             return self.observation_space.sample(), 0.0, self.t >= 50, False, {}
 
+    class Log(VecEnvWrapper):
+        def __init__(self, venv):
+            super().__init__(venv)
+            self.log = []
+
+        def reset(self):
+            self.last = self.venv.reset()
+            return self.last
+
+        def step_wait(self):
+            obs, r, d, info = self.venv.step_wait()
+            self.log.append((self.last[:, :3].copy(), d.copy()))
+            self.last = obs
+            return obs, r, d, info
+
+    venv = DummyVecEnv([Noise, Noise])
+    return Log(venv) if log else venv
+
+
+def test_guess_phase_keeps_the_policy_with_the_clone_term():
+    """Without the clone term the guess phase moves the robot's actions (the Dec 19 collapse);
+    with it the policy stays close (small KL) and the guess is still learned.
+    Set up like a trained policy: action head at gain 1 and std 0.3 (SB3 starts at gain 0.01 and
+    std 1, where the mean barely moves and the clone term barely pulls, so both drifts were noise
+    of ~1e-4 and the ratio hovered near the bar), a learnable target, and the first guess phase
+    (the head learns from scratch). Observation seeds 0-9: drift ratio 0.07-0.12 (free drift
+    0.38-0.46), KL ratio 0.002-0.003."""
+    pytest.importorskip("stable_baselines3")
+    import torch as th
+
+    from who_leads.envs.tidycarry.guess import GuessPolicy, GuessPPO
+
     out = {}
     for clone in (0.0, 1.0):
-        venv = DummyVecEnv([Noise, Noise])
-        rng = np.random.default_rng(1)
-        log = [(rng.uniform(-1, 1, (2, 3)).astype(np.float32), np.zeros(2, bool))
-               for _ in range(256)]
+        venv = _noise_venv(0, log=True)
         model = GuessPPO(GuessPolicy, venv, n_steps=256, batch_size=128, n_epochs=1,
                          guess_coef=1.0, guess_ahead=1, guess_epochs=40, guess_clone=clone,
-                         guess_log=lambda log=log: log, seed=0, verbose=0)
-        model.learn(256 * 2)  # one rollout (and one guess phase on random targets)
-        obs = model.rollout_buffer.observations.reshape(-1, 4)
-        import torch as th
-
-        x = th.as_tensor(obs)
+                         guess_log=None, seed=0, verbose=0)
+        th.manual_seed(0)
+        th.nn.init.orthogonal_(model.policy.action_net.weight, gain=1.0)
+        with th.no_grad():
+            model.policy.log_std.fill_(np.log(0.3))
+        model.learn(256 * 2)  # one rollout and PPO update; no guess phase yet (no log)
+        model.guess_log = lambda venv=venv: venv.log[-256:]
+        x = th.as_tensor(model.rollout_buffer.observations.reshape(-1, 4))
         with th.no_grad():
             before = model.policy.get_distribution(x).distribution.mean.clone()
         res = model.train_guess()
         with th.no_grad():
             after = model.policy.get_distribution(x).distribution.mean
-        out[clone] = (res["guess/kl"], float((after - before).abs().max()))
+        out[clone] = (res["guess/kl"], float((after - before).abs().max()), res["guess/r2"])
+    assert out[0.0][1] > 0.2, out  # without the clone term the actions do move
     assert out[1.0][0] < 0.1 * out[0.0][0], out
     assert out[1.0][1] < 0.3 * out[0.0][1], out
+    assert out[1.0][2] > 0.9, out  # and the guess is still learned
 
 
 # --- warm starts keep every trained input where it was -----------------------------------------
@@ -632,24 +665,9 @@ def test_guess_phase_reference_is_inside_the_cap():
     """The PPO update pushes the noise above the cap (strong entropy bonus); the guess phase
     must still take its reference (the policy its clone term holds) with every std <= the cap."""
     pytest.importorskip("stable_baselines3")
-    import gymnasium as gym
     import torch
-    from stable_baselines3.common.vec_env import DummyVecEnv
 
     from who_leads.envs.tidycarry.guess import GuessPolicy, GuessPPO
-
-    class Noise(gym.Env):
-        observation_space = gym.spaces.Box(-1, 1, (4,), np.float32)
-        action_space = gym.spaces.Box(-1, 1, (3,), np.float32)
-
-        def reset(self, seed=None, options=None):
-            super().reset(seed=seed)
-            self.t = 0
-            return self.observation_space.sample(), {}
-
-        def step(self, action):
-            self.t += 1
-            return self.observation_space.sample(), 0.0, self.t >= 50, False, {}
 
     class Probe(GuessPPO):  # the std the guess phase starts from
         def train_guess(self):
@@ -661,7 +679,7 @@ def test_guess_phase_reference_is_inside_the_cap():
     seen = {}
     for cap in (None, 0.5):
         algo = Probe if cap is None else tp.std_bounded(Probe, cap)
-        model = algo(GuessPolicy, DummyVecEnv([Noise, Noise]), n_steps=64, batch_size=64,
+        model = algo(GuessPolicy, _noise_venv(0), n_steps=64, batch_size=64,
                      n_epochs=2, learning_rate=1e-2, ent_coef=1.0, guess_coef=1.0,
                      guess_ahead=1, guess_epochs=2, guess_log=lambda: log, seed=0, verbose=0)
         with torch.no_grad():
