@@ -304,18 +304,21 @@ def _pair_points(params: Params, step: float = 0.1) -> np.ndarray:
     return np.concatenate(pts)
 
 
+def _one_shape_distance(points: np.ndarray, s: Shape) -> np.ndarray:
+    """Distance from each point (complex array) to the surface of one shape."""
+    local = (points - complex(*s.center)) * np.exp(-1j * s.yaw)
+    if s.type == "cylinder":
+        return np.abs(local) - s.radius
+    qx = np.abs(local.real) - s.half[0]
+    qy = np.abs(local.imag) - s.half[1]
+    return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0)
+
+
 def _shape_distance(points: np.ndarray, shapes) -> np.ndarray:
     """Distance from each point (complex array) to the nearest shape surface."""
     best = np.full(points.shape, np.inf)
     for s in shapes:
-        local = (points - complex(*s.center)) * np.exp(-1j * s.yaw)
-        if s.type == "cylinder":
-            dd = np.abs(local) - s.radius
-        else:
-            qx = np.abs(local.real) - s.half[0]
-            qy = np.abs(local.imag) - s.half[1]
-            dd = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0)
-        best = np.minimum(best, dd)
+        best = np.minimum(best, _one_shape_distance(points, s))
     return best
 
 
@@ -346,6 +349,21 @@ def route_length(scene: Scene, params: Params | None = None) -> float | None:
     return None if r is None else r[0]
 
 
+_SLICE_ROWS = 48  # clearance raster rows per slice of the route check
+_SLICE_COLUMNS = 12  # grid columns per slice of the free-node table
+_SLICE_POPS = 64  # search steps per slice
+
+
+def _finish(steps):
+    """Run a computation written in slices (a generator that yields between slices and returns
+    its result) to the end."""
+    try:
+        while True:
+            next(steps)
+    except StopIteration as done:
+        return done.value
+
+
 @functools.lru_cache(maxsize=4096)
 def route(scene: Scene, params: Params | None = None):
     """(length, poses) of a route for the pair from its exact start pose to the goal
@@ -356,31 +374,75 @@ def route(scene: Scene, params: Params | None = None):
     `transition_clear` (exact rectangles along the swept move); a move that fails is removed and
     the search runs again. So a returned length is a verified route for a rigid pair; it does not
     show that robots will find it, and None can mean the grid is too coarse for a tight route."""
+    return _finish(route_steps(scene, params))
+
+
+def route_steps(scene: Scene, params: Params | None = None):
+    """`route` in slices: a generator that yields between slices of work (about 0.1 ms each, a
+    few of 1 ms) and returns `route`'s result, so a caller can do the check in spare moments
+    (train_ppo builds the next trip's scene while a lane waits). Not cached.
+
+    Same search as before 2026-12-19 and the same result to the last bit (tests/
+    test_tidycarry_speed.py keeps the old code and compares), about 3x faster:
+    - the free-node table reads one clearance value per (grid column, pair point) and
+      (grid row, pair point) instead of building every node's points;
+    - the shortest-path search (Dijkstra) runs on flat lists. A node (yaw k, column x, row y) is
+      one integer that sorts like (k, x, y), so equal distances are still taken in the same order;
+      a border of blocked cells replaces the bounds checks."""
     p = params or Params()
     w, h = scene.arena
     nx, ny = int(round(w / ROUTE_CELL)) + 1, int(round(h / ROUTE_CELL)) + 1
     gx = np.arange(nx) * ROUTE_CELL
     gy = np.arange(ny) * ROUTE_CELL
-    centers = gx[:, None] + 1j * gy[None, :]  # (nx, ny)
     pts = _pair_points(p)
     # clearance field on a fine raster (one lookup per sample point instead of one distance per
     # shape); the raster error (<= FIELD_CELL / sqrt 2) is kept inside the margin
     fx = np.arange(int(round(w / FIELD_CELL)) + 1) * FIELD_CELL
     fy = np.arange(int(round(h / FIELD_CELL)) + 1) * FIELD_CELL
-    field = _shape_distance(fx[:, None] + 1j * fy[None, :], scene.all_walls() + scene.obstacles)
-    need = ROUTE_MARGIN + FIELD_CELL / math.sqrt(2)
+    raster = fx[:, None] + 1j * fy[None, :]
+    field = np.full(raster.shape, np.inf)
+    yield
+    for s in scene.all_walls() + scene.obstacles:
+        for a in range(0, len(fx), _SLICE_ROWS):  # in blocks of rows: short slices
+            rows = slice(a, a + _SLICE_ROWS)
+            field[rows] = np.minimum(field[rows], _one_shape_distance(raster[rows], s))
+            yield
+    clear = (field >= ROUTE_MARGIN + FIELD_CELL / math.sqrt(2)).ravel()
     free = np.zeros((ROUTE_YAWS, nx, ny), dtype=bool)
     for k in range(ROUTE_YAWS):
-        world = centers[..., None] + pts * np.exp(1j * math.pi * k / ROUTE_YAWS)  # (nx, ny, m)
-        inside = ((world.real >= 0) & (world.real <= w) & (world.imag >= 0)
-                  & (world.imag <= h)).all(-1)
-        ix = np.clip(np.rint(world.real / FIELD_CELL).astype(int), 0, len(fx) - 1)
-        iy = np.clip(np.rint(world.imag / FIELD_CELL).astype(int), 0, len(fy) - 1)
-        free[k] = inside & (field[ix, iy].min(-1) >= need)
+        # the pair's points at node (k, x, y) are (gx[x] + off.real, gy[y] + off.imag): x and y
+        # separate, so the raster indices are per column and per row
+        off = pts * np.exp(1j * math.pi * k / ROUTE_YAWS)
+        wx = gx[:, None] + off.real  # (nx, m)
+        wy = gy[:, None] + off.imag  # (ny, m)
+        inside = (((wx >= 0) & (wx <= w)).all(-1)[:, None]
+                  & ((wy >= 0) & (wy <= h)).all(-1)[None, :])
+        ix = np.clip(np.rint(wx / FIELD_CELL).astype(int), 0, len(fx) - 1) * len(fy)
+        iy = np.clip(np.rint(wy / FIELD_CELL).astype(int), 0, len(fy) - 1)
+        for a in range(0, nx, _SLICE_COLUMNS):
+            cols = slice(a, a + _SLICE_COLUMNS)
+            free[k, cols] = inside[cols] & clear[ix[cols, None, :] + iy[None, :, :]].all(-1)
+            yield
 
-    def pose(node):
-        k, x, y = node
-        return (x * ROUTE_CELL, y * ROUTE_CELL, math.pi * k / ROUTE_YAWS)
+    # nodes as integers: yaw layer k, then column x + 1, then row y + 1 of a grid with one blocked
+    # cell all round (sorts like (k, x, y))
+    py = ny + 2
+    layer = (nx + 2) * py
+    wrap = (ROUTE_YAWS - 1) * layer  # from the first yaw layer to the last
+    padded = np.zeros((ROUTE_YAWS, nx + 2, py), dtype=bool)
+    padded[:, 1:-1, 1:-1] = free
+    # distance labels at the start of a search: inf = free, not reached yet; -inf = blocked (no
+    # move can improve it, so it is never entered)
+    blank = np.where(padded.ravel(), math.inf, -math.inf).tolist()
+    yield
+
+    def ident(k: int, x: int, y: int) -> int:
+        return k * layer + (x + 1) * py + y + 1
+
+    def pose(node: int):
+        k, cell = divmod(node, layer)
+        x, y = divmod(cell, py)
+        return ((x - 1) * ROUTE_CELL, (y - 1) * ROUTE_CELL, math.pi * k / ROUTE_YAWS)
 
     start = (*scene.start_center, scene.start_yaw)
     sx, sy = (v / ROUTE_CELL for v in scene.start_center)
@@ -391,58 +453,116 @@ def route(scene: Scene, params: Params | None = None):
     for x in {math.floor(sx), math.ceil(sx)}:
         for y in {math.floor(sy), math.ceil(sy)}:
             for k in {math.floor(syaw) % ROUTE_YAWS, math.ceil(syaw) % ROUTE_YAWS}:
-                node = (k, x, y)
-                if (0 <= x < nx and 0 <= y < ny and free[node]
-                        and transition_clear(scene, start, pose(node), p)):
-                    entries[node] = math.dist(scene.start_center, pose(node)[:2])
+                if 0 <= x < nx and 0 <= y < ny and free[k, x, y]:
+                    node = ident(k, x, y)
+                    if transition_clear(scene, start, pose(node), p):
+                        entries[node] = math.dist(scene.start_center, pose(node)[:2])
+                    yield
     tx, ty = (v / ROUTE_CELL for v in scene.goal)
-    exits = {(x, y) for x in {math.floor(tx), math.ceil(tx)}
-             for y in {math.floor(ty), math.ceil(ty)}}
-    moves = [(dx, dy, ROUTE_CELL * math.hypot(dx, dy)) for dx in (-1, 0, 1) for dy in (-1, 0, 1)
-             if dx or dy]
-    banned: set = set()  # moves (node, node) whose exact check failed
+    exits = {ident(k, x, y) for x in {math.floor(tx), math.ceil(tx)}
+             for y in {math.floor(ty), math.ceil(ty)} for k in range(ROUTE_YAWS)
+             if 0 <= x < nx and 0 <= y < ny}
+    straight, diagonal = ROUTE_CELL * math.hypot(1, 0), ROUTE_CELL * math.hypot(1, 1)
+    turn = 1e-3  # cost of one yaw step in place
+    shut_exits: set = set()  # exit nodes whose exact move to the goal failed
+    open_exits: set = set()  # ... passed
+    banned: dict = {}  # node -> the neighbours it may not move to (the exact check failed)
     checked: set = set()  # moves that passed
+    pop, push = heapq.heappop, heapq.heappush
     for _ in range(200):
-        dist = dict(entries)
-        prev: dict = {}
-        heap = [(d0, n0) for n0, d0 in entries.items()]
+        dist = blank.copy()
+        prev = [-1] * len(blank)
+        heap = []
+        for node, d0 in entries.items():
+            dist[node] = d0
+            heap.append((d0, node))
         heapq.heapify(heap)
         end = None
+        pops = 0
         while heap:
-            d0, node = heapq.heappop(heap)
-            if d0 > dist.get(node, math.inf):
+            d0, i = pop(heap)
+            if d0 > dist[i]:
                 continue
-            k, x, y = node
-            if (x, y) in exits:
-                if ("exit", node) in banned:
+            pops += 1
+            if not pops % _SLICE_POPS:
+                yield
+            if i in exits:
+                if i in shut_exits:
                     pass
-                elif ("exit", node) in checked or transition_clear(
-                        scene, pose(node), (*scene.goal, pose(node)[2]), p):
-                    checked.add(("exit", node))
-                    end = node
+                elif i in open_exits or transition_clear(
+                        scene, pose(i), (*scene.goal, pose(i)[2]), p):
+                    open_exits.add(i)
+                    end = i
                     break
                 else:
-                    banned.add(("exit", node))
-            nbrs = [((k, x + dx, y + dy), c) for dx, dy, c in moves]
-            nbrs += [(((k + s) % ROUTE_YAWS, x, y), 1e-3) for s in (-1, 1)]
-            for n2, c in nbrs:
-                _, x2, y2 = n2
-                if (0 <= x2 < nx and 0 <= y2 < ny and free[n2] and (node, n2) not in banned):
-                    nd = d0 + c
-                    if nd < dist.get(n2, math.inf):
-                        dist[n2], prev[n2] = nd, node
-                        heapq.heappush(heap, (nd, n2))
+                    shut_exits.add(i)
+            down = i - layer if i >= layer else i + wrap
+            up = i + layer if i < wrap else i - wrap
+            if i in banned:  # rare: after a failed exact check
+                no = banned[i]
+                for j, nd in ((i - py - 1, d0 + diagonal), (i - py, d0 + straight),
+                              (i - py + 1, d0 + diagonal), (i - 1, d0 + straight),
+                              (i + 1, d0 + straight), (i + py - 1, d0 + diagonal),
+                              (i + py, d0 + straight), (i + py + 1, d0 + diagonal),
+                              (down, d0 + turn), (up, d0 + turn)):
+                    if j not in no and nd < dist[j]:
+                        dist[j], prev[j] = nd, i
+                        push(heap, (nd, j))
+                continue
+            nd = d0 + straight
+            j = i - py
+            if nd < dist[j]:
+                dist[j], prev[j] = nd, i
+                push(heap, (nd, j))
+            j = i - 1
+            if nd < dist[j]:
+                dist[j], prev[j] = nd, i
+                push(heap, (nd, j))
+            j = i + 1
+            if nd < dist[j]:
+                dist[j], prev[j] = nd, i
+                push(heap, (nd, j))
+            j = i + py
+            if nd < dist[j]:
+                dist[j], prev[j] = nd, i
+                push(heap, (nd, j))
+            nd = d0 + diagonal
+            j = i - py - 1
+            if nd < dist[j]:
+                dist[j], prev[j] = nd, i
+                push(heap, (nd, j))
+            j = i - py + 1
+            if nd < dist[j]:
+                dist[j], prev[j] = nd, i
+                push(heap, (nd, j))
+            j = i + py - 1
+            if nd < dist[j]:
+                dist[j], prev[j] = nd, i
+                push(heap, (nd, j))
+            j = i + py + 1
+            if nd < dist[j]:
+                dist[j], prev[j] = nd, i
+                push(heap, (nd, j))
+            nd = d0 + turn
+            if nd < dist[down]:
+                dist[down], prev[down] = nd, i
+                push(heap, (nd, down))
+            if nd < dist[up]:
+                dist[up], prev[up] = nd, i
+                push(heap, (nd, up))
         if end is None:
             return None
         path = [end]
-        while path[-1] in prev:
+        while prev[path[-1]] >= 0:
             path.append(prev[path[-1]])
         path.reverse()
         bad = None
         for u, v in zip(path, path[1:], strict=False):
             if (u, v) in checked:
                 continue
-            if transition_clear(scene, pose(u), pose(v), p):
+            ok = transition_clear(scene, pose(u), pose(v), p)
+            yield
+            if ok:
                 checked.add((u, v))
                 checked.add((v, u))
             else:
@@ -451,8 +571,8 @@ def route(scene: Scene, params: Params | None = None):
         if bad is None:
             poses = [start] + [pose(n) for n in path] + [(*scene.goal, pose(end)[2])]
             return round(dist[end] + math.dist(pose(end)[:2], scene.goal), 3), tuple(poses)
-        banned.add(bad)
-        banned.add(bad[::-1])
+        banned.setdefault(bad[0], set()).add(bad[1])
+        banned.setdefault(bad[1], set()).add(bad[0])
     return None
 
 
@@ -520,6 +640,15 @@ def sample_scene(task: str, rng: np.random.Generator, params: Params | None = No
     """Draw one valid scene. Deterministic given the rng state. `blocked`: whether it must be in
     the way (None: drawn, True with probability IN_THE_WAY_SHARE). `layout`: "train" or "eval"
     (module docstring)."""
+    return _finish(_sample_scene_steps(task, rng, params, seed, max_tries, blocked, layout, False))
+
+
+def _sample_scene_steps(task: str, rng: np.random.Generator, params: Params | None,
+                        seed: int | None, max_tries: int, blocked: bool | None, layout: str,
+                        sliced: bool):
+    """`sample_scene` as a generator that returns the scene. `sliced`: the route check of an
+    "eval" scene runs in slices (`route_steps`, yielding between them; not cached) instead of in
+    one go (`route`, cached). Same draws and the same scene either way."""
     if task not in TASKS:
         raise ValueError(f"task must be one of {TASKS}, got {task!r}")
     if layout not in LAYOUTS:
@@ -557,7 +686,11 @@ def sample_scene(task: str, rng: np.random.Generator, params: Params | None = No
                               p.time_limit)
                 meta = {"layout": layout, "line_blocked": blocked}
                 if layout == "eval":
-                    length = route_length(scene, p)
+                    if sliced:
+                        found = yield from route_steps(scene, p)
+                        length = None if found is None else found[0]
+                    else:
+                        length = route_length(scene, p)
                     if length is None:
                         break  # no route: draw the whole scene again
                     meta["geodesic_len_m"] = length
@@ -571,10 +704,21 @@ def scene_from_seed(task: str, seed: int, params: Params | None = None, layout: 
                     ) -> Scene:
     """The scene an env reset with this seed uses (the task is mixed into the rng; "eval" scenes
     use their own rng stream). In the way unless seed % CLEAR_EVERY == 0. Cached."""
+    return sample_scene(task, _seed_rng(task, seed, layout), params, seed=int(seed),
+                        blocked=blocked_by_seed(seed), layout=layout)
+
+
+def scene_from_seed_steps(task: str, seed: int, params: Params | None = None,
+                          layout: str = "train"):
+    """`scene_from_seed` in slices: a generator that yields between slices of the route check
+    (`route_steps`) and returns the same scene. Not cached."""
+    return (yield from _sample_scene_steps(task, _seed_rng(task, seed, layout), params, int(seed),
+                                           10_000, blocked_by_seed(seed), layout, True))
+
+
+def _seed_rng(task: str, seed: int, layout: str) -> np.random.Generator:
     key = [_TASK_CODE[task], int(seed)] + ([LAYOUTS.index(layout)] if layout != "train" else [])
-    rng = np.random.default_rng(key)
-    return sample_scene(task, rng, params, seed=int(seed), blocked=blocked_by_seed(seed),
-                        layout=layout)
+    return np.random.default_rng(key)
 
 
 def blocked_by_seed(seed: int) -> bool:

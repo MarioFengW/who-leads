@@ -33,21 +33,16 @@ def window_targets(acts: np.ndarray, dones: np.ndarray,
     if ahead < 1:
         raise ValueError(f"ahead must be >= 1 decision, got {ahead}")
     T, N = dones.shape
-    tgt = np.zeros_like(acts, dtype=np.float32)
-    mask = np.zeros((T, N), bool)
-    total = np.zeros((N, acts.shape[2]), np.float64)
-    count = np.zeros(N, int)
-    for t in range(T):
-        total[:], count[:] = 0.0, 0
-        alive = np.ones(N, bool)
-        for s in range(t, min(T, t + ahead)):
-            total[alive] += acts[s][alive]
-            count[alive] += 1
-            alive &= ~dones[s]
-        ended = ~alive
-        mask[t] = ended | (count == ahead)
-        tgt[t] = total / np.maximum(count, 1)[:, None]
-    return tgt, mask
+    total = np.zeros((T, N, acts.shape[2]), np.float64)
+    count = np.zeros((T, N), int)
+    alive = np.ones((T, N), bool)
+    for k in range(min(ahead, T)):  # every window's step t + k at once, in the order of time
+        live = alive[:T - k]  # the windows that still reach step t + k of the rollout
+        np.add(total[:T - k], acts[k:], out=total[:T - k], where=live[..., None])
+        count[:T - k] += live
+        live &= ~dones[k:]
+    mask = ~alive | (count == ahead)
+    return (total / np.maximum(count, 1)[..., None]).astype(np.float32), mask
 
 
 class GuessPolicy(ActorCriticPolicy):
