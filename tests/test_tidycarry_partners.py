@@ -3,6 +3,7 @@ train_ppo's workers."""
 
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -273,3 +274,27 @@ def test_scripted_lane_plays_whole_trips():
     assert sent[0].shape == (1, tp.policy_obs_dim(0))
     kinds = [x[4]["kind"] for x in sent[1:] if x[4]]
     assert kinds and all(k in ("T1@s:firm", "T1@s:easy") for k in kinds)
+
+
+# --- sweep_checkpoints.sh picks the best checkpoint by the training mix -------------------------
+
+
+def _sweep_pick(run: Path) -> str:
+    text = (Path(__file__).parents[1] / "scripts/tidycarry/sweep_checkpoints.sh").read_text()
+    body = text.split('best=$("$VENV_PY" - "$R/$id" <<\'EOF\'\n', 1)[1].split("\nEOF\n", 1)[0]
+    out = subprocess.run([sys.executable, "-c", body, str(run)], capture_output=True, text=True,
+                         check=True)
+    return out.stdout.strip()
+
+
+@pytest.mark.parametrize("scenes", ["T1:1e308,T4:1e308", "T1:1e308,T1e:1e308,T4:1", "T1:0.4,T4"])
+def test_sweep_pick_survives_huge_scene_weights(tmp_path, scenes):
+    (tmp_path / "cmd.txt").write_text("train_ppo ...\n" + json.dumps({"scenes": scenes}))
+    for name, outcome in (("model", "success"), ("model_5_steps", "timeout")):
+        d = tmp_path / "ck" / name
+        d.mkdir(parents=True)
+        rows = [{"kind": k, "outcome": outcome} for k in ("T1", "T4")]
+        (d / "trips.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    assert _sweep_pick(tmp_path) == "model"
+    scores = json.loads((tmp_path / "best.json").read_text())["scores"]
+    assert scores == {"model": 1.0, "model_5_steps": 0.0}

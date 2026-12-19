@@ -31,11 +31,13 @@ import json, sys
 from pathlib import Path
 run = Path(sys.argv[1])
 cfg = json.loads((run / "cmd.txt").read_text().split("\n", 1)[1])
+raw = [(k, float(x or 1)) for k, _, x in (p.partition(":") for p in cfg["scenes"].split(","))]
+top = max(x for _, x in raw)  # scale by the largest first: huge weights must not overflow the sum
 w = {}
-for part in cfg["scenes"].split(","):
-    k, _, x = part.partition(":"); k = "T1" if k.startswith("T1") else k  # aids score as T1
+for k, x in raw:
+    k = "T1" if k.startswith("T1") else k  # aids score as T1
     k = k[:-1] if k in ("T4e", "T8e") else k  # exam-like kinds score as their task
-    w[k] = w.get(k, 0) + float(x or 1)
+    w[k] = w.get(k, 0) + x / top
 tot = sum(w.values()); scores = {}
 for t in sorted((run / "ck").glob("*/trips.jsonl")):
     rows = [json.loads(l) for l in open(t)]
