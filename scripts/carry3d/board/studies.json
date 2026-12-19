@@ -80,6 +80,18 @@
           "base": "V3_AD_m0",
           "offset_m": 16,
           "label": "m0 trained on from its 16M model"
+        },
+        {
+          "arm": "V3_AD2c_LG",
+          "base": "V3_AD2_LG",
+          "offset_m": 16,
+          "label": "LG (long reader + guess) trained on from its 16M model (ws5)"
+        },
+        {
+          "arm": "V3_AD2c_G",
+          "base": "V3_AD2_G",
+          "offset_m": 16,
+          "label": "G (guess head) trained on from its 16M model (ws5, after LG)"
         }
       ]
     },
