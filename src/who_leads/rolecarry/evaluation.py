@@ -30,6 +30,7 @@ from who_leads.rolecarry.partners import (
     PASSIVE,
     STEER,
     TESTING,
+    VAL_TIERS,
     EvalRolePartner,
 )
 from who_leads.rolecarry.routes import DecisionTracker, RouteMap
@@ -115,6 +116,7 @@ def run_episode(
     partner_overrides: dict | None = None,
     record: bool = False,
     agents_names=("subject", "partner"),
+    leader_ctl: str = "v7",
 ) -> dict:
     """One evaluation episode; returns the metrics dict (and the replay if `record`)."""
     p = Params()
@@ -126,12 +128,12 @@ def run_episode(
     rng = np.random.default_rng([rng_seed, 31])
     scripted = None
     if partner_agent is None:
-        scripted = EvalRolePartner(rng, p, tier)
+        scripted = EvalRolePartner(rng, p, tier, leader_ctl=leader_ctl)
         scripted.reset(routes, tracker, 1 - seat)
         r = role or scenario("leader_eff")
         t_sw = math.inf if r.fam_b is None else float(rng.uniform(*r.t_switch))
         t_back = math.inf
-        if r.fam_b is not None and tier == "val":
+        if r.fam_b is not None and tier in VAL_TIERS:
             t_back = t_sw + float(rng.uniform(1.5, 3.0))
         if r.fam_b is not None and tier == "test":
             t_back = t_sw + float(rng.uniform(0.5, 1.5))

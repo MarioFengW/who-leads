@@ -1,0 +1,16 @@
+leader_strong  geo c0.0: success 0.04 collision 0.15 detach 0.78 drop 0.00 timeout 0.03
+leader_strong  geo c0.5: success 0.08 collision 0.27 detach 0.61 drop 0.00 timeout 0.03
+leader_strong  v7  c0.0: success 0.06 collision 0.10 detach 0.80 drop 0.00 timeout 0.03
+leader_strong  v7  c0.5: success 0.14 collision 0.19 detach 0.65 drop 0.00 timeout 0.03
+leader_weak    geo c0.0: success 0.12 collision 0.10 detach 0.77 drop 0.00 timeout 0.01
+leader_weak    geo c0.5: success 0.24 collision 0.20 detach 0.50 drop 0.00 timeout 0.06
+leader_weak    v7  c0.0: success 0.10 collision 0.12 detach 0.78 drop 0.00 timeout 0.00
+leader_weak    v7  c0.5: success 0.12 collision 0.22 detach 0.66 drop 0.00 timeout 0.01
+leader_tap     geo c0.0: success 0.51 collision 0.30 detach 0.09 drop 0.00 timeout 0.09
+leader_tap     geo c0.5: success 0.51 collision 0.32 detach 0.07 drop 0.00 timeout 0.09
+leader_tap     v7  c0.0: success 0.35 collision 0.46 detach 0.14 drop 0.00 timeout 0.05
+leader_tap     v7  c0.5: success 0.39 collision 0.48 detach 0.12 drop 0.00 timeout 0.01
+leader>mind    geo c0.0: success 0.27 collision 0.15 detach 0.45 drop 0.00 timeout 0.14
+leader>mind    geo c0.5: success 0.31 collision 0.33 detach 0.19 drop 0.00 timeout 0.17
+leader>mind    v7  c0.0: success 0.09 collision 0.12 detach 0.77 drop 0.00 timeout 0.02
+leader>mind    v7  c0.5: success 0.18 collision 0.31 detach 0.34 drop 0.00 timeout 0.17

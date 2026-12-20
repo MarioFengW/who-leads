@@ -167,6 +167,112 @@ def test_diagnostic_pools(pool, t4):
             assert p.fam in (LEADER, STEER)
 
 
+@pytest.mark.parametrize("ctl", ["v7", "geo"])
+def test_leader_ctl(ctl, t4):
+    """leader_ctl: "v7" leaders wish one of 8 key directions; "geo" leaders wish the route
+    direction itself (continuous). Both lead along the same intent field."""
+    from who_leads.rolecarry.partners import GOAL_SLOW, KEY_DIRS, LEAD
+
+    sc, rm = t4
+    params = Params()
+    seen = 0
+    for k in range(6):
+        partner = RolePartner(
+            np.random.default_rng(k),
+            params,
+            pool="leaders",
+            p_mind=0.0,
+            style={"noise_rate": 0.0, "delay": (0.0, 0.0)},
+            leader_ctl=ctl,
+        )
+        wishes = []
+        orig = partner._styled
+
+        def grab(u, turn, pressing, bar_xy, _orig=orig, _p=partner, _w=wishes):
+            if _p.mode == LEAD and pressing and not _p.drifting and _p.tap == 0:
+                d = _p.routes.direction(bar_xy, _p.shaping_fid)
+                far = math.dist(bar_xy, _p.routes.scene.goal) > GOAL_SLOW
+                _w.append((np.asarray(u, float).copy(), np.asarray(d, float), far))
+            return _orig(u, turn, pressing, bar_xy)
+
+        partner._styled = grab
+        ep = CarryEpisode(partner, params)
+        ep.reset(sc, rm, 0)
+        learner = ComplianceAgent(params)
+        learner.reset(sc)
+        for _ in range(150):
+            _, _, term, trunc, _ = ep.step(learner.act(ep.view))
+            if term or trunc:
+                break
+        for u, d, far in wishes:
+            n = float(np.hypot(*u))
+            if n < 1e-6 or not far or float(np.hypot(*d)) < 1e-6:
+                continue
+            un = u / n
+            if ctl == "v7":
+                assert np.max(KEY_DIRS @ un) > 1 - 1e-6
+            else:
+                assert float(un @ (d / np.hypot(*d))) > 1 - 1e-6
+            seen += 1
+    assert seen > 50
+    with pytest.raises(ValueError):
+        RolePartner(np.random.default_rng(0), leader_ctl="keys")
+
+
+def test_val2_offset_fades_near_obstacles(t4):
+    """Tier val2: the +-35 degree wish offset of val in the open, none at the edge of the free
+    cells; tier val keeps the full offset everywhere."""
+    from who_leads.rolecarry.partners import EvalRolePartner, slow_near_obstacles
+
+    sc, rm = t4
+    open_pt = edge_pt = None
+    for x in np.linspace(0.5, 13.5, 120):
+        for y in np.linspace(0.5, 9.5, 80):
+            p = np.array((x, y))
+            if not np.isfinite(rm.value(p, 0)):
+                continue
+            s = slow_near_obstacles(rm, p)
+            if s >= 1.0 and open_pt is None:
+                open_pt = p
+            if s <= 0.4 + 1e-9 and edge_pt is None:
+                edge_pt = p
+    assert open_pt is not None and edge_pt is not None
+    u = np.array((1.0, 0.0))
+    for tier in ("val", "val2"):
+        ep = EvalRolePartner(np.random.default_rng(3), tier=tier)
+        ep.reset(rm, DecisionTracker(rm), 1)
+        ep.setup(0, 0)
+        ep.cont_dir = False
+        for pt, full in ((open_pt, True), (edge_pt, tier == "val")):
+            out, _, _ = ep._styled(u.copy(), 0.0, True, pt)
+            ang = abs(math.degrees(math.atan2(out[1], out[0])))
+            assert ang == pytest.approx(35.0 if full else 0.0, abs=1e-6)
+
+
+def test_assist_agent_adds_effort(t4):
+    """AssistAgent goes with a still bar and pushes along a moving one."""
+    from who_leads.rolecarry.agents import AssistAgent
+
+    sc, rm = t4
+    env = TidyCarryEnv(sc.task, Params())
+    env.reset(scene=sc)
+    view = robot_view(env.raw_state(), 0)
+    ag = AssistAgent(c=0.3)
+    ag.reset(sc)
+    a0 = ag.act(view)
+    assert np.allclose(a0[:2], 0.0, atol=0.05)
+    assert not hasattr(ag, "routes")  # no route map: only what the learner can know
+    assert 0.0 <= ag.clearance(view) <= ag.features.config.ray_max
+    for _ in range(40):  # the bar keeps moving along +x (world); the view itself is static
+        ag.vel_ema = np.array((0.3, 0.0))
+        a = ag.act(view)
+    x = np.asarray(view.bar_mat[:2, 0], float)
+    x /= np.hypot(*x)
+    y = np.array((-x[1], x[0]))
+    world = a[0] * x + a[1] * y
+    assert world[0] > 0.2 and abs(world[1]) < 0.1
+
+
 def test_follow_pair_outcome():
     assert follow_pair_outcome([-1.0], [1.0], 0, -1.0) == "follow"
     assert follow_pair_outcome([1.0], [1.0], 0, -1.0) == "ignore"

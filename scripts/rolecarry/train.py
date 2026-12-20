@@ -145,6 +145,12 @@ def parse_args(argv=None):
         "binary (leaders always at full strength; control), quad (the 2D v7 five families)",
     )
     p.add_argument(
+        "--leader-ctl",
+        default="v7",
+        choices=["v7", "geo"],
+        help="how scripted leaders steer (partners.LEADER_CTLS); v7 = all runs before Dec 20 16:05",
+    )
+    p.add_argument(
         "--role-targets",
         default="a",
         choices=["a", "ae"],
@@ -230,6 +236,7 @@ def main(argv=None) -> None:
             p_mind=args.p_mind,
             p_dead_end=args.p_dead_end,
             pool=args.pool,
+            leader_ctl=args.leader_ctl,
         ),
         action_repeat=args.action_repeat,
         start_curriculum=json.loads(args.start_curriculum) if args.start_curriculum else None,

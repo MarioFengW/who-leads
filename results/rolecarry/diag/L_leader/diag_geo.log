@@ -1,0 +1,7 @@
+lazy0.9|leaders {"n": 192, "return": -0.022, "collision": 0.281, "detach": 0.016, "success": 0.089, "timeout": 0.615, "success_by_task": {"T1": 0.139, "T4": 0.083, "T8": 0.033}}
+   by_family {"leader": {"n": 90, "success": 0.189, "collision": 0.356, "detach": 0.022, "timeout": 0.433}, "steer": {"n": 102, "success": 0.0, "collision": 0.216, "detach": 0.01, "timeout": 0.775}}
+   kinds {"timeout:?": 118, "collision:partner": 51, "collision:own": 3, "detach:partner": 2, "detach:own": 1}
+comply|leaders {"n": 192, "return": -0.015, "collision": 0.505, "detach": 0.068, "success": 0.062, "timeout": 0.365, "success_by_task": {"T1": 0.097, "T4": 0.067, "T8": 0.017}}
+   by_family {"leader": {"n": 87, "success": 0.126, "collision": 0.621, "detach": 0.092, "timeout": 0.161}, "steer": {"n": 105, "success": 0.01, "collision": 0.41, "detach": 0.048, "timeout": 0.533}}
+   kinds {"timeout:?": 70, "collision:partner": 62, "collision:own": 32, "detach:partner": 9, "detach:own": 4, "collision:bar": 3}
+saved results/rolecarry/diag/L_leader/diag_geo.json

@@ -417,3 +417,108 @@ Newest first. Plan and decision rules: `PLAN.md`.
   collision 0.08-0.10 / timeout 0.08-0.15. Val follower 0.68 / 0.14 / detach 0.06 / timeout 0.12
   (`S_ray` 0.46 / 0.06 / 0.15 / 0.33; `K_ray_prox` 0.45 / 0.07 / 0.02 / 0.46; `J_ray` 0.70 / 0.20 /
   0.04 / 0.06). leader_tap 0.26, follower>leader 0.54 (best so far). One seed; stage R running.
+- 15:40–16:10 New session: review of the set-up before new work (no runs changed). Progress at
+  15:46: `R_s19/20/21` 8.7-9.6M (real-start success 0.06-0.18, on `K_ray_prox02`'s curve; end
+  about 18:00), `L60_s22/23` 8.5-9.4M (end about 21:15), `B640_s24/25` 26.8-27.0M (real-start
+  success 0.27-0.29, skip only now reaching 0; end about 16:00). Findings for the user:
+  - B640 at 30M is not a batch-size test: minibatches are fixed at 8, so it makes 4x fewer
+    gradient steps per decision, and its per-worker curriculum moves 4x slower per decision (same
+    pace per iteration). Per iteration it is ahead of the base (skip 0.05-0.12 at iteration
+    105-110 vs 0.42-0.54 at 100-132).
+  - First-layer column norms: under `--pool passive` the force-history, wrist and bar-velocity
+    columns stay at their initial size (about 1.5-1.9 per column in `K_ray_prox02`, `S_ray`);
+    in `B1_axis_s1` (role pool) bar velocity 4.75 and wrist 2.90. Weak evidence that stage 1 does
+    not exercise the inputs stage 2 needs (and warm starts wire inputs in slowly, SUMMARY J4).
+  - Scene key 2 is not used by the rolecarry code or docs (a fresh validation draw needs no code).
+  Plan changes proposed to the user; nothing applied yet.
+- 16:05 PLAN decision 16:05 written (user approved all five review items) before any B640 / R / L
+  val file was opened. `B640_s24/25` val then read (key 1, n 96): lead-passive success (row
+  `follower`) 0.25 / 0.29, collision 0.10 / 0.10, timeout 0.58 / 0.51; leader_tap 0.35 / 0.35.
+  As expected for 4x fewer updates at the same decisions; read against the R seeds at 18:00 as
+  "same decision budget" only.
+- 16:02 `B640x4_s26` (ws6) and `B640x4_s27` (ws2) started: 640 envs, 120M decisions, std cap over
+  120M; val queued (routed to the same host). ws2 about 8,200 decisions/s (end about 20:10), ws6
+  about 4,600 (shared host; end about 23:20). They run the code synced before the change below
+  (which leaves `--pool passive` untouched).
+- 16:10–16:30 Scripted-leader fix behind an option (PLAN 16:05 item 3): `RolePartner(leader_ctl=
+  "v7" | "geo")`, default `"v7"` (every result so far). `"geo"`: a leading partner's wish follows
+  its intent field's direction continuously (no 8-key quantisation) and goes straight at the goal
+  only within `GOAL_SLOW` (1 m), as `RouteAgent`. Role variables unchanged (side / route type,
+  intent speed and taps, following share c, patience, switch timing). Plumbed through
+  `EvalRolePartner`, `run_episode`, `evaluate.py --leader-ctl`, `train.py --leader-ctl` (partner
+  config; old configs default to v7). Test `test_leader_ctl` (v7 wishes are key directions, geo
+  wishes are the route direction); 28 rolecarry tests pass; ruff clean. Not synced to the ws hosts
+  yet (not needed by any queued run).
+- 16:30 Verification started on meow2 CPU (`results/rolecarry/diag/L_leader/commands.sh`):
+  `diagnose.py` lazy0.9 / comply on pool leaders, n 192, seed 7, v7 vs geo (paired); then
+  `evaluate.py` comply on key 1 tier val, fixed + switch rows, v7 vs geo.
+- 16:16–16:25 Leader-fix verification done (SUMMARY section L; added a tier-train run to
+  `L_leader/commands.sh` to separate the val tier's offset from the controller). Ideal follower
+  `comply` with the evaluation's strong leader, key 1: tier train v7 0.57 / geo **0.72**
+  (collision 0.40 -> 0.21); tier val 0.16 / 0.11 (collision 0.66): the val tier's +-35 degree
+  wish offset drives the leader's own robot into obstacles, so every `leader_*` val row has a
+  ceiling of about 0.15. Weak / tap leaders 0 with `comply` on every tier (no effort added; open
+  decision 2). Training pool `leaders` with lazy0.9: strong 0.15 -> 0.19 (family speed and the
+  testing behaviours dominate, as on Dec 19). Decisions for the user: adopt `geo` as the stage-2
+  leader controller; what to do with the val tier's offset; scripted assisting follower.
+- 16:35–16:45 PLAN decision 16:35 (user approved: stage 2 uses `--leader-ctl geo`; tier `val2`;
+  scripted assisting follower). Implemented, nothing measured yet: tier `val2` in
+  `EvalRolePartner` (the val offset times (s - 0.4) / 0.6, s = `slow_near_obstacles`; `VAL_TIERS`
+  for the shared val behaviour; `evaluate.py --tier val2`); `AssistAgent` (`agents.py`, subject
+  `assist[c]` in `evaluate.py` / `diagnose.py`). Tests `test_val2_offset_fades_near_obstacles`,
+  `test_assist_agent_adds_effort`; 30 rolecarry tests pass; ruff clean. A side-chat review
+  (user, 16:45) raised points on these three items; measurement waits for that discussion.
+- 16:45–16:55 User approved the revised version after the side-chat review and restated the goal
+  of the line (PLAN "The goal, as restated by the user"; user memory updated). PLAN amendment
+  16:50: v7 held-out leader rows, the scope of `val2`, measure once, tier labels, `assist` limits.
+  `AssistAgent` now reads no route map: it slows with the drivers' mapping on its own base's
+  clearance from the learner's 16 rays. 30 rolecarry tests pass; ruff clean. One-shot ceiling
+  measurement started (`results/rolecarry/diag/M_ceiling/commands.sh`: comply and assist, key 1,
+  n 96, geo+val2 / v7+val2 / geo+train).
+- 16:55–17:15 One-shot ceiling measurement done (SUMMARY section M). `val2` fails its acceptance
+  (`comply` + geo leaders, `leader_strong` 0.20 < 0.6, collision 0.64): not retuned, not used.
+  `assist` detaches in 0.5-0.7 of leading-row episodes on every tier: not a usable ceiling. Weak /
+  tap leader rows still have no ceiling. Next steps go to the user.
+- 18:05 PLAN decision 18:05 (user approved): stage-2 leader rows on tier train with geo and v7
+  leaders next to `comply`; `val2` not used; oracle feasibility check of the weak / tap rows with
+  its reading written first. Oracle script `results/rolecarry/diag/N_oracle/oracle.py` started
+  (meow2 CPU, 12 workers; 4 rows x geo / v7 x c 0 / 0.5, n 96 each).
+- 18:10 Stage R done and evaluated (SUMMARY section O): lead-passive success 0.76 / 0.75 / 0.75
+  (mean 0.753), collision 0.07 / 0.07 / 0.14 (mean 0.094); the base reproduces and meets the gate
+  numbers on key 1 (screening only; gate read on key 2 later). B640 at 30M: 0.25 / 0.29 (same
+  decision budget, 4x fewer updates). Running: `L60_s22/23` (34.7M / 30.5M at 18:05),
+  `B640x4_s26/27` (52M / 57M).
+- 18:05–18:15 Oracle run 1 (`N_oracle/oracle_noturn.*`): implemented without geo's lengthwise
+  turn (turn 0), which is not the controller PLAN 18:05 specified; it does worse than `comply`
+  on `leader_strong` (0.27 vs 0.72, collision 0.67). Kept as is and reported. Fixed to the
+  specified controller (geo's turn, `ROUTE_ALIGN_GAIN` 0.5) and run once more (18:15).
+- 18:20 Oracle run 2 done (SUMMARY section N). Best variant with geo leaders: `leader_tap` 0.51
+  (winnable), `leader_weak` 0.36 (hard but possible), `leader>mind` 0.31, `leader_strong` 0.27
+  (far below `comply` 0.72). No weak-leader redefinition is triggered. A self-driven follower
+  fights the leader through the wrists (detach when it turns, collision when it does not); the
+  learner must combine following with adding effort.
+- 18:30–18:55 Replays for the user (SUMMARY section N). New `results/rolecarry/diag/N_oracle/
+  replay.py` (scan / record evaluation-scenario episodes in trace.py's format; tier train, geo
+  leaders, key 1); scans of `leader_strong` / `leader_tap` reproduce the section-N rates. Videos
+  in `N_oracle/videos/` (`trace.py render`): `leader_strong` T4 scene 2 seat 0 (comply success;
+  oracle detach at 6.4 s: its own turn of about -0.2 holds the wrist at 18-19 N for 2 s, then a
+  0.1 speed / direction lag pushes it past 22 N; oracle without turn: the leader's own robot hits
+  the large cylinder at 15 s because the bar cannot swing; `R_s19` detach at 5.5 s, commanding its
+  own direction (+0.98, -0.48) against the leader's (+0.88, -0.25)); `leader_tap` T4 scene 4 seat 0
+  (comply timeout: between taps nobody drives, bar speed at most 0.27 m/s, ends 2.4 m short;
+  oracle success at 27 s; `R_s19` success at 26 s).
+- 19:05 Stage P queued on the base (user): `P01_s28` ws9, `P01_s29` ws1 (proximity 0.1 per s),
+  `P04_s30` ws10, `P04_s31` ws8 (0.4 per s), 30M each, val routed to the same hosts. Not finished
+  yet at 19:00: `L60_s22/23` 44M / 42M, `B640x4_s26/27` 74M / 77M.
+- 18:55–19:05 Replay questions from the user (SUMMARY N2): `replay.py` recordings of `R_s19` with
+  a passive partner (T4 2, T4 4) and `comply` with strong leaders (T1 2, T8 3); "who is ahead" and
+  crab-angle measures. Scripted leaders never turn the bar, so the leader is in front only when
+  the follower lets the bar swing (`comply`); followers that drive their own command keep the bar
+  sideways with the leader behind. Tap leaders steer weakly (short taps, ramp-limited wish), so
+  `comply` coasts past the goal; `leader_tap` success is not evidence of following. Missing leader
+  style noted for the demo-player suite: a leader that turns its end to the front first.
+- 19:10–19:25 Docs brought up to date for a commit (user): README status and code table, EVAL
+  "Current use" (key 2 for final reads; leader rows from stage 2 on), RECIPE note (R reproduced;
+  `--leader-ctl geo` for stage 2), PLAN "What the replays found" (five items with proposed changes,
+  none applied). Large replay files (`N_oracle/videos/*.npz`, `*.replay.json`, `*.mp4`) and
+  `F_trace/` stay uncommitted on /tmp2.

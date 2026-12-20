@@ -31,7 +31,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "src"))
 
 from who_leads.envs.tidycarry import Params  # noqa: E402
-from who_leads.rolecarry.agents import ComplianceAgent, RouteAgent  # noqa: E402
+from who_leads.rolecarry.agents import AssistAgent, ComplianceAgent, RouteAgent  # noqa: E402
 from who_leads.rolecarry.bank import SceneBank, bank_name  # noqa: E402
 from who_leads.rolecarry.partners import FAM_NAMES, RolePartner  # noqa: E402
 from who_leads.rolecarry.runner import CarryEpisode  # noqa: E402
@@ -70,6 +70,8 @@ def make_subject(name: str, params: Params, stochastic: bool, raw_mean: bool = F
         return RouteAgent(params)
     if name == "comply":
         return ComplianceAgent(params)
+    if name.startswith("assist"):  # "assist" (c 0.3) or "assist<c>"
+        return AssistAgent(params, c=float(name[6:] or 0.3))
     if name == "zero":
         return ZeroAgent()
     from who_leads.rolecarry.policy import RoleCarryAgent

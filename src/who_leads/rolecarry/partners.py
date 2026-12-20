@@ -73,6 +73,17 @@ FAM_P = (0.30, 0.20, 0.15, 0.20, 0.15)  # "quad" pool (2D v7, the four role-map 
 #            "axis".
 #   "quad"   the 2D v7 pool (FAM_P over leader / steer / assist / passive / hesitant).
 POOLS = ("axis", "binary", "quad", "passive", "leaders")  # last two: diagnostics only
+# How a leading partner turns its route into a wish (`RolePartner(leader_ctl=...)`):
+#   "v7"  as ported from 2D: the wish is one of 8 key directions (nearest to the route direction)
+#         and the final stretch after the last decision goes straight at the goal.
+#   "geo" geo's controller (agents.RouteAgent, Dec 20 decision 16:05): the wish follows the route
+#         direction continuously and goes straight at the goal only within GOAL_SLOW of it. The
+#         role variables stay as they are: which route / side (the intent), intent speed and taps
+#         (strength), following share c, patience and the timing of switches. Reason: the leader
+#         bisection of Dec 19 (SUMMARY D) found the 8-key wish to be the largest controller cost
+#         (a key can point 22.5 degrees off the route next to an obstacle), a modelling artefact,
+#         not part of a role.
+LEADER_CTLS = ("v7", "geo")
 POOL_LEAD, POOL_FOLLOW, POOL_HES = 0.5, 0.35, 0.15
 EFFICIENT, TESTING, DRAG = range(3)
 ROUTE_P = (0.4, 0.4, 0.2)
@@ -154,8 +165,12 @@ class RolePartner:
         style: dict | None = None,
         p_dead_end: float = 0.0,
         dead_end_after: tuple[float, float] = (0.0, 20.0),
+        leader_ctl: str = "v7",
     ):
         self.rng = rng
+        if leader_ctl not in LEADER_CTLS:
+            raise ValueError(f"leader_ctl must be one of {LEADER_CTLS}")
+        self.leader_ctl = leader_ctl
         #  2D v7b (open fix, off by default): in p_dead_end of the episodes the partner turns
         # passive at a
         #  time drawn from dead_end_after (s) and stays passive to the end (no takeover, no more
@@ -448,11 +463,14 @@ class RolePartner:
         u, turn, pressing = np.zeros(2), 0.0, False
         if self.mode == LEAD:
             d = routes.direction(bar_xy, fid)
-            u, pressing = self._quant(d), True
+            geo_ctl = self.leader_ctl == "geo"
+            u, pressing = (_unit(np.asarray(d, float)) if geo_ctl else self._quant(d)), True
             turn = self._align_turn(view, d)
             u = u * slow_near_obstacles(routes, bar_xy)
-            if j < 0:  # final stretch: slow down into the goal and hold the bar still there
-                dist = math.dist(bar_xy, routes.scene.goal)
+            dist = math.dist(bar_xy, routes.scene.goal)
+            # final stretch: slow down into the goal and hold the bar still there ("geo": follow
+            # the route until GOAL_SLOW from the goal, as RouteAgent)
+            if j < 0 and (not geo_ctl or dist < GOAL_SLOW):
                 u = _unit(np.asarray(routes.scene.goal) - bar_xy) * min(1.0, dist / GOAL_SLOW)
                 if dist < GOAL_HOLD:
                     u, turn = np.zeros(2), 0.0
@@ -581,7 +599,11 @@ class RolePartner:
 # evaluation partners: a fixed scenario, three tiers of style (docs/rolecarry/EVAL.md)
 # -------------------------------------------------------------------------------------------------
 
-TIERS = ("train", "val", "test")
+TIERS = ("train", "val", "val2", "test")
+#  "val2" (PLAN Dec 20 16:35) = "val", except that the +-35 degree offset on a leader's wish fades
+#  near obstacles (full in the open, none at the edge of the free cells): imprecise intent, not a
+#  leader that steers into posts.
+VAL_TIERS = ("val", "val2")
 
 
 class EvalRolePartner(RolePartner):
@@ -590,15 +612,23 @@ class EvalRolePartner(RolePartner):
     mind; leaders never yield (persistent intent). `forced_sides` {decision j: side} fixes a
     leader's side per decision (the paired follow test)."""
 
-    def __init__(self, rng, params=None, tier: str = "train"):
+    def __init__(self, rng, params=None, tier: str = "train", leader_ctl: str = "v7"):
         if tier not in TIERS:
             raise ValueError(f"tier must be one of {TIERS}")
         style = dict(noise_rate=0.0)
-        if tier == "val":
+        if tier in VAL_TIERS:
             style["delay"] = (0.7, 0.9)
         else:
             style["delay"] = (0.2, 0.4)
-        super().__init__(rng, params, p_single=1.0, p_redraw_dec=0.0, p_mind=0.0, style=style)
+        super().__init__(
+            rng,
+            params,
+            p_single=1.0,
+            p_redraw_dec=0.0,
+            p_mind=0.0,
+            style=style,
+            leader_ctl=leader_ctl,
+        )
         self.tier = tier
 
     def setup(
@@ -623,8 +653,8 @@ class EvalRolePartner(RolePartner):
         self.switched = self.switched_back = False
         self.forced_sides = dict(forced_sides or {})
         self.gain_override, self.tap_override = gain, tap
-        self.rot = self._sign() * math.radians(35) if self.tier == "val" else 0.0
-        self.cont_dir = self.tier == "val" and self.rng.random() < 0.5
+        self.rot = self._sign() * math.radians(35) if self.tier in VAL_TIERS else 0.0
+        self.cont_dir = self.tier in VAL_TIERS and self.rng.random() < 0.5
         self.burst_on, self.burst_left = True, 0.0
         self.seg_t0 = 0.0
 
@@ -638,8 +668,8 @@ class EvalRolePartner(RolePartner):
         if fam == STEER:
             self.re = 0.3
             if style == "tap":
-                lo_hi = (1.5, 3.0) if self.tier == "val" else (0.4, 1.2)
-                self.tap = 0.35 if self.tier == "val" else 0.3
+                lo_hi = (1.5, 3.0) if self.tier in VAL_TIERS else (0.4, 1.2)
+                self.tap = 0.35 if self.tier in VAL_TIERS else 0.3
                 self.tap_period = self._u(*lo_hi)
                 self.gain = 1.0
             else:
@@ -694,11 +724,14 @@ class EvalRolePartner(RolePartner):
             self._apply_style(self.fam_a, self.style_a)
 
     def _styled(self, u, turn, pressing, bar_xy):
-        if self.tier == "val":
+        if self.tier in VAL_TIERS:
             if self.cont_dir and self.mode == LEAD and float(np.hypot(*u)) > 0:
                 d = self.routes.direction(bar_xy, self.shaping_fid)
                 u = d * float(np.hypot(*u))
-            c, s = math.cos(self.rot), math.sin(self.rot)
+            rot = self.rot
+            if self.tier == "val2":  # the offset fades to 0 at the edge of the free cells
+                rot *= (slow_near_obstacles(self.routes, bar_xy) - 0.4) / 0.6
+            c, s = math.cos(rot), math.sin(rot)
             u = np.array((c * u[0] - s * u[1], s * u[0] + c * u[1]))
         if self.tier == "test":
             self.burst_left -= self.dt

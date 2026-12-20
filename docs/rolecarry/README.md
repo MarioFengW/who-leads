@@ -8,13 +8,17 @@ This is the 3D continuation of the zsc-carry research line (VMAS 2D, Dec 9–17)
 shared TidyCarry env under the unified spec v3: two TidyBots, a 1.8 m bar, velocity actions at 25 Hz,
 the spec's observation rules and evaluation rules.
 
-**Status (Dec 20, 15:00):** batch 1 (axis vs binary pool, Dec 18-19) did not learn. Since then the
+**Status (Dec 20, 19:20):** batch 1 (axis vs binary pool, Dec 18-19) did not learn. Since then the
 line trains a narrower first task: lead a passive partner to the goal (`--pool passive`, val row
-`follower`). A from-scratch recipe now reaches about 0.6-0.75 training success from real starts
-with low collision (`K_ray_prox02`, `RECIPE.md` "Working recipe"). Its replication and a
-one-variable sweep run on the CPU workstations ws1-ws10. Partners that lead (yield / follow, role
-switches) are not trained yet. See `HANDOVER.md` (state for a new session), `PLAN.md` (decisions)
-and `PROGRESS.md` (log).
+`follower` = lead-passive success). The from-scratch base recipe (`RECIPE.md` "Working recipe")
+reproduces over 3 new seeds at 0.75 / 0.75 / 0.76 lead-passive success on key 1, collision 0.09
+(`results/rolecarry/diag/SUMMARY.md` section O). One-variable sweeps (length, batch, proximity
+cost) run on the CPU workstations ws1-ws10. Partners that lead (yield / follow, role switches)
+are not trained yet; stage 2 is prepared: a scripted leader with geo's controller
+(`--leader-ctl geo`), leader rows read on tier train next to the `comply` ceiling, and an oracle
+check that every leading row can be won (SUMMARY sections L-N). See `HANDOVER.md` (state for a new
+session; last rewritten Dec 20 15:00), `PLAN.md` (decisions; the user's restated goal) and
+`PROGRESS.md` (log).
 
 ## Reading order
 
@@ -36,12 +40,12 @@ and `PROGRESS.md` (log).
 | `src/who_leads/rolecarry/routes.py` | route fields per scene: shortest route, routes forced past each obstacle cluster on a side (field v2), decisions, clearance; `DecisionTracker` |
 | `src/who_leads/rolecarry/bank.py` | precomputed scene banks (memory-mapped) for training; `RouteCache` for evaluation scenes |
 | `src/who_leads/rolecarry/driver.py` | how a script commands the robot without tearing the bar (smoothing, feed-forward following, rigid-bar limit, arm unwinding) |
-| `src/who_leads/rolecarry/partners.py` | `RolePartner` (training pool on the role map), `EvalRolePartner` (fixed scenarios, three tiers) |
+| `src/who_leads/rolecarry/partners.py` | `RolePartner` (training pool on the role map), `EvalRolePartner` (fixed scenarios, tiers train / val / val2 / test); `leader_ctl` v7 or geo |
 | `src/who_leads/rolecarry/features.py` | the policy's observation: reference observation + own-force history + force traces |
 | `src/who_leads/rolecarry/runner.py` | `CarryEpisode` (learner + partner + reward), `RewardConfig` |
 | `src/who_leads/rolecarry/vec.py` | worker processes for PPO |
 | `src/who_leads/rolecarry/policy.py` | Actor (with role head), Critic, checkpoints, `RoleCarryAgent` (the exchange format) |
-| `src/who_leads/rolecarry/agents.py` | baselines: `RouteAgent` (geo), `ComplianceAgent` (comply) |
+| `src/who_leads/rolecarry/agents.py` | baselines: `RouteAgent` (geo), `ComplianceAgent` (comply), `AssistAgent` (assist; measuring stick only, failed its check, SUMMARY M) |
 | `src/who_leads/rolecarry/evaluation.py` | evaluation episodes and metrics |
 | `scripts/rolecarry/build_banks.py` | build training banks |
 | `scripts/rolecarry/train.py` | PPO trainer |

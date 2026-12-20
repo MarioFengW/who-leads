@@ -90,7 +90,7 @@ for 3D before the first validation read.
 4. Median switch latency ≤ 3 s; POST (change of mind after commit) not below the previous recipe.
 5. Among checkpoints that meet 1–3: the best validation mean with the smallest seed spread.
 
-### Current use (Dec 20)
+### Current use (Dec 20; updated 19:20)
 
 - **Row names are the partner's role.** With `--roles axis`, row `follower` means the *partner* is
   passive (`PASSIVE`, efficient route) and the learner must lead alone. Rows `leader_strong`,
@@ -106,9 +106,31 @@ for 3D before the first validation read.
   learner does not) leads the passive partner to 0.75 (batch 1 val).
 - **Selection for stages R / L / B / P:** the rule pre-registered in `PLAN.md` (decision of Dec 20,
   14:30), not rules 1-5 above, which are for the role pool.
-- **Reuse.** The same key-1 scenes have been read for every decision since Dec 19 (about 20 subjects).
-  Choices made on them are optimistic. The sealed tiers stay sealed; a fresh validation draw would
-  need new scene seeds (an open question in `HANDOVER.md`).
+- **Reuse and fresh scenes.** The same key-1 scenes have been read for every decision since Dec 19
+  (about 20 subjects), so choices made on them are optimistic. Since PLAN 16:05: key 1 is for
+  screening only; the final choice of the stage-1 recipe, its best checkpoint and the gate are read
+  once on **scene key 2** (`--scene-key 2 --set fixed --roles axis`, rows `follower` and
+  `leader_tap`, `--n 64`, tier val), paired by scene and seat. The sealed tiers stay sealed.
+
+### Leader rows from stage 2 on (PLAN Dec 20, 16:35, 16:50, 18:05)
+
+- **Scripted leaders use `--leader-ctl geo`** (continuous wish along their intent field, geo's goal
+  approach). Every result before Dec 20 16:05 used `v7` (8-key wish), the default.
+- **Tier `train`, not `val`, for leader rows.** The val tier's +-35 degree wish offset drives the
+  leader's own robot into obstacles: an ideal follower (`comply`) reaches only 0.11-0.16 on
+  `leader_strong`. Tier `val2` (the offset fading near obstacles) failed its acceptance (0.20 < 0.6)
+  and is not used (SUMMARY L, M).
+- **Two leader styles, always next to the ceiling.** Rows are run with geo leaders and with v7
+  leaders (a held-out style, closer to a keyboard player). Each is reported next to `comply` on the
+  same rows (key 1, tier train: `leader_strong` 0.72 geo / 0.57 v7). Every number names its tier and
+  `leader_ctl`; `val` and `val2` numbers are not compared with each other.
+- **Winnable.** An oracle follower that knows the leader's route wins `leader_tap` 0.51,
+  `leader_weak` 0.36, `leader>mind` 0.31 (SUMMARY N): a 0 on these rows is the learner's, not the
+  physics'. The oracle and `assist` are measuring sticks only, never training partners or targets.
+- **What a row does not show.** `leader_tap` success is not evidence of following: a policy that
+  ignores the partner and leads to the goal wins it when the leader's route and its own coincide
+  (`R_s19`, SUMMARY N2). Following is shown by the follow test (opposite sides) and by rows whose
+  leader leaves the learner's own way.
 
 ## Baselines measured so far (scripts only, before any training)
 

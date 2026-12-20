@@ -395,3 +395,160 @@ User's standing direction (Dec 20, 15:05), recorded as said:
     the critic.
   - Evaluations use scene key 1, tier val (no `--official`, no `--unseal`).
   - `test_features_hold_no_partner_information` and `test_slot_rays_match_ray_marching` pass.
+
+## Decision (Dec 20, 16:05): review of the set-up; pre-registered before B640 / R / L results are read
+
+The user approved five changes after a review of the set-up (`PROGRESS.md`, Dec 20 15:40). Written
+at 16:05; `B640_*` val files exist but were not opened before this note.
+
+1. **B is not a batch-size test at 30M.** `--minibatches` is fixed at 8, so 640 envs make 4x fewer
+   gradient steps per decision; the per-worker curriculum moves 4x slower per decision; the std is
+   annealed per decision. `B640_s24/25` (30M) are read only as "the same decision budget with 640
+   envs", never as "larger batches do not help". New arm **`B640x4`**: 640 envs (32 x 20), 120M
+   decisions, std cap 0.6 -> 0.15 over the 120M. Per iteration everything matches the base (number
+   of updates, curriculum pace, annealing); only the samples per update grow 4x. Seeds 26, 27 on
+   free hosts. Read against the R seeds with the selection rule of 14:30. Stage P keeps seeds 28+.
+2. **Final selection and the gate move to fresh scenes.** Stages R / L / B / P are screened on key
+   1 exactly as pre-registered (n 16 per task, all rows). The final choice of recipe, the best
+   checkpoint for diagnosis, and the gate are read on **scene key 2** (never read before; not used
+   by rolecarry code or docs), `--set fixed --roles axis`, rows `follower` and `leader_tap`, n 64 per
+   task (384 episodes per row), tier val, base variant. Recipes are compared paired by scene and
+   seat (same scenes for every subject). Key 2 is spent once per final decision; it does not
+   replace key 1 for screening.
+3. **Stage 2 is prepared in parallel** (no training): the scripted-leader fix (open decision 1 of
+   Dec 19) behind a partner option, so existing pools are unchanged. Target: an ideal follower
+   (`lazy0.9`, `comply`) reaches >= 0.7 with a strong leader on key 1 val scenes, as geo leads a
+   passive partner to about 0.73.
+4. **Exit clause for the gate.** If after stage P no arm reaches the gate (seed-mean key-2 follower
+   success >= 0.75, every seed >= 0.65, collision <= 0.10) and the best arm does not beat the base
+   by more than 0.05 (a plateau), stage 1 stops: stage 2 starts with the best recipe. Reason: geo,
+   which sees the route, leads the passive partner to about 0.73 on val, so 0.75 asks a route-blind
+   actor to beat a route-aware script. Stage 2 then compares, pre-registered: (a) from scratch on a
+   mixed pool (passive + leaders), (b) warm start from the stage-1 checkpoint. Reason: under
+   `--pool passive` the force-history, wrist and bar-velocity inputs stay at their initial weight
+   size (`B1_axis_s1`, trained with leaders, has bar velocity 4.75 / wrist 2.90 per column vs about
+   1.8 / 1.9), and warm-started actors wire in idle inputs slowly (SUMMARY J4).
+5. **Words.** Reports call row `follower` "lead-passive success (row `follower`)": the partner is
+   passive and the learner leads. Stage P is unchanged.
+
+## Decision (Dec 20, 16:35): stage-2 leaders and their evaluation (user approved)
+
+From SUMMARY section L (the leader fix and why every `leader_*` val row has been near 0):
+
+1. **Stage 2 uses `--leader-ctl geo`**, in training and in evaluation. Results before this note
+   stay v7 (the default); they are not re-read.
+2. **New evaluation tier `val2`; `val` stays as it was.** `val2` = `val` except that the +-35
+   degree offset on a leader's wish fades near obstacles: offset x f, with f = (s - 0.4) / 0.6 and
+   s = `slow_near_obstacles` (0.4 at the edge of the free cells, 1 from 0.6 m inside), so the full
+   offset in the open and none at the edge. Why: a human's direction is imprecise in the open and
+   corrected near obstacles; a fixed offset next to a post is a leader that crashes, not a leader
+   with imprecise intent. Acceptance, written before measuring: `comply` with geo-controlled
+   leaders reaches >= 0.6 on `leader_strong`, key 1, n 96. If it does not, `val2` is not used and
+   the offset is discussed again. Stage-2 leader rows are read on `val2` (key 1 for screening; key
+   2 for final decisions, PLAN 16:05 item 2).
+3. **A scripted assisting follower (`assist`)** as the ceiling for weak and tapping leaders (open
+   decision 2 of Dec 19). It has no intent of its own: it adds effort along the bar's recent motion
+   (full speed in the direction of the bar's velocity average once the bar moves, slowing near
+   obstacles like the scripted drivers), else goes with the bar. It is a reference, not a
+   candidate.
+
+Amendment (Dec 20, 16:50; user approved after a side-chat review; written before any `val2` or
+`assist` number exists):
+- **Held-out leader style.** Every stage-2 leader evaluation also runs the same rows with
+  `--leader-ctl v7` (8-key wishes, closer to a keyboard player), as a generalisation row. v7
+  leaders also crash on their own, so these rows are always reported next to the `comply` and
+  `assist` ceilings on the same rows, never as absolute numbers. Mixing v7 leaders into training
+  is a separate variable, tested later on its own.
+- **Scope of `val2`.** It measures imprecise direction in the open, the 0.7-0.9 s delay, slow taps
+  and switch-back. It does not measure imprecise intent next to obstacles: that is the v7 row
+  (up to 22.5 degrees off everywhere). The side choice at a decision is the follow test (always
+  tier train). The fade uses the drivers' existing `slow_near_obstacles` mapping: no free
+  parameter. A review suggestion to let the offset change only the "shown" intent while the
+  leader's robot drives correctly cannot be built here: each robot has one velocity command, and
+  the partner is felt only through the bar's motion and the wrist force it causes.
+- **Measured once.** `val2` and the ceilings are measured once (key 1, n 96). If `comply` misses
+  0.6 on `leader_strong` (geo leaders), that is reported and nothing is retuned. This is done
+  before any stage-2 learner result exists.
+- **Labels.** Every reported leader-row number names its tier and `leader_ctl`; `val` and `val2`
+  numbers are never compared with each other.
+- **`assist` uses only what the learner can know**: the bar's motion and the own robot's
+  obstacle slots (the same rays as `--feat-rays`), no route map. It is a measuring stick only:
+  never a training partner or teacher (pure RL), and its score is not a target the learner must
+  reach (the learner may find other or better ways).
+
+## The goal, as restated by the user (Dec 20, 16:45)
+
+What the whole line is judged by (the stage-1 / stage-2 work serves this):
+- The policy switches between leading and following **adaptively, from the partner's behaviour**.
+  If the partner gives up, it takes over and keeps leading to the goal.
+- **Adversarial or out-of-distribution players** (the demo will have them). Example: after an
+  obstacle is passed, the player pulls the opposite way. Ideal response:
+  - tug briefly to show it knows where the goal is, without ever dropping the bar or letting it
+    detach;
+  - then yield and cooperate, while still trying not to hit obstacles.
+- **Demo players vary**: long presses, taps at different frequencies, random walking, steering into
+  obstacles. Participants should feel that the policy coordinates and collaborates with them.
+
+Implications for later stages (not scheduled yet; to be designed and pre-registered before
+stage-2 results are read):
+- A held-out "demo player" evaluation suite with styles the pool does not train on: reverse pull
+  after an obstacle (POST change of mind), random walker, obstacle seeker, a sweep of tap
+  frequencies, long press with 8 keys. For adversarial styles the measure is not success but
+  detach / drop rate (target about 0), time to yield, and collisions.
+- Detach and drop with active leaders are high today (val detach 0.2-0.6 on leader rows): the
+  "never drop the bar" part needs its own reading.
+
+## Decision (Dec 20, 18:05): leader rows on tier train; feasibility of weak / tap leaders (user approved)
+
+From SUMMARY section M (`val2` and `assist` failed their pre-registered checks):
+
+1. **Stage-2 leader rows are read on tier `train`**, with geo leaders (`--leader-ctl geo`) and the
+   held-out v7 leaders (`--leader-ctl v7`), always next to `comply` on the same rows (tier train,
+   key 1: `leader_strong` 0.72 geo / 0.57 v7). No new tier and no new parameter. `val2` is not
+   used. Imprecise intent is the v7 row's 8-key wish (what a keyboard player does). The other `val`
+   traits (0.7-0.9 s delay, slow taps, switch-back) move into the future demo-player suite.
+2. **Oracle feasibility check for the weak and tapping rows.** An oracle follower that reads the
+   scripted leader's current intent field (`shaping_fid`) and drives it with geo's controller
+   (continuous, slowed near obstacles, straight in the last 1 m), following share c 0 or 0.5. It
+   *sees the partner's route*: it only says whether a row can be won at all, it is not a fair
+   ceiling, and it is never used for training. Rows `leader_strong`, `leader_weak`, `leader_tap`,
+   `leader>mind`; tier train; key 1, n 96; geo and v7 leaders. Measured once.
+   Reading (written before running), per row, best oracle variant with geo leaders:
+   - >= 0.5: winnable; the row stays as defined.
+   - < 0.2 with detach or timeout as the main failure: not winnable in 3D as defined. A
+     redefinition of the weak leader is proposed to the user (e.g. weakness as low insistence /
+     short patience instead of low speed); nothing is changed without them.
+   - 0.2-0.5: hard but possible; reported, discussed with the user.
+
+Note (Dec 20, 19:05, user's choice): stage P is queued on the base now, before L and B are read
+(`P01_s28` ws9, `P01_s29` ws1: 0.1 per s; `P04_s30` ws10, `P04_s31` ws8: 0.4 per s; the R seeds
+are the 0.2 arm). The ws hosts run the code synced at 14:50, the same as the R runs. If L or B
+later beats the base by the 14:30 rule, P is run again on that setting with its own 0.2 arm.
+
+## What the replays found, and what to change (Dec 20, 19:20; proposals, not decided)
+
+From SUMMARY N2. Each item says whether it needs a change and how; none is applied yet.
+
+1. **Scripted leaders never orient the bar** (no lengthwise turn since Dec 19). The leader is in
+   front only when the follower lets the bar swing; a person would first turn so that their own
+   end leads, then lead. Change: yes, as an added leader *style*, not a replacement. An "orienting
+   leader" turns the bar so that its own end points along its intent, only where there is room
+   (`slow_near_obstacles` = 1, the drivers' existing open-space test), and leads without turning
+   near obstacles (the Dec 19 reason for no turn). Order: first a held-out evaluation row with its
+   `comply` ceiling, measured once; then a share of the stage-2 training pool as its own variable.
+2. **Tapping leaders barely steer** (a 0.12-0.36 s tap through the scripted Driver's 0.25 m/s^2
+   ramp moves the command by at most about 0.03-0.09 m/s; between taps the leader goes with the
+   bar). Whether this is right depends on the demo's keyboard mapping: what one key tap does to the
+   player's robot (its ramp; whether a released key means "go with the bar"). Change: decide that
+   mapping with the user first, then make the scripted tap leader express taps the same way (for
+   example the robot's own 0.5 m/s^2 ramp during a tap), and sweep tap frequencies in the
+   demo-player suite.
+3. **`leader_tap` success is not evidence of following.** Change: in reports, never read it as
+   following. The tie-break of the 14:30 rule ("then higher leader_tap success") should be dropped
+   before L and P are read, leaving lower collision + timeout as the only tie-break. Stage-2
+   evidence of following = the follow test and rows whose leader leaves the learner's own way
+   (testing routes, change of mind), on tier train with geo and v7 leaders.
+4. **A passive-trained policy fights a strong leader** (`R_s19`: bar sideways, own direction, detach
+   at 5.5 s). No change: this is what stage 2 trains.
+5. **Tooling.** `N_oracle/replay.py` does not record the partner's wrist force (plotted as nan).
+   Fix when it is next used.

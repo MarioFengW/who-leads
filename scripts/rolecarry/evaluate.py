@@ -2,7 +2,8 @@
 and the follow test of g5b_adapt_eval.py; definitions in docs/rolecarry/EVAL.md).
 
 Subjects (--subject NAME=SPEC, repeatable): SPEC = a rolecarry checkpoint path, "geo" (RouteAgent:
-shortest route, ignores the partner) or "comply" (ComplianceAgent: gives way, no intent).
+shortest route, ignores the partner), "comply" (ComplianceAgent: gives way, no intent) or
+"assist[c]" (AssistAgent: adds effort along the bar's motion, following share c, default 0.3).
 
 Role scenarios (--roles): axis (default; leader_strong, leader_weak, leader_tap, follower, hesit;
 leader>follower, follower>leader, leader>mind), quad (the 2D names below), all.
@@ -49,7 +50,7 @@ from pathlib import Path
 import numpy as np
 
 from who_leads.envs.tidycarry.scene import test_scenes
-from who_leads.rolecarry.agents import ComplianceAgent, RouteAgent
+from who_leads.rolecarry.agents import AssistAgent, ComplianceAgent, RouteAgent
 from who_leads.rolecarry.bank import RouteCache
 from who_leads.rolecarry.evaluation import (
     AXIS_FIXED,
@@ -74,6 +75,8 @@ def make_agent(spec: str, cache: RouteCache, stochastic: bool = False, raw_mean:
         return RouteAgent(cache=cache)
     if spec == "comply":
         return ComplianceAgent()
+    if spec.startswith("assist"):  # "assist" (c 0.3) or "assist<c>"
+        return AssistAgent(cache=cache, c=float(spec[6:] or 0.3))
     import torch
 
     torch.set_num_threads(1)
@@ -100,7 +103,11 @@ def _job(job: dict) -> dict:
     cache = _STATE["cache"]
     scene = job["scene"]
     routes = cache.get(scene)
-    kw = dict(tier=job.get("tier", "train"), rng_seed=job["rng_seed"])
+    kw = dict(
+        tier=job.get("tier", "train"),
+        rng_seed=job["rng_seed"],
+        leader_ctl=job.get("leader_ctl", "v7"),
+    )
     if job.get("role"):
         kw["role"] = scenario(job["role"])
     else:
@@ -146,8 +153,14 @@ def main() -> None:
     ap.add_argument("--n", type=int, default=128, help="scenes per task")
     ap.add_argument("--scene-key", type=int, default=1)
     ap.add_argument("--official", action="store_true", help="allow --scene-key 0 (team test set)")
-    ap.add_argument("--tier", default="train", choices=["train", "val", "test"])
+    ap.add_argument("--tier", default="train", choices=["train", "val", "val2", "test"])
     ap.add_argument("--unseal", action="store_true")
+    ap.add_argument(
+        "--leader-ctl",
+        default="v7",
+        choices=["v7", "geo"],
+        help="how scripted leaders steer (partners.LEADER_CTLS; v7 = every result before Dec 20)",
+    )
     ap.add_argument(
         "--roles",
         default="axis",
@@ -184,7 +197,14 @@ def main() -> None:
             if st == "spec":
                 role_partner = a.partner[5:] if a.partner.startswith("role:") else None
                 jobs = [
-                    dict(scene=s, seat=seat, rng_seed=a.seed + i, role=role_partner, tier=a.tier)
+                    dict(
+                        scene=s,
+                        seat=seat,
+                        rng_seed=a.seed + i,
+                        role=role_partner,
+                        tier=a.tier,
+                        leader_ctl=a.leader_ctl,
+                    )
                     for t in a.tasks
                     for i, s in enumerate(scenes[t])
                     for seat in (0, 1)
@@ -213,6 +233,7 @@ def main() -> None:
                             rng_seed=a.seed + 1000 * k + i,
                             role=sname,
                             tier=a.tier,
+                            leader_ctl=a.leader_ctl,
                         )
                         for k, t in enumerate(a.tasks)
                         for i, s in enumerate(scenes[t])
@@ -255,6 +276,7 @@ def follow_test(spec: str, scenes: dict, a) -> dict:
                                 seat=seat,
                                 rng_seed=a.seed + 7919 * i + j,
                                 tier="train",
+                                leader_ctl=a.leader_ctl,
                                 forced={str(k): v for k, v in forced.items()},
                                 role_obj=RoleScenario(LEADER, TESTING),
                                 overrides=FOLLOW_VARIANTS[var],

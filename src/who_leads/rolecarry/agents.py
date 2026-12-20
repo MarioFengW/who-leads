@@ -7,6 +7,12 @@ both driven through the same Driver as the scripted partners (driver.py):
   metrics, not a candidate.
 - ComplianceAgent ("script" in 2D): no intent of its own; follows the bar's motion and gives way to
   its pull (c = 1). The ceiling for "follow", the floor for "lead".
+- AssistAgent ("assist", PLAN Dec 20 16:35 and 16:50): no intent of its own either, but it adds
+  effort along the bar's recent motion (full speed in the direction of the bar's velocity average
+  once the bar moves; following share c), slowed near obstacles with the drivers' mapping (0.4 at
+  contact, 1 from CLEAR_FULL) applied to its own base's clearance from the 16 rays the learner gets
+  with --feat-rays. It uses only what the learner can know (bar motion, own obstacle slots), no
+  route map. A measuring stick for weak and tapping leaders: never a training partner or teacher.
 """
 
 from __future__ import annotations
@@ -20,10 +26,15 @@ from who_leads.envs.tidycarry.params import Params
 from who_leads.envs.tidycarry.scene import Scene
 from who_leads.rolecarry.bank import RouteCache
 from who_leads.rolecarry.driver import Driver
+from who_leads.rolecarry.features import FeatureBuilder, FeatureConfig
 from who_leads.rolecarry.partners import (
     ALIGN_MAX,
+    CLEAR_FULL,
     GOAL_HOLD,
     GOAL_SLOW,
+    MOVING_SPEED,
+    VEL_TAU,
+    _unit,
     _wrap,
     slow_near_obstacles,
 )
@@ -75,4 +86,35 @@ class ComplianceAgent:
 
     def act(self, view: RobotView) -> np.ndarray:
         bv, bw = self.driver.bar_motion(view)
+        return self.driver.step(view, bv, bw, 1.0)
+
+
+class AssistAgent:
+    def __init__(
+        self, params: Params | None = None, cache: RouteCache | None = None, c: float = 0.3
+    ):
+        del cache  # same constructor as RouteAgent; no route map is read
+        self.params = params or Params()
+        self.c = c
+        self.driver = Driver(self.params)
+        self.features = FeatureBuilder(self.params, FeatureConfig(rays=16))
+        self._a = 1.0 - math.exp(-self.params.decision_dt / VEL_TAU)
+
+    def reset(self, scene: Scene) -> None:
+        self.features.reset(scene)
+        self.driver.reset()
+        self.vel_ema = np.zeros(2)
+
+    def clearance(self, view: RobotView) -> float:
+        """Own base's clearance (m) from the learner's ray features (capped at ray_max)."""
+        cfg = self.features.config
+        return float(self.features.observe(view)[-cfg.rays :].min()) * cfg.ray_max
+
+    def act(self, view: RobotView) -> np.ndarray:
+        self.vel_ema += self._a * (np.asarray(view.bar_lin_vel[:2], float) - self.vel_ema)
+        slow = float(np.clip(0.4 + 0.6 * self.clearance(view) / CLEAR_FULL, 0.4, 1.0))
+        bv, bw = self.driver.bar_motion(view)
+        if float(np.hypot(*self.vel_ema)) > MOVING_SPEED:
+            wish = _unit(self.vel_ema) * slow
+            return self.driver.step(view, wish, bw, self.c)
         return self.driver.step(view, bv, bw, 1.0)

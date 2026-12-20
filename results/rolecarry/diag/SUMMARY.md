@@ -552,3 +552,195 @@ own curriculum episodes. At a fixed number of envs, more workers means fewer epi
 per decision, so the curriculum moves more slowly per decision. `S_ray` (5 x 32), `K_ray_prox`
 (10 x 16) and `K_ray_prox02` (8 x 20) differ in this as well. From Dec 20 14:45 every run keeps
 20 envs per worker (`K_ray_prox02`'s layout): 8 x 20 for 160 envs, 32 x 20 for 640.
+
+## L. Scripted-leader fix: `leader_ctl="geo"` (Dec 20, 16:10-16:25)
+
+PLAN decision Dec 20 16:05, item 3. `RolePartner(leader_ctl="geo")`: a leading partner's wish
+follows its intent field's direction continuously (no 8-key quantisation) and goes straight at the
+goal only within 1 m, as `RouteAgent`. Role variables unchanged. Commands and raw JSON:
+`results/rolecarry/diag/L_leader/` (`commands.sh`). Same seeds for v7 and geo (paired).
+
+### L1. Evaluation scenarios, ideal follower `comply`, key 1, n 96 per row (success / collision / detach / timeout)
+
+| row | tier train, v7 | tier train, **geo** | tier val, v7 | tier val, geo |
+|---|---|---|---|---|
+| leader_strong | 0.57 / 0.40 / 0.01 / 0.02 | **0.72 / 0.21 / 0.05 / 0.02** | 0.16 / 0.66 / 0.05 / 0.14 | 0.11 / 0.66 / 0.05 / 0.18 |
+| leader_weak | 0.00 / 0.38 / 0.04 / 0.58 | 0.00 / 0.26 / 0.00 / 0.74 | 0.00 / 0.40 / 0.01 / 0.59 | 0.00 / 0.35 / 0.00 / 0.65 |
+| leader_tap | 0.00 / 0.65 / 0.06 / 0.29 | 0.00 / 0.53 / 0.12 / 0.34 | 0.00 / 0.65 / 0.08 / 0.27 | 0.00 / 0.74 / 0.08 / 0.18 |
+| leader>follower | | | 0.08 / 0.64 | 0.04 / 0.67 |
+| leader>mind | | | 0.10 / 0.66 | 0.06 / 0.64 |
+
+### L2. Training distribution (`diagnose.py`, pool `leaders`, training banks, n 192, seed 7)
+
+| follower | ctl | strong (`leader` family) | weak (`steer`) | collision (all) | timeout (all) |
+|---|---|---|---|---|---|
+| lazy0.9 | v7 | 0.15 (coll 0.51, tout 0.26) | 0.00 | 0.42 | 0.46 |
+| lazy0.9 | geo | 0.19 (coll 0.36, tout 0.43) | 0.00 | 0.28 | 0.62 |
+| comply | v7 | 0.15 (coll 0.55) | 0.03 | 0.50 | 0.30 |
+| comply | geo | 0.13 (coll 0.62) | 0.01 | 0.51 | 0.37 |
+
+Most failures are the scripted leader's own robot (`collision:partner` 51-77 of 192).
+
+### Reading
+
+- **The controller fix works where the leader's role is simply "lead to the goal".** With the
+  evaluation's strong leader (full speed, persistent, no drags) and an ideal follower, geo's
+  controller lifts success from 0.57 to 0.72 and halves collisions (0.40 -> 0.21) on tier train.
+  This meets the item-3 target (>= 0.7) on that tier.
+- **The val tier makes every leading row nearly unwinnable, for any follower.** Its leaders steer
+  with a fixed +-35 degree offset on their wish, so the leader's own robot drives into obstacles:
+  an ideal follower reaches 0.11-0.16 on `leader_strong` (collision 0.66) whatever the controller.
+  So the about-0 `leader_*` val rows of every learner since Dec 19 say little about the learner:
+  their ceiling is about 0.15.
+- **Weak and tapping leaders: 0 with `comply` on every tier.** A pure follower does not add effort,
+  and a 0.3-speed leader cannot finish 7-17 m routes in 45 s alone (timeout 0.58-0.74). The
+  intended skill (carry the weak intent at full effort) has no scripted ceiling yet (open decision
+  2 of Dec 19).
+- **Training pool (`leaders`): the fix alone barely moves the lazy-follower ceiling** (0.15 ->
+  0.19 for strong leaders; collisions down, timeouts up). As the Dec 19 bisection found, the
+  family speed (0.6-1) and the testing behaviours (testing routes, drags that end silent,
+  switches, changes of mind) dominate. Those are role content on purpose. A lazy follower is the
+  wrong ceiling for them, since it never takes over from a silent or dragging leader.
+
+## M. Leader-row ceilings, measured once (Dec 20, 16:55-17:15)
+
+PLAN decision 16:35 and amendment 16:50. `results/rolecarry/diag/M_ceiling/` (`commands.sh`).
+Key 1, n 96 per row, success / collision / detach / timeout. Subjects: `comply` (pure follower)
+and `assist` (c 0.3; full speed along the bar's velocity average once it moves, slowed by its own
+ray clearance; no route map).
+
+| row | comply, geo, val2 | comply, v7, val2 | comply, geo, train | assist, geo, val2 | assist, geo, train |
+|---|---|---|---|---|---|
+| leader_strong | 0.20 / 0.64 / 0.05 / 0.11 | 0.26 / 0.58 / 0.04 / 0.11 | 0.72 / 0.21 / 0.05 / 0.02 | 0.00 / 0.48 / 0.52 / 0.00 | 0.01 / 0.43 / 0.56 / 0.00 |
+| leader_weak | 0.00 / 0.34 / 0.00 / 0.66 | 0.00 / 0.38 / 0.00 / 0.62 | 0.00 / 0.26 / 0.00 / 0.74 | 0.00 / 0.31 / 0.66 / 0.03 | 0.00 / 0.27 / 0.70 / 0.03 |
+| leader_tap | 0.00 / 0.75 / 0.07 / 0.18 | 0.00 / 0.67 / 0.15 / 0.19 | 0.00 / 0.53 / 0.12 / 0.34 | 0.00 / 0.79 / 0.18 / 0.03 | 0.00 / 0.77 / 0.18 / 0.05 |
+| leader>follower | 0.06 / 0.51 | 0.07 / 0.66 | 0.09 / 0.40 | 0.00 / 0.48 / 0.52 | 0.00 / 0.43 / 0.55 |
+| leader>mind | 0.12 / 0.52 | 0.12 / 0.68 | 0.50 / 0.43 | 0.02 / 0.49 / 0.49 | 0.01 / 0.38 / 0.61 |
+| hesit | 0.00 / 0.47 | 0.00 / 0.47 | 0.00 / 0.33 | 0.00 / 0.56 / 0.35 | 0.00 / 0.56 / 0.35 |
+
+Reading, against the rules written before measuring:
+
+- **`val2` fails its acceptance** (`comply` on `leader_strong` with geo leaders 0.20 < 0.6;
+  collision 0.64, as `val`'s 0.11-0.16). Per the amendment it is not retuned and is not used.
+  Likely reason (not verified): the fade is keyed to the bar centre's clearance, and the offset in
+  the open has already taken the pair off the route by the time an obstacle is near; the leader's
+  own base, 0.9 m from the bar centre, reaches the post first.
+- **`assist` is not a usable measuring stick.** It detaches in 0.5-0.7 of the episodes on every
+  leading row and tier and never finishes a weak or tapping row. Pushing at full speed along the
+  bar's motion against a leader that keeps its own speed (following share c 0.05-0.8) exceeds the
+  22 N grip; between taps it drives on into obstacles (collision 0.77-0.79 on `leader_tap`). In 3D,
+  adding effort to a slower leader means regulating the wrist force, which no script here does.
+- **The weak / tap leader rows still have no ceiling at all.** Whether they are winnable by any
+  follower (a 0.3-speed leader that keeps c <= 0.8 may not be sped up without detaching) is open.
+- v7 vs geo leaders on `val2` with `comply`: 0.26 vs 0.20 (within noise). Tier train with geo
+  leaders: `comply` 0.72 (as section L) and `leader>mind` 0.50.
+
+## O. Stage R (base reproducibility) and stage B at 30M (Dec 20, 18:10)
+
+Base recipe (`K_ray_prox02`'s), 3 new seeds on ws7 / ws9 / ws10 (CPU), 30M each. Val key 1, tier
+val, n 96 per row (success / collision / detach / timeout). Rows named by the partner: `follower`
+= lead-passive success.
+
+| run | follower (lead-passive) | leader_tap | follower>leader | training, real starts, last block (success; T1 / T4 / T8) |
+|---|---|---|---|---|
+| `K_ray_prox02` (seed 18, seen before) | 0.68 / 0.14 / 0.06 / 0.12 | 0.26 / 0.21 / 0.53 / 0.00 | 0.54 / 0.11 / 0.33 / 0.01 | 0.74; 0.96 / 0.78 / 0.47 |
+| `R_s19` | 0.76 / 0.07 / 0.02 / 0.15 | 0.41 / 0.27 / 0.32 / 0.00 | 0.53 / 0.08 / 0.34 / 0.04 | 0.73; 0.97 / 0.73 / 0.47 |
+| `R_s20` | 0.75 / 0.07 / 0.08 / 0.09 | 0.32 / 0.16 / 0.52 / 0.00 | 0.51 / 0.05 / 0.42 / 0.02 | 0.72; 0.93 / 0.75 / 0.49 |
+| `R_s21` | 0.75 / 0.14 / 0.03 / 0.08 | 0.34 / 0.29 / 0.36 / 0.00 | 0.44 / 0.10 / 0.44 / 0.02 | 0.75; 0.97 / 0.75 / 0.52 |
+| `B640_s24` (640 envs, 30M) | 0.25 / 0.10 / 0.06 / 0.58 | 0.35 / 0.28 / 0.29 / 0.07 | 0.20 / 0.08 / 0.47 / 0.25 | 0.29 |
+| `B640_s25` | 0.29 / 0.10 / 0.09 / 0.51 | 0.35 / 0.27 / 0.26 / 0.11 | 0.26 / 0.08 / 0.41 / 0.25 | 0.29 |
+
+Reading (rules of PLAN 14:30 and 16:05):
+- **The base reproduces.** New-seed mean 0.753 (0.76 / 0.75 / 0.75; seed spread smaller than the
+  eval noise of about 0.044 per seed), collision mean 0.094. `K_ray_prox02` (0.68) was a low draw.
+  Training success 0.72-0.75 matches val. T8 stays the weak task (0.47-0.52 in training).
+- On key 1 the base already meets the gate's numbers (mean >= 0.75, every seed >= 0.65, collision
+  <= 0.10). By PLAN 16:05 the gate is read on key 2 (n 64 per task) only once stage 1's recipe is
+  chosen; key 1 is screening. Not a gate pass yet.
+- With a seed spread this small, the selection margin is max(0.05, 2 x SE) = 0.05: an arm must
+  reach about 0.80 on key 1 to beat the base.
+- **B640 at 30M loses by 0.48** (0.27 vs 0.75; timeouts 0.51-0.58). Read only as "640 envs at the
+  same decision budget" (4x fewer updates); the batch question is `B640x4` (running).
+
+## N. Can the weak / tapping rows be won at all? Oracle follower (Dec 20, 18:05-18:20)
+
+PLAN decision 18:05, item 2. `results/rolecarry/diag/N_oracle/` (`oracle.py`). The oracle reads
+the scripted leader's current intent field and drives it itself; it sees the partner's route, so
+its numbers are existence proofs (lower bounds on what a follower can reach), not fair ceilings.
+Key 1, tier train, n 96 per cell, success / collision / detach.
+
+Two runs. Run 1 was implemented without geo's lengthwise turn (turn 0), which is not the
+specified controller; run 2 adds it (`ROUTE_ALIGN_GAIN` 0.5). Both are reported.
+
+| row | leaders | run 1 (no turn) c 0 | run 1 c 0.5 | run 2 (geo turn) c 0 | run 2 c 0.5 | `comply` (section M) |
+|---|---|---|---|---|---|---|
+| leader_strong | geo | 0.27 / 0.67 / 0.06 | 0.27 / 0.68 / 0.05 | 0.04 / 0.15 / 0.78 | 0.08 / 0.27 / 0.61 | **0.72** / 0.21 / 0.05 |
+| leader_weak | geo | 0.14 / 0.10 / 0.76 | **0.36** / 0.22 / 0.41 | 0.12 / 0.10 / 0.77 | 0.24 / 0.20 / 0.50 | 0.00 / 0.26 / 0.00 |
+| leader_tap | geo | 0.46 / 0.43 / 0.12 | 0.46 / 0.46 / 0.08 | **0.51** / 0.30 / 0.09 | **0.51** / 0.32 / 0.07 | 0.00 / 0.53 / 0.12 |
+| leader>mind | geo | 0.26 / 0.66 / 0.08 | 0.28 / 0.66 / 0.06 | 0.27 / 0.15 / 0.45 | **0.31** / 0.33 / 0.19 | 0.50 / 0.43 / 0.02 |
+| leader_strong | v7 | 0.15 / 0.35 / 0.50 | 0.24 / 0.51 / 0.25 | 0.06 / 0.10 / 0.80 | 0.14 / 0.19 / 0.65 | 0.57 / 0.40 / 0.01 |
+| leader_weak | v7 | 0.12 / 0.15 / 0.74 | 0.21 / 0.29 / 0.48 | 0.10 / 0.12 / 0.78 | 0.12 / 0.22 / 0.66 | 0.00 |
+| leader_tap | v7 | 0.40 / 0.48 / 0.12 | 0.44 / 0.49 / 0.07 | 0.35 / 0.46 / 0.14 | 0.39 / 0.48 / 0.12 | 0.00 |
+
+Reading (rule of PLAN 18:05, best variant with geo leaders):
+- `leader_tap`: 0.51 -> **winnable**; the row stays.
+- `leader_weak`: 0.36 -> **hard but possible** (0.2-0.5); no redefinition is triggered.
+- `leader>mind`: 0.31 here, 0.50 for `comply`.
+- `leader_strong`: the oracle is far below `comply` (0.27 / 0.08 vs 0.72).
+
+What this says about 3D:
+- A follower that drives its own velocity, even toward exactly the leader's goal, fights the
+  leader through the stiff wrists: it detaches when it turns the bar on its own (run 2) and
+  collides when it does not turn with the bar (run 1). Pure following (`comply`) is best for a
+  strong leader; adding effort (oracle) is needed for weak and tapping leaders. No script does
+  both. The learner has to: follow the bar when the partner drives, add effort along the
+  partner's intent when the partner is weak or pausing.
+- All weak / tap rows have a follower that wins some of the time (0.36-0.51), so the 0 of every
+  learner and of `comply` on them is not forced by physics.
+
+### N2. What the replays show (Dec 20, about 19:00; user's questions)
+
+Episodes in `N_oracle/videos/` (tier train, geo leaders, key 1, seat 0). Per episode, over decisions
+with bar speed > 0.1 m/s: share of time the scripted partner's robot is ahead along the direction
+of travel, and the "crab angle" between the bar's long axis and the direction of travel (0 =
+carried lengthwise, 90 = sideways).
+
+| episode | outcome | partner ahead | crab angle (mean; share > 60 deg) | bar yaw change |
+|---|---|---|---|---|
+| comply, leader_strong T1 2 | success | 1.00 | 8; 0.00 | 6 |
+| comply, leader_strong T4 2 | success | 0.95 | 25; 0.08 | 93 |
+| comply, leader_strong T8 3 | success | 1.00 | 22; 0.03 | 169 |
+| oracle, leader_strong T4 2 | detach | 0.00 | 55; 0.66 | 17 |
+| oracle (no turn), leader_strong T4 2 | collision | 0.00 | 52; 0.38 | 5 |
+| `R_s19`, leader_strong T4 2 | detach | 0.00 | 61; 0.73 | 15 |
+| comply, leader_tap T4 4 | timeout | 0.00 | 12; 0.00 | 30 |
+| oracle, leader_tap T4 4 | success | 0.00 | 6; 0.00 | 21 |
+| `R_s19`, follower (passive partner) T4 2 / T4 4 | success | 0.00 / 0.00 | 11 / 6; 0.00 | 42 / 28 |
+
+Readings:
+- **Who is in front depends on the follower, not on the leader.** The scripted leaders never turn
+  the bar (`ALIGN_GAIN` 0, chosen on Dec 19 because a leader's one-sided turn swung a following
+  partner's end into posts). With `comply`, the bar swings behind the leader like a towed trailer:
+  the leader ends up in front (95-100 %) and the bar is carried nearly lengthwise. A follower that
+  drives its own command (oracle, `R_s19`) holds the bar's starting yaw: the bar travels at 52-61
+  degrees to its axis, the leader stays behind and to the side, and it looks as if the leader
+  pushes the follower. The bases are holonomic, so this is physically allowed, but it is not how
+  people carry a bar: a person would first turn so that their end leads. No scripted leader turns
+  first; a human in the demo will (a missing leader style, out of the training distribution).
+- **Tapping leaders barely steer.** In `comply, leader_tap T4 4` the pair rounds the obstacle and
+  then drifts at -155 degrees while the goal lies at 125-170 degrees, until the 45 s timeout
+  (2.4 m short). Between taps the leader "goes with the bar" (no key held), and so does `comply`,
+  so the pair coasts in its last direction. A tap lasts 0.12-0.36 s (30 % of a 0.4-1.2 s period)
+  and the scripted Driver ramps the wish at 0.25 m/s^2, so one tap changes the leader's command by
+  at most about 0.03-0.09 m/s before the off phase pulls it back to the bar's motion. The taps are
+  hints the follower has to amplify; the oracle does, and arrives at 27 s.
+- **`leader_tap` success does not show following.** `R_s19` (passive pool only) succeeds on the
+  same tap episode at 26 s from the front (partner ahead 0.00), as when it leads a passive partner:
+  here the leader's route and the learner's own way to the goal coincide. Only the follow test
+  (opposite sides) separates following from leading anyway. This is why leader_tap 0.3-0.4 "comes
+  for free" for passive-trained learners.
+- **`R_s19` against a strong leader** keeps the bar sideways (crab 61 degrees) and commands its own
+  direction (+0.98, -0.48) against the leader's (+0.88, -0.25) until the wrist passes 22 N at
+  5.5 s: no yielding, as expected from a policy that has only met passive partners.
+- **Plot notes.** The wrist |F| plotted is the full 3D force: about 9.5 N at rest is the share of
+  the bar's weight (1.92 kg). The partner's force is not recorded by `replay.py` (shown as nan).

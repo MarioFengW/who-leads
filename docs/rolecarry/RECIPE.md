@@ -27,6 +27,10 @@ defaults like this:
 
 Each stage of PLAN's decision of Dec 20, 14:30 changes one of these values.
 
+Base reproduced over 3 new seeds (stage R, `R_s19/20/21`): lead-passive success 0.76 / 0.75 / 0.75,
+collision 0.07 / 0.07 / 0.14 on key 1 (SUMMARY O). For stage 2 (leading partners), the partner
+pool will add `--leader-ctl geo` (PLAN Dec 20, 16:35); it does not change `--pool passive`.
+
 ## Goal behaviour
 
 Complement the partner on the role map (authority × effort):
