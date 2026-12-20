@@ -17,6 +17,11 @@ Team reward, the same number for both robots, per decision:
   - idle      optional (--r-idle, default 0 = off): while the bar centre is outside the goal radius
               and stopped (xy speed <= --idle-speed, default 0.05 m/s): the "small cost for
               standing still" idea, against pairs that freeze in a standoff
+  + rest      optional (--r-rest C, default 0 = off): C for a decision with the bar centre inside
+              the goal radius and its xy speed <= --rest-speed (default 0.05 m/s, the success
+              rule), paid only when the current run of such decisions is the trip's longest so far
+              and at most 2 s long (reward.Rest): at most 50 C per trip, so it cannot be farmed;
+              outcomes.jsonl rows get rest_sum and rest_mean (per trip)
   + success   once, when the trip succeeds (stopped at the goal for 2 s)
   - fail      once, when a grip lets go (detach), the bar hits the floor (drop) or, with
               --contact-ends, at a collision
@@ -60,9 +65,9 @@ counts pool trips under "<kind>@<partner>" ("<kind>@<partner>~m" when mirrored).
 (mirror.py: it keeps its skill but flips every left/right habit).
 
 Scripted partners (--scripted STYLE[:WEIGHT],... --scripted-lanes K): the K lanes after the pool
-lanes pair the learner with a scripted partner (partners.py: easy, firm, wrong, mild, changer),
-style drawn per trip by weight, its personality (compliance, speed, side) drawn per trip, learner
-in a random seat, one seat per lane. Counted under "<kind>@s:<style>".
+lanes pair the learner with a scripted partner (partners.py: easy, firm, wrong, mild, changer,
+parker), style drawn per trip by weight, its personality (compliance, speed, side) drawn per
+trip, learner in a random seat, one seat per lane. Counted under "<kind>@s:<style>".
 
 Adaptive robots (Stage 2: lead or follow by feel; the earlier robots are "normal"):
 --reader W adds W windows of 0.2 s of the robot's own touch history; --reader-long L adds L windows
@@ -255,6 +260,15 @@ def check_adaptive_args(a) -> None:
     std_args(a)
 
 
+def check_rest_args(a) -> None:
+    """Refuse bad --r-rest / --rest-speed before any worker starts."""
+    c, v = getattr(a, "r_rest", 0.0), getattr(a, "rest_speed", STOP_SPEED)
+    if not (math.isfinite(c) and c >= 0.0):
+        raise SystemExit(f"--r-rest must be finite and >= 0, got {c}")
+    if not (math.isfinite(v) and v > 0.0):
+        raise SystemExit(f"--rest-speed must be finite and > 0 m/s, got {v}")
+
+
 def check_output_dir(a) -> None:
     """Refuse an output folder that is the run folder of the warm start or of a pool partner:
     the new run would overwrite the model, normalizer and cmd.txt it starts from (and its lineage
@@ -274,6 +288,7 @@ def check_partner_args(a) -> None:
     """Refuse bad partner settings in the parent, before any worker starts."""
     check_adaptive_args(a)
     check_speed_args(a)
+    check_rest_args(a)
     if a.lanes < 1:
         raise SystemExit("--lanes must be >= 1")
     if a.pool_lanes < 0 or a.scripted_lanes < 0:
@@ -412,6 +427,11 @@ def main() -> None:
     ap.add_argument("--r-spin", type=float, default=0.0,
                     help="cost per rad/s of bar yaw rate while the bar centre is near the goal")
     ap.add_argument("--spin-radius", type=float, default=1.0, help="m, near the goal (--r-spin)")
+    ap.add_argument("--r-rest", type=float, default=0.0,
+                    help="pay per rest decision at the goal, as a record per trip (reward.Rest; "
+                         "0 = off)")
+    ap.add_argument("--rest-speed", type=float, default=STOP_SPEED,
+                    help="m/s, 'at rest' for --r-rest (default: the success rule's 0.05)")
     ap.add_argument("--reader", type=int, default=0,
                     help="Reader memory: windows of 0.2 s of own touch history as input (5 = 1 s)")
     ap.add_argument("--reader-long", type=int, default=0,
@@ -548,6 +568,9 @@ def main() -> None:
                     row[k] = sum(e["outcome"] == k for e in eps)
                 row["clean_success"] = sum(e["outcome"] == "success" and e["clean"] for e in eps)
                 row["bumped"] = sum(e["bump_decisions"] > 0 for e in eps)
+                if args.r_rest:  # --r-rest: its pay summed over the trips of this row
+                    row["rest_sum"] = round(sum(e["rest"] for e in eps), 6)
+                    row["rest_mean"] = round(row["rest_sum"] / len(eps), 6) if eps else None
                 row["by_kind"] = {k: [sum(e["kind"] == k for e in eps),
                                       sum(e["kind"] == k and e["outcome"] == "success"
                                           for e in eps)]

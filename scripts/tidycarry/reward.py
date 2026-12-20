@@ -66,3 +66,42 @@ class Reward:
         elif info["outcome"] in ("detach", "drop", "collision"):  # collision: --contact-ends
             r -= self.fail * scale
         return r
+
+
+class Rest:
+    """--r-rest C: pay for coming to rest at the goal (AUDIT-SPEC F: pairs that reach the goal but
+    time out with the bar still moving).
+
+    A rest decision: the bar centre within success_radius of the goal (the success rule's position
+    test) and its xy speed at most --rest-speed V (default 0.05 m/s = Params.success_speed, the
+    success rule's speed test), at the end of a decision that did not end in a failure. With the
+    default V a rest decision is exactly one the env adds to its success hold. `run` counts
+    consecutive rest decisions; C is paid for a decision only when `run` beats the longest run of
+    this trip so far (`best`) and is at most `need` = success_hold / decision_dt (50).
+
+    Why it cannot be farmed: the pay is a record, not a rate. A trip earns at most need * C in all
+    (each run length 1..need is paid once per trip), however long it lingers, circles slowly or
+    stops and starts inside the goal; with the default V, the need-th rest decision is the one
+    that ends the trip in success, so a trip without success earns at most (need - 1) * C.
+    Keep (need - 1) * C well below --r-success so stopping short of success is never the better
+    deal (default C = 0: off; e.g. C = 0.05 gives at most 2.45 against 10)."""
+
+    def __init__(self, a, params):
+        self.c = float(getattr(a, "r_rest", 0.0) or 0.0)
+        self.speed = float(getattr(a, "rest_speed", params.success_speed))
+        self.need = max(1, round(params.success_hold / params.decision_dt))
+        self.reset()
+
+    def reset(self) -> None:
+        self.run, self.best, self.total = 0, 0, 0.0
+
+    def __call__(self, info: dict, radius: float) -> float:
+        vx, vy = info["bar_lin_vel"][:2]
+        rest = (info["outcome"] not in ("detach", "drop", "collision")
+                and info["goal_distance"] <= radius and vx * vx + vy * vy <= self.speed**2)
+        self.run = self.run + 1 if rest else 0
+        if self.best < self.run <= self.need:
+            self.best = self.run
+            self.total += self.c
+            return self.c
+        return 0.0

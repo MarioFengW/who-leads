@@ -18,6 +18,12 @@ so firmness = 1 - c: how much of its own wish survives a pull. Styles:
              wish for a drawn 0.3-1.5 s
     changer  like firm, but switches side once, at a drawn 2-8 s, if the obstacle is still at
              least SWITCH_AHEAD m ahead then (on a clear trip it acts like firm)
+    parker   like firm (true goal, post side drawn per trip) with c in [0.05, 0.35], but heads for
+             a spot drawn inside the goal circle (at most PARK_SPOT m from the goal, uniform over
+             that disc), brakes linearly over a drawn 0.3-1.0 m before it (instead of
+             SLOW_RADIUS) and, once within STOP_RADIUS of the spot, wants to stand still for the
+             rest of the trip (its own wish is 0; it still gives way to a pull by c). It teaches
+             a partner that stops at the goal; it is not in val_suite's scripted group.
 
 Partners are tools for practice and for probing; the learner never sees which style it has.
 Actions follow TidyCarryEnv.step: (forward, left, turn) in the robot's own bar frame, in [-1, 1].
@@ -30,7 +36,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-STYLES = ("easy", "firm", "wrong", "mild", "changer")
+STYLES = ("easy", "firm", "wrong", "mild", "changer", "parker")
 FOLLOW_FORCE = 8.0  # N of felt horizontal force that asks for full speed
 CLEARANCE = 1.0  # m: an obstacle within this of the straight path (plus its size) blocks it
 SIDE_OFFSET = 1.2  # m beyond the obstacle's size: where the detour point sits
@@ -41,8 +47,15 @@ TURN_GAIN = 1.0  # turn command per rad between the bar and the carry direction 
 PASS_BY = 1.5  # m the bar centre must be past an obstacle before turning for the target
 SWITCH_AHEAD = 3.0  # m: a changer still switches side while the obstacle is this far ahead
 GIVE_UP_FORCE = 3.0  # N of felt force against its own wish that counts as being resisted
+# parker: between firm (0-0.3) and mild (0.1-0.4), each end halfway: it must lead firmly enough to
+# bring the bar to its own spot (as firm does), yet give a little more than firm, since once parked
+# a learner that pulls on would otherwise meet a wall and lose its grip rather than learn to stop.
 COMPLIANCE = {"easy": (1.0, 1.0), "firm": (0.0, 0.3), "wrong": (0.2, 0.5), "mild": (0.1, 0.4),
-              "changer": (0.0, 0.3)}
+              "changer": (0.0, 0.3), "parker": (0.05, 0.35)}
+# parker: the spot is at most this far from the goal (m); 0.15 = 60% of Params.success_radius
+# (0.25), so a bar centre a few cm off the spot is still inside the success circle
+PARK_SPOT = 0.15
+PARK_BRAKE = (0.3, 1.0)  # m: parker's braking distance is drawn from this range
 
 
 def _blocker(scene, c: np.ndarray, g: np.ndarray):
@@ -75,6 +88,9 @@ class Scripted:
     switch_at: float = math.inf
     give_up_after: float = math.inf
     wrong_spot: np.ndarray | None = None
+    park_spot: np.ndarray | None = None  # parker only (drawn per trip)
+    brake: float = SLOW_RADIUS
+    parked: bool = False
     resisted: float = 0.0
     gave_up: bool = False
     switched: bool = False
@@ -106,13 +122,25 @@ class Scripted:
             self.wrong_spot = np.clip(spot, (1.5, 1.5), (w - 1.5, h - 1.5))
         self.info = {"style": self.style, "compliance": round(self.compliance, 3),
                      "speed": round(self.speed, 3), "side": self.side}
+        # parker's draws come after every other style's, and only for parker, so the other styles
+        # draw exactly what they drew before parker existed
+        self.park_spot, self.brake, self.parked = None, SLOW_RADIUS, False
+        if self.style == "parker":
+            self.brake = float(rng.uniform(*PARK_BRAKE))
+            r = PARK_SPOT * math.sqrt(float(rng.uniform(0.0, 1.0)))  # uniform over the disc
+            ang = float(rng.uniform(-math.pi, math.pi))
+            self.park_spot = np.asarray(env.scene.goal, float) + r * np.array(
+                (math.cos(ang), math.sin(ang)))
+            self.info.update(brake=round(self.brake, 3), spot_offset=round(r, 3))
 
     def target(self, env, c: np.ndarray) -> tuple[np.ndarray, bool]:
         """(point to head for now, whether it is the final target). A blocking obstacle starts a
         detour on the own side: head for a point beside it that slides forward with the bar, until
         the bar centre is PASS_BY m past it, so the rear robot clears it too. A changer's switch
         flips the side only while the obstacle is still SWITCH_AHEAD m ahead."""
-        g = self.wrong_spot if self.wrong_spot is not None else np.asarray(env.scene.goal, float)
+        g = (self.wrong_spot if self.wrong_spot is not None
+             else self.park_spot if self.park_spot is not None
+             else np.asarray(env.scene.goal, float))
         if self.detour is None:
             b = _blocker(env.scene, c, g)
             if b is not None:
@@ -143,8 +171,11 @@ class Scripted:
         tgt, final = self.target(env, c)
         d = tgt - c
         dist = float(np.hypot(*d))
-        speed = self.speed * (min(1.0, dist / SLOW_RADIUS) if final else 1.0)
-        own = d / dist * speed if dist > STOP_RADIUS else np.zeros(2)
+        speed = self.speed * (min(1.0, dist / self.brake) if final else 1.0)
+        if self.park_spot is not None and final and dist <= STOP_RADIUS and not self.parked:
+            self.parked = True  # parker: from now on its own wish is to stand still
+            self.info["parked_at"] = round(env.time, 2)
+        own = d / dist * speed if dist > STOP_RADIUS and not self.parked else np.zeros(2)
         if self.style == "mild" and not self.gave_up and dist > STOP_RADIUS:
             against = float(felt @ (d / dist)) < -GIVE_UP_FORCE
             self.resisted = self.resisted + p.decision_dt if against else 0.0
