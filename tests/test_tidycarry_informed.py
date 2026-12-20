@@ -197,8 +197,13 @@ def test_work_fields_of_real_trips(monkeypatch):
             assert all(x <= y + 1e-3 for x, y in zip(row["approach_useful_work"],
                                                       row["useful_work"], strict=True))
             again = real(scene, steps, 1)
-            u = again["approach_useful_work"]
-            assert again["lead_share"] == (round(u[1] / sum(u), 4) if sum(u) > 0 else None)
+            sel = (t > a + 1e-9) & (t <= b + 1e-9)
+            u = work_split(np.array([x[3] for x in steps])[sel],
+                           np.array([x[4] for x in steps])[sel],
+                           np.array([x[1] for x in steps])[sel]).useful  # raw, not rounded
+            assert again["approach_useful_work"] == [round(float(x), 4) for x in u]
+            assert again["lead_share"] == (round(float(u[1] / u.sum()), 4) if u.sum() > 0
+                                           else None)
         assert row["post_collision"] in (True, False)
     assert informed > 0  # some trips passed the post
 
@@ -267,3 +272,16 @@ def test_val_eval_never_takes_a_result_with_a_sight_seat(tmp_path):
     for extra in ({"sight": {"seats": {}}},
                   {"cross_eval": {"meta": {"sight": {"seats": {"x": {"range": 0.0}}}}}}):
         assert not ve.matches({**doc, **extra}, tve.SET, tmp_path, "/R/A/model.zip")
+
+
+def test_lead_share_from_raw_work_not_the_rounded_fields():
+    """Tiny work (0.00004 / 0.00006 J, 0.000048 J twice): the rounded fields read 0 or 0.0001,
+    the share is computed from the raw numbers (before: 0 and null)."""
+    scene = SimpleNamespace(start_center=(0.0, 0.0), goal=(10.0, 0.0),
+                            obstacles=(SimpleNamespace(center=(1.0, 0.0)),))
+    for forces, share in (((4e-5, 6e-5), 0.6), ((4.8e-5, 4.8e-5), 0.5)):
+        steps = [(1.0, 1.0, np.array([1.0, 0.0]), np.array([[forces[0], 0.0], [forces[1], 0.0]]),
+                  np.array([1.0, 0.0]))]
+        out = ce.work_fields(scene, steps, 1)
+        assert out["approach_useful_work"] == [round(x, 4) for x in forces]  # 4 decimals
+        assert out["lead_share"] == share

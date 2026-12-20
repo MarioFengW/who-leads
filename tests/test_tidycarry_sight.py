@@ -315,3 +315,19 @@ def test_outcomes_rows_count_trips_by_pair_type(tmp_path):
         assert all(0 <= ok <= n for n, ok in r["by_sight_pairs"].values())
         assert sum(n for n, _ in r["by_sight_pair"].values()) == r["episodes"]
     assert sum(r["episodes"] for r in rows) > 0
+
+
+def test_huge_pair_weights_do_not_overflow(short_trips):
+    """Weights 1e308 (finite, > 0) sum to inf; the draw probabilities are scaled by the largest
+    weight first, so the lane draws as with equal weights."""
+    pairs = sight.parse_pairs(_parse(["--sight-pairs", "0:4@1e308,4:4@1e308,1:6@5e307"]))
+    assert np.allclose(sight.pair_probs(pairs), [0.4, 0.4, 0.2])
+    a = _parse(["--scenes", "T1", "--lanes", "1", "--sight-pairs", "0:4@1e308,4:4@1e308",
+                "--seed", "2"])
+    lane = tp.Lane(a, 0, None)
+    lane.reset()
+    seen = set()
+    for x in _actions(2, 300, seed=1):
+        seen.add(lane.sight.seats)
+        lane.step(x)
+    assert seen <= {(0.0, 4.0), (4.0, 0.0), (4.0, 4.0)} and len(seen) >= 2

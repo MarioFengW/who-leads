@@ -12,13 +12,16 @@ import informed_lead as il  # noqa: E402
 X, S, Y = "/runs/X/model.zip", "/runs/S/checkpoints/model_10_steps.zip", "/runs/Y/model.zip"
 
 
-def trip(a, b, seed, side, blocked=True, outcome="timeout", **kw):
-    return {"a": a, "b": b, "seed": seed, "post_side": side, "blocked": blocked,
+SPEC = {"rules": "spec", "scenes": "spec"}
+
+
+def trip(a, b, seed, side, blocked=True, outcome="timeout", kind="T1", **kw):
+    return {"a": a, "b": b, "kind": kind, "seed": seed, "post_side": side, "blocked": blocked,
             "outcome": outcome, **kw}
 
 
 def seats(**kw):
-    return {"meta": {"sight": {"seats": {
+    return {"meta": {**SPEC, "sight": {"seats": {
         name: {"range": r, "mirror": m, "model": path} for name, (path, m, r) in kw.items()}}}}
 
 
@@ -34,11 +37,12 @@ def files(tmp_path):
                         trip("xm", "xm", 8, "left")]}  # mirrored: not a habit
     # S's in a val_suite file (the cross_eval result inside; names from "models")
     s_self = {"robot": "s", "models": {"robot": S, "pool": {}, "stranger": {"y": Y}},
-              "cross_eval": {"meta": {}, "trips": [
+              "cross_eval": {"meta": SPEC, "trips": [
                   trip("s", "s", 1, "right"), trip("s", "s", 2, "left"),
                   trip("s", "s", 3, "left"), trip("s", "s", 4, "right")]}}
     # Y's in a plain cross_eval file: needs --alias
-    y_self = {"meta": {}, "trips": [trip("yy", "yy", 1, "left")]}
+    y_self = {"meta": SPEC, "trips": [trip("yy", "yy", 1, "left"),
+                                     trip("zz", "zz", 1, "right")]}  # zz: not named
     h1 = {**seats(x4=(X, False, 4.0), x0=(X, False, 0.0), s0=(S, False, 0.0),
                   s4=(S, False, None), mx0=(X, True, 0.0), firm=(None, False, None)),
           "trips": [
@@ -71,14 +75,65 @@ def test_robot_names():
     assert il.robot_id(X) == "X" and il.robot_id(S) == "S@10"
 
 
+def k(seed, kind="T1", rules="spec", scenes="spec"):
+    return (kind, rules, scenes, seed)
+
+
 def test_habits(files):
-    docs = [json.loads(files[k].read_text()) for k in ("x", "s", "y")]
+    docs = [json.loads(files[n].read_text()) for n in ("x", "s", "y")]
     h = il.habits(docs, {"yy": "Y"})
-    assert h["X"] == {1: "left", 2: "left", 3: "right"}
-    assert h["S@10"] == {1: "right", 2: "left", 3: "left", 4: "right"}
-    assert h["Y"] == {1: "left"}
-    assert "yy" not in il.habits(docs[2:], {}).get("Y", {}) and il.habits(docs[2:], {}) == {
-        "yy": {1: "left"}}
+    assert h["X"] == {k(1): "left", k(2): "left", k(3): "right"}
+    assert h["S@10"] == {k(1): "right", k(2): "left", k(3): "left", k(4): "right"}
+    assert h["Y"] == {k(1): "left"}  # zz is not named: a plain file's seat may be mirrored
+    assert il.habits(docs[2:], {}) == {}
+
+
+def test_a_plain_file_seat_is_used_only_when_named(files):
+    doc = json.loads(files["y"].read_text())
+    assert set(il.seat_table(doc, {"yy": "Y"})) == {"yy"}
+    assert il.habits([doc], {"zz": "Z"}) == {"Z": {k(1): "right"}}
+
+
+def test_an_alias_never_renames_a_seat_with_a_path(files):
+    """x4 is X by the H1 file's path: an alias naming it as another robot is refused, in the H1
+    file as in a self-play file with paths; an alias that agrees is harmless."""
+    base = ["--h1", str(files["h1"]), "--self", str(files["x"]), str(files["s"])]
+    with pytest.raises(SystemExit, match="aliases name seats of plain files only"):
+        il.main([*base, "--alias", "x4=Other"])
+    with pytest.raises(SystemExit, match="aliases name seats of plain files only"):
+        il.main([*base, "--alias", "s=Other"])  # the val_suite file's X is S@10
+    same = il.main([*base, "--alias", "x4=X"])
+    assert same == il.main(base)
+
+
+def test_habits_do_not_cross_kinds_or_layouts(files, tmp_path):
+    """The same seeds on T4 or on the historical layout are other scenes: their habits are not
+    used for T1 spec trips, and an H1 file with no matching self-play is refused."""
+    x = json.loads(files["x"].read_text())
+    other = []
+    for kind, scenes in (("T4", "spec"), ("T1", "historical")):
+        doc = json.loads(json.dumps(x))
+        doc["meta"]["scenes"] = scenes
+        for t in doc["trips"]:  # every side flipped
+            t["kind"], t["post_side"] = kind, il.FLIP.get(t["post_side"], t["post_side"])
+        other.append(doc)
+    h = il.habits(other + [json.loads(files["s"].read_text())], {})
+    assert k(1, "T4") in h["X"] and k(1, scenes="historical") in h["X"] and k(1) not in h["X"]
+    paths = []
+    for i, doc in enumerate(other):
+        paths.append(tmp_path / f"o{i}.json")
+        paths[-1].write_text(json.dumps(doc))
+    with pytest.raises(SystemExit, match="no self-play habit on the H1 scenes"):
+        il.main(["--h1", str(files["h1"]), "--self", *map(str, paths)])
+    # with X's T1 spec self-play too, the flipped habits change nothing
+    mixed = il.main(["--h1", str(files["h1"]), "--self", str(files["x"]), str(files["s"]),
+                     *map(str, paths)])
+    assert mixed == il.main(["--h1", str(files["h1"]), "--self", str(files["x"]),
+                             str(files["s"])])
+    no_layout = tmp_path / "nl.json"
+    no_layout.write_text(json.dumps({**x, "meta": {"sight": x["meta"]["sight"]}}))
+    with pytest.raises(SystemExit, match="meta.rules"):
+        il.main(["--h1", str(files["h1"]), "--self", str(no_layout)])
 
 
 def test_table(files, capsys):
@@ -112,7 +167,7 @@ def test_table(files, capsys):
 
 def test_refusals(files, tmp_path):
     plain = tmp_path / "plain.json"
-    plain.write_text(json.dumps({"meta": {}, "trips": []}))
+    plain.write_text(json.dumps({"meta": SPEC, "trips": []}))
     with pytest.raises(SystemExit, match="meta.sight"):
         il.main(["--h1", str(plain), "--self", str(files["x"])])
     with pytest.raises(SystemExit, match="NAME=ROBOT"):

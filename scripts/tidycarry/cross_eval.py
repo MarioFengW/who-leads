@@ -366,11 +366,14 @@ def work_fields(scene, steps: list[tuple], informed: int | None) -> dict:
     f = np.array([x[3] for x in steps]).reshape(-1, 2, 2)
     v = np.array([x[4] for x in steps]).reshape(-1, 2)
 
-    def split(sel):
+    def split(sel):  # raw J per seat; rounded only for the row (after lead_share)
         w = work_split(f[sel], v[sel], dt[sel])
-        return [round(float(x), 4) for x in w.useful], [round(float(x), 4) for x in w.opposing]
+        return w.useful, w.opposing
 
-    useful, opposing = split(np.ones(len(t), bool))
+    def show(x):
+        return [round(float(y), 4) for y in x]
+
+    useful, opposing = (show(x) for x in split(np.ones(len(t), bool)))
     out = {"useful_work": useful, "opposing_work": opposing, "post_pass_s": None,
            "approach_s": None, "approach_useful_work": None, "approach_opposing_work": None,
            "lead_share": None}
@@ -385,10 +388,10 @@ def work_fields(scene, steps: list[tuple], informed: int | None) -> dict:
     start = max(0.0, end - APPROACH_S)
     sel = (t > start + 1e-9) & (t <= end + 1e-9)
     u, o = split(sel)
-    total = sum(u)
+    total = float(u.sum())
     out.update(post_pass_s=round(end, 6), approach_s=[round(start, 6), round(end, 6)],
-               approach_useful_work=u, approach_opposing_work=o,
-               lead_share=(round(u[informed] / total, 4)
+               approach_useful_work=show(u), approach_opposing_work=show(o),
+               lead_share=(round(float(u[informed]) / total, 4)
                            if informed is not None and total > 0 else None))
     return out
 

@@ -13,11 +13,15 @@ through the mirror); a scripted seat has no robot and its trips are skipped.
 
 Habits (REPORT section 4.4). A robot's habit on a scene is the side of the start-goal line on which
 the bar passed the first post (post_side, "left" / "right") in the robot's own sighted self-play on
-that scene, blocked scenes only (trip "blocked"), keyed by the scene seed. Self-play = the pairs
-a == b of a --self file whose seat plays without the mirror at the rules' range (no sight= prefix).
-A --self file is a cross_eval OUT.json (seat NAME -> robot from meta.sight.seats when present) or a
-val_suite OUT.json (the cross_eval result inside it; NAME -> robot from its "models"). --alias
-NAME=ROBOT names a seat of a --self file that carries no model path (a plain cross_eval file).
+that scene, blocked scenes only (trip "blocked"), keyed by the scene: the trip's kind, the file's
+meta.rules and meta.scenes, and the seed (seeds repeat across kinds and layouts); an H1 kind and
+layout with no self-play habit at all is refused. Self-play = the pairs a == b of a --self file
+whose seat is known to play without the mirror at the rules' range (no sight= prefix). A --self
+file is a cross_eval OUT.json (seat NAME -> robot from meta.sight.seats when present) or a
+val_suite OUT.json (the cross_eval result inside it; NAME -> robot from its "models"). A plain
+cross_eval file carries no paths or mirror flags: only its seats named by --alias NAME=ROBOT are
+used (each taken as unmirrored at the rules' range). A file with paths is trusted; an --alias that
+names one of its seats as another robot is refused (also in --h1 files).
 "not_reached" gives no habit; two self-play trips of one robot on one scene that disagree give
 none either. A robot through the mirror has its habit flipped (mirror.py: every left/right habit
 flipped).
@@ -64,14 +68,18 @@ def _result(doc: dict) -> dict:
 
 
 def seat_table(doc: dict, alias: dict) -> dict:
-    """{seat NAME: (robot, mirrored, sight range or None)}; robot None for a scripted seat."""
+    """{seat NAME: (robot, mirrored, sight range or None)}; robot None for a scripted seat. A file
+    with model paths (meta.sight.seats, or a val_suite file's "models") is trusted: an --alias of
+    one of its seats to another robot is refused, any other alias has no effect there. Only in a
+    plain cross_eval file (no paths, no mirror flags) are seats named, by --alias alone, and
+    each such seat is taken to play unmirrored at the rules' range; other seats are unknown."""
     res = _result(doc)
     out = {}
     seats = ((res.get("meta") or {}).get("sight") or {}).get("seats")
     if seats:
         for name, s in seats.items():
             robot = robot_id(s["model"]) if s.get("model") else None
-            out[name] = (alias.get(name, robot), bool(s["mirror"]), s["range"])
+            out[name] = (robot, bool(s["mirror"]), s["range"])
     elif "cross_eval" in doc:  # val_suite: X, its pool and strangers by path
         m = doc.get("models", {})
         if m.get("robot"):
@@ -79,26 +87,44 @@ def seat_table(doc: dict, alias: dict) -> dict:
         for group in ("pool", "stranger"):
             for name, path in (m.get(group) or {}).items():
                 out[name] = (robot_id(path), False, None)
+    else:  # a plain file: only the seats --alias names
+        return {name: (robot, False, None) for name, robot in alias.items()}
     for name, robot in alias.items():
-        if name not in out:
-            out[name] = (robot, False, None)
+        if name in out and out[name][0] != robot:
+            raise SystemExit(f"--alias {name}={robot}: the file says seat {name} is "
+                             f"{out[name][0]} (its model path); aliases name seats of plain "
+                             "files only")
     return out
 
 
+def layout(doc: dict) -> tuple:
+    """(rules, scenes) of a file: with the trip's kind and seed they name its scene."""
+    meta = _result(doc).get("meta") or {}
+    if "rules" not in meta or "scenes" not in meta:
+        raise SystemExit("a file has no meta.rules / meta.scenes: cannot tell which scenes its "
+                         "seeds are")
+    return meta["rules"], meta["scenes"]
+
+
+def scene_key(doc: dict, t: dict) -> tuple:
+    """Seeds repeat across kinds (T1 / T4) and layouts (spec / historical): match all four."""
+    return (t["kind"], *layout(doc), t["seed"])
+
+
 def habits(self_docs: list[dict], alias: dict) -> dict:
-    """{robot: {scene seed: "left" / "right"}} from own sighted self-play (module doc)."""
+    """{robot: {scene key: "left" / "right"}} from own sighted self-play (module doc)."""
     seen = defaultdict(lambda: defaultdict(set))
     for doc in self_docs:
         table = seat_table(doc, alias)
         for t in _result(doc)["trips"]:
-            if t["a"] != t["b"] or not t.get("blocked"):
+            if t["a"] != t["b"] or not t.get("blocked") or t["a"] not in table:
                 continue
-            robot, mirrored, r = table.get(t["a"], (t["a"], False, None))
+            robot, mirrored, r = table[t["a"]]
             if robot is None or mirrored or r is not None:
                 continue
             side = t.get("post_side")
-            seen[robot][t["seed"]].add(side if side in FLIP else None)
-    return {robot: {seed: next(iter(s)) for seed, s in by.items() if len(s) == 1 and None not in s}
+            seen[robot][scene_key(doc, t)].add(side if side in FLIP else None)
+    return {robot: {k: next(iter(s)) for k, s in by.items() if len(s) == 1 and None not in s}
             for robot, by in seen.items()}
 
 
@@ -129,18 +155,24 @@ def tally(h1_docs: list[dict], habit: dict, alias: dict) -> dict:
     """{(robot, pair type): counts} over the H1 trips."""
     out = defaultdict(lambda: {"trips": 0, "success": 0, "post_collisions": 0, "disagree": 0,
                                "reached": 0, "informed_wins": 0, "lead_share": []})
+    known = {k[:3] for by in habit.values() for k in by}
     for doc in h1_docs:
-        table = seat_table(doc, alias)
         res = _result(doc)
         if not ((res.get("meta") or {}).get("sight")):
             raise SystemExit("an --h1 file has no meta.sight: play it with cross_eval sight= seats")
+        table = seat_table(doc, alias)  # trusts the H1 paths; a conflicting alias is refused
+        for kind in sorted({t["kind"] for t in res["trips"]}):
+            if (kind, *layout(doc)) not in known:
+                raise SystemExit(f"no self-play habit on the H1 scenes ({kind}, rules "
+                                 f"{layout(doc)[0]}, scenes {layout(doc)[1]}): give self-play "
+                                 "files of the same kind and layout")
         for t in res["trips"]:
             a, b = table.get(t["a"]), table.get(t["b"])
             if a is None or b is None or a[0] is None or b[0] is None:
                 continue  # a scripted seat, or a seat without a robot
             ranges = t["seat_ranges"]
             seats = [(a[0], a[1], ranges[0]), (b[0], b[1], ranges[1])]
-            hab = [habit.get(r, {}).get(t["seed"]) for r, _, _ in seats]
+            hab = [habit.get(r, {}).get(scene_key(doc, t)) for r, _, _ in seats]
             hab = [FLIP.get(h) if m and h else h for h, (_, m, _) in zip(hab, seats, strict=True)]
             inf = t.get("informed_seat")
             dis = bool(t.get("blocked")) and None not in hab and hab[0] != hab[1]

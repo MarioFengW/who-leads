@@ -103,6 +103,14 @@ def parse_pairs(a) -> list[tuple[float, float, float]] | None:
     return out
 
 
+def pair_probs(pairs: list[tuple[float, float, float]]) -> np.ndarray:
+    """The pairs' draw probabilities: weights scaled by the largest first (scenes.normalized), so
+    huge finite weights (1e308) cannot overflow the sum."""
+    from scenes import normalized
+
+    return normalized([w for _, _, w in pairs], "--sight-pairs")
+
+
 def _informed(seats) -> int | None:
     return None if seats[0] == seats[1] else int(seats[1] > seats[0])
 
@@ -153,7 +161,7 @@ class SightPairs(SeatSight):
                  base: float | None):
         super().__init__(a, lane, [], base)
         self.pairs, self.rng = pairs, pairs_rng(a.seed, lane)
-        self.p = np.array([w for _, _, w in pairs]) / sum(w for _, _, w in pairs)
+        self.p = pair_probs(pairs)
         self.type = None
 
     def draw(self, ln) -> tuple[float, float]:
