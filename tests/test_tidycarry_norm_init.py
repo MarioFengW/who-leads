@@ -122,3 +122,54 @@ def test_training_run_with_the_init(source, tmp_path):
                         "--lanes", "1", "--scenes", "empty-short", "--init-from", str(source),
                         "--reader-norm-init", "500"], capture_output=True, text=True)
     assert r.returncode != 0 and "adds no inputs" in r.stderr and not bad.exists()
+
+
+def test_policy_inputs_go_to_the_policy_device(source):
+    """act_stats puts the inputs on policy.device and returns NumPy arrays (via .cpu())."""
+    import torch
+
+    a = _parse(["--init-from", str(source), "--reader", "1"])
+    warm = tp.warm_start_normalizer(a)
+    policy = _model(a, warm).policy
+    seen = []
+
+    class Spy:
+        device = policy.device
+
+        def get_distribution(self, x):
+            seen.append(x.device)
+            return policy.get_distribution(x)
+
+    x = np.random.default_rng(0).normal(size=(5, tp.policy_obs_dim(1))).astype(np.float32)
+    mean, std = norm_init.act_stats(Spy(), x)
+    assert seen == [policy.device] and isinstance(mean, np.ndarray) and mean.shape == (5, 3)
+    with torch.no_grad():
+        want = policy.get_distribution(torch.as_tensor(x)).distribution
+    assert np.array_equal(mean, want.mean.numpy()) and np.array_equal(std, want.stddev.numpy())
+
+
+def test_rng_guard_restores_cuda_state(monkeypatch):
+    """With CUDA available the guard saves and restores every device's generator (faked here on
+    a CPU machine); a real-CUDA check runs where there is one."""
+    import torch
+
+    calls = []
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "get_rng_state_all", lambda: ["saved"])
+    monkeypatch.setattr(torch.cuda, "set_rng_state_all", lambda s: calls.append(s))
+    with norm_init.global_rng_kept():
+        calls.append("inside")
+    assert calls == ["inside", ["saved"]]
+
+
+def test_rng_guard_on_real_cuda():
+    import torch
+
+    if not torch.cuda.is_available():
+        pytest.skip("no CUDA")
+    before = torch.cuda.get_rng_state_all()
+    with norm_init.global_rng_kept():
+        torch.manual_seed(123)
+        torch.cuda.manual_seed_all(123)
+    after = torch.cuda.get_rng_state_all()
+    assert all(torch.equal(x, y) for x, y in zip(before, after, strict=True))

@@ -140,3 +140,32 @@ def test_outcomes_rows_count_trips_by_range(tmp_path):
         assert set(r["by_sight"]) <= {"1", "4"}
         assert set(r["by_sight_pair"]) <= {"1|1", "1|4", "4|4"}
     assert sum(r["episodes"] for r in rows) > 0
+
+
+@pytest.mark.parametrize("task,seed", [("T1", 3), ("T4", 8)])
+def test_single_view_observe_uses_its_own_seat(task, seed):
+    """With a pair of different ranges, observe(robot_view(raw, i), ..., seat=i) is row i of
+    observe_all, on a scene where the ranges mask different slots; a pair without the seat is
+    refused (no silent broadcast), a scalar range needs no seat (the old call)."""
+    from who_leads.envs.tidycarry.obs import observe, observe_all, observe_views, robot_view
+
+    pair = Params(obstacle_range=(1.0, 4.0))
+    env = TidyCarryEnv(task, pair)
+    env.reset(scene=scene_from_seed(task, seed, pair))
+    raw = env.raw_state()
+    both = observe_all(raw, env.obs_space, pair)
+    assert both[:, 29].any()  # obstacle slots present (robot 0 may see none within 1 m)
+    for i in range(2):
+        one = observe(robot_view(raw, i), env.obs_space, pair, seat=i)
+        assert one.tobytes() == both[i].tobytes()
+        assert one.tobytes() == _masked(env, (1.0, 4.0)[i])[i].tobytes()
+    other = observe(robot_view(raw, 0), env.obs_space, pair, seat=1)  # robot 0 seen with 4 m
+    assert not np.array_equal(other[SLOTS], both[0][SLOTS])
+    with pytest.raises(ValueError, match="pair"):
+        observe(robot_view(raw, 0), env.obs_space, pair)
+    with pytest.raises(ValueError, match="pair"):
+        observe_views([robot_view(raw, 0), robot_view(raw, 1)], env.obs_space, pair)
+    for r in (4.0, None):
+        p = Params(obstacle_range=r)
+        assert observe(robot_view(raw, 1), env.obs_space, p).tobytes() == \
+            observe_all(raw, env.obs_space, p)[1].tobytes()

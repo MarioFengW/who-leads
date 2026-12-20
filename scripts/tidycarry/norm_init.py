@@ -75,23 +75,37 @@ def groups(args, idx: np.ndarray) -> dict[str, np.ndarray]:
 
 @contextmanager
 def global_rng_kept():
-    """Restore the python, numpy and torch global generator states on exit."""
+    """Restore the python, numpy and torch global generator states on exit; with CUDA available
+    also every CUDA device's (torch.manual_seed, e.g. from loading a pool partner, seeds them
+    too)."""
     import torch
 
     py, np_state, th = random.getstate(), np.random.get_state(), torch.get_rng_state()
+    cuda = torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None
     try:
         yield
     finally:
         random.setstate(py)
         np.random.set_state(np_state)
         torch.set_rng_state(th)
+        if cuda is not None:
+            torch.cuda.set_rng_state_all(cuda)
+
+
+def act_stats(policy, x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(mean action, standard deviation) of `policy` on normalized inputs `x`, as NumPy arrays;
+    the inputs go to the policy's device (SB3 may have put it on a GPU)."""
+    import torch
+
+    with torch.no_grad():
+        dist = policy.get_distribution(torch.as_tensor(x, dtype=torch.float32,
+                                                       device=policy.device))
+        return dist.distribution.mean.cpu().numpy(), dist.distribution.stddev.cpu().numpy()
 
 
 def collect(args, policy, normalize, steps: int) -> np.ndarray:
     """Raw learner inputs (rows, n_inputs) of at least `steps` PPO transitions with `policy`
     acting (see module doc) on inputs normalized by `normalize`."""
-    import torch
-
     pool = load_pool(args) if any(lane_kind(args, i) == "pool" for i in range(args.lanes)) \
         else None
     lanes = [Lane(args, i, lane_partners(args, i, pool)) for i in range(args.lanes)]
@@ -102,10 +116,7 @@ def collect(args, policy, normalize, steps: int) -> np.ndarray:
         batch = np.concatenate(obs)
         rows.append(batch)
         n += len(batch)
-        with torch.no_grad():
-            dist = policy.get_distribution(torch.as_tensor(normalize(batch), dtype=torch.float32))
-            mean = dist.distribution.mean.numpy()
-            std = dist.distribution.stddev.numpy()
+        mean, std = act_stats(policy, normalize(batch))
         act = np.clip(mean + std * rng.standard_normal(mean.shape), -1.0, 1.0).astype(np.float32)
         cut = np.cumsum([0] + [len(o) for o in obs])
         obs = [ln.step(act[cut[i]:cut[i + 1]])[0] for i, ln in enumerate(lanes)]

@@ -119,14 +119,18 @@ def robot_view(raw: dict, i: int) -> RobotView:
     )
 
 
-def observe(view: RobotView, space: ObsSpace, params: Params) -> np.ndarray:
-    """One robot's observation, (OBS_DIM,) float32."""
-    return observe_views([view], space, params)[0]
+def observe(view: RobotView, space: ObsSpace, params: Params,
+            seat: int | None = None) -> np.ndarray:
+    """One robot's observation, (OBS_DIM,) float32. `seat` (0 or 1, the robot the view is of) is
+    needed only when params.obstacle_range is a pair (one range per robot)."""
+    return observe_views([view], space, params, None if seat is None else (seat,))[0]
 
 
-def observe_views(views: list[RobotView], space: ObsSpace, params: Params) -> np.ndarray:
+def observe_views(views: list[RobotView], space: ObsSpace, params: Params,
+                  seats: tuple[int, ...] | None = None) -> np.ndarray:
     """Observations of several robots at once, (k, OBS_DIM) float32. Row j depends only on
-    views[j]; batching only saves time."""
+    views[j] (and, when params.obstacle_range is a pair, on seats[j]: which robot it is, to pick
+    that robot's range); batching only saves time."""
     p = params
     k = len(views)
     grasp_z = p.grasp_height
@@ -158,8 +162,12 @@ def observe_views(views: list[RobotView], space: ObsSpace, params: Params) -> np
         slots = np.stack((np.ones((k, n)), f[..., 0], rel.real, rel.imag, f[..., 1], f[..., 2],
                           rel2.real, rel2.imag), axis=-1)
         if p.obstacle_range is not None:  # spec v3 4.2: beyond range -> empty slot (all zero)
-            r = p.obstacle_range  # a tuple: one range per view (train_ppo --sight-ranges)
-            r = np.reshape(np.asarray(r, float), (-1, 1)) if isinstance(r, tuple) else r
+            r = p.obstacle_range
+            if isinstance(r, tuple):  # one range per robot (train_ppo --sight-ranges)
+                if seats is None or len(seats) != k or any(s not in (0, 1) for s in seats):
+                    raise ValueError(f"obstacle_range {r} is a pair: give each view's robot "
+                                     f"(seats 0 or 1), got {seats}")
+                r = np.array([[float(r[s])] for s in seats])
             slots *= (np.take_along_axis(dist, nearest, 1) <= r)[..., None]
         out[:, 29:29 + n * SLOT_SIZE] = slots.reshape(k, -1)
     return out
@@ -173,4 +181,4 @@ def _scale(p: Params) -> np.ndarray:
 
 def observe_all(raw: dict, space: ObsSpace, params: Params) -> np.ndarray:
     """(2, OBS_DIM): row i from robot_view(raw, i) only."""
-    return observe_views([robot_view(raw, 0), robot_view(raw, 1)], space, params)
+    return observe_views([robot_view(raw, 0), robot_view(raw, 1)], space, params, (0, 1))
