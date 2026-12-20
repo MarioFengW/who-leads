@@ -14,8 +14,9 @@ through the mirror); a scripted seat has no robot and its trips are skipped.
 Habits (REPORT section 4.4). A robot's habit on a scene is the side of the start-goal line on which
 the bar passed the first post (post_side, "left" / "right") in the robot's own sighted self-play on
 that scene, blocked scenes only (trip "blocked"), keyed by the scene: the trip's kind, the file's
-meta.rules and meta.scenes, and the seed (seeds repeat across kinds and layouts); an H1 kind and
-layout with no self-play habit at all is refused. Self-play = the pairs a == b of a --self file
+meta.rules, meta.scenes and scene key, and the seed (seeds repeat across kinds and layouts).
+Every robot of the H1 trips must have self-play on each blocked H1 scene, or the files are
+refused (self-play there that never reached the post is fine: it only leaves no habit). Self-play = the pairs a == b of a --self file
 whose seat is known to play without the mirror at the rules' range (no sight= prefix). A --self
 file is a cross_eval OUT.json (seat NAME -> robot from meta.sight.seats when present) or a
 val_suite OUT.json (the cross_eval result inside it; NAME -> robot from its "models"). A plain
@@ -107,12 +108,20 @@ def layout(doc: dict) -> tuple:
 
 
 def scene_key(doc: dict, t: dict) -> tuple:
-    """Seeds repeat across kinds (T1 / T4) and layouts (spec / historical): match all four."""
-    return (t["kind"], *layout(doc), t["seed"])
+    """(kind, rules, scenes, key, seed): seeds repeat across kinds (T1 / T4) and layouts (spec /
+    historical); the file's scene key (cross_eval --key) is kept too, so a self-play file on
+    another key is never matched by accident."""
+    key = _result(doc).get("key", doc.get("key"))
+    if key is None:
+        raise SystemExit("a file has no scene key (cross_eval \"key\"): cannot tell which "
+                         "scenes its seeds are")
+    return (t["kind"], *layout(doc), key, t["seed"])
 
 
-def habits(self_docs: list[dict], alias: dict) -> dict:
-    """{robot: {scene key: "left" / "right"}} from own sighted self-play (module doc)."""
+def self_play(self_docs: list[dict], alias: dict) -> tuple[dict, dict]:
+    """(habits, played): habits {robot: {scene key: "left" / "right"}} from own sighted
+    self-play (module doc); played {robot: {scene keys}}: every blocked scene the robot has such
+    self-play on, with or without a habit (it may not have reached the post)."""
     seen = defaultdict(lambda: defaultdict(set))
     for doc in self_docs:
         table = seat_table(doc, alias)
@@ -124,8 +133,37 @@ def habits(self_docs: list[dict], alias: dict) -> dict:
                 continue
             side = t.get("post_side")
             seen[robot][scene_key(doc, t)].add(side if side in FLIP else None)
-    return {robot: {k: next(iter(s)) for k, s in by.items() if len(s) == 1 and None not in s}
-            for robot, by in seen.items()}
+    habit = {robot: {k: next(iter(s)) for k, s in by.items() if len(s) == 1 and None not in s}
+             for robot, by in seen.items()}
+    return habit, {robot: set(by) for robot, by in seen.items()}
+
+
+def habits(self_docs: list[dict], alias: dict) -> dict:
+    return self_play(self_docs, alias)[0]
+
+
+def check_coverage(h1_docs: list[dict], played: dict, alias: dict) -> None:
+    """Refuse H1 files whose robots have no self-play on the H1 trips' own blocked scenes (same
+    kind, layout, key and seed): without it no habit can be known, and the table would show no
+    disagreement where nothing was matched. A robot with self-play there but no habit (post not
+    reached, or two self-play trips disagreeing) is fine."""
+    missing = defaultdict(lambda: [0, 0])
+    for doc in h1_docs:
+        table = seat_table(doc, alias)
+        for t in _result(doc)["trips"]:
+            a, b = table.get(t["a"]), table.get(t["b"])
+            if a is None or b is None or a[0] is None or b[0] is None or not t.get("blocked"):
+                continue
+            key = scene_key(doc, t)
+            for robot in {a[0], b[0]}:
+                c = missing[robot]
+                c[0], c[1] = c[0] + 1, c[1] + (key not in played.get(robot, ()))
+    bad = {r: c for r, c in missing.items() if c[1]}
+    if bad:
+        raise SystemExit("no self-play on the H1 scenes (kind, rules, scenes, key, seed) for: "
+                         + ", ".join(f"{r} ({c[1]} of {c[0]} blocked trips)"
+                                     for r, c in sorted(bad.items()))
+                         + "; give self-play files on the same scenes")
 
 
 def _r(x) -> str:
@@ -155,17 +193,11 @@ def tally(h1_docs: list[dict], habit: dict, alias: dict) -> dict:
     """{(robot, pair type): counts} over the H1 trips."""
     out = defaultdict(lambda: {"trips": 0, "success": 0, "post_collisions": 0, "disagree": 0,
                                "reached": 0, "informed_wins": 0, "lead_share": []})
-    known = {k[:3] for by in habit.values() for k in by}
     for doc in h1_docs:
         res = _result(doc)
         if not ((res.get("meta") or {}).get("sight")):
             raise SystemExit("an --h1 file has no meta.sight: play it with cross_eval sight= seats")
         table = seat_table(doc, alias)  # trusts the H1 paths; a conflicting alias is refused
-        for kind in sorted({t["kind"] for t in res["trips"]}):
-            if (kind, *layout(doc)) not in known:
-                raise SystemExit(f"no self-play habit on the H1 scenes ({kind}, rules "
-                                 f"{layout(doc)[0]}, scenes {layout(doc)[1]}): give self-play "
-                                 "files of the same kind and layout")
         for t in res["trips"]:
             a, b = table.get(t["a"]), table.get(t["b"])
             if a is None or b is None or a[0] is None or b[0] is None:
@@ -238,7 +270,11 @@ def main(argv: list[str] | None = None) -> list[dict]:
         alias[name] = robot
     load = [json.loads(Path(p).read_text()) for p in a.self_]
     h1 = [json.loads(Path(p).read_text()) for p in a.h1]
-    habit = habits(load, alias)
+    habit, played = self_play(load, alias)
+    for doc in h1:
+        if not ((_result(doc).get("meta") or {}).get("sight")):
+            raise SystemExit("an --h1 file has no meta.sight: play it with cross_eval sight= seats")
+    check_coverage(h1, played, alias)
     table = rows(tally(h1, habit, alias),
                  None if a.focus is None else {f for f in a.focus.split(",") if f})
     print("habits (blocked scenes with a known side): "

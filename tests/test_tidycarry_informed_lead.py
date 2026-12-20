@@ -21,7 +21,7 @@ def trip(a, b, seed, side, blocked=True, outcome="timeout", kind="T1", **kw):
 
 
 def seats(**kw):
-    return {"meta": {**SPEC, "sight": {"seats": {
+    return {"key": 8, "meta": {**SPEC, "sight": {"seats": {
         name: {"range": r, "mirror": m, "model": path} for name, (path, m, r) in kw.items()}}}}
 
 
@@ -36,12 +36,12 @@ def files(tmp_path):
                         trip("x0", "x0", 7, "left"),  # blind: not a habit
                         trip("xm", "xm", 8, "left")]}  # mirrored: not a habit
     # S's in a val_suite file (the cross_eval result inside; names from "models")
-    s_self = {"robot": "s", "models": {"robot": S, "pool": {}, "stranger": {"y": Y}},
-              "cross_eval": {"meta": SPEC, "trips": [
+    s_self = {"robot": "s", "key": 8, "models": {"robot": S, "pool": {}, "stranger": {"y": Y}},
+              "cross_eval": {"key": 8, "meta": SPEC, "trips": [
                   trip("s", "s", 1, "right"), trip("s", "s", 2, "left"),
                   trip("s", "s", 3, "left"), trip("s", "s", 4, "right")]}}
     # Y's in a plain cross_eval file: needs --alias
-    y_self = {"meta": SPEC, "trips": [trip("yy", "yy", 1, "left"),
+    y_self = {"key": 8, "meta": SPEC, "trips": [trip("yy", "yy", 1, "left"),
                                      trip("zz", "zz", 1, "right")]}  # zz: not named
     h1 = {**seats(x4=(X, False, 4.0), x0=(X, False, 0.0), s0=(S, False, 0.0),
                   s4=(S, False, None), mx0=(X, True, 0.0), firm=(None, False, None)),
@@ -75,8 +75,8 @@ def test_robot_names():
     assert il.robot_id(X) == "X" and il.robot_id(S) == "S@10"
 
 
-def k(seed, kind="T1", rules="spec", scenes="spec"):
-    return (kind, rules, scenes, seed)
+def k(seed, kind="T1", rules="spec", scenes="spec", key=8):
+    return (kind, rules, scenes, key, seed)
 
 
 def test_habits(files):
@@ -123,7 +123,7 @@ def test_habits_do_not_cross_kinds_or_layouts(files, tmp_path):
     for i, doc in enumerate(other):
         paths.append(tmp_path / f"o{i}.json")
         paths[-1].write_text(json.dumps(doc))
-    with pytest.raises(SystemExit, match="no self-play habit on the H1 scenes"):
+    with pytest.raises(SystemExit, match="no self-play on the H1 scenes"):
         il.main(["--h1", str(files["h1"]), "--self", *map(str, paths)])
     # with X's T1 spec self-play too, the flipped habits change nothing
     mixed = il.main(["--h1", str(files["h1"]), "--self", str(files["x"]), str(files["s"]),
@@ -167,7 +167,7 @@ def test_table(files, capsys):
 
 def test_refusals(files, tmp_path):
     plain = tmp_path / "plain.json"
-    plain.write_text(json.dumps({"meta": SPEC, "trips": []}))
+    plain.write_text(json.dumps({"key": 8, "meta": SPEC, "trips": []}))
     with pytest.raises(SystemExit, match="meta.sight"):
         il.main(["--h1", str(plain), "--self", str(files["x"])])
     with pytest.raises(SystemExit, match="NAME=ROBOT"):
@@ -179,3 +179,33 @@ def test_post_collision_of_older_rows():
     assert not il._post_collision({"outcome": "collision", "bumped": ["arena_1/bar"]})
     assert not il._post_collision({"outcome": "collision", "bumped": ["bar/obstacle_0"],
                                    "post_collision": False})
+
+
+def test_self_play_on_another_key_is_refused(files, tmp_path):
+    """Same kind and layout, wrong key (self-play on the default test key 7, H1 on the picking key
+    8): the seeds name other scenes, so the files are refused rather than giving a table with no
+    disagreement. Also refused: a robot (S) missing self-play on some blocked H1 scene, and a file
+    without a key."""
+    def moved(name, key, drop=()):
+        doc = json.loads(files[name].read_text())
+        res = doc.get("cross_eval", doc)
+        doc["key"] = res["key"] = key
+        res["trips"] = [t for t in res["trips"] if t["seed"] not in drop]
+        out = tmp_path / f"{name}{key}{len(drop)}.json"
+        out.write_text(json.dumps(doc))
+        return str(out)
+
+    h1 = str(files["h1"])
+    with pytest.raises(SystemExit, match=r"no self-play on the H1 scenes .*X \(8 of 8 blocked trips\)"):
+        il.main(["--h1", h1, "--self", moved("x", 7), str(files["s"])])
+    with pytest.raises(SystemExit, match=r"for: S@10 \(2 of 6 blocked trips\);"):
+        il.main(["--h1", h1, "--self", str(files["x"]), moved("s", 8, drop=(3,))])
+    nokey = json.loads(files["x"].read_text())
+    del nokey["key"]
+    path = tmp_path / "nokey.json"
+    path.write_text(json.dumps(nokey))
+    with pytest.raises(SystemExit, match="no scene key"):
+        il.main(["--h1", h1, "--self", str(path), str(files["s"])])
+    # self-play on the scenes that never reached the post (X, seed 4) is not missing self-play
+    _, played = il.self_play([json.loads(files["x"].read_text())], {})
+    assert k(4) in played["X"] and k(4) not in il.habits([json.loads(files["x"].read_text())], {})["X"]
