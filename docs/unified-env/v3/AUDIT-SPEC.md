@@ -423,7 +423,10 @@ sighted stranger when blind but fail to lead a blind stranger when they see, and
 `--sight-pairs` the learner never practises that: pool partners keep their 4 m. Flag
 `--sight-pairs-pool-partner` (needs `--sight-pairs`): in pool lanes the drawn pair and order bit
 also set the partner's seat, the other value capped at its trained range (6 becomes 4; 0 and 1.5
-as drawn). No extra draws (learner draws identical with the flag off); self-play, mirror and
+as drawn). No extra random draws; with a fixed scene mix and uniform pool sampling, as H2 and
+H2b use (`--scenes T1:0.4,T1e:0.4,empty-short:0.2`, no `--ramp-from`, no `--partner-sampling
+failure`), the learner's picks are identical trip by trip with the flag off (with failure
+sampling or a ramp, outcomes and trip lengths can change later picks). Self-play, mirror and
 scripted lanes unchanged. Pool pair types read `L+poolP` (learner L, partner's actual P), e.g.
 `4+pool0` = learner informed, partner blind.
 

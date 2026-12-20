@@ -38,9 +38,14 @@ only, the same pair and order bit also set the partner's seat: the learner gets 
 above, the pool partner the other value of the pair, capped at its own trained range
 (min(other value, trained_range), so a 4 m-trained partner plays 6 as 4, and 0 and 1.5 as
 drawn). The learner can then be the informed side with a blind or short-sighted normal partner.
-No extra draw: every learner draw (scenes, seats, partners, mirror flips, pair, order bit) is the
-same with the flag on and off; only the pool partner's range changes. Self-play, mirror and
-scripted lanes are unchanged.
+No extra draw: no generator gets a different number of draws. With a fixed scene mix (no
+--ramp-from) and uniform pool sampling (no --partner-sampling failure), every learner pick
+(scenes, seats, partners, mirror flips, pair, order bit) is the same trip by trip with the flag on
+and off; only the pool partner's range changes. Under outcome- or time-dependent sampling the
+random streams are still untouched, but the picks can differ: a different trip outcome moves the
+failure weights, a different trip length moves the ramp. H2 and H2b use a fixed --scenes mix
+(T1:0.4,T1e:0.4,empty-short:0.2) and uniform pool sampling. Self-play, mirror and scripted lanes
+are unchanged.
 
 A, B: metres, finite and >= 0; 0 = blind (obs.py: no obstacle slots at all, walls stay). w: finite
 and > 0. The policy is told neither its range nor its partner's, nor who is more informed; the

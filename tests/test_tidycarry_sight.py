@@ -349,7 +349,7 @@ def test_pool_partner_refused_without_pairs():
 
 def _pool_trips(tmp_path, extra, pairs="0:4@1,1.5:6@1,4:4@1,6:0@1"):
     """Per decision of a pool lane, a scripted lane and a self-play lane (pool and self mirror
-    on): the learner's draws, both seats' ranges, the learner rows, and the trip records."""
+    on; fixed scene mix, default uniform pool sampling, no ramp): the learner's draws, both seats' ranges, the learner rows, and the trip records."""
     p4 = _partner(tmp_path / "p4", (0, 0), 1)
     (Path(p4).parent / "cmd.txt").write_text("x\n" + json.dumps(
         {"reader": 0, "reader_long": 0, "wrist_noise": "0.5,0.05", "obstacle_range": "4"}))
@@ -390,10 +390,13 @@ LEARNER_KEYS = ("kind", "scene", "seat", "flip", "partner", "mirrored")
 
 def test_pool_partner_off_is_unchanged_and_on_moves_only_the_partner(tmp_path, short_trips):
     """Flag off: the records are those of the code without the flag (pool type "L+pool", the
-    partner at its trained 4 m). Flag on: every learner draw and the learner's range are the same
-    trip for trip; the pool partner gets min(other value, 4); self-play and scripted lanes are
+    partner at its trained 4 m). Flag on, with a fixed scene mix and uniform pool sampling (the
+    settings under which picks cannot depend on outcomes or trip lengths): every learner pick and
+    the learner's range are the same trip for trip; the pool partner gets min(other value, 4); self-play and scripted lanes are
     identical (draws, ranges, rows, records)."""
     pytest.importorskip("stable_baselines3")
+    a = _parse(["--scenes", "T1", "--sight-pairs", "0:4@1"])
+    assert not a.ramp_from and a.partner_sampling == "uniform"  # what _pool_trips relies on
     off = _pool_trips(tmp_path / "off", [])
     on = _pool_trips(tmp_path / "on", ["--sight-pairs-pool-partner"])
     for k in (1, 2):
