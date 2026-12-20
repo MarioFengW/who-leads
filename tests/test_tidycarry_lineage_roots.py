@@ -239,3 +239,47 @@ def test_test_roots_stay_non_transitive(tmp_path):
     with pytest.raises(SystemExit, match="TEST roots"):
         lin.check_training(q, [], REG)  # as a warm start its own met counts, as before
     lin.lineage.cache_clear()
+
+
+def test_recorded_validation_exposure_survives_an_off_host_ancestor(tmp_path):
+    """Review repro: V (s53) -> P trained with V -> parent trained with P -> child warm-started
+    from parent under --allow-heldout (its lineage.json records val_roots_met [s53] through P).
+    A warm start from child is refused while parent is on this host, and still refused once the
+    parent folder is gone and child's lineage.json is all that is known."""
+    import shutil
+
+    lin.lineage.cache_clear()
+    _run(tmp_path, "V", seed=53)
+    _run(tmp_path, "P", seed=8, pool=f"v={OTHER}/V/model.zip")
+    parent = _run(tmp_path, "parent", seed=9, pool=f"p={OTHER}/P/model.zip")
+    child = _run(tmp_path, "child", seed=9, init_from=f"{OTHER}/parent/model.zip")
+    # what train_ppo writes at the child's launch with --allow-heldout
+    trace = lin.check_training(parent, [], REG, allow=True)
+    assert trace["val_roots_met"] == ["s53"]
+    assert list(trace["val_roots_via_partners"].values()) == [["s53"]]
+    trace["root"] = trace["init_from"]["root"]
+    (Path(child).parent / "lineage.json").write_text(json.dumps(trace, indent=1))
+    lin.lineage.cache_clear()
+    with pytest.raises(SystemExit, match="VALIDATION roots"):
+        lin.check_training(child, [], REG)
+    shutil.rmtree(Path(parent).parent)  # the parent is on another host now
+    lin.lineage.cache_clear()
+    t = lin.lineage(child)
+    assert t["root"] == "s9" and t["val_exposure"] == ["s53"] and t["resolved"]
+    with pytest.raises(SystemExit, match="VALIDATION roots"):
+        lin.check_training(child, [], REG)  # as a warm start
+    with pytest.raises(SystemExit, match="VALIDATION roots"):
+        lin.check_training("", [child], REG)  # as a pool partner
+    report = lin.check_training(child, [], REG, allow=True)
+    assert report["checked"] is False and report["val_roots_met"] == ["s53"]
+    assert report["val_roots_via_partners"] == {child: ["s53"]}
+    assert report["test_roots_met"] == []
+    # the same exposure kept by the index fallback (lineage_index.json built from the tree)
+    lin.lineage.cache_clear()
+    assert lin.build_index(tmp_path)["child"]["val_exposure"] == ["s53"]
+    lin.lineage.cache_clear()
+
+
+def test_lineages_without_recorded_exposure_have_no_new_field(fam):
+    for k in fam:
+        assert "val_exposure" not in lin.lineage(fam[k])

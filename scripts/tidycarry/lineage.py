@@ -131,14 +131,17 @@ def _index() -> dict:
 
 def _known(run: Path, cfg: dict | None) -> dict | None:
     """Root and met roots recorded for a run (its lineage.json, else the aliases, else the index),
-    or None."""
+    or None. A record's validation exposure (lineage.json "val_roots_met", written by
+    check_training, which includes second-hand exposure; an index entry's "val_exposure") is kept
+    as "val_exposure", so a chain cut off on this host still carries it."""
     f = run / "lineage.json"
     if f.exists():
         t = json.loads(f.read_text())
         # records from before the bypass was traced ({"note": "--allow-heldout: not checked"}) hold
         # a seed root, not the real ancestry: ignore them and follow the ancestor instead
         if "root" in t and "note" not in t:
-            return {"root": t["root"], "met": sorted(set(t.get("met", [])) | {t["root"]})}
+            return {"root": t["root"], "met": sorted(set(t.get("met", [])) | {t["root"]}),
+                    "val_exposure": sorted(set(t.get("val_roots_met", [])))}
     key = _rel(run, cfg)
     alias = registry().get("aliases", {}).get(key)
     if alias:
@@ -148,8 +151,12 @@ def _known(run: Path, cfg: dict | None) -> dict | None:
 
 @cache
 def lineage(model: str) -> dict:
-    """{"chain": [run names, newest first], "root": str, "met": sorted roots, "partners": paths}"""
+    """{"chain": [run names, newest first], "root": str, "met": sorted roots, "partners": paths},
+    plus "val_exposure" (sorted validation roots recorded as met by a run of the chain that is
+    known only from its record, see _known) when there is any: check_training enforces it like
+    validation roots met live. Test roots do not use it."""
     run, chain, partners, extra = run_dir(model), [], [], set()
+    exposure: set[str] = set()
     for _ in range(100):
         cfg = _cfg(run)
         name = Path(cfg["output_dir"]).name if cfg and cfg.get("output_dir") else run.name
@@ -159,6 +166,7 @@ def lineage(model: str) -> dict:
         if known is not None:
             root = known["root"]
             extra |= set(known["met"])
+            exposure |= set(known.get("val_exposure", []))
             partners += [str(localize(p, run)) for p in pool_paths(cfg)] if cfg else []
             break
         if cfg is None:
@@ -177,6 +185,8 @@ def lineage(model: str) -> dict:
         met |= {t["root"]} | {r for r in t["met"] if r.startswith(UNKNOWN)}
     out = {"chain": chain, "root": root, "met": sorted(met), "partners": partners}
     out["resolved"] = resolved(out)
+    if exposure:  # only then, so other lineages are what they were
+        out["val_exposure"] = sorted(exposure)
     return out
 
 
@@ -191,7 +201,9 @@ def build_index(tree: Path) -> dict:
     out = {}
     for f in sorted(root.rglob("cmd.txt")):
         t = lineage(str(f.parent / "model.zip"))
-        out[str(f.parent.relative_to(root))] = {"root": t["root"], "met": t["met"]}
+        out[str(f.parent.relative_to(root))] = {
+            "root": t["root"], "met": t["met"],
+            **({"val_exposure": t["val_exposure"]} if t.get("val_exposure") else {})}
     return out
 
 
@@ -213,8 +225,10 @@ def check_training(init_from: str, pool: list[str], reg: dict | None = None,
       What a partner itself practised with is not counted.
     - VALIDATION roots: that, plus second-hand exposure: a practice partner (of the new run, or of
       any run in the warm-start chain) whose own lineage has met a validation root (its root or
-      the roots of its chain's partners) counts as meeting it. val_roots_met lists the roots,
-      val_roots_via_partners {partner path: [validation roots it met]} names the partners."""
+      the roots of its chain's partners) counts as meeting it, and so does validation exposure
+      recorded by a run known only from its record (lineage.json "val_roots_met", carried as
+      lineage "val_exposure"; the warm start's own path names it). val_roots_met lists the
+      roots, val_roots_via_partners {path: [validation roots]} names the partners or records."""
     reg = reg if reg is not None else registry()
     val_list = reg.get("val_roots", [])
     init = lineage(init_from) if init_from else None
@@ -226,10 +240,14 @@ def check_training(init_from: str, pool: list[str], reg: dict | None = None,
               "met": sorted(met)}
     bad = listed_roots(met, reg["test_roots"])  # the non-transitive scope above
     via = {}  # second-hand: partners (direct, or of the warm-start chain) that met a val root
-    for p in [*pool, *(init["partners"] if init else [])]:
-        second = listed_roots(lineage(p)["met"], val_list)
+    # and validation exposure recorded in the lineage.json / index of a run that is known only
+    # from its record (lineage "val_exposure"): enforced exactly like exposure traced live
+    for p, t in [*((p, lineage(p)) for p in [*pool, *(init["partners"] if init else [])]),
+                 *([(init_from, init)] if init else [])]:
+        second = listed_roots([*(t["met"] if p != init_from else []),
+                               *t.get("val_exposure", [])], val_list)
         if second:
-            via[p] = second
+            via[p] = sorted(set(via.get(p, [])) | set(second))
     val = listed_roots(met | {r for v in via.values() for r in v}, val_list)
     unknown = sorted(r for r in met if r.startswith(UNKNOWN))
     report.update(checked=not allow, test_roots_met=bad, val_roots_met=val,
