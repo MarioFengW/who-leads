@@ -139,3 +139,103 @@ def test_val_suite_records_which_strangers_have_a_validation_root(tree):
     rec = vs.check_lineage("xt", xt, {}, {"s5": tree["S5"]}, REG, False)
     assert rec["test_roots_met"] == ["s52/512,512/r5"]
     assert rec["stranger_val_root"] == {"s5": False}
+
+
+# --- review cases: seed families in the stranger check, second-hand validation exposure --------
+
+
+@pytest.fixture
+def fam(tmp_path):
+    """X53 (s53, a validation root); W512 (seed 53, 512,512: "s53/512,512"); XW trained with
+    X53 in its pool (met s53); P8 (s8) practised with X53, so its met is [s53, s8]; plus
+    unregistered pairs: A5 (s5) and A5R (s5/r5), A5M practised with A5."""
+    lin.lineage.cache_clear()
+    out = {"X53": _run(tmp_path, "X53", seed=53),
+           "W512": _run(tmp_path, "W512", seed=53, net="512,512"),
+           "XW": _run(tmp_path, "XW", seed=9, pool=f"x={OTHER}/X53/model.zip"),
+           "P8": _run(tmp_path, "P8", seed=8, pool=f"x={OTHER}/X53/model.zip"),
+           "C8": _run(tmp_path, "C8", seed=12, init_from=f"{OTHER}/XW/model.zip"),
+           "A5": _run(tmp_path, "A5", seed=5), "A5R": _run(tmp_path, "A5R", seed=5, reader=5),
+           "A5M": _run(tmp_path, "A5M", seed=14, pool=f"a={OTHER}/A5/model.zip"),
+           "P11": _run(tmp_path, "P11", seed=11), "S1": _run(tmp_path, "S1", seed=1)}
+    yield out
+    lin.lineage.cache_clear()
+
+
+def test_x_s53_against_s53_512_is_the_same_root(fam):
+    x, w = lin.lineage(fam["X53"]), lin.lineage(fam["W512"])
+    assert (x["root"], w["root"]) == ("s53", "s53/512,512")
+    assert lin.pair_relation(x, w) == "strangers"  # exact comparison, unchanged
+    assert lin.family_relation(x, w, REG) == "same root"
+    with pytest.raises(SystemExit, match="stranger w512 is not a stranger to x53: same root"):
+        vs.check_lineage("x53", fam["X53"], {"p11": fam["P11"]}, {"w512": fam["W512"]}, REG,
+                         False)
+
+
+def test_x_trained_with_s53_against_s53_512_has_met_it(fam):
+    x, w = lin.lineage(fam["XW"]), lin.lineage(fam["W512"])
+    assert x["met"] == ["s53", "s9"]
+    assert lin.pair_relation(x, w) == "strangers"
+    assert lin.family_relation(x, w, REG) == "met"
+    assert lin.family_relation(w, x, REG) == "met"
+    with pytest.raises(SystemExit, match="stranger w512 is not a stranger to xw: met"):
+        vs.check_lineage("xw", fam["XW"], {"p11": fam["P11"]}, {"w512": fam["W512"]}, REG, False)
+
+
+def test_unregistered_comparisons_are_unchanged(fam):
+    t = {k: lin.lineage(fam[k]) for k in ("A5", "A5R", "A5M", "P11", "S1", "X53")}
+    for a in t.values():
+        for b in t.values():
+            assert lin.family_relation(a, b, REG) == lin.pair_relation(a, b) or \
+                "s53" in (lin.seed_part(a["root"]), lin.seed_part(b["root"]))
+    # s5 is a train root, not a registered family: s5 and s5/r5 stay strangers, as before
+    assert lin.family_relation(t["A5"], t["A5R"], REG) == "strangers"
+    assert lin.family_relation(t["A5M"], t["A5R"], REG) == "strangers"
+    assert lin.family_relation(t["A5M"], t["A5"], REG) == "met"
+    rec = vs.check_lineage("a5r", fam["A5R"], {"p11": fam["P11"]}, {"a5": fam["A5"]}, REG,
+                           False)
+    assert rec["relations"] == {"a5": "strangers"}
+
+
+def test_a_pool_partner_that_met_a_validation_root_is_refused(fam):
+    p8 = lin.lineage(fam["P8"])
+    assert p8["root"] == "s8" and p8["met"] == ["s53", "s8"]
+    with pytest.raises(SystemExit, match=r"VALIDATION roots .*met through partners"):
+        lin.check_training(fam["S1"], [fam["P8"]], REG)
+    report = lin.check_training(fam["S1"], [fam["P8"]], REG, allow=True)
+    assert report["checked"] is False and report["val_roots_met"] == ["s53"]
+    assert report["val_roots_via_partners"] == {fam["P8"]: ["s53"]}
+    assert report["test_roots_met"] == [] and report["met"] == ["s1", "s8"]
+    # the same through a partner of the warm-start chain (C8 warm-starts from XW, whose pool
+    # partner is X53 itself: a first-hand meeting, already counted)
+    with pytest.raises(SystemExit, match="VALIDATION roots"):
+        lin.check_training(fam["C8"], [], REG)
+
+
+def test_second_hand_through_a_warm_start_chain_partner(tmp_path):
+    lin.lineage.cache_clear()
+    _run(tmp_path, "V", seed=50)
+    _run(tmp_path, "Q", seed=8, pool=f"v={OTHER}/V/model.zip")  # met s50
+    y = _run(tmp_path, "Y", seed=9, pool=f"q={OTHER}/Q/model.zip")  # met s8 only, first hand
+    assert lin.lineage(y)["met"] == ["s8", "s9"]
+    report = lin.check_training(y, [], REG, allow=True)
+    assert report["val_roots_met"] == ["s50"]
+    assert list(report["val_roots_via_partners"].values()) == [["s50"]]
+    with pytest.raises(SystemExit, match="VALIDATION roots"):
+        lin.check_training(y, [], REG)
+    lin.lineage.cache_clear()
+
+
+def test_test_roots_stay_non_transitive(tmp_path):
+    """A partner that itself practised with a TEST root is not refused (the scope of the test
+    roots is unchanged); a partner with a test root is."""
+    lin.lineage.cache_clear()
+    _run(tmp_path, "T", seed=6)
+    q = _run(tmp_path, "Q", seed=8, pool=f"t={OTHER}/T/model.zip")  # met s6
+    assert lin.lineage(q)["met"] == ["s6", "s8"]
+    report = lin.check_training("", [q], REG)
+    assert report["checked"] is True and report["test_roots_met"] == []
+    assert report["val_roots_via_partners"] == {}
+    with pytest.raises(SystemExit, match="TEST roots"):
+        lin.check_training(q, [], REG)  # as a warm start its own met counts, as before
+    lin.lineage.cache_clear()

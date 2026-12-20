@@ -205,8 +205,18 @@ def check_training(init_from: str, pool: list[str], reg: dict | None = None,
     SystemExit if any of it is a test root, a validation root (reg["val_roots"], matched like the
     test roots on the seed part) or cannot be traced (unknown), unless allow=True, which returns the
     same report with "checked": False and the problems listed (test_roots_met, val_roots_met,
-    unresolved)."""
+    val_roots_via_partners, unresolved).
+
+    Scope, on purpose different for the two lists:
+    - TEST roots: non-transitive, as before Dec 20: the own root and the root of every practice
+      partner of every run in the warm-start chain, plus the roots of the new run's pool partners.
+      What a partner itself practised with is not counted.
+    - VALIDATION roots: that, plus second-hand exposure: a practice partner (of the new run, or of
+      any run in the warm-start chain) whose own lineage has met a validation root (its root or
+      the roots of its chain's partners) counts as meeting it. val_roots_met lists the roots,
+      val_roots_via_partners {partner path: [validation roots it met]} names the partners."""
     reg = reg if reg is not None else registry()
+    val_list = reg.get("val_roots", [])
     init = lineage(init_from) if init_from else None
     partners = {p: lineage(p) for p in pool}
     met = set(init["met"] if init else [])
@@ -214,18 +224,54 @@ def check_training(init_from: str, pool: list[str], reg: dict | None = None,
         met |= {t["root"]} | {r for r in t["met"] if r.startswith(UNKNOWN)}
     report = {"init_from": init, "partners": {p: t["root"] for p, t in partners.items()},
               "met": sorted(met)}
-    bad = listed_roots(met, reg["test_roots"])
-    val = listed_roots(met, reg.get("val_roots", []))
+    bad = listed_roots(met, reg["test_roots"])  # the non-transitive scope above
+    via = {}  # second-hand: partners (direct, or of the warm-start chain) that met a val root
+    for p in [*pool, *(init["partners"] if init else [])]:
+        second = listed_roots(lineage(p)["met"], val_list)
+        if second:
+            via[p] = second
+    val = listed_roots(met | {r for v in via.values() for r in v}, val_list)
     unknown = sorted(r for r in met if r.startswith(UNKNOWN))
-    report.update(checked=not allow, test_roots_met=bad, val_roots_met=val, unresolved=unknown)
+    report.update(checked=not allow, test_roots_met=bad, val_roots_met=val,
+                  val_roots_via_partners=via, unresolved=unknown)
     if (bad or val or unknown) and not allow:
         why = "; ".join(x for x in (
             f"roots {bad} are TEST roots in {REGISTRY.name}" if bad else "",
-            f"roots {val} are VALIDATION roots in {REGISTRY.name}" if val else "",
+            f"roots {val} are VALIDATION roots in {REGISTRY.name}"
+            + (f" (met through partners: {via})" if via else "") if val else "",
             f"provenance cannot be traced: {unknown}" if unknown else "") if x)
         raise SystemExit(f"held-out stranger check failed: {why}; report: "
                          f"{json.dumps(report, indent=1)}")
     return report
+
+
+def _family_key(reg: dict):
+    """Root -> its seed part if that is the seed part of a TEST or VALIDATION root (a registered
+    seed family), else the root itself."""
+    families = {seed_part(x) for x in [*reg["test_roots"], *reg.get("val_roots", [])]} - {None}
+    return lambda r: seed_part(r) if seed_part(r) in families else r
+
+
+def related_where_known(a: dict, b: dict, reg: dict) -> str | None:
+    """"same root" or "met" if the known parts of two lineages (unresolved ones too) show
+    relatives, else None; roots of a registered seed family compared on their seed part, all
+    other roots exactly."""
+    key = _family_key(reg)
+    if key(a["root"]) == key(b["root"]):
+        return "same root"
+    if key(b["root"]) in {key(r) for r in a["met"]} or key(a["root"]) in {key(r) for r in b["met"]}:
+        return "met"
+    return None
+
+
+def family_relation(a: dict, b: dict, reg: dict) -> str:
+    """pair_relation, with roots of a registered seed family compared on their seed part: "s53"
+    and "s53/512,512" are the same root, and a robot that met "s53" has met "s53/512,512". For
+    lineages that touch no registered family the result is pair_relation's."""
+    rel = pair_relation(a, b)
+    if rel == "unresolved":
+        return rel
+    return related_where_known(a, b, reg) or rel
 
 
 def pair_relation(a: dict | None, b: dict | None) -> str:

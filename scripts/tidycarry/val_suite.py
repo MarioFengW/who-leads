@@ -56,7 +56,9 @@ Refused at start, before anything is played:
 - any of them whose lineage cannot be traced, unless --allow-unresolved, which is then written into
   OUT.json with the names it covered;
 - a stranger that is not "strangers" to X by lineage.py (same root, or one has met the other's
-  root). Pool robots may be relatives of X.
+  root; lineage.family_relation: roots of a seed family listed in strangers.json as test or
+  validation roots are compared on their seed part, so s53 and s53/512,512 are the same root).
+  Pool robots may be relatives of X.
 A result with "allowed_unresolved" true has roots that were not verified and is not to be used for
 a decision.
 The checks follow paths and cmd.txt; a byte-for-byte copy of a model into another run folder
@@ -239,11 +241,12 @@ def check_lineage(robot: str, spec: str, pool: dict, strangers: dict, reg: dict,
            "test_roots_met": lin.listed_roots(tx["met"], test)}
     for name in strangers:
         ts = trace[name]
-        rel = lin.pair_relation(tx, ts)
+        # roots of a registered seed family (test or validation roots) are compared on their
+        # seed part: X s53 and a stranger s53/512,512 are the same root
+        rel = lin.family_relation(tx, ts, reg)
         rec["relations"][name] = rel
         # an unresolved pair is still refused if the parts that are known show a relative
-        if rel not in ("strangers", "unresolved") or ts["root"] == tx["root"] \
-                or ts["root"] in tx["met"] or tx["root"] in ts["met"]:
+        if rel not in ("strangers", "unresolved") or lin.related_where_known(tx, ts, reg):
             rel = rel if rel != "unresolved" else "unresolved, and related where known"
             raise SystemExit(f"stranger {name} is not a stranger to {robot}: {rel} "
                              f"(roots {tx['root']} and {ts['root']})")
