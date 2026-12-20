@@ -8,10 +8,13 @@ This is the 3D continuation of the zsc-carry research line (VMAS 2D, Dec 9–17)
 shared TidyCarry env under the unified spec v3: two TidyBots, a 1.8 m bar, velocity actions at 25 Hz,
 the spec's observation rules and evaluation rules.
 
-**Status (Dec 19):** ported and tested. Batch 1 (axis vs binary pool) did not learn the task.
-The diagnosis found an exploration failure, and scripted leaders that lead badly in 3D. Diagnostic
-runs are in progress. See `PLAN.md` (plan and decisions), `PROGRESS.md` (log) and `HANDOVER.md`
-(state for a new session).
+**Status (Dec 20, 15:00):** batch 1 (axis vs binary pool, Dec 18-19) did not learn. Since then the
+line trains a narrower first task: lead a passive partner to the goal (`--pool passive`, val row
+`follower`). A from-scratch recipe now reaches about 0.6-0.75 training success from real starts
+with low collision (`K_ray_prox02`, `RECIPE.md` "Working recipe"). Its replication and a
+one-variable sweep run on the CPU workstations ws1-ws10. Partners that lead (yield / follow, role
+switches) are not trained yet. See `HANDOVER.md` (state for a new session), `PLAN.md` (decisions)
+and `PROGRESS.md` (log).
 
 ## Reading order
 
@@ -43,7 +46,11 @@ runs are in progress. See `PLAN.md` (plan and decisions), `PROGRESS.md` (log) an
 | `scripts/rolecarry/build_banks.py` | build training banks |
 | `scripts/rolecarry/train.py` | PPO trainer |
 | `scripts/rolecarry/evaluate.py` | evaluation CLI |
-| `tests/test_rolecarry.py` | 11 tests, including a 2-iteration end-to-end trainer smoke test |
+| `scripts/rolecarry/diagnose.py`, `trace.py` | outcomes on the training distribution by partner family; per-step traces and replays |
+| `scripts/rolecarry/keeper.sh`, `watchdog.sh`, `status.sh` | cron job keeper: training and evaluation queues in `runs/rolecarry/` |
+| `scripts/rolecarry/ws_sync.sh`, `ws_dispatch.sh`, `ws_bench.sh` | CPU workstations: copy the environment, dispatch `NAME\|wsN\|args` runs and pull results back, measure throughput |
+| `results/rolecarry/diag/H/` | Dec 20 diagnosis scripts: who hit, approach, obstacle probe, hidden-layer readout, block summaries (`agg.py`) |
+| `tests/test_rolecarry.py` | 26 tests, including a trainer smoke test that also covers `--init` widening, rays and the proximity cost |
 
 ## Commands
 
@@ -76,7 +83,11 @@ action = agent.act(robot_view(env.raw_state(), seat))
 ## Fairness (spec v3 section 4)
 
 - The policy observes only `robot_view(raw, own seat)`: own base, own sensed wrist wrench, bar, goal,
-  obstacles within 4 m. Nothing about the partner, its intent, role or route, and no subgoal.
+  obstacles within 4 m. Nothing about the partner, its intent, role or route, and no subgoal. The
+  rays (`--feat-rays`) are computed from the 8 obstacle slots of that view only.
+- Route information is training-side only: start curriculum, reward (progress, proximity cost),
+  privileged critic. The user ruled that an actor seeing the route direction or a subgoal is
+  cheating (Dec 20).
   `test_features_hold_no_partner_information` checks it.
 - Partner labels (role, plan, privileged state) are used only by the critic, the role head's training
   target and the reward. At deployment the actor alone acts.

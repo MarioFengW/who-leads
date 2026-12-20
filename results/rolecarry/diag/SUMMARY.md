@@ -463,3 +463,92 @@ Reading:
   warm-start arms were stopped at 4.5M, where nothing differed).
 - Leading did not change: spec and active leaders stay at about 0. Rays fix the follower's
   collisions; they do not give the learner a reason to lead.
+
+## K. Proximity cost and the 2D comparison (Dec 20, daytime)
+
+### K1. Does the reward say anything about obstacles before the touch? (`I_*` traces)
+
+The 2D line (VMAS `DemoCarry`) had less obstacle information in its reward than 3D:
+- progress on a route field;
+- 0.01 per step while touching;
+- no failure on contact.
+
+Its policies touched obstacles 0.3-1.8 times per episode and still succeeded 0.95+: point agents
+slid off round discs, and the route field pulled them around. In 3D the first fast or long touch
+ends the episode (spec rule), and a soft contact tears the bar out of the wrists instead
+(`D_pass_soft`). The policy has to avoid ahead of time, a skill the 2D line never needed.
+
+Collisions in the 96 `I_*` trace scenes (real starts, seeds 5 and 6), by what the route field did
+in the last 2 s:
+
+| | route progress until the touch | closing on the goal off the route |
+|---|---|---|
+| `I_ctrl` (32 collisions) | 22 | 10 |
+| `I_ray` (26) | 9 | 17 |
+
+Collisions come early: about 2 of 10 m done, at about 0.3 m/s.
+
+- First kind: the route field is for the bar centre and accepts a cell if the pair rectangle fits
+  at 4 of 12 yaws. A base whose footprint is about to hit still earns progress, and the reward
+  says nothing until the -1. Rays remove most of these.
+- Second kind: the reward already penalises it (progress < 0), but the actor, which sees the goal
+  and not the route, beelines.
+
+### K2. Proximity cost from scratch (`K_ray_prox`, `K_ray_prox02`)
+
+Both: the `S_ray` recipe + std cap 0.6 -> 0.15 over 30M, seed 18, on meow2's GPU 0.
+- `K_ray_prox`: proximity 1 per s, 10 workers x 16 envs.
+- `K_ray_prox02`: 0.2 per s, 8 x 20.
+
+Training, real starts (success / collision / timeout):
+
+| decisions | `S_ray` | `K_ray_prox` | `K_ray_prox02` |
+|---|---|---|---|
+| 8M | 0.07 / 0.18 / 0.66 | 0.00 / 0.06 / 0.86 | 0.08 / 0.18 / 0.65 |
+| 12M | 0.24 / 0.12 / 0.57 | 0.01 / 0.09 / 0.83 | 0.24 / 0.11 / 0.60 |
+| 15-16M | 0.35 / 0.11 / 0.50 | 0.08 / 0.12 / 0.74 | 0.41 / 0.10 / 0.44 |
+| 20M | - | 0.12 / 0.08 / 0.71 | 0.59 / 0.08 / 0.26 |
+| 30M | - | 0.36 / 0.07 / 0.51 | (see K3) |
+
+- `K_ray_prox` val follower: 0.45 / 0.07 / timeout 0.46 (`S_ray` 0.46 / 0.06 / 0.33).
+- Reading: at 1 per s the cost is 7x the progress rate at full speed (about 0.14 per s), so a
+  narrow passage pays less than stopping. The policy stays timid for 12M decisions (the
+  curriculum stuck at skip 0.6) and gains nothing. At 0.2 per s (the order of progress and of
+  the 0.1 per s contact cost) the run learns faster than `S_ray` and keeps the low collision.
+- Confounds: one seed; the annealing changes with the cost; the worker count differs (the
+  curriculum is per worker, section K4).
+
+### K3. `K_ray_prox02` val
+
+Training, real starts, last 2M (28.4-30M): success 0.71-0.74, collision 0.08-0.10, timeout
+0.08-0.15. Per task: T1 0.91-0.96, T4 0.72-0.78, T8 0.47-0.49.
+
+Val (n 96 per row; success / collision / detach / timeout):
+
+| Subject | follower | leader_tap | follower>leader | hesit |
+|---|---|---|---|---|
+| `S_ray` (scratch, 15M) | 0.46 / 0.06 / 0.15 / 0.33 | 0.22 / 0.19 / 0.56 / 0.03 | 0.31 / 0.03 / 0.54 / 0.11 | 0.01 / 0.15 / 0.69 / 0.16 |
+| `K_ray_prox` (scratch, prox 1, 30M) | 0.45 / 0.07 / 0.02 / 0.46 | 0.33 / 0.23 / 0.34 / 0.09 | 0.15 / 0.02 / 0.72 / 0.11 | 0.05 / 0.22 / 0.31 / 0.42 |
+| **`K_ray_prox02`** (scratch, prox 0.2, 30M) | **0.68 / 0.14 / 0.06 / 0.12** | 0.26 / 0.21 / 0.53 / 0.00 | **0.54** / 0.11 / 0.33 / 0.01 | 0.08 / 0.15 / 0.56 / 0.21 |
+| `J_ray` (warm-start lineage, about 85M in all) | 0.70 / 0.20 / 0.04 / 0.06 | 0.38 / 0.43 / 0.20 / 0.00 | 0.38 / 0.19 / 0.43 / 0.01 | 0.10 / 0.31 / 0.36 / 0.22 |
+
+Strong / weak leaders and spec stay at about 0-0.04 for all (mostly detach); the follow test is stuck.
+
+Reading:
+- `K_ray_prox02` reaches the best follower success from scratch in 30M (0.68, as `J_ray` after a
+  much longer lineage), with fewer collisions than `J_ray` (0.14 vs 0.20) and far fewer timeouts
+  than `S_ray` / `K_ray_prox` (0.12 vs 0.33 / 0.46).
+- Val is 0.06 below its training success (0.74), within about one standard error.
+- Collisions rose from `S_ray`'s 0.06 to 0.14: it now drives through passages instead of stopping.
+  Timeout + collision fell from 0.39 to 0.26.
+- `follower>leader` (passive, then the partner leads) is the best so far (0.54). The pure-leader
+  rows are not trained and stay at about 0.
+- One seed. Stage R (3 new seeds) says whether this is typical.
+
+### K4. The start curriculum depends on the worker layout
+
+`StartCurriculum` is per worker: each worker lowers its own skip level after `window` (20) of its
+own curriculum episodes. At a fixed number of envs, more workers means fewer episodes per worker
+per decision, so the curriculum moves more slowly per decision. `S_ray` (5 x 32), `K_ray_prox`
+(10 x 16) and `K_ray_prox02` (8 x 20) differ in this as well. From Dec 20 14:45 every run keeps
+20 envs per worker (`K_ray_prox02`'s layout): 8 x 20 for 160 envs, 32 x 20 for 640.

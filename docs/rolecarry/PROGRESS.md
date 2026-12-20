@@ -372,3 +372,48 @@ Newest first. Plan and decision rules: `PLAN.md`.
   Ray column norm: `J_ray` 0.82 vs 12.8 for the slot block, `S_ray` 5.96 vs 11.6. SUMMARY J4
   written; PLAN decision 08:40 (keep rays, options for the user). GPU remaining 58,351 s at
   08:24; nothing queued.
+- 09:42 `K_ray_prox` started (from scratch, rays + proximity cost 1/s within 0.2 m + std cap
+  0.6 -> 0.15 over 30M; PLAN decision 09:40). 2,480 decisions/s alone (about 3.4 h). Collision
+  analysis behind it: 22 of 32 `I_ctrl` collisions earn route progress until the touch, 9 of 26
+  for `I_ray`. Old queues archived as `queue.J` / `evalq.J`; `train_max` 1.
+- 10:46 `K_ray_prox02` started beside `K_ray_prox` (prox 0.2 per s instead of 1; PLAN update
+  10:45). `K_ray_prox` at 8M trails `S_ray` (success 0.05 vs 0.18, timeout 0.90 vs 0.61).
+  Throughput together: 1,964 / 1,722 decisions/s. `train_max` 2.
+- 13:49 `K_ray_prox` done (30M) and evaluated. Training, last 2M: success 0.36, collision 0.07,
+  timeout 0.51 (`S_ray` reached the same at 15M). Val follower 0.45 / collision 0.07 / timeout
+  0.46 (`S_ray` 0.46 / 0.06 / 0.33); leader_tap 0.33 / 0.23; follower>leader 0.15 (detach 0.72).
+  Prox 1 per s costs half the run in timid starts (curriculum stuck at skip 0.6 until 12M) and
+  gains nothing over `S_ray`. `K_ray_prox02` at 20.5M: success 0.59-0.66, collision 0.05-0.08,
+  timeout 0.21-0.26 (real starts), still rising.
+- 14:00–14:30 Workstations: passwordless ssh works on ws1-ws10. Each: 144 logical CPUs (Xeon
+  8352V), 755 GB, no GPU, no CPU / memory cgroup limit, `ulimit -u` 2048 per user (as meow2), home
+  on the same NFS, own /tmp2, crontab available, background jobs survive logout. New
+  `scripts/rolecarry/ws_sync.sh` (code, cache, venv, python, uv to the same paths; 77 s to ws7),
+  `ws_bench.sh` (throughput at 160 envs), `ws_dispatch.sh` (called by `watchdog.sh`: pushes
+  `NAME|wsN|args` lines and routed evals to wsN, installs the keeper in its crontab, pulls run
+  folders and eval outputs back). `watchdog.sh` skips ws lines and routed evals. PLAN decision
+  14:30 (stages R / L / B / P, selection rule, gate 0.75).
+- 14:20–14:50 Workstation throughput (`ws_bench.sh`, the base recipe at 160 envs, learner
+  `--threads 4`, 1 thread per worker; median decisions/s of 12 iterations), all ten hosts:
+  10 workers 3,100-4,900; 32 workers 6,000-9,100; 40 workers 6,700-8,000; 80 workers 7,400-8,400.
+  Three 40-worker runs at once: 6,000-6,800 each. Peak threads about 155 per host (cap 2048).
+  So one run per 40 workers, up to 3 per host (meow2 GPU: 2,480 alone). End-to-end smoke run on ws7
+  (dispatch, cron keeper start, training, routed eval, pull-back) worked; fixed an empty-array
+  `set -u` error in `ws_dispatch.sh`; smoke files removed. Code synced to all ten hosts.
+- 14:46–14:50 Stages R, L, B queued on the workstations, one run per host (PLAN decision 14:30):
+  `R_s19` ws7, `R_s20` ws9, `R_s21` ws10 (base, 30M); `L60_s22` ws4, `L60_s23` ws3 (60M, cap
+  annealed over 60M); `B640_s24` ws6, `B640_s25` ws2 (640 envs = 32 workers x 20, 30M). All keep
+  20 envs per worker: the start curriculum is per worker (window 20 episodes), so 40 x 4 would
+  move it 5x slower per decision, a recipe change. 160-env runs use 8 x 20 like `K_ray_prox02`
+  (about 3,000-4,000 decisions/s each on a workstation). Learner `--threads 4`. Val queued for
+  each, routed to its host.
+- 15:00–15:05 Docs for a new session: `HANDOVER.md` rewritten (state, rules, machines incl. ws,
+  infrastructure, running runs, 13 blind spots to discuss first, next steps); `RECIPE.md` "Working
+  recipe"; `EVAL.md` "Current use" (row `follower` = passive partner, the learner leads; command;
+  val reuse); `README.md` status, code table, fairness; SUMMARY section K (K1 collision kinds vs
+  the 2D line, K2 proximity runs, K4 per-worker curriculum). Cheating check of every queued run and
+  the user's direction on restarts / many-worker layouts recorded in PLAN.
+- 15:15 `K_ray_prox02` done and evaluated (SUMMARY K3). Training, real starts, last 2M: 0.71-0.74 /
+  collision 0.08-0.10 / timeout 0.08-0.15. Val follower 0.68 / 0.14 / detach 0.06 / timeout 0.12
+  (`S_ray` 0.46 / 0.06 / 0.15 / 0.33; `K_ray_prox` 0.45 / 0.07 / 0.02 / 0.46; `J_ray` 0.70 / 0.20 /
+  0.04 / 0.06). leader_tap 0.26, follower>leader 0.54 (best so far). One seed; stage R running.

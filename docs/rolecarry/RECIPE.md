@@ -4,6 +4,29 @@ This is what `scripts/rolecarry/train.py` trains by default. Every value has a C
 was translated from 2D: `PORTING.md`. The 2D evidence behind each ingredient:
 `legacy-2d/FINDINGS-2D.md`.
 
+## Working recipe (Dec 20): the base of stages R / L / B / P
+
+The v7 defaults below did not learn in 3D (batch 1, Dec 19). The line now trains a narrower task
+first, then returns to the role pool. Stage 1: lead a passive partner from its own start to the
+goal (val row `follower`). The current base is `K_ray_prox02`'s recipe, which differs from the
+defaults like this:
+
+| Flag | Value | Why (where) |
+|---|---|---|
+| `--pool passive` | the partner is always passive (a lazy follower); no role switches, no role head target | learning first (PLAN, Dec 19 14:10) |
+| `--action-repeat 3` | each action is held 0.12 s (the env still runs at 25 Hz) | exploration at the 2D time scale (PLAN, Dec 19 14:10) |
+| `--start-curriculum '{"skip0":0.8,"p_normal":0.25,"step":0.1,"up":0.3,"window":20}'` | reverse start curriculum, per worker | success signal on long routes (SUMMARY E, G) |
+| `--critic-goal` | the critic also sees bar-centre-to-goal and time in the goal | the critic must see what the success rule sees (SUMMARY G) |
+| `--r-hold-potential 1` | potential-based shaping of the 2 s hold at the goal | finish learnable (SUMMARY G) |
+| `--ent-coef 0.005` + `--std-anneal 0.6,0.15` | entropy keeps the std at a cap that falls log-linearly over the run | the deterministic action must work without the noise (SUMMARY H) |
+| evaluation action | the expected executed action E[clip(a)] (default; `--raw-mean` for the old clip(mu)) | clip(mu) over-pulls (SUMMARY H) |
+| `--feat-rays 16` | 16 free-space distances from the own base's edge, recoded from the 8 obstacle slots (actor obs 160 -> 176) | near-field avoidance (SUMMARY J) |
+| `--r-proximity-per-s 0.2 --r-proximity-margin 0.2` | up to 0.2 per s while a base or the bar is within 0.2 m of a wall or obstacle (training side) | a footprint signal before the touch; 1 per s is too strong (SUMMARY K) |
+| `--workers 8 --envs-per-worker 20` | 160 envs, seg 128 | keep 20 envs per worker: the curriculum is per worker (SUMMARY K4) |
+| `--total-steps 30e6`, `--threads 4` | | |
+
+Each stage of PLAN's decision of Dec 20, 14:30 changes one of these values.
+
 ## Goal behaviour
 
 Complement the partner on the role map (authority × effort):

@@ -24,7 +24,7 @@ Both are the same question: who decides.
 | `src/who_leads/envs/base.py` | Contract the 3D env must meet (`ProbeableCarryEnv`) | ready | Mario |
 | `src/who_leads/envs/` (3D env) | The research environment | **slot, empty** | Ryan (TBD) |
 | `src/who_leads/envs/tidycarry/` | Shared 3D carry env (MuJoCo): two TidyBot-sized robots and a bar, tasks T1/T4/T8/Maze, replays, probe adapter. See [`docs/unified-env/IMPLEMENTATION.md`](docs/unified-env/IMPLEMENTATION.md) | draft | Lucas |
-| `src/who_leads/rolecarry/` | Role-map agents on TidyCarry (port of zsc-carry v7): scripted role-map partner pool, route fields, own-force observation with a role head, PPO trainer, role evaluation. See [`docs/rolecarry/README.md`](docs/rolecarry/README.md) | ported, not trained | uuuu9923 (Ryan) |
+| `src/who_leads/rolecarry/` | Role-map agents on TidyCarry (port of zsc-carry v7): scripted role-map partner pool, route fields, own-force observation with a role head, PPO trainer, role evaluation. See [`docs/rolecarry/README.md`](docs/rolecarry/README.md) | training (first stage: lead a passive partner) | uuuu9923 |
 | `src/who_leads/envs/toy.py` | Point-mass reference env, used by tests only | ready | Mario |
 | `src/who_leads/probes/` | Probe partners that take the lead at an onset or never do; trial runner | ready | Mario |
 | `src/who_leads/metrics/` | Heading authority, authority span, yield latency and rate, effort share, conflict, bootstrap CIs | ready | Mario |

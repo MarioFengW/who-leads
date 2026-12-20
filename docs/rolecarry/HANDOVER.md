@@ -1,213 +1,286 @@
-# rolecarry — hand-over (2026-12-19, about 11:45)
+# rolecarry — hand-over (2026-12-20, about 15:00)
 
-For a new Claude session that takes over this line with the user (uuuu9923). Read this first, then
-`PLAN.md`, `PROGRESS.md`, `results/rolecarry/batch1/SUMMARY.md` and `results/rolecarry/diag/SUMMARY.md`.
+For a new Claude session that takes over this line with the user (uuuu9923). Read this page first,
+then `PLAN.md` (decisions; the last three are current), the end of `PROGRESS.md` (Dec 20),
+`RECIPE.md` "Working recipe", and `results/rolecarry/diag/SUMMARY.md` sections J and K.
+
+**What the user wants first in the new session:** before any new work, discuss with them and
+diagnose the whole experimental set-up for blind spots and for drift from the original intent
+(section 7 lists the ones this session already sees). Adjust the plan if needed. If nothing is
+wrong, kick off what is queued next (section 8).
 
 ## 1. Who, what, where
 
 - **Project.** NTU Robot Perception and Learning 2026 final project. Team repo `MarioFengW/who-leads`
-  ("who leads"). Poster and demo on **Dec 28**; soft poster deadline Dec 21 (see `PLAN.md` timeline).
-- **This line.** The user's own research line, *rolecarry*. Two TidyBots carry a 1.8 m bar and feel each
-  other only through it (team spec v3, Lucas's TidyCarry MuJoCo env). One policy should tell whether its
-  partner leads, and complement it:
+  ("who leads"). Poster and demo on Dec 28; the user decides poster timing.
+- **This line.** The user's own research line, *rolecarry*. Two TidyBots carry a 1.8 m bar and feel
+  each other only through it (team spec v3, Lucas's TidyCarry MuJoCo env). The goal is one policy
+  that tells whether its partner leads and complements it:
   - yield to a persistent intent;
   - lead when the partner is passive;
   - switch when the partner switches;
   - in either seat.
-  It continues the user's private 2D line *zsc-carry* (VMAS), whose history is in
-  `docs/rolecarry/legacy-2d/`.
-- **Framing** (agreed Dec 19, `PLAN.md`). One authority axis (leader ↔ follower) plus role switching,
-  with leaders of varied intent strength (strong / weak / tapping). The 2D four-quadrant pool stays in
-  the code as `--pool quad` for a later comparison.
-- **Demo goal.** A laptop demo where a human builds a layout, picks a bar end, and the policy yields to a
+  It continues the user's private 2D line *zsc-carry* (VMAS), in `docs/rolecarry/legacy-2d/`.
+- **Framing** (Dec 19). One authority axis (leader <-> follower) plus role switching, with leaders
+  of varied intent strength (strong / weak / tapping). The 2D four-quadrant pool stays in the
+  code as `--pool quad`.
+- **Demo goal.** A laptop demo: a human builds a layout and picks a bar end. The policy yields to a
   persistent intent and leads when the human is passive.
+- **Current priority (user, Dec 20 afternoon).** Policy performance first; time does not matter,
+  and starting over is fine. The line trains the first stage only:
+  - The learner leads a **passive** partner to the goal (`--pool passive`).
+  - Partners that lead (yield, follow, role switches) wait until this recipe is stable. The gate is
+    in `PLAN.md`, decision Dec 20 14:30.
 - **Checkout.** Git worktree `/tmp2/b13902044/rpl/who-leads`.
-  - Branch: `uuuu9923/zsc-carry`, cut from `origin/crasni/unified-env@330f60a`.
-  - Remote: `origin` = `git@github-rpl:MarioFengW/who-leads.git`.
-  - Local commits, **never pushed**:
-    - `4e4623b` (port);
-    - `1979850` (one-axis pool, batch 1 tooling);
-    - the Dec 19 diagnosis commit (on top of `1979850`), with:
-      - `src/who_leads/rolecarry/partners.py`: pools `passive` and `leaders`;
-      - `scripts/rolecarry/train.py`: their `--pool` choices;
-      - `tests/test_rolecarry.py`: `test_diagnostic_pools`;
-      - new `scripts/rolecarry/diagnose.py`;
-      - `docs/rolecarry/{PLAN,PROGRESS,README,HANDOVER}.md`;
-      - the result tables and raw files in `results/rolecarry/batch1/` and `results/rolecarry/diag/`
-        (`A_*`).
-  - Results written later (`D_*`) are not committed.
+  - Branch `uuuu9923/zsc-carry`, cut from `origin/crasni/unified-env@330f60a`.
+  - Remote `origin` = `git@github-rpl:MarioFengW/who-leads.git`.
+  - Commits `4e4623b`, `1979850`, `6993f19`, `209b485`, `0beae81` and the Dec 20 afternoon commit
+    (ws infrastructure, docs, `K_ray_prox*` results) were pushed to `origin/uuuu9923/zsc-carry`
+    on Dec 20 at the user's request. It is a branch of its own: no merge into `main` or into
+    Lucas's branches without the user and the team.
+  - Not committed: large traces under `results/rolecarry/diag/F_trace/`, `*.running` markers, and the
+    results of runs that land after the push.
 
 ## 2. Rules that must hold
 
-- **Language.** Talk to the user in Traditional Chinese, keeping technical terms in English. Everything
-  written into the repo is in English.
-- **Git.**
-  - Do not commit unless the user asks. They approved local commits for batch 1; that approval does not
-    carry over.
-  - Never push.
-  - Branch names use the GitHub username `uuuu9923`, never "ryan".
+- **Language.** Talk to the user in Traditional Chinese, keeping technical terms in English.
+  Everything written into the repo is in English.
+- **Git.** Commit and push only when the user asks. On Dec 20 (about 15:20) they asked to commit and push
+  this branch: push only `uuuu9923/zsc-carry` to `origin`, never force, never touch other people's
+  branches or Lucas's files. Branch names use the GitHub username `uuuu9923`, never the user's
+  first name.
 - **Independence from Lucas.** The user's words: 「不能去看 lucas training 的部分，我這邊要完全跟她獨立」.
-  - Never read Lucas's `scripts/tidycarry/` or Lucas's findings docs (`docs/unified-env/*`, except
-    `IMPLEMENTATION.md`, which documents the env).
-  - Do not change Lucas's files or the env (`src/who_leads/envs/tidycarry`).
+  - Never read `scripts/tidycarry/` or `docs/unified-env/*` (except `IMPLEMENTATION.md`).
+  - Reading the env code `src/who_leads/envs/tidycarry/*.py` is fine; changing it is not.
   - Do not touch `/tmp2/b13902044/rpl/rpl-bimanual-chunk-commitment/` or `crasni-zsc/`.
-- **Sealed sets.** Do not run the sealed test tier, the official team test set (key 0) or E6 before a
-  checkpoint is chosen. Development uses validation scenes key 1 and tier `val`.
-- **Change discipline.** Check every change against the one-axis role framing and the demo spirit.
-  No patch-per-case fixes.
-- **Aim.** Aim for an adaptive agent, not for a deadline. Evaluate first, then train. The user decides
-  poster timing.
-- **Machines.** Daytime: only meow2 works and discusses. meow3 joins only overnight.
+- **No cheating.** The actor never sees the route direction, a subgoal, or anything about the
+  partner. Route knowledge is training-side only (start curriculum, reward, privileged critic).
+  The rays are recoded from the actor's own 8 obstacle slots.
+- **No overfitting.** Never run the sealed test tier, the team test set (key 0) or E6. Use
+  validation key 1, tier `val`. Selection rules are written into `PLAN.md` **before** results are
+  read.
+- **Change discipline.** One variable at a time, at least 2 seeds per arm. Anchor every change to
+  the role framing and the demo spirit; no patch-per-case fixes. Pure RL; no behaviour cloning or
+  DAgger (the user's choice, Dec 19).
+- **Docs.** Update `PROGRESS.md` after every step and `PLAN.md` when a decision changes. Rewrite
+  this page only when the user asks for a hand-over.
+- **Reports.** Report every finished stage in detail, with how it was judged.
 - **Privacy.** Never put the user's name or e-mail into external requests.
 
-## 3. meow2 facts (learned the hard way, Dec 18–19)
+## 3. Machines (learned the hard way)
 
-- **Thread cap.** 2048 threads per user (`ulimit -u`). numpy / torch open about 48 threads per process
-  by default. About 20 processes hit the cap, and then the user's systemd manager restarts and **every
-  process of the user dies**: ssh, Claude, cron jobs, training. This caused all the night's
-  "disconnects".
-  - Always export `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1`
-    for anything multi-process.
-  - Check with `ps -u $USER -L | wc -l`. About 150 is normal for 4 runs.
-- **CPU and memory.** The user's cgroup allows **16 CPUs** (not 48) and about 31 GB of memory. Four runs
-  with 3 workers each, plus their main processes, fill it. Extra CPU jobs slow the runs (fps drops from
-  about 1,100 to about 330).
-- **GPU quota.** 24 GPU-h per day, charged per card in use at (N + 0.2) × N. Exceeding it kills all GPU
-  processes until 0:00.
-  - Check `ws-status` and `nvidia-smi` before any GPU use. GPUs 0–2 are often used by others; GPU 3 was
-    idle on Dec 19.
-  - All runs share **one** card (`runs/rolecarry/gpu_index`).
-  - The user keeps part of the daily quota for their own daytime work.
-- **Storage.** The home quota is about 1.9 GB. Everything big goes under `/tmp2/b13902044/rpl/`, which
-  has **no backup**.
-- **Python.** `uv run --extra rolecarry ...` only; no pip, no conda. Torch is pinned to `<2.12` with
-  the cu128 index.
-- **Long jobs.** Run them under cron (see section 4). Keep Claude tool calls under about 1 minute and
-  launch long things detached (`setsid nohup ... & disown`).
+**meow2** (where Claude runs):
+- **Thread cap.** 2048 threads per user. Going over makes the user's systemd manager restart, and
+  every process of the user dies. Always export `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+  MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1`; check with `ps -u $USER -L | wc -l`.
+- **CPU and memory.** A 16-CPU cgroup and about 31 GB.
+- **GPU quota.** 24 GPU-h per day, charged per *card* at (N + 0.2) x N. Over it, every GPU process
+  is killed until 0:00. Check `ws-status` first. The keeper's `gpu_guard` is 30600 s; the user
+  keeps about 8 GPU-h for their own work.
+- **Storage.** The home quota is about 1.9 GB. Everything big goes under `/tmp2/b13902044/rpl/`,
+  which has no backup.
+- **Python.** `uv run --extra rolecarry ...`, plus `--group dev` for pytest / ruff / matplotlib.
+  No pip, no conda.
+- **Daytime rule.** meow3 joins only overnight.
+
+**ws1–ws10** (CPU workstations; set up Dec 20; facts from `ws_bench.sh` and a limits probe):
+- **Hardware.** 144 logical CPUs (Xeon 8352V), 755 GB, no GPU, so no GPU quota.
+- **Limits.** No CPU or memory cgroup limit; `ulimit -u` 2048 per user, as on meow2.
+- **Files.** Home is on the same NFS, so the ssh key `~/.ssh/id_ws` (`Host ws*` in `~/.ssh/config`)
+  works everywhere. /tmp2 is local to each host.
+- **Jobs.** Crontab is available; background jobs survive logout. The machines are shared with
+  other students: stay polite (today 1 run per host, about 9-33 processes).
+- **Throughput** at 160 envs (decisions/s; learner `--threads 4`, 1 thread per worker):
+
+  | Workers | Decisions/s |
+  |---|---|
+  | 10 | 3,100-4,900 |
+  | 32 | 6,000-9,100 |
+  | 40 | 6,700-8,000 |
+  | 80 | 7,400-8,400 |
+  | 3 runs of 40 at once | 6,000-6,800 each |
+  | 8 (the layout actually used) | about 2,600-3,200 |
+
+  Peak about 155 threads per host. meow2's GPU run for comparison: 2,480 alone.
+- **Do not change the worker layout of a recipe.** The start curriculum is per worker (SUMMARY K4).
+  Keep 20 envs per worker; scale out with more runs, not more workers per run.
 
 ## 4. Job infrastructure (`scripts/rolecarry/`, files in `runs/rolecarry/`)
 
-- **`keeper.sh`.** A never-exiting loop. Every 120 s it runs `watchdog.sh`, which keeps one user session
-  open so detached jobs survive.
-  - Crontab: `*/5 * * * * /usr/bin/flock -n .../runs/rolecarry/keeper.lock /bin/bash .../scripts/rolecarry/keeper.sh >> .../runs/rolecarry/keeper.log 2>&1`.
-  - Stop it with `touch runs/rolecarry/KEEPER_EXIT`.
-  - The other crontab line, the old zsc-carry `g5b_watchdog.sh`, is idle and harmless.
-- **`watchdog.sh`.** Two queues:
-  - `queue.txt`: lines `NAME|cpu-or-gpu|train.py args`. A run is done when `NAME/final.pt` exists. Dead
-    runs restart from `latest.pt`, and a run is abandoned after 6 tries.
-  - `evalq.txt`: lines `OUT|evaluate.py args`. A job waits until every `.pt` it names exists.
+- **Keeper and watchdog.**
+  - `keeper.sh` (cron, every 5 min, flock) loops `watchdog.sh` every 120 s.
+  - `queue.txt` lines `NAME|cpu-or-gpu-or-wsN|train.py args`; a run is done when `NAME/final.pt`
+    exists, and dead runs resume from `latest.pt`.
+  - `evalq.txt` lines `OUT|evaluate.py args`; a job waits for every `.pt` it names.
+  - Controls: `train_max` (now 2, meow2 only), `eval_max`, `gpu_guard`, `gpu_index` (0),
+    `GPU_ENABLE`, `STOP_ALL`, a per-run `STOP` (save and exit).
+  - Archived queues: `queue.{batch1,diag,E,F,G,H,I,J}` and `evalq.*`.
+- **Workstations (`ws_dispatch.sh`, called by meow2's watchdog every round).**
+  - Lines `NAME|wsN|args` go to host wsN as `NAME|cpu|args`.
+  - Eval lines whose `.pt` paths name a wsN run go to the same host
+    (`runs/rolecarry/ws/routed_evals.txt`; meow2's watchdog skips them).
+  - It installs the keeper in wsN's crontab once, pushes `STOP` files, and pulls back each run
+    folder, the eval `.json` / `.log`, and the host's watchdog log (`runs/rolecarry/ws/wsN.watchdog.log`).
+  - Per-host limits: `runs/rolecarry/ws/wsN.train_max` / `.eval_max` (defaults 4 / 2).
+  - To cancel a ws run: touch `runs/rolecarry/NAME/STOP` *before* removing its line.
+  - Keepers are installed today on ws2, ws3, ws4, ws6, ws7, ws9, ws10.
+- **`ws_sync.sh HOST...`** copies the code, `cache/` (route banks), `.venv`, python and uv to the
+  same absolute paths (about 77 s; `CODE_ONLY=1` after an edit). **Re-sync after every code change**
+  before a ws run uses it.
+- **Status.** `bash scripts/rolecarry/status.sh`, `tail runs/rolecarry/watchdog.log`,
+  `runs/rolecarry/ws/*.watchdog.log`.
+- **Block summaries.** `uv run --extra rolecarry python results/rolecarry/diag/H/agg.py RUN... --block 33`
+  (33 iterations = about 2M decisions at 160 envs). Columns: all episodes, then real starts only,
+  then per-task success, curriculum skip, std, fps.
+- **Trainer and evaluation** (`train.py`, `evaluate.py`). Own PPO in plain torch. The key flags of
+  the working recipe are in `RECIPE.md`. `evaluate.py` acts the expected action by default.
+- **Diagnosis tools.** `trace.py`, `diagnose.py`, and `results/rolecarry/diag/H/`
+  (`who_hit.py`, `approach.py`, `obstacle_probe.py`, `readout.py`, `agg.py`).
 
-  Control files:
-  - `train_max` (now 4), `eval_max` (now 1);
-  - `gpu_index` (now 3);
-  - `gpu_guard`: GPU use stops when ws-status shows fewer than this many seconds left. Now 41000 s,
-    i.e. it stops at 11.4 h left;
-  - `GPU_ENABLE`, `STOP_ALL`;
-  - a per-run `STOP` file makes a run save and exit.
+## 5. What we know (details in `diag/SUMMARY.md`)
 
-  Archived queues: `queue.batch1`, `evalq.batch1`, `queue.diag`, `evalq.diag`.
-- **`status.sh`.** One page: GPU quota, each run's last training row, evaluation states, and the tail of
-  the watchdog log. Run it with `bash scripts/rolecarry/status.sh`.
-- **`train.py`.** Own PPO in plain torch (the user asked: not SB3).
-  - Forkserver CPU workers do the rollouts; the update runs on the GPU.
-  - Writes `log.csv` per iteration, `latest.pt` every 5 iterations, `ckpt_XXXX.pt`, and `final.pt` at the
-    end or at `--stop-at`.
-  - Key flags: `--pool {axis,binary,quad,passive,leaders}`, `--ent-coef`, `--min-std`,
-    `--soft-contacts`, `--p-dead-end`, `--role-targets a`, `--r-*` reward fields, `--stop-at`, `--resume`.
-- **`evaluate.py`.**
-  - Sets: `spec` (self-play), `fixed`, `switch`, `follow` (paired follow test).
-  - `--roles axis`, `--tier val`, variants `base weak tap_slow`.
-  - Baselines: `geo` (`RouteAgent`) and `comply` (`ComplianceAgent`).
-- **`diagnose.py`** (new). Runs a learner on the training distribution and breaks outcomes down by
-  partner family and by who failed. The module docstring and `results/rolecarry/diag/SUMMARY.md` have
-  usage. Subjects: `geo`, `comply`, `zero`, `lazyC`, or a checkpoint path.
+- **Dec 19.** Batch 1 (full role pool) did not learn. The scripted leaders of the pool lead badly
+  in 3D: an ideal follower reaches 0.08 with them. Plain PPO from scratch on the passive pool did
+  not learn either. Fixes that worked, one at a time: action repeat 3 and the reverse start
+  curriculum (E); critic goal and hold shaping (G); expected action and std annealing (H).
+- **Night of Dec 19-20** (J):
+  - Starts spread along the route did not help.
+  - Collisions are the learner's own base driving into obstacles at full command. The actor
+    ignored the obstacle slots, and its hidden layer does not encode clearance.
+  - Rays (the same slots recoded as free distances) lower collisions in three comparisons. Val
+    follower collision 0.32 -> 0.21, 0.34 -> 0.20, 0.30 -> 0.06; success up 0.13-0.22.
+- **Dec 20 daytime** (K):
+  - Comparison with the 2D line: 2D needed no anticipatory avoidance, because contacts were not
+    fatal.
+  - In 22 of 32 `I_ctrl` collisions the route reward stays positive until the touch (the field is
+    footprint- and yaw-agnostic).
+  - A proximity cost of 1 per s is too strong (`K_ray_prox`: timid; val no better than `S_ray`).
+  - 0.2 per s (`K_ray_prox02`) learns faster than `S_ray`: training success from real starts 0.59
+    at 20M, 0.71-0.74 at 30M. Val follower 0.68 / collision 0.14 / timeout 0.12 (SUMMARY K3), the
+    best from scratch, with one seed.
+- **Leading partners: not trained.** All `leader_*` val rows: spec and strong / weak leaders at
+  about 0 (mostly detach); leader_tap 0.3-0.4 comes for free; follow test stuck.
 
-## 5. What happened and what we know
+## 6. Running now (started Dec 20 about 14:50; one run per host, CPU)
 
-**Batch 1** (night Dec 18–19; `results/rolecarry/batch1/SUMMARY.md`):
-- `B1_{axis,binary}_s{1,2}`: 15.6–17.0M decisions each.
-- Neither arm learned. Spec self-play success was 0; with a passive follower it was 0; the best cell
-  was 0.04–0.09. Collisions dominate.
-- Training success plateaued at 0.03–0.08 from about 6M decisions, while the policy std collapsed
-  0.61 → 0.15 (entropy coefficient 0).
-- PLAN decision rules 3 and 4 fired: fix learning before any role question.
-- Scripted baselines on val: geo 0.93 in self-play and 0.75 with a passive follower; comply 0.14 with a
-  strong leader.
+| Stage | Run | Host | What | Expected end |
+|---|---|---|---|---|
+| — | `K_ray_prox02` | meow2 GPU 0 | the base (seed 18) | done; val follower 0.68 |
+| R | `R_s19`, `R_s20`, `R_s21` | ws7, ws9, ws10 | base recipe, 30M, new seeds | about 18:00 |
+| L | `L60_s22`, `L60_s23` | ws4, ws3 | 60M, cap annealed over 60M | about 21:00 |
+| B | `B640_s24`, `B640_s25` | ws6, ws2 | 640 envs (32 x 20), 30M | about 16:00 |
 
-**Diagnosis** (Dec 19, 11:05–11:45; `results/rolecarry/diag/SUMMARY.md`):
-1. **Leading is feasible and correctly rewarded.** Geo leads the training pool's passive partner to
-   0.79 with return 3.0. Batch 1 policies get 0.01 with return 0.2: they creep and time out, or hit
-   with their own robot. This is an exploration / optimisation failure.
-2. **The pool's scripted leaders lead badly in 3D.** An ideal follower reaches only 0.08 with them,
-   mostly because the leader's own robot hits obstacles.
-   - Removing noise, delay, key quantisation, drags, switches and changes of mind gives at most 0.34.
-   - With the pool's own passive behaviour as follower (`lazy0.9`): 0.22 for strong leaders, while geo
-     leads the same follower to 0.79.
-   - So the leader's *controller* is the cause. Differences from geo still to check:
-     - decision-side route fields vs geo's field 0;
-     - the leader's own following share c 0.05–0.3 vs 0;
-     - speed 0.6–1;
-     - the yield / patience machine.
-   - About half of the training episodes (leaders + takeovers) are therefore near-unwinnable for the
-     learner.
-3. **Weak (steer) leaders never finish alone** at 45 s. The follower has to add effort along a weak
-   intent. That is the intended skill, but there is no scripted ceiling for it.
+- Each run's val is queued (same command as before) and runs on its host.
+- Results land in `results/rolecarry/diag/NAME.{json,log}` and `runs/rolecarry/NAME/`.
+- Stage P (proximity 0.1 and 0.4, 2 seeds each) is **not queued**. The user said: length and
+  batch first, then proximity. Its base depends on the L / B reading (PLAN rule).
 
-## 6. Running now
+## 7. Blind spots to discuss with the user first
 
-Four diagnostic training runs: GPU 3, started 11:19, 3 workers × 32 envs each, seed 11. They stop at
-8M decisions or 15:45 (expected around 13:30–14:00). They are under the keeper.
+These are what this session sees; the new session should check them and look for more.
 
-| run | args beyond the common ones | question |
-|---|---|---|
-| `D_pass_base` | `--pool passive` | does removing the hard partners alone let PPO learn to lead? |
-| `D_pass_ent` | `--pool passive --ent-coef 0.005` | does exploration help? |
-| `D_pass_soft` | `--pool passive --ent-coef 0.005 --soft-contacts` | do non-fatal collisions in training help? |
-| `D_axis_ent` | `--pool axis --p-dead-end 0.15 --ent-coef 0.005` | does exploration alone fix the full pool? |
+1. **"follower" means the partner follows.** In the axis sets the row is named after the
+   *partner's* role. Row `follower` = passive partner, the learner leads alone. The user's
+   "follower recipe" and the gate "seed-mean follower success > 0.7" are about the learner
+   *leading* a passive partner. Earlier reports said "leading did not improve"; that meant the
+   rows where the partner leads. Agree on words before reading the next results.
+2. **Drift from the original question.** For two days the line has optimised the passive-partner
+   task. The question of the project, *who leads* (yield to a persistent intent, switch), is
+   untouched. This is the user's deliberate staging, but:
+   - nothing yet shows the stage-1 recipe transfers to the role pool;
+   - rays, proximity and annealing may change how the policy reacts to a pulling partner;
+   - the scripted leaders that would train "follow" are known to lead badly (Dec 19, open
+     decision 1 below).
+   Fixing them needs no GPU or training. It could proceed now in parallel, so that stage 2 is
+   ready when stage 1 passes the gate.
+3. **Validation reuse.** The same 16 scenes x 3 tasks (key 1, indices 0-15) have been read for
+   every decision since Dec 19, about 20 subjects. A final pick on them is optimistic. Options:
+   - fresh validation scenes, e.g. key 1 indices 16-63, which needs an offset option in
+     `evaluate.py`;
+   - another unused key (not 0) for the final selection only.
+   Decide before stage 5.
+4. **Confounds in the comparisons so far.**
+   - `S_ray` (5 x 32), `K_ray_prox` (10 x 16) and `K_ray_prox02` (8 x 20) differ in worker layout,
+     hence in curriculum pace per decision. The "1 vs 0.2 per s" reading is not a clean
+     single-variable result.
+   - Annealing also changed between `S_ray` and the K runs.
+   - Stage R replicates `K_ray_prox02` exactly (layout included); only the learner device differs
+     (GPU vs CPU, numerics only).
+5. **Statistical power.** With 2 seeds per arm, the "2 x SE of the difference" in the selection
+   rule is estimated from 2 values and is unreliable. A 0.05 difference cannot be seen. Consider 3
+   seeds for an arm that looks better, or reading the training curves too.
+6. **What L and B really change.**
+   - L changes length *and* annealing speed together (as the user defined it). A win cannot say
+     which one helped.
+   - B changes samples per update *and* the number of updates per decision (4x fewer at the same
+     lr).
+7. **Training numbers vs val.** Training success is measured with stochastic actions, the
+   curriculum's advanced starts and the training-tier partner. Val uses the expected action, real
+   starts and val-tier delays. `K_ray_prox02`'s 0.72-0.77 training success is not yet a val
+   number.
+8. **Ceiling.** geo leads the passive partner to 0.75 on val, and geo *sees the route*. A
+   route-blind actor may plateau below what the user hopes. Per-task numbers (T8 is hard) and the
+   kind of the remaining failures (timeouts vs collisions) matter more than one mean.
+9. **Coverage.** Training and val use T1 / T4 / T8 only; Maze is never trained or evaluated.
+10. **Proximity cost scope.** It charges both bases and the bar, so the learner pays for its
+    partner's clearance too. This is intended (it carries the bar) but worth stating.
+11. **Infrastructure risks.**
+    - If meow2's keeper dies, ws runs continue but nothing is pulled back.
+    - /tmp2 on ws has no backup.
+    - A code change not re-synced (`ws_sync.sh`) makes ws runs use old code.
 
-After each `final.pt`, the watchdog runs its val evaluation into `results/rolecarry/diag/D_*.json`
-(n = 16 per task, base variant, about 5–10 min each, one at a time).
+12. **User's direction on restarts and workers** (Dec 20, 15:05; PLAN "User's standing
+    direction"). Performance first; restarting from scratch is allowed when needed. A many-worker
+    layout per run is welcome as its own experiment once the curriculum no longer depends on the
+    layout (shared curriculum state, or `window` scaled to envs per worker). Not needed now.
+13. **Cheating check.** Done at 15:05 for every queued run (PLAN, same note). Redo it for every new
+    flag: anything the actor sees must come from `robot_view` of its own seat.
 
-How to read the results:
-- Compare training `success` (rolling mean in `log.csv`) with geo's 0.79 on the passive pool.
-- In the evaluation, compare `follower` success with geo's 0.75, and `spec` with 0.93.
+## 8. Next steps once the discussion is done (if nothing changes)
 
-Expected GPU use: about 2.5 h on one card, roughly 3 GPU-h. At 11:03, 17.5 h of today's quota were
-left.
+1. (Done 15:15) `K_ray_prox02`'s val is in SUMMARY K3.
+2. When B lands (about 16:00): compare B640 with the R seeds only (separate experiment).
+3. When R lands (about 18:00): reproducibility of the base. Spread of the 3 seeds; is
+   `K_ray_prox02` typical?
+4. When L lands (about 21:00): apply the PLAN rule to L and B. Then queue stage P (proximity 0.1 /
+   0.4, 2 seeds each, on the base or on the winning setting, with its own 0.2 arm), on free hosts:
+   ws1, ws5 and ws8 have no keeper yet; the dispatcher installs it.
 
-Quick checks:
-- `bash scripts/rolecarry/status.sh`;
-- `tail runs/rolecarry/watchdog.log`;
-- the per-run `log.csv`;
-- `ps -u $USER -L | wc -l`.
+   Line template (`BASE` = the args of an `R_*` line in `queue.txt` with the proximity changed):
 
-## 7. Open decisions (discuss with the user before acting)
+   ```text
+   P01_s26|ws1|--seed 26 --workers 8 --envs-per-worker 20 --total-steps 30e6 ... --r-proximity-per-s 0.1 --r-proximity-margin 0.2
+   ```
 
-1. **Fix the scripted leader** (`partners.py` LEAD branch) so that a lazy follower reaches ≥ 0.7 with a
-   strong leader.
-   - This changes the partner pool, so it is a framing-level change. Do it as one principled change
-     (for example, lead with geo's controller and keep intent strength and timing as the only role
-     variables), not per-case patches.
-   - Verify it with `diagnose.py --subjects lazy0.9 comply --pools leaders`.
-2. **Learning recipe**, from the `D_*` results:
-   - entropy coefficient or std floor;
-   - soft contacts in training;
-   - curriculum (passive pool first, then the full pool) or a warm start from a `D_pass_*` checkpoint.
-3. **Weak-leader ceiling.** Write a scripted "assisting follower" that adds effort along the bar's
-   motion, to know what success weak leaders allow, or lengthen nothing and accept a lower ceiling.
-4. **Then rerun batch 1** (axis vs binary; 2 seeds each fit the 16 CPUs). Add quad and seed 3 only if
-   compute is free.
-5. **Later.** Cross-play adapter for Lucas's SB3 agents (allowed: playing against them is not reading
-   Lucas's training), the 3D demo app, and sealed tests after a checkpoint is chosen.
+   Plus the matching `evalq.txt` line.
+5. Stage 5: select by the pre-registered rule.
+   - Evaluate the last-third checkpoints of the selected recipe and pick the best for diagnosis
+     only.
+   - Run traces (`trace.py`), `obstacle_probe.py`, `approach.py`, `who_hit.py` and replays.
+   - Explain how it avoids obstacles and what the remaining failures are.
+6. Gate: seed-mean val follower success >= 0.75, every seed >= 0.65, collision <= 0.10. Then
+   discuss going back to the role pool.
 
-## 8. Doc map
+Open decisions from Dec 19, still waiting for the user:
+1. Fix the scripted leader (one principled change, e.g. lead with geo's controller and keep intent
+   strength and timing as the role variables). Verify with `diagnose.py --subjects lazy0.9 comply
+   --pools leaders`.
+2. A scripted assisting follower to measure the weak-leader ceiling.
+3. When and how to return to the role pool (curriculum from the passive pool, or a warm start).
+4. Later: cross-play with Lucas's agents (playing against them is allowed), the 3D demo, sealed
+   tests after a checkpoint is chosen.
+
+## 9. Doc map
 
 | File | Role |
 |---|---|
-| `docs/rolecarry/PLAN.md` | overall plan, framing decision, batch 1 design and decision rules, diagnosis, timeline (update when a decision changes) |
-| `docs/rolecarry/PROGRESS.md` | day-by-day log (update after every step) |
-| `docs/rolecarry/HANDOVER.md` | this page (rewrite when the user asks for a hand-over) |
-| `docs/rolecarry/README.md`, `MIGRATION.md`, `RECIPE.md`, `PORTING.md`, `EVAL.md` | package overview, port record, training defaults, 2D → 3D translation, evaluation sets |
-| `docs/rolecarry/legacy-2d/` | 2D history and findings, figures |
-| `results/rolecarry/batch1/SUMMARY.md`, `results/rolecarry/diag/SUMMARY.md` | the Dec 19 result tables |
-| user memory `~/.claude/projects/-tmp2-b13902044-rpl/memory/` | the standing rules above, in short form |
+| `docs/rolecarry/PLAN.md` | decisions and their reading rules; the last three (Dec 20 09:40, 10:45 update, 14:30) are current |
+| `docs/rolecarry/PROGRESS.md` | day-by-day log |
+| `docs/rolecarry/HANDOVER.md` | this page |
+| `docs/rolecarry/RECIPE.md` | the working recipe (top) and the v7 defaults |
+| `docs/rolecarry/EVAL.md` | evaluation sets, row meanings, the command in use, baselines |
+| `docs/rolecarry/README.md`, `MIGRATION.md`, `PORTING.md` | overview, port record, 2D -> 3D translation |
+| `docs/rolecarry/legacy-2d/` | 2D history and findings |
+| `results/rolecarry/diag/SUMMARY.md` | all diagnosis results (sections A-K) |
+| `results/rolecarry/diag/H/commands.sh` | how the Dec 20 traces were made |
+| user memory `~/.claude/projects/-tmp2-b13902044-rpl/memory/` | the standing rules in short form |

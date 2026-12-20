@@ -1,6 +1,6 @@
 # rolecarry — overall plan
 
-Owner: uuuu9923 (Ryan). Living document: change it when a decision changes. Day-to-day status is in
+Owner: uuuu9923. Living document: change it when a decision changes. Day-to-day status is in
 `PROGRESS.md`; hand-over notes for a new session are in `HANDOVER.md` (written on request).
 
 ## Question
@@ -304,3 +304,94 @@ Options, not started (the user picks):
 2. Seed replicate of the `S_base` / `S_ray` pair, to make the from-scratch result two-seed.
 3. Back to leading: the scripted leader fix and active-leader partners (open since Dec 19);
    rays do not change the leading results.
+
+## Decision (Dec 20, 09:40): from scratch with rays + proximity cost + annealing (user's choice)
+
+Why the proximity cost now: in the `I_*` traces, 22 of 32 `I_ctrl` collisions earn route progress
+until the touch (the route field is for the bar centre and accepts a cell if the pair fits at 4
+of 12 yaws, so it says nothing about the own base's footprint); the rest close on the goal off the
+route, where the reward already penalises. Rays remove most of the first kind (9 of 26 in
+`I_ray`); the reward still carries no footprint signal before the touch. In the 2D line the same
+gap did not matter because a contact did not end the episode and the point agents slid off round
+obstacles (0.3-1.8 contacts per successful-policy episode); in 3D a soft contact detaches instead
+(`D_pass_soft`), so the policy has to avoid ahead of time.
+
+`K_ray_prox`: the `S_ray` recipe (reverse start curriculum, critic goal, hold 1, ent 0.005, rays
+16) + `--r-proximity-per-s 1 --r-proximity-margin 0.2` + std cap annealed 0.6 -> 0.15 over 30M
+(expected action in evaluation is the default). The cap starts at the from-scratch std (0.6)
+instead of `G_anneal`'s 0.45; ent 0.005 is kept so that the std sits at the cap and follows the
+schedule. Seed 18, 10 workers x 16 envs (same 160 envs as `S_ray`), alone on GPU 0. Leading is not
+touched. Val as before when done.
+
+Reading: against `S_ray` at matched decisions (training, real starts) and in val: collision,
+timeout and success. Confounded: prox and annealing change together (one run, by the user's
+choice); a split needs `S_ray` + annealing alone.
+
+Update (10:45): at 8M `K_ray_prox` trails `S_ray` (success 0.01-0.05 vs 0.17-0.18, timeout 0.90-0.93
+vs 0.61-0.62, curriculum stuck at skip 0.6). Likely cause: the cost scale. 1 per s near an
+obstacle is 7x the progress rate at full speed (0.14 per s), so squeezing through a narrow passage
+pays less than stopping. `K_ray_prox02` (user's choice): the same run with
+`--r-proximity-per-s 0.2` (the order of progress and of the 0.1 per s contact cost), seed 18, 8
+workers x 20 envs (same 160 envs), beside `K_ray_prox` on GPU 0 (spare CPU; the quota is charged
+per GPU, not per process). Reading: `K_ray_prox02` vs `K_ray_prox` vs `S_ray` at matched decisions,
+then val.
+
+## Decision (Dec 20, 14:30): follower recipe first; replicate, sweep, select (pre-registered)
+
+The user's priority is the follower policy's performance. Leading waits until the follower recipe is
+stable. Training moves to the CPU workstations ws1-ws10 (`ws_sync.sh`, `ws_dispatch.sh`; queue
+lines `NAME|wsN|args`), CPU only, no GPU quota.
+
+Base recipe = `K_ray_prox02`: from scratch, passive pool, reverse start curriculum, critic goal,
+hold potential 1, ent 0.005, rays 16, proximity 0.2 per s within 0.2 m, std cap 0.6 -> 0.15 over
+the run, action repeat 3, 160 envs, seg 128, 30M decisions.
+
+Stages (one variable at a time; each arm at least 2 seeds, new seeds only):
+
+| Stage | Arms | Seeds |
+|---|---|---|
+| R: reproducibility | base | 3 new seeds |
+| L: length | 60M, std cap 0.6 -> 0.15 over the full 60M | 2 |
+| B: batch (separate experiment) | 640 envs (seg 128), 30M | 2; control = the R seeds |
+| P: proximity (after L and B) | 0.1, 0.4 per s (0.2 = the R seeds) | 2 each |
+
+- P uses the base, unless L or B wins by the rule below; then P uses that setting, with its own
+  0.2 arm.
+- B is read only against its control (same recipe, 160 envs) and never mixed into the other
+  comparisons.
+
+Evaluation of every run: `final.pt`, val (key 1, tier val, base variant), n = 96 per row, the same
+command as before. Never the sealed test tier, key 0 or E6.
+
+Selection rule (written before any of these results):
+- Primary: val follower success, mean over seeds.
+- An arm beats the base only if its mean is higher by more than max(0.05, 2 x the standard error
+  of the difference, from the seed spread).
+- If no arm beats the base, the base stays. Ties go first to lower follower collision + timeout,
+  then to higher leader_tap success.
+- `K_ray_prox02` itself (seed 18) counts as one more seed of the base, already seen. It is
+  reported, but the rule is read on the new seeds.
+- Best checkpoint for the diagnosis: for the selected recipe, evaluate the checkpoints of its
+  last third. Use the best by val follower for traces, `obstacle_probe` and replays only. This is
+  a diagnostic choice, not a claimed number.
+
+Gate for going back to leading: seed-mean val follower success >= 0.75 (every seed >= 0.65),
+follower collision <= 0.10 seed mean. The user's provisional 0.7 is raised by 0.05 because one
+seed of 96 episodes has a standard error of about 0.05. The final target is higher.
+
+User's standing direction (Dec 20, 15:05), recorded as said:
+- The aim is the policy's performance. When needed, the whole line may be restarted from scratch.
+- A layout with many more workers per run (faster per run) is welcome **if** it does not quietly
+  change the recipe. Not needed now (the current runs are fine). If tried, it is its own
+  experiment against the base:
+  - the curriculum must stop depending on the worker layout, e.g. one shared curriculum state
+    across workers, or `window` scaled to the envs per worker;
+  - compare its val (same rule) with the 8 x 20 base, at least 2 seeds.
+- Cheating check at 15:05, every queued run:
+  - The actor sees only `robot_view` features (reference observation, own-wrench history and
+    traces) plus rays recoded from that view's own obstacle slots; config `features` = history 10,
+    stride 3, rays 16; obs_dim 176.
+  - Route information is used only by the start curriculum, the reward (progress, proximity) and
+    the critic.
+  - Evaluations use scene key 1, tier val (no `--official`, no `--unseal`).
+  - `test_features_hold_no_partner_information` and `test_slot_rays_match_ray_marching` pass.

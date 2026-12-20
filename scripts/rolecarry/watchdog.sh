@@ -5,7 +5,8 @@
 #   */5 * * * * /bin/bash /path/to/who-leads/scripts/rolecarry/watchdog.sh >> /path/to/who-leads/runs/rolecarry/watchdog.log 2>&1
 #
 # Files in runs/rolecarry/ (RC below):
-#   queue.txt      training runs, one per line:  NAME|cpu-or-gpu|train.py arguments (without --name)
+#   queue.txt      training runs, one per line:  NAME|cpu-or-gpu-or-wsN|train.py arguments (without --name)
+#                  (wsN: run on workstation wsN, CPU only; see ws_dispatch.sh)
 #                  a run is done when RC/NAME/final.pt exists; dead runs restart from latest.pt (--resume)
 #   evalq.txt      evaluation jobs, one per line: OUT|evaluate.py arguments (without --out)
 #                  a job is done when OUT.json exists; it waits for every checkpoint path it names
@@ -33,6 +34,10 @@ TRAIN_MAX=$(cat "$RC/train_max" 2>/dev/null || echo 6)
 EVAL_MAX=$(cat "$RC/eval_max" 2>/dev/null || echo 2)
 [ -f "$RC/STOP_ALL" ] && { echo "$(now) STOP_ALL present, nothing started"; exit 0; }
 
+# --- CPU workstations: push their queue lines, pull their results (scripts/rolecarry/ws_dispatch.sh) ---
+/bin/bash "$REPO/scripts/rolecarry/ws_dispatch.sh" || echo "$(now) ws_dispatch failed"
+ROUTED="$RC/ws/routed_evals.txt"
+
 # --- GPU budget (ws-status is the authority) ---------------------------------------------------
 GPU_OK=0
 REMAIN=$(ws-status 2>/dev/null | sed -n 's/.*GPU quota remaining: \([0-9]*\) secs.*/\1/p' | head -1)
@@ -53,6 +58,7 @@ if [ -f "$RC/queue.txt" ]; then
   while IFS='|' read -r NAME PREF ARGS; do
     [ -z "${NAME// }" ] && continue
     case "$NAME" in \#*) continue;; esac
+    case "$PREF" in ws[0-9]*) continue;; esac  # runs on a workstation (ws_dispatch.sh)
     D="$RC/$NAME"; mkdir -p "$D"
     [ -f "$D/final.pt" ] && continue
     PID=$(cat "$D/pid" 2>/dev/null || true)
@@ -91,6 +97,7 @@ if [ -f "$RC/evalq.txt" ]; then
     [ -z "${OUT// }" ] && continue
     case "$OUT" in \#*) continue;; esac
     [ -f "$OUT.json" ] && continue
+    [ -f "$ROUTED" ] && grep -qxF "$OUT" "$ROUTED" && continue  # evaluated on a workstation
     [ -f "$OUT.running" ] && alive "$(cat "$OUT.running")" && continue
     [ "$n_eval" -ge "$EVAL_MAX" ] && continue
     ready=1

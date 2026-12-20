@@ -90,6 +90,26 @@ for 3D before the first validation read.
 4. Median switch latency ≤ 3 s; POST (change of mind after commit) not below the previous recipe.
 5. Among checkpoints that meet 1–3: the best validation mean with the smallest seed spread.
 
+### Current use (Dec 20)
+
+- **Row names are the partner's role.** With `--roles axis`, row `follower` means the *partner* is
+  passive (`PASSIVE`, efficient route) and the learner must lead alone. Rows `leader_strong`,
+  `leader_weak`, `leader_tap` and the `leader>*` switches have a partner that leads; the learner must
+  yield and follow. `follower>leader` starts passive, then the partner takes the lead. The working
+  recipe trains with `--pool passive`, i.e. only for row `follower`; every other row measures
+  transfer to partners it never met.
+- **Command used for every run since Dec 20:** `--set spec fixed switch follow --roles axis --tasks T1
+  T4 T8 --n 16 --tier val --variants base --max-j 2 --workers 8`. That is 96 episodes per row
+  (16 scenes x 3 tasks x 2 seats), deterministic expected action. One row's standard error is about
+  0.05 at 0.7.
+- **Reference for row `follower`:** geo (the map-aware route script, which sees the route field the
+  learner does not) leads the passive partner to 0.75 (batch 1 val).
+- **Selection for stages R / L / B / P:** the rule pre-registered in `PLAN.md` (decision of Dec 20,
+  14:30), not rules 1-5 above, which are for the role pool.
+- **Reuse.** The same key-1 scenes have been read for every decision since Dec 19 (about 20 subjects).
+  Choices made on them are optimistic. The sealed tiers stay sealed; a fresh validation draw would
+  need new scene seeds (an open question in `HANDOVER.md`).
+
 ## Baselines measured so far (scripts only, before any training)
 
 Measured on validation scenes (key 1), 16 per task, both seats. These numbers were used to tune the
