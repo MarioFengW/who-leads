@@ -50,11 +50,15 @@ Refused at start, before anything is played:
   cross_eval command line. The fully resolved path is traced as well, and a TEST root found there
   is refused too (a resolved trace that is only unresolved is not);
 - any model the suite loads (X, every pool robot, every stranger) whose root is a TEST root of
-  docs/unified-env/strangers.json (test roots are opened only once, at the end), always;
+  docs/unified-env/strangers.json (test roots are opened only once, at the end), always; a root
+  is matched on its seed part (lineage.listed_roots), so the listed "s52" also refuses
+  "s52/512,512" and its Reader descendants;
 - any of them whose lineage cannot be traced, unless --allow-unresolved, which is then written into
   OUT.json with the names it covered;
 - a stranger that is not "strangers" to X by lineage.py (same root, or one has met the other's
-  root). Pool robots may be relatives of X.
+  root; lineage.family_relation: roots of a seed family listed in strangers.json as test or
+  validation roots are compared on their seed part, so s53 and s53/512,512 are the same root).
+  Pool robots may be relatives of X.
 A result with "allowed_unresolved" true has roots that were not verified and is not to be used for
 a decision.
 The checks follow paths and cmd.txt; a byte-for-byte copy of a model into another run folder
@@ -66,11 +70,20 @@ play that robot, but OUT.json records it under lineage.test_roots_met and a line
 The suite reports no ceilings (AUDIT-SPEC section 3); they are measured once per scene set by the
 wrapper that calls it.
 
+Diagnostics: --knockout touch and --time-limit SECONDS are passed to cross_eval as they are (see
+there: X's touch input at its normalizer's mean in every seat X holds, the mirror and the other
+partners unchanged; an evaluation-only trip limit). OUT.json then has "knockout" (cross_eval's
+meta.knockout) and/or "time_limit" at top level, and cross_eval's meta records them too. Such a
+result is never a normal validation result: val_eval.py has no such option and refuses any result
+that carries either (val_eval.matches), so it is never fresh, built into val_<hash>.json or best.
+
 OUT.json: "robot", "key", "scene_set" ("picking"), "n", "kind", "models" (paths as given, and
 under "resolved" the same with every symlink resolved),
 "partners" (per partner: name, group, relation, trips, success, rate, phases, and "orders": the
 same per seat order), "groups" (rate per group), "summary", "lineage" (roots of every model, the
-strangers' relations to X, the unresolved ones allowed and test_roots_met), "cross_eval_cmd" and
+strangers' relations to X, the unresolved ones allowed, test_roots_met and stranger_val_root:
+per stranger, whether its root is a VALIDATION root of strangers.json; not a refusal),
+"cross_eval_cmd" and
 "cross_eval" (the full cross_eval result the numbers come from, trips included).
 """
 
@@ -209,7 +222,8 @@ def check_lineage(robot: str, spec: str, pool: dict, strangers: dict, reg: dict,
     root, or met). The paths are traced as given (absolute); real = {name: resolved path} is traced
     as well, and a TEST root there is refused too (only that: a resolved path may lose the
     runs/who-leads marker lineage.py maps other hosts' paths with, and then be unresolved)."""
-    test = set(reg["test_roots"])
+    test = reg["test_roots"]  # matched on the seed part (lin.listed_roots): "s52" covers
+    # "s52/512,512" and "s52/512,512/r5"
     trace = {name: lin.lineage(s) for name, s in {robot: spec, **pool, **strangers}.items()}
     physical = {name: lin.lineage(r)["root"] for name, r in (real or {}).items()}
     for name, t in trace.items():
@@ -217,21 +231,22 @@ def check_lineage(robot: str, spec: str, pool: dict, strangers: dict, reg: dict,
                 else "pool robot" if name in pool else "stranger")
         resolved_at = f" (traced on the resolved path {(real or {}).get(name)})"
         for root, where in ((t["root"], ""), (physical.get(name), resolved_at)):
-            if root in test:
+            if root is not None and lin.listed_roots([root], test):
                 raise SystemExit(f"{what} {name}: root {root} is a TEST root "
                                  f"({lin.REGISTRY.name}){where}; test roots are opened only at "
                                  "the final test")
     tx = trace[robot]
     rec = {"roots": {name: t["root"] for name, t in trace.items()}, "relations": {},
            "unresolved": [name for name, t in trace.items() if not t["resolved"]],
-           "test_roots_met": sorted(set(tx["met"]) & test)}
+           "test_roots_met": lin.listed_roots(tx["met"], test)}
     for name in strangers:
         ts = trace[name]
-        rel = lin.pair_relation(tx, ts)
+        # roots of a registered seed family (test or validation roots) are compared on their
+        # seed part: X s53 and a stranger s53/512,512 are the same root
+        rel = lin.family_relation(tx, ts, reg)
         rec["relations"][name] = rel
         # an unresolved pair is still refused if the parts that are known show a relative
-        if rel not in ("strangers", "unresolved") or ts["root"] == tx["root"] \
-                or ts["root"] in tx["met"] or tx["root"] in ts["met"]:
+        if rel not in ("strangers", "unresolved") or lin.related_where_known(tx, ts, reg):
             rel = rel if rel != "unresolved" else "unresolved, and related where known"
             raise SystemExit(f"stranger {name} is not a stranger to {robot}: {rel} "
                              f"(roots {tx['root']} and {ts['root']})")
@@ -240,6 +255,11 @@ def check_lineage(robot: str, spec: str, pool: dict, strangers: dict, reg: dict,
                          "cannot be checked; pass --allow-unresolved to run anyway (OUT.json "
                          "then records it)")
     rec["allowed_unresolved"] = bool(rec["unresolved"])
+    # whether each stranger's root is a VALIDATION root (reg["val_roots"], seed part); recorded,
+    # never refused (the strangers before Dec 20 are train roots)
+    val = reg.get("val_roots", [])
+    rec["stranger_val_root"] = {name: bool(lin.listed_roots([trace[name]["root"]], val))
+                                for name in strangers}
     return rec
 
 
@@ -304,11 +324,15 @@ def summarize(result: dict, robot: str, groups: dict) -> dict:
             "summary": sum(group_rate[g] for g in SUMMARY_GROUPS) / len(SUMMARY_GROUPS)}
 
 
-def cross_eval_cmd(out: str, specs: dict, robot: str, n: int, kind: str, jobs: int) -> list[str]:
+def cross_eval_cmd(out: str, specs: dict, robot: str, n: int, kind: str, jobs: int,
+                   knockout: str = "none", time_limit: float | None = None) -> list[str]:
     """The child's argv. Options are written as --opt=value and OUT and every NAME=MODEL come
-    after an end-of-options "--", so no name, path or value can be read as another option."""
+    after an end-of-options "--", so no name, path or value can be read as another option.
+    --knockout and --time-limit are passed only when set (the argv is otherwise unchanged)."""
+    extra = ([f"--knockout={knockout}"] if knockout != "none" else []) \
+        + ([f"--time-limit={time_limit!r}"] if time_limit is not None else [])
     return [sys.executable, str(CROSS_EVAL), f"--kind={kind}", f"--n={n}", f"--jobs={jobs}",
-            f"--key={SELECT_KEY}", f"--focus={robot}", "--", out,
+            f"--key={SELECT_KEY}", f"--focus={robot}", *extra, "--", out,
             *(f"{k}={v}" for k, v in specs.items())]
 
 
@@ -339,7 +363,15 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--kind", default="T1")
     ap.add_argument("--allow-unresolved", action="store_true",
                     help="run even if a lineage cannot be traced (recorded in OUT.json)")
+    ap.add_argument("--knockout", default="none", choices=("none", "touch"),
+                    help="cross_eval --knockout for X (diagnostic; recorded, never a normal "
+                         "result: val_eval.py does not accept it)")
+    ap.add_argument("--time-limit", type=float, default=None,
+                    help="cross_eval --time-limit SECONDS (diagnostic; recorded, never a normal "
+                         "result: val_eval.py does not accept it)")
     a = ap.parse_args(argv)
+    if a.time_limit is not None and not (a.time_limit > 0 and a.time_limit != float("inf")):
+        raise SystemExit(f"--time-limit {a.time_limit}: a positive number of seconds")
     robot, given, spec, real = split_robot(a.robot, "robot under test")
     if a.n < 1:
         raise SystemExit(f"--n {a.n}: at least one trip per pair")
@@ -355,7 +387,8 @@ def main(argv: list[str] | None = None) -> None:
     out = Path(a.out).absolute()
     with tempfile.TemporaryDirectory(dir=out.parent, prefix=".val_suite_") as tmp:
         ce_out = str(Path(tmp) / "cross_eval.json")
-        cmd = cross_eval_cmd(ce_out, specs, robot, a.n, a.kind, a.jobs)
+        cmd = cross_eval_cmd(ce_out, specs, robot, a.n, a.kind, a.jobs, a.knockout,
+                             a.time_limit)
         subprocess.run(cmd, check=True)
         result = json.loads(Path(ce_out).read_text())
     try:
@@ -372,11 +405,17 @@ def main(argv: list[str] | None = None) -> None:
                       "resolved": {"robot": real, "pool": pool_real,
                                    "stranger": strangers_real}},
            **s, "lineage": trace,
+           # diagnostics, only when set: such a result is never a normal validation result
+           **({"knockout": result["meta"]["knockout"]} if a.knockout != "none" else {}),
+           **({"time_limit": a.time_limit} if a.time_limit is not None else {}),
            "cross_eval_cmd": [Path(cmd[1]).name, *cmd[2:-len(specs) - 1], "OUT",
                               *cmd[-len(specs):]],
            "cross_eval": result}
     write_atomic(out, json.dumps(doc))
     print(table(robot, s))
+    if a.knockout != "none" or a.time_limit is not None:
+        print(f"diagnostic run (knockout {a.knockout}, time limit {a.time_limit}): not a normal "
+              "validation result")
 
 
 if __name__ == "__main__":

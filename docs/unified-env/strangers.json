@@ -14,6 +14,13 @@
     "  s2  = V3_S_scratch_s2 (and _c)      s11-s15 = V3_S2_scratch*      s21, s22 = V3_SS_*",
     "  s30-s33 = V3_G1_* (family B roots, Dec 20; s30 and s31 started Dec 20, s32 and s33 reserved)",
     "  s40 = V3_N512_s40 (a 512,512 network from scratch, Dec 20: is the 256,256 network too small?)",
+    "  Dec 20: 12 new roots drawn by a written process (draw seed 20261220, recorded in the run ledger):",
+    "  validation roots s50, s53, s54, s55, s57, s61; test roots s51, s52, s56, s58, s59, s60;",
+    "  train roots s62-s65 (family C).",
+    "VALIDATION roots (val_roots) are the strangers of the validation suite: like TEST roots, no",
+    "training run may warm-start from them or practise with them (lineage.check_training refuses both",
+    "lists); unlike TEST roots, val_suite.py may play them. A listed root is matched on its seed part,",
+    "so \"s52\" also covers \"s52/512,512\" and \"s52/512,512/r5\" (roots of other layouts from that seed).",
     "Known pollution: V3_RD_* practised with line6r (s6), so they may not be tested against s6.",
     "aliases: copies made without cmd.txt (folder under runs/who-leads -> root): line5r = V3_A_line5_s1_r at 25M, stack4r = V3_A_stack4_s1_r at 25M."
   ],
@@ -23,7 +30,21 @@
     "s14",
     "s15",
     "s21",
-    "s22"
+    "s22",
+    "s51",
+    "s52",
+    "s56",
+    "s58",
+    "s59",
+    "s60"
+  ],
+  "val_roots": [
+    "s50",
+    "s53",
+    "s54",
+    "s55",
+    "s57",
+    "s61"
   ],
   "train_roots": [
     "s1",
@@ -35,7 +56,11 @@
     "s31",
     "s32",
     "s33",
-    "s40"
+    "s40",
+    "s62",
+    "s63",
+    "s64",
+    "s65"
   ],
   "aliases": {
     "_init/v3n2src/line5r": "s5",

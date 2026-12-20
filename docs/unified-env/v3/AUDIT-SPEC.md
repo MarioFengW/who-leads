@@ -185,6 +185,14 @@ M1 causing F1, F5 and M4 is a hypothesis; B1 and C1 test it.
 ## 2. Rules that stay in force (user decisions)
 
 - Test roots (`strangers.json`: s2, s6, s14, s15, s21, s22) are never met in training.
+  Scope of the launch check (`lineage.check_training`), intentional: for TEST roots it is
+  non-transitive (the own root, plus the root of every practice partner of every run in the
+  warm-start chain and of the new run; what a partner itself practised with is not counted). For
+  VALIDATION roots (`val_roots`, Dec 20) exposure through partners counts too, transitively: a
+  practice partner whose own lineage met or was exposed to a validation root is refused like the
+  root (`val_roots_via_partners` names it); every lineage carries its `val_exposure`, also in
+  `lineage_index.json`, so the rule holds on hosts without the ancestors.
+  Both lists are matched on the seed part (`s53` covers `s53/512,512`).
 - Every adaptive run uses `--self-mirror` and `--pool-mirror`. At most 2 seeds per arm at a time.
 - Adaptive arms train to about 50M. Runs are not stopped midway unless failure is near certain;
   a planned cut with `stop_at.sh` is fine.
