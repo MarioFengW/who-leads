@@ -369,6 +369,17 @@ the others):
 Arm: winning recipe + `late:1,parker:1` added to the scripted weights. Measure: launch and settle
 failures on the validation suite; trips with s2 and s6 only at Gate 3.
 
+**F3. `offby` replaces `wrong` in training mixes** (`partners.py`; report 8.4 B17 after E6).
+`wrong` is hardly winnable: scripted firm with scripted wrong succeeds in 11/64 (17%) on the picking
+scenes (key 8, T1, n 32, both seat orders). `offby` is a reasonable firm partner whose goal is off:
+like `firm` (post side drawn per trip), toward a spot a drawn 0.3-2.0 m from the goal in a uniformly
+drawn direction (clipped 1.5 m inside the walls, as `wrong`), compliance 0.1-0.5 (a little softer
+than firm), and like `mild` it gives up (becomes `easy`) after being pulled against its wish for a
+drawn 0.5-2.0 s. Its draws come after every other style's, so no other style's draws change. Trip
+info: `offset` (after clipping), `offset_drawn`, `compliance`, `give_up_after`, `gave_up_at`. Not in
+val_suite's scripted group. Same evaluation: firm with offby 43/64 (67%), firm with easy 51/64 (80%),
+firm with firm 18/32. New mixes use `offby` where they had `wrong`; `wrong` stays available.
+
 ### G. Two adaptive robots that never met (P2, the headline test)
 
 **G1. Fresh roots.** Four fresh robots with the `V3_SS` order (empty floor 15M, posts and
