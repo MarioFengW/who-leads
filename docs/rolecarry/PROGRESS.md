@@ -522,3 +522,14 @@ Newest first. Plan and decision rules: `PLAN.md`.
   `--leader-ctl geo` for stage 2), PLAN "What the replays found" (five items with proposed changes,
   none applied). Large replay files (`N_oracle/videos/*.npz`, `*.replay.json`, `*.mp4`) and
   `F_trace/` stay uncommitted on /tmp2.
+- 19:30 Committed `f24fb64` and pushed `uuuu9923/zsc-carry` to origin (user's request): code
+  (`leader_ctl`, `val2`, `AssistAgent`), tests, docs, SUMMARY L-O / N2, results JSON / logs of R,
+  B640, L_leader, M_ceiling, N_oracle (scripts, JSON, logs, PNG sheets). Not committed: replay
+  npz / json / mp4, `F_trace/`, `*.running` markers, this line.
+- 19:25 PLAN: the 14:30 rule's second tie-break (higher leader_tap success) dropped (user), before
+  any L60 / B640x4 / P result existed. Ties now go to lower follower collision + timeout only.
+- 19:35–19:52 Stage-2 pilot (PLAN decision 19:35, pre-registered): local smoke run (axis pool +
+  `--leader-ctl geo`, config records pool axis / leader_ctl geo / p_dead_end 0.15); code synced to
+  ws5 and ws7 only (`CODE_ONLY=1 ws_sync.sh`); `S2P_s32` (ws5, started 19:50) and `S2P_s33` (ws7,
+  19:47), 30M each, about 1,700-2,000 decisions/s at start (shared hosts; end about 23:30-00:30).
+  Three evaluations each queued (stage-1 command; tier train with geo leaders; with v7 leaders).

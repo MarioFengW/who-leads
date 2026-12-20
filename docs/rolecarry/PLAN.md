@@ -368,7 +368,8 @@ Selection rule (written before any of these results):
 - An arm beats the base only if its mean is higher by more than max(0.05, 2 x the standard error
   of the difference, from the seed spread).
 - If no arm beats the base, the base stays. Ties go first to lower follower collision + timeout,
-  then to higher leader_tap success.
+  then to higher leader_tap success. *(Second tie-break dropped Dec 20 19:25, before any L / B640x4 /
+  P result existed: see "What the replays found", item 3.)*
 - `K_ray_prox02` itself (seed 18) counts as one more seed of the base, already seen. It is
   reported, but the rule is read on the new seeds.
 - Best checkpoint for the diagnosis: for the selected recipe, evaluate the checkpoints of its
@@ -544,11 +545,40 @@ From SUMMARY N2. Each item says whether it needs a change and how; none is appli
    example the robot's own 0.5 m/s^2 ramp during a tap), and sweep tap frequencies in the
    demo-player suite.
 3. **`leader_tap` success is not evidence of following.** Change: in reports, never read it as
-   following. The tie-break of the 14:30 rule ("then higher leader_tap success") should be dropped
-   before L and P are read, leaving lower collision + timeout as the only tie-break. Stage-2
+   following. **Applied (user, 19:25):** the 14:30 rule's second tie-break ("then higher
+   leader_tap success") is dropped; ties go to lower follower collision + timeout only. Written
+   before any result of `L60_*`, `B640x4_*` or `P*` existed (none had landed at 19:25). Stage-2
    evidence of following = the follow test and rows whose leader leaves the learner's own way
    (testing routes, change of mind), on tier train with geo and v7 leaders.
 4. **A passive-trained policy fights a strong leader** (`R_s19`: bar sideways, own direction, detach
    at 5.5 s). No change: this is what stage 2 trains.
 5. **Tooling.** `N_oracle/replay.py` does not record the partner's wrist force (plotted as nan).
    Fix when it is next used.
+
+## Decision (Dec 20, 19:35): stage-2 pilot (user approved), written before it runs
+
+A pilot, not a selection stage: does the stage-1 base recipe learn anything once the pool has
+leading partners with geo's controller? Batch 1 (v7 leaders, older recipe) learned nothing.
+
+Runs `S2P_s32` (ws5) and `S2P_s33` (ws7): the base recipe (an `R_*` line) with `--pool axis
+--p-dead-end 0.15 --leader-ctl geo` instead of `--pool passive` (batch 1's pool: leaders 0.5 of
+segments, half strong / half weak or tapping; followers 0.35, half take over after 5-25 s;
+hesitant 0.15; 15 % of episodes end with a partner passive for good; role head on partner
+authority, aux 0.2, as the default). 30M decisions, 8 x 20 envs. Code synced to ws5 / ws7 only (the
+hosts of the running R / L / B / P runs keep the 14:50 code).
+
+Evaluations of `final.pt` (key 1), three per run:
+- `S2P_sN` = the stage-1 command (tier val), read for row `follower` only (lead-passive);
+- `S2P_sN_geo` = `--set fixed switch follow --roles axis --tier train --leader-ctl geo`;
+- `S2P_sN_v7` = the same with `--leader-ctl v7` (held-out style).
+
+Reading (descriptive; the pilot decides no recipe):
+1. Learnability: training success from real starts over the last 2M decisions. Below 0.2 = the
+   pool as is does not learn with this recipe; stage 2 then needs a curriculum (e.g. passive
+   first, leaders mixed in) or a warm start, and that becomes the first stage-2 question.
+2. Interference: lead-passive success on tier val against the R seeds (0.75). A drop of more than
+   0.1 means the leaders' presence costs the stage-1 skill.
+3. Following, tier train, geo leaders, next to the references: `leader_strong` vs `comply` 0.72;
+   `leader_tap` / `leader_weak` vs the oracle's 0.51 / 0.36; `leader>mind`; follow test (follow
+   rate; the base and every learner so far: all stuck). `leader_tap` is not read as following.
+4. Held-out v7 leaders: the same rows, next to `comply` (`leader_strong` 0.57).
