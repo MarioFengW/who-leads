@@ -164,3 +164,44 @@ class GuessPPO(PPO):
         for k, v in out.items():
             self.logger.record(k, v)
         return out
+
+
+# --guess-feed (below the classes above, so their lines, which saved models record, stay put)
+
+
+class GuessFeed(nn.Module):
+    """The guess's extra inputs to the actor's last layer: a 3 x 3 weight, no bias, all zero at
+    start. Built without a random draw, so the policy's other layers get the same initial weights
+    as without the feed."""
+
+    def __init__(self):
+        super().__init__()
+        self.weight = nn.Parameter(th.zeros(3, 3))
+
+    def forward(self, guess: th.Tensor) -> th.Tensor:
+        return guess @ self.weight.T
+
+
+class GuessFeedPolicy(GuessPolicy):
+    """GuessPolicy whose action mean also sees the guess (train_ppo --guess-feed):
+
+        mean = action_net(latent_pi) + guess_feed_net(guess_net(latent_pi).detach())
+
+    i.e. the actor's last layer gets the guess head's output for the same observation as three
+    more inputs. The guess is detached: the policy loss reaches neither the guess head nor, through
+    it, the actor's hidden layers; the guess head learns only in the guess phase (GuessPPO), as
+    without the feed. guess_feed_net starts at zero, so a fresh or warm-started model acts exactly
+    as it would without the feed until training moves it. The critic is unchanged. Only for the
+    diagonal Gaussian action of a Box action space (the one train_ppo builds)."""
+
+    def _build_mlp_extractor(self) -> None:
+        super()._build_mlp_extractor()
+        self.guess_feed_net = GuessFeed()
+
+    def _get_action_dist_from_latent(self, latent_pi: th.Tensor):
+        from stable_baselines3.common.distributions import DiagGaussianDistribution
+
+        if not isinstance(self.action_dist, DiagGaussianDistribution):
+            raise NotImplementedError("--guess-feed supports Box actions (diagonal Gaussian) only")
+        feed = self.guess_feed_net(self.guess_net(latent_pi).detach())
+        return self.action_dist.proba_distribution(self.action_net(latent_pi) + feed, self.log_std)

@@ -76,7 +76,10 @@ predicts its partner's mean action over the next --guess-ahead decisions (25 = 1
 extra phase after each PPO update; never an input. --guess-shuffle is its control: the same phase
 with the target rows permuted over the rollout, so a row's target is that of a row drawn at random
 from the rollout, with the rollout-wide mean as its expected value; what is left of the partner is
-what the rollout's mix of partners carries on average (progress.csv: guess/shuffle). --self-mirror
+what the rollout's mix of partners carries on average (progress.csv: guess/shuffle). --guess-feed
+(needs --guess-coef > 0) makes the guess an input after all: the actor's last layer also gets the
+guess head's output for the same observation, detached, through zero-initialized weights
+(guess.GuessFeedPolicy), so a warm start acts exactly as its source at first. --self-mirror
 P: in a self-play lane, with probability P per trip one seat (random) plays through the mirror, so
 the robot meets itself with every left-right habit flipped; its trips count under "<kind>~m". A
 pool partner with a Reader gets its own memory (in its own, possibly mirrored, frame).
@@ -257,6 +260,8 @@ def check_adaptive_args(a) -> None:
         raise SystemExit(f"--guess-ahead must be >= 1 decision, got {a.guess_ahead}")
     if getattr(a, "guess_shuffle", False) and not coef:
         raise SystemExit("--guess-shuffle needs the guess head (--guess-coef > 0)")
+    if getattr(a, "guess_feed", False) and not coef:
+        raise SystemExit("--guess-feed needs the guess head (--guess-coef > 0)")
     std_args(a)
 
 
@@ -444,6 +449,8 @@ def main() -> None:
                          "robot's actions where they were (0 = the old, collapsing phase)")
     ap.add_argument("--guess-shuffle", action="store_true",
                     help="control run: shuffle the guess targets across the rollout's rows")
+    ap.add_argument("--guess-feed", action="store_true",
+                    help="feed the guess head's output (detached) into the actor's last layer")
     ap.add_argument("--std-set", default="",
                     help="F,L,T: set the action noise (standard deviations, not logs) after any "
                          "warm start")
@@ -508,9 +515,10 @@ def main() -> None:
                   ent_coef=args.ent_coef, seed=args.seed, verbose=0,
                   policy_kwargs={"net_arch": [int(x) for x in args.net.split(",")]})
     if args.guess_coef:
-        from who_leads.envs.tidycarry.guess import GuessPolicy, GuessPPO
+        from who_leads.envs.tidycarry.guess import GuessFeedPolicy, GuessPolicy, GuessPPO
         algo = std_bounded(GuessPPO, args.std_max) if args.std_max is not None else GuessPPO
-        model = algo(GuessPolicy, venv, guess_coef=args.guess_coef,
+        policy = GuessFeedPolicy if args.guess_feed else GuessPolicy  # --guess-feed
+        model = algo(policy, venv, guess_coef=args.guess_coef,
                      guess_clone=args.guess_clone, guess_shuffle=args.guess_shuffle,
                      guess_ahead=args.guess_ahead, guess_log=lambda: venv.venv.guess_log,
                      **ppo_kw)
