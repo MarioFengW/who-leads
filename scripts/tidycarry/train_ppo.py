@@ -370,6 +370,10 @@ def main() -> None:
                          "16M policy drop from ~40%% to ~5%% success within 100k steps)")
     ap.add_argument("--fresh-reset", action="store_true",
                     help="warm start: reset channels constant in the source (see docstring)")
+    ap.add_argument("--reader-norm-init", type=int, default=0,
+                    help="warm start: measure the inputs the source lacked over N robot steps "
+                         "(policy acting, no update) and set their normalizer mean/var "
+                         "(norm_init.py; 0 = off)")
     ap.add_argument("--penalty-ramp", type=int, default=0, help="bump/strain/fail 0->full over N")
     ap.add_argument("--r-clear", type=float, default=0.0, help="clearance shaping weight")
     ap.add_argument("--clear-dist", type=float, default=0.5, help="m, shaping starts below this")
@@ -474,6 +478,10 @@ def main() -> None:
     torch.set_num_threads(args.torch_threads)
     # read the source's layout before this run writes a cmd.txt (it may share the folder)
     warm = warm_start_normalizer(args) if args.init_from else None
+    if args.reader_norm_init:  # refused before any file is written when nothing is added
+        import norm_init
+
+        norm_init.check(args, warm)
     out = Path(args.output_dir)
     (out / "checkpoints").mkdir(parents=True, exist_ok=True)
     (out / "cmd.txt").write_text(" ".join(sys.argv) + "\n" + json.dumps(vars(args), indent=1))
@@ -500,6 +508,8 @@ def main() -> None:
     if warm:
         warm_start_policy(model, args, warm)
     apply_std_args(model, args)
+    if args.reader_norm_init:
+        norm_init.init_added_channels(args, model, venv, warm, out)
     model.set_logger(configure(str(out), ["csv"]))
     start = time.time()
 
