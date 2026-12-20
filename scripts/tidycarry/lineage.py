@@ -8,8 +8,12 @@ to a run with no warm start. Its root is that first run's initial weights: "s<se
 are relatives. It has met: its own root and the root of every practice partner (cmd.txt "pool") of
 every run in its chain.
 
-docs/unified-env/strangers.json lists the TEST roots (never-met strangers for the stranger study).
-`check_training` refuses a run whose warm start or practice partners have met a test root. Paths in
+docs/unified-env/strangers.json lists the TEST roots (never-met strangers for the stranger study)
+and the VALIDATION roots ("val_roots", Dec 20: strangers for validation that no training may meet
+either). `check_training` refuses a run whose warm start or practice partners have met a test or a
+validation root. A registry entry is matched on its seed part (`seed_part`): the "s<seed>" before
+the first "/", so the listed "s52" also covers "s52/512,512", "s52/512,512/r5" and the like
+(`listed_roots`). Paths in
 cmd.txt are absolute on the host that wrote them; everything after "runs/who-leads/" is looked up
 under the local runs folder, so lineage works on any host with the same layout. Where an ancestor
 folder is not on this host: a run's own lineage.json (train_ppo writes it at launch) is used first,
@@ -84,6 +88,22 @@ def seed_root(cfg: dict) -> str:
     if float(cfg.get("guess_coef") or 0):
         root += "/g"
     return root
+
+
+def seed_part(root: str) -> str | None:
+    """The "s<seed>" part of a root ("s52/512,512/r5" -> "s52"), None for an unknown root. The
+    registry lists roots by this part: every layout grown from one seed (net, Reader, guess head)
+    is the same held-out stranger family."""
+    if root.startswith(UNKNOWN):
+        return None
+    return root.split("/", 1)[0]
+
+
+def listed_roots(roots, listed) -> list[str]:
+    """The roots (sorted) whose seed part is the seed part of an entry in `listed` (a registry
+    list such as reg["test_roots"])."""
+    seeds = {seed_part(x) for x in listed} - {None}
+    return sorted(r for r in set(roots) if seed_part(r) in seeds)
 
 
 def resolved(t: dict) -> bool:
@@ -182,8 +202,10 @@ def registry(path: Path = REGISTRY) -> dict:
 def check_training(init_from: str, pool: list[str], reg: dict | None = None,
                    allow: bool = False) -> dict:
     """What a new run would meet: its warm start's lineage and its partners' lineages. Raises
-    SystemExit if any of it is a test root or cannot be traced (unknown), unless allow=True, which
-    returns the same report with "checked": False and the problems listed."""
+    SystemExit if any of it is a test root, a validation root (reg["val_roots"], matched like the
+    test roots on the seed part) or cannot be traced (unknown), unless allow=True, which returns the
+    same report with "checked": False and the problems listed (test_roots_met, val_roots_met,
+    unresolved)."""
     reg = reg if reg is not None else registry()
     init = lineage(init_from) if init_from else None
     partners = {p: lineage(p) for p in pool}
@@ -192,13 +214,15 @@ def check_training(init_from: str, pool: list[str], reg: dict | None = None,
         met |= {t["root"]} | {r for r in t["met"] if r.startswith(UNKNOWN)}
     report = {"init_from": init, "partners": {p: t["root"] for p, t in partners.items()},
               "met": sorted(met)}
-    bad = sorted(met & set(reg["test_roots"]))
+    bad = listed_roots(met, reg["test_roots"])
+    val = listed_roots(met, reg.get("val_roots", []))
     unknown = sorted(r for r in met if r.startswith(UNKNOWN))
-    report.update(checked=not allow, test_roots_met=bad, unresolved=unknown)
-    if (bad or unknown) and not allow:
-        why = (f"roots {bad} are TEST roots in {REGISTRY.name}" if bad else "") + \
-              ("; " if bad and unknown else "") + \
-              (f"provenance cannot be traced: {unknown}" if unknown else "")
+    report.update(checked=not allow, test_roots_met=bad, val_roots_met=val, unresolved=unknown)
+    if (bad or val or unknown) and not allow:
+        why = "; ".join(x for x in (
+            f"roots {bad} are TEST roots in {REGISTRY.name}" if bad else "",
+            f"roots {val} are VALIDATION roots in {REGISTRY.name}" if val else "",
+            f"provenance cannot be traced: {unknown}" if unknown else "") if x)
         raise SystemExit(f"held-out stranger check failed: {why}; report: "
                          f"{json.dumps(report, indent=1)}")
     return report

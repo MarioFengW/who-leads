@@ -50,7 +50,9 @@ Refused at start, before anything is played:
   cross_eval command line. The fully resolved path is traced as well, and a TEST root found there
   is refused too (a resolved trace that is only unresolved is not);
 - any model the suite loads (X, every pool robot, every stranger) whose root is a TEST root of
-  docs/unified-env/strangers.json (test roots are opened only once, at the end), always;
+  docs/unified-env/strangers.json (test roots are opened only once, at the end), always; a root
+  is matched on its seed part (lineage.listed_roots), so the listed "s52" also refuses
+  "s52/512,512" and its Reader descendants;
 - any of them whose lineage cannot be traced, unless --allow-unresolved, which is then written into
   OUT.json with the names it covered;
 - a stranger that is not "strangers" to X by lineage.py (same root, or one has met the other's
@@ -70,7 +72,9 @@ OUT.json: "robot", "key", "scene_set" ("picking"), "n", "kind", "models" (paths 
 under "resolved" the same with every symlink resolved),
 "partners" (per partner: name, group, relation, trips, success, rate, phases, and "orders": the
 same per seat order), "groups" (rate per group), "summary", "lineage" (roots of every model, the
-strangers' relations to X, the unresolved ones allowed and test_roots_met), "cross_eval_cmd" and
+strangers' relations to X, the unresolved ones allowed, test_roots_met and stranger_val_root:
+per stranger, whether its root is a VALIDATION root of strangers.json; not a refusal),
+"cross_eval_cmd" and
 "cross_eval" (the full cross_eval result the numbers come from, trips included).
 """
 
@@ -209,7 +213,8 @@ def check_lineage(robot: str, spec: str, pool: dict, strangers: dict, reg: dict,
     root, or met). The paths are traced as given (absolute); real = {name: resolved path} is traced
     as well, and a TEST root there is refused too (only that: a resolved path may lose the
     runs/who-leads marker lineage.py maps other hosts' paths with, and then be unresolved)."""
-    test = set(reg["test_roots"])
+    test = reg["test_roots"]  # matched on the seed part (lin.listed_roots): "s52" covers
+    # "s52/512,512" and "s52/512,512/r5"
     trace = {name: lin.lineage(s) for name, s in {robot: spec, **pool, **strangers}.items()}
     physical = {name: lin.lineage(r)["root"] for name, r in (real or {}).items()}
     for name, t in trace.items():
@@ -217,14 +222,14 @@ def check_lineage(robot: str, spec: str, pool: dict, strangers: dict, reg: dict,
                 else "pool robot" if name in pool else "stranger")
         resolved_at = f" (traced on the resolved path {(real or {}).get(name)})"
         for root, where in ((t["root"], ""), (physical.get(name), resolved_at)):
-            if root in test:
+            if root is not None and lin.listed_roots([root], test):
                 raise SystemExit(f"{what} {name}: root {root} is a TEST root "
                                  f"({lin.REGISTRY.name}){where}; test roots are opened only at "
                                  "the final test")
     tx = trace[robot]
     rec = {"roots": {name: t["root"] for name, t in trace.items()}, "relations": {},
            "unresolved": [name for name, t in trace.items() if not t["resolved"]],
-           "test_roots_met": sorted(set(tx["met"]) & test)}
+           "test_roots_met": lin.listed_roots(tx["met"], test)}
     for name in strangers:
         ts = trace[name]
         rel = lin.pair_relation(tx, ts)
@@ -240,6 +245,11 @@ def check_lineage(robot: str, spec: str, pool: dict, strangers: dict, reg: dict,
                          "cannot be checked; pass --allow-unresolved to run anyway (OUT.json "
                          "then records it)")
     rec["allowed_unresolved"] = bool(rec["unresolved"])
+    # whether each stranger's root is a VALIDATION root (reg["val_roots"], seed part); recorded,
+    # never refused (the strangers before Dec 20 are train roots)
+    val = reg.get("val_roots", [])
+    rec["stranger_val_root"] = {name: bool(lin.listed_roots([trace[name]["root"]], val))
+                                for name in strangers}
     return rec
 
 

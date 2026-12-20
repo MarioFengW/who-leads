@@ -87,10 +87,11 @@ gets train/std_forward, train/std_left and train/std_turn in every row: the nois
 with in the rollout of that row.
 
 Held-out strangers: at launch, the warm start (--init-from) and every pool partner are traced back
-to their roots (lineage.py); a run that would meet a TEST root of docs/unified-env/strangers.json,
-or whose provenance cannot be traced, refuses to start. --allow-heldout (never for stranger-study
-runs) starts it anyway but still records the real lineage, with "checked": false and the test or
-unknown roots met. The trace is written to OUTPUT/lineage.json.
+to their roots (lineage.py); a run that would meet a TEST or a VALIDATION root of
+docs/unified-env/strangers.json (matched on the seed part, so "s52" covers "s52/512,512/r5"), or
+whose provenance cannot be traced, refuses to start. --allow-heldout (never for stranger-study
+runs) starts it anyway but still records the real lineage, with "checked": false and the test,
+validation or unknown roots met. The trace is written to OUTPUT/lineage.json.
 
 Gradual difficulty: --ramp-from SPEC --ramp-steps N starts each trip from the SPEC mix and shifts
 linearly to the --scenes mix over the first N robot steps. "Robot steps" here and in
@@ -460,7 +461,7 @@ def main() -> None:
     from lineage import check_training, seed_root
 
     pool = [path for _, path in pool_spec(args)]
-    # --allow-heldout still records the real lineage (and any test or unknown roots met)
+    # --allow-heldout still records the real lineage (and any test, val or unknown roots met)
     trace = check_training(args.init_from, pool, allow=args.allow_heldout) \
         if (args.init_from or pool) else {"checked": True, "met": []}
     trace["root"] = trace["init_from"]["root"] if trace.get("init_from") else seed_root(vars(args))
