@@ -41,11 +41,41 @@ mode for the ceilings, not the spec test).
 Every failed trip gets its phase (analyze_run.phase, AUDIT-SPEC section 3): "launch" (grip loss or
 collision in the first 4 s), "pass" (never entered the goal circle), "settle" (entered it but
 failed); successes get null. Each pair counts them in "phases".
+
+Arrival and stop (AUDIT-SPEC E2 idea): every trip row has "goal_entry_s", the sim time of the first
+recorded physics step (replay frame) at which the bar centre was within success_radius of the goal
+(xy), the position half of the env's success rule (success also needs the bar stopped there for
+success_hold), null if never (null exactly when "entered_goal" is false: the same frames and test);
+and "end_s", the sim time the trip ended (env time, 6 decimals; "time" is the same rounded to 0.01).
+--time-limit SECONDS (evaluation only; default: each scene's own limit, 45 s) replaces the scene's
+time limit, which is where the env enforces it (Scene.time_limit_s: a trip times out at the end of
+the first decision at or past it). The robots' "time left" input stays relative to the scene's own
+limit, held at 0 past it, so up to the shorter of the two limits a trip is the one played without
+the option. OUT.json then has meta.time_limit and meta.benchmark false.
+
+Touch knockout (AUDIT-SPEC E1 idea): --knockout touch (default none; needs --focus) takes the touch
+signal from every focus robot that is a trained model, in every seat it holds (both seats of its
+self pair); its partners are unchanged. Every input channel that carries its own wrist force or
+torque, or is derived from them, is set to the value its own VecNormalize maps to 0 (the running
+mean): the policy gets "average touch, no information". It is done on the normalized input (those
+channels set to 0 after normalize_obs), which is the same thing. The channels (knockout_channels),
+in the learner's input (OBS_DIM = 93 base channels, 93 = time left, then Reader windows of
+TOUCH_DIM = 18 each from 94: own velocity 3, bar velocity 6, wrist force 3, wrist torque 3, own last
+action 3):
+    no Reader                  20-25 (wrist force 20-22, torque 23-25)
+    --reader W                 also 94 + 18 k + 9 .. 94 + 18 k + 14 for each window k < W
+                               (W = 5: 103-108, 121-126, 139-144, 157-162, 175-180)
+    --reader W --reader-long L the same for every window k < W + L, the long ones after the short
+                               (5 + 5: also 193-198, 211-216, 229-234, 247-252, 265-270)
+Own and bar velocity are not touch channels and are kept (the bar's motion still tells the robot
+what its partner does). OUT.json: meta.knockout = {"kind", "focus", "channels": {robot: indices},
+"value"}; meta.benchmark is false.
 """
 
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import itertools
 import json
 import multiprocessing as mp
@@ -64,11 +94,15 @@ from analyze_run import PHASES, describe, phase  # noqa: E402
 from lineage import lineage, pair_relation  # noqa: E402
 from train_ppo import (  # noqa: E402
     EVAL_KEY,
+    OBS_DIM,
     OUTCOMES,
     SELECT_KEY,
+    TOUCH,
+    TOUCH_DIM,
     _obs,
     eval_scenes,
     make_reader,
+    policy_obs_dim,
     run_params,
     task_of,
 )
@@ -76,6 +110,48 @@ from train_ppo import (  # noqa: E402
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
 from who_leads.envs.tidycarry.mirror import mirror_action, mirror_obs  # noqa: E402
 from who_leads.envs.tidycarry.partners import Scripted  # noqa: E402
+
+KNOCKOUTS = ("none", "touch")
+WRENCH = np.arange(20, 26)  # obs.py: own wrist force (20-22) and torque (23-25), sensed
+KNOCKOUT_VALUE = "the model's own VecNormalize running mean (normalized input 0)"
+
+
+def knockout_channels(cfg: dict) -> list[int]:
+    """Indices of the learner's input (base observation, time left, Reader windows) that carry the
+    robot's own wrist force and torque: WRENCH in the base observation and, in every Reader window
+    (short ones, then long ones, TOUCH_DIM each), the window means of the same channels."""
+    reader = make_reader(cfg)
+    in_row = np.flatnonzero(np.isin(TOUCH, WRENCH))  # their place in one touch row: 9-14
+    windows = reader.n_windows if reader else 0
+    out = [*WRENCH.tolist(),
+           *(OBS_DIM + 1 + k * TOUCH_DIM + j for k in range(windows) for j in in_row.tolist())]
+    return [int(i) for i in out]
+
+
+def run_cfg(path: str) -> dict:
+    """A model's cmd.txt config (the file load reads)."""
+    p = Path(path)
+    return json.loads((p.parent if p.name == "model.zip" else p.parent.parent)
+                      .joinpath("cmd.txt").read_text().split("\n", 1)[1])
+
+
+def policy_obs(env, obs: np.ndarray, own_limit: float | None) -> np.ndarray:
+    """The base observation and time left, as train_ppo._obs. With own_limit (only under
+    --time-limit) the time left is relative to the scene's own limit, held at 0 past it, so the
+    robots see what they would see without the option."""
+    if own_limit is None:
+        return _obs(env, obs)
+    left = max(0.0, 1.0 - env.time / own_limit)
+    return np.concatenate((obs, np.full((2, 1), left, np.float32)), axis=1)
+
+
+def arrival(env) -> dict:
+    """goal_entry_s: time of the first replay frame with the bar centre within success_radius of
+    the goal (the same frames and test as describe's entered_goal), else None; end_s: trip end."""
+    goal, r = np.asarray(env.scene.goal, float), env.params.success_radius
+    entry = next((f["t"] for f in env.frames
+                  if np.linalg.norm(np.asarray(f["bar"]["pos"][:2]) - goal) <= r), None)
+    return {"goal_entry_s": entry, "end_s": round(env.time, 6)}
 
 
 def load(path: str):
@@ -95,10 +171,20 @@ def load(path: str):
 class ModelSeat:
     """A trained robot in one seat, with its own Reader memory, optionally through the mirror."""
 
-    def __init__(self, path: str, mirrored: bool):
+    def __init__(self, path: str, mirrored: bool, knockout: str = "none"):
         self.model, self.norm, self.cfg = load(path)
         self.mirrored = mirrored
         self.reader = make_reader(self.cfg)
+        self.knock = None  # input channels set to normalized 0 (--knockout touch)
+        if knockout == "touch":
+            width = self.model.observation_space.shape[0]
+            if not self.norm.norm_obs or width != policy_obs_dim(
+                    int(self.cfg.get("reader") or 0), int(self.cfg.get("reader_long") or 0)):
+                raise SystemExit(f"{path}: --knockout needs a normalized input of the train_ppo "
+                                 f"layout (got width {width}, norm_obs {self.norm.norm_obs})")
+            self.knock = knockout_channels(self.cfg)
+        elif knockout != "none":
+            raise ValueError(f"unknown knockout {knockout!r}")
 
     def reset(self, env, seat: int, rng) -> None:
         self.seat = seat
@@ -111,8 +197,10 @@ class ModelSeat:
     def act(self, env, o: np.ndarray) -> np.ndarray:
         v = self.view(o)
         v = self.reader.obs(v) if self.reader else v
-        a, _ = self.model.predict(self.norm.normalize_obs(v[self.seat:self.seat + 1]),
-                                  deterministic=True)
+        x = self.norm.normalize_obs(v[self.seat:self.seat + 1])
+        if self.knock is not None:  # = the running mean before normalization
+            x[:, self.knock] = 0.0
+        a, _ = self.model.predict(x, deterministic=True)
         return mirror_action(a[0]) if self.mirrored else a[0]
 
     def push(self, env_obs: np.ndarray, act: np.ndarray) -> None:
@@ -134,12 +222,14 @@ class ScriptSeat:
         pass
 
 
-def make_seat(spec: str):
+def make_seat(spec: str, knockout: str = "none"):
     if spec.startswith("script:"):
+        if knockout != "none":
+            raise ValueError("a scripted partner has no input to knock out")
         return ScriptSeat(spec.split(":", 1)[1])
     if spec.startswith("mirror:"):
-        return ModelSeat(spec.split(":", 1)[1], mirrored=True)
-    return ModelSeat(spec, mirrored=False)
+        return ModelSeat(spec.split(":", 1)[1], mirrored=True, knockout=knockout)
+    return ModelSeat(spec, mirrored=False, knockout=knockout)
 
 
 def model_path(spec: str) -> str | None:
@@ -155,11 +245,14 @@ def scene_label(key: int) -> str:
 
 def run_meta(a, trace: dict) -> dict:
     """OUT.json "meta". benchmark is true only for the spec test: spec rules, spec scenes, the test
-    key (EVAL_KEY), n >= 128, a spec task and no --scripted-pairs; picking-scene results and
-    scripted-pair runs are never benchmark numbers."""
+    key (EVAL_KEY), n >= 128, a spec task, no --scripted-pairs, no --knockout and no --time-limit;
+    picking-scene results, scripted-pair, knockout and other-time-limit runs are never benchmark
+    numbers."""
     return {"rules": a.rules, "scenes": a.scenes, "n": a.n,
             "benchmark": a.rules == "spec" and a.scenes == "spec" and a.key == EVAL_KEY
-            and a.n >= 128 and a.kind in ("T1", "T4", "T8") and not a.scripted_pairs,
+            and a.n >= 128 and a.kind in ("T1", "T4", "T8") and not a.scripted_pairs
+            and getattr(a, "knockout", "none") == "none"
+            and getattr(a, "time_limit", None) is None,
             "lineage": trace}
 
 
@@ -183,8 +276,12 @@ def play(job) -> list[dict]:
     import torch
 
     torch.set_num_threads(1)
-    (na, pa), (nb, pb), kind, n, rules, scene_set, key = job
-    seats = [make_seat(pa), make_seat(pb)]
+    # opt (only with --knockout or --time-limit): {"knock": [seat 0, seat 1], "time_limit"}
+    (na, pa), (nb, pb), kind, n, rules, scene_set, key, *opt = job
+    opt = opt[0] if opt else {}
+    knock = opt.get("knock", ["none", "none"])
+    limit = opt.get("time_limit")
+    seats = [make_seat(pa, knock[0]), make_seat(pb, knock[1])]
     cfgs = [x.cfg for x in seats if isinstance(x, ModelSeat)]
     if rules == "train" and not cfgs:
         raise SystemExit(f"{na} and {nb} are both scripted: --rules train needs a model's rules")
@@ -199,12 +296,15 @@ def play(job) -> list[dict]:
     rngs = [standard, np.random.default_rng([1234, 1]) if not cfgs else standard]
     rows = []
     for i, sc in enumerate(eval_scenes(kind, n, params, key, scene_set)):
+        own_limit = None
+        if limit is not None:  # the env times a trip out by its scene's limit
+            own_limit, sc = sc.time_limit_s, dataclasses.replace(sc, time_limit_s=limit)
         obs, info = env.reset(scene=sc)
         for j, x in enumerate(seats):
             x.reset(env, j, rngs[j])
         events = []
         while True:
-            o = _obs(env, obs)
+            o = policy_obs(env, obs, own_limit)
             act = np.stack([x.act(env, o) for x in seats]).astype(np.float32)
             obs, _, term, trunc, info = env.step(act)
             for x in seats:
@@ -217,6 +317,7 @@ def play(job) -> list[dict]:
         row = {"a": na, "b": nb, "kind": kind, "i": i, **partner,
                **describe(env, info, env.frames, events)}
         row["phase"] = phase(row)
+        row.update(arrival(env))
         rows.append(row)
     return rows
 
@@ -241,8 +342,15 @@ def main() -> None:
     ap.add_argument("--key", type=int, default=EVAL_KEY,
                     help=f"scene set: {EVAL_KEY} (EVAL_KEY) = test, {SELECT_KEY} (SELECT_KEY) = "
                          "picking scenes for decisions before the final test")
+    ap.add_argument("--knockout", default="none", choices=KNOCKOUTS,
+                    help="touch: every --focus model gets its wrist force/torque channels (and "
+                         "their Reader means) at its normalizer's mean; partners unchanged")
+    ap.add_argument("--time-limit", type=float, default=None,
+                    help="seconds: evaluation-only trip limit in place of each scene's own (45 s)")
     a = ap.parse_args()
     check_key(a)
+    if a.time_limit is not None and not (np.isfinite(a.time_limit) and a.time_limit > 0):
+        raise SystemExit(f"--time-limit {a.time_limit}: a positive number of seconds")
     models = [tuple(m.split("=", 1)) for m in a.models]
     if all(spec.startswith("script:") for _, spec in models) and not a.scripted_pairs:
         raise SystemExit("at least one trained model is needed")
@@ -257,13 +365,28 @@ def main() -> None:
                          "partners has no model's rules)")
     if a.scripted_pairs and not (focus and focus & scripted):
         raise SystemExit("--scripted-pairs needs --focus naming a scripted partner")
+    if a.knockout != "none" and not focus:
+        raise SystemExit("--knockout needs --focus: it applies to the robots under test only")
+    if a.knockout != "none" and focus & scripted:
+        raise SystemExit(f"--knockout: focus {sorted(focus & scripted)} is scripted and has no "
+                         "touch input; focus only trained models")
     trace = {name: (lineage(model_path(spec)) if model_path(spec) else None)
              for name, spec in models}
     skipped = {(x, y) for (x, sx), (y, sy) in itertools.product(models, models)
                      if (sx.startswith("script:") and sy.startswith("script:")
                          and not (a.scripted_pairs and focus & {x, y}))
                      or (focus and x not in focus and y not in focus)}
-    jobs = [(x, y, a.kind, a.n, a.rules, a.scenes, a.key)
+    knocked = {} if a.knockout == "none" else {
+        name: knockout_channels(run_cfg(model_path(spec))) for name, spec in models
+        if name in focus}
+
+    def options(x: str, y: str) -> tuple:  # nothing extra in the job without the options
+        if a.knockout == "none" and a.time_limit is None:
+            return ()
+        return ({"knock": [a.knockout if z in knocked else "none" for z in (x, y)],
+                 "time_limit": a.time_limit},)
+
+    jobs = [(x, y, a.kind, a.n, a.rules, a.scenes, a.key, *options(x[0], y[0]))
             for x, y in itertools.product(models, models) if (x[0], y[0]) not in skipped]
     with mp.get_context("fork").Pool(a.jobs) as pool:
         trips = [r for rows in pool.map(play, jobs) for r in rows]
@@ -285,11 +408,19 @@ def main() -> None:
     if a.scripted_pairs:  # only then, so OUT.json without the flag is as it was
         meta["scripted_pairs"] = True
         meta["scripted_pair_seat1_stream"] = "default_rng([1234, 1])"
+    if a.knockout != "none":  # only then, as above
+        meta["knockout"] = {"kind": a.knockout, "focus": sorted(knocked), "channels": knocked,
+                            "value": KNOCKOUT_VALUE}
+    if a.time_limit is not None:
+        meta["time_limit"] = a.time_limit
+        meta["time_left_input"] = "relative to the scene's own limit, held at 0 past it"
     label = scene_label(a.key)
     Path(a.out).write_text(json.dumps({"meta": meta, "pairs": pairs, "trips": trips,
                                        "key": a.key, "scene_set": label}))
     names = [m[0] for m in models]
-    print(f"scenes: {label} (key {a.key}), {a.kind}, n {a.n} per ordered pair")
+    print(f"scenes: {label} (key {a.key}), {a.kind}, n {a.n} per ordered pair"
+          + (f"; knockout {a.knockout} on {sorted(knocked)}" if knocked else "")
+          + (f"; time limit {a.time_limit} s" if a.time_limit is not None else ""))
     print("seat0 \\ seat1  " + "  ".join(f"{x:>10s}" for x in names))
     cell = {(p["a"], p["b"]): p for p in pairs}
     for na in names:

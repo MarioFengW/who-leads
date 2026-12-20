@@ -68,6 +68,13 @@ play that robot, but OUT.json records it under lineage.test_roots_met and a line
 The suite reports no ceilings (AUDIT-SPEC section 3); they are measured once per scene set by the
 wrapper that calls it.
 
+Diagnostics: --knockout touch and --time-limit SECONDS are passed to cross_eval as they are (see
+there: X's touch input at its normalizer's mean in every seat X holds, the mirror and the other
+partners unchanged; an evaluation-only trip limit). OUT.json then has "knockout" (cross_eval's
+meta.knockout) and/or "time_limit" at top level, and cross_eval's meta records them too. Such a
+result is never a normal validation result: val_eval.py has no such option and refuses any result
+that carries either (val_eval.matches), so it is never fresh, built into val_<hash>.json or best.
+
 OUT.json: "robot", "key", "scene_set" ("picking"), "n", "kind", "models" (paths as given, and
 under "resolved" the same with every symlink resolved),
 "partners" (per partner: name, group, relation, trips, success, rate, phases, and "orders": the
@@ -314,11 +321,15 @@ def summarize(result: dict, robot: str, groups: dict) -> dict:
             "summary": sum(group_rate[g] for g in SUMMARY_GROUPS) / len(SUMMARY_GROUPS)}
 
 
-def cross_eval_cmd(out: str, specs: dict, robot: str, n: int, kind: str, jobs: int) -> list[str]:
+def cross_eval_cmd(out: str, specs: dict, robot: str, n: int, kind: str, jobs: int,
+                   knockout: str = "none", time_limit: float | None = None) -> list[str]:
     """The child's argv. Options are written as --opt=value and OUT and every NAME=MODEL come
-    after an end-of-options "--", so no name, path or value can be read as another option."""
+    after an end-of-options "--", so no name, path or value can be read as another option.
+    --knockout and --time-limit are passed only when set (the argv is otherwise unchanged)."""
+    extra = ([f"--knockout={knockout}"] if knockout != "none" else []) \
+        + ([f"--time-limit={time_limit!r}"] if time_limit is not None else [])
     return [sys.executable, str(CROSS_EVAL), f"--kind={kind}", f"--n={n}", f"--jobs={jobs}",
-            f"--key={SELECT_KEY}", f"--focus={robot}", "--", out,
+            f"--key={SELECT_KEY}", f"--focus={robot}", *extra, "--", out,
             *(f"{k}={v}" for k, v in specs.items())]
 
 
@@ -349,7 +360,15 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--kind", default="T1")
     ap.add_argument("--allow-unresolved", action="store_true",
                     help="run even if a lineage cannot be traced (recorded in OUT.json)")
+    ap.add_argument("--knockout", default="none", choices=("none", "touch"),
+                    help="cross_eval --knockout for X (diagnostic; recorded, never a normal "
+                         "result: val_eval.py does not accept it)")
+    ap.add_argument("--time-limit", type=float, default=None,
+                    help="cross_eval --time-limit SECONDS (diagnostic; recorded, never a normal "
+                         "result: val_eval.py does not accept it)")
     a = ap.parse_args(argv)
+    if a.time_limit is not None and not (a.time_limit > 0 and a.time_limit != float("inf")):
+        raise SystemExit(f"--time-limit {a.time_limit}: a positive number of seconds")
     robot, given, spec, real = split_robot(a.robot, "robot under test")
     if a.n < 1:
         raise SystemExit(f"--n {a.n}: at least one trip per pair")
@@ -365,7 +384,8 @@ def main(argv: list[str] | None = None) -> None:
     out = Path(a.out).absolute()
     with tempfile.TemporaryDirectory(dir=out.parent, prefix=".val_suite_") as tmp:
         ce_out = str(Path(tmp) / "cross_eval.json")
-        cmd = cross_eval_cmd(ce_out, specs, robot, a.n, a.kind, a.jobs)
+        cmd = cross_eval_cmd(ce_out, specs, robot, a.n, a.kind, a.jobs, a.knockout,
+                             a.time_limit)
         subprocess.run(cmd, check=True)
         result = json.loads(Path(ce_out).read_text())
     try:
@@ -382,11 +402,17 @@ def main(argv: list[str] | None = None) -> None:
                       "resolved": {"robot": real, "pool": pool_real,
                                    "stranger": strangers_real}},
            **s, "lineage": trace,
+           # diagnostics, only when set: such a result is never a normal validation result
+           **({"knockout": result["meta"]["knockout"]} if a.knockout != "none" else {}),
+           **({"time_limit": a.time_limit} if a.time_limit is not None else {}),
            "cross_eval_cmd": [Path(cmd[1]).name, *cmd[2:-len(specs) - 1], "OUT",
                               *cmd[-len(specs):]],
            "cross_eval": result}
     write_atomic(out, json.dumps(doc))
     print(table(robot, s))
+    if a.knockout != "none" or a.time_limit is not None:
+        print(f"diagnostic run (knockout {a.knockout}, time limit {a.time_limit}): not a normal "
+              "validation result")
 
 
 if __name__ == "__main__":
