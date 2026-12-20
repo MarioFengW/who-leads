@@ -115,8 +115,9 @@ class Params:
     wrist_noise_force: float = 0.5  # N
     wrist_noise_moment: float = 0.05  # N·m
     # The reference observation lists only obstacles whose nearest surface is within this many
-    # metres of the robot's own base centre (outer walls included). None = no limit.
-    obstacle_range: float | None = 4.0
+    # metres of the robot's own base centre (outer walls included). None = no limit. A tuple
+    # gives each robot its own range (robot 0, robot 1; a training option, not the spec).
+    obstacle_range: float | tuple[float, float] | None = 4.0
 
     # --- geometry of the world --------------------------------------------------------------------
     arena: tuple[float, float] = (14.0, 10.0)

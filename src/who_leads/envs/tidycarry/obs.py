@@ -158,7 +158,9 @@ def observe_views(views: list[RobotView], space: ObsSpace, params: Params) -> np
         slots = np.stack((np.ones((k, n)), f[..., 0], rel.real, rel.imag, f[..., 1], f[..., 2],
                           rel2.real, rel2.imag), axis=-1)
         if p.obstacle_range is not None:  # spec v3 4.2: beyond range -> empty slot (all zero)
-            slots *= (np.take_along_axis(dist, nearest, 1) <= p.obstacle_range)[..., None]
+            r = p.obstacle_range  # a tuple: one range per view (train_ppo --sight-ranges)
+            r = np.reshape(np.asarray(r, float), (-1, 1)) if isinstance(r, tuple) else r
+            slots *= (np.take_along_axis(dist, nearest, 1) <= r)[..., None]
         out[:, 29:29 + n * SLOT_SIZE] = slots.reshape(k, -1)
     return out
 

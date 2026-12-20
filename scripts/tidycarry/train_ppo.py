@@ -191,6 +191,8 @@ from scenes import (  # noqa: E402, F401
     task_of,
     train_params,
 )
+from sight import by_sight  # noqa: E402
+from sight import parse as parse_sight  # noqa: E402
 from warm import input_map, reader_layout, warm_start_normalizer, warm_start_policy  # noqa: E402, F401
 
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
@@ -285,6 +287,7 @@ def check_partner_args(a) -> None:
             raise SystemExit(f"--{flag.replace('_', '-')} must be a probability in [0, 1], got {x}")
     scripted_spec(a)
     check_sampling(a)
+    parse_sight(a)
     if a.scripted and a.scripted_lanes < 1:
         raise SystemExit("--scripted needs --scripted-lanes K >= 1")
     if a.scripted_lanes and not a.scripted:
@@ -403,6 +406,9 @@ def main() -> None:
                     help="a collision (spec v3 rule) ends training trips")
     ap.add_argument("--wrist-noise", default="0.5,0.05", help="F,M sensor noise (N, N·m)")
     ap.add_argument("--obstacle-range", default="4", help="metres, or none")
+    ap.add_argument("--sight-ranges", default="",
+                    help="R1,R2,...: each trip each learner seat senses obstacles within a range "
+                         "drawn from the list (sight.py; partners keep theirs)")
     ap.add_argument("--robot-steps", type=int, default=4_000_000)
     ap.add_argument("--lanes", type=int, default=16)
     ap.add_argument("--n-steps", type=int, default=512, help="decisions per lane per update")
@@ -575,6 +581,8 @@ def main() -> None:
                                       sum(e["kind"] == k and e["outcome"] == "success"
                                           for e in eps)]
                                   for k in sorted({e["kind"] for e in eps})}
+                if args.sight_ranges:
+                    row["by_sight"], row["by_sight_pair"] = by_sight(eps)
                 with open(out / "outcomes.jsonl", "a") as f:
                     f.write(json.dumps(row) + "\n")
             if n >= self.next_ckpt:
