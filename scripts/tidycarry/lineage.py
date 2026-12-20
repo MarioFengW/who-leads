@@ -300,11 +300,20 @@ def _family_key(reg: dict):
 def related_where_known(a: dict, b: dict, reg: dict) -> str | None:
     """"same root" or "met" if the known parts of two lineages (unresolved ones too) show
     relatives, else None; roots of a registered seed family compared on their seed part, all
-    other roots exactly."""
+    other roots exactly. A validation root in one side's val_exposure (exposure through partners
+    or recorded, see lineage) with the seed part of the other side's own root is "met" too."""
     key = _family_key(reg)
     if key(a["root"]) == key(b["root"]):
         return "same root"
     if key(b["root"]) in {key(r) for r in a["met"]} or key(a["root"]) in {key(r) for r in b["met"]}:
+        return "met"
+    vals = {seed_part(x) for x in reg.get("val_roots", [])} - {None}
+
+    def exposed(x: dict, y: dict) -> bool:  # x was exposed to y's validation family
+        own = seed_part(y["root"])
+        return own in vals and own in {seed_part(r) for r in x.get("val_exposure", [])}
+
+    if exposed(a, b) or exposed(b, a):
         return "met"
     return None
 

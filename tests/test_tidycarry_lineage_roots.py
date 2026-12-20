@@ -330,3 +330,32 @@ def test_index_built_with_the_full_tree_keeps_exposure_on_an_index_only_host(tmp
     assert report["val_roots_met"] == ["s53"] and report["val_roots_via_partners"] == {
         child: ["s53"]}
     lin.lineage.cache_clear()
+
+
+def test_exposure_from_the_index_makes_a_validation_stranger_met(tmp_path, monkeypatch):
+    """Review repro: on an index-only host X (root s9) is known with val_exposure [s53] (its
+    met is [s8, s9]); a stranger with root s53 (or s53/512,512) is "met", not "strangers", in
+    both directions; X against an ordinary stranger stays "strangers"."""
+    lin.lineage.cache_clear()
+    index = {"gone/X": {"root": "s9", "met": ["s8", "s9"], "val_exposure": ["s53"]}}
+    monkeypatch.setattr(lin, "_index", lambda: index)
+    x = _run(tmp_path, "X", seed=9, init_from="/h/runs/who-leads/gone/X/model.zip")
+    v = _run(tmp_path, "V", seed=53)
+    w = _run(tmp_path, "W", seed=53, net="512,512")
+    s5, p11 = _run(tmp_path, "S5", seed=5), _run(tmp_path, "P11", seed=11)
+    tx = lin.lineage(x)
+    assert tx["met"] == ["s8", "s9"] and tx["val_exposure"] == ["s53"] and tx["resolved"]
+    for other in (v, w):
+        to = lin.lineage(other)
+        assert lin.pair_relation(tx, to) == "strangers"  # met alone does not show it
+        assert lin.family_relation(tx, to, REG) == "met"
+        assert lin.family_relation(to, tx, REG) == "met"
+        with pytest.raises(SystemExit, match="is not a stranger to x: met"):
+            vs.check_lineage("x", x, {"p11": p11}, {"v": other}, REG, False)
+        with pytest.raises(SystemExit, match="stranger x is not a stranger to v: met"):
+            vs.check_lineage("v", other, {"p11": p11}, {"x": x}, REG, False)
+    rec = vs.check_lineage("x", x, {"p11": p11}, {"s5": s5}, REG, False)
+    assert rec["relations"] == {"s5": "strangers"}
+    # a test root in val_exposure-free lineages is unaffected: relations as pair_relation
+    assert lin.family_relation(lin.lineage(s5), lin.lineage(p11), REG) == "strangers"
+    lin.lineage.cache_clear()
