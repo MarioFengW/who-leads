@@ -1,5 +1,5 @@
-"""dev_suite.py: the dev-suite summary number, its refusals, and one tiny run against cross_eval
-(AUDIT-SPEC E2)."""
+"""val_suite.py: the validation-suite summary number, its refusals, and one tiny run against
+cross_eval (AUDIT-SPEC E2)."""
 
 import argparse
 import json
@@ -14,9 +14,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "tidycarry"))
 import cross_eval as ce  # noqa: E402
-import dev_suite as ds  # noqa: E402
 import lineage as lin  # noqa: E402
 import train_ppo as tp  # noqa: E402
+import val_suite as vs  # noqa: E402
 
 PH = ("launch", "pass", "settle")
 
@@ -47,7 +47,7 @@ def suite(succ: dict, n=4, skip=()):
 
 def run_summary(succ):
     r, g = suite(succ)
-    return ds.summarize(r, "X", g)
+    return vs.summarize(r, "X", g)
 
 
 BASE = {"X": (4, 4), "X-mirror": (2, 2), "easy": (4, 4), "firm": (2, 2), "mild": (0, 0),
@@ -57,7 +57,7 @@ BASE = {"X": (4, 4), "X-mirror": (2, 2), "easy": (4, 4), "firm": (2, 2), "mild":
 
 def test_summary_is_the_mean_of_four_group_means():
     r, g = suite(BASE)
-    s = ds.summarize(r, "X", g)
+    s = vs.summarize(r, "X", g)
     # mirror 4/8; scripted mean(8/8, 4/8, 0/8, 4/8) = 0.5; pool mean(8/8, 0/8, 2/8); stranger 4/8
     assert s["groups"]["mirror"]["rate"] == 0.5
     assert s["groups"]["scripted"]["rate"] == 0.5
@@ -70,7 +70,7 @@ def test_unequal_partner_counts_weigh_each_group_the_same():
     # pool has 3 partners, stranger 2: each group is one quarter of the summary all the same
     r, g = suite(BASE)
     r["pairs"] += [pair("X", "s2", 0, 4), pair("s2", "X", 0, 4)]
-    s = ds.summarize(r, "X", {**g, "s2": "stranger"})
+    s = vs.summarize(r, "X", {**g, "s2": "stranger"})
     assert s["groups"]["stranger"] == {"rate": (0.5 + 0.0) / 2, "partners": 2}
     assert s["groups"]["pool"]["partners"] == 3
     assert s["groups"]["scripted"]["partners"] == 4
@@ -79,7 +79,7 @@ def test_unequal_partner_counts_weigh_each_group_the_same():
 
 def test_group_with_zero_successes():
     r, g = suite({**BASE, "p1": (0, 0), "p3": (0, 0)})
-    s = ds.summarize(r, "X", g)
+    s = vs.summarize(r, "X", g)
     assert s["groups"]["pool"]["rate"] == 0.0
     assert s["summary"] == pytest.approx((0.5 + 0.5 + 0.0 + 0.5) / 4)
 
@@ -111,32 +111,32 @@ def test_both_seat_orders_are_counted():
 def test_missing_pair_is_refused(gone):
     r, g = suite(BASE, skip={gone})
     with pytest.raises(ValueError, match="missing"):
-        ds.summarize(r, "X", g)
+        vs.summarize(r, "X", g)
 
 
 def test_short_pair_empty_group_and_wrong_scenes_are_refused():
     r, g = suite(BASE)
     r["pairs"][3]["n"] = 3
     with pytest.raises(ValueError, match="other than n=4"):
-        ds.summarize(r, "X", g)
+        vs.summarize(r, "X", g)
     r, g = suite(BASE)
     with pytest.raises(ValueError, match=r"without partners: \['stranger'\]"):
-        ds.summarize(r, "X", {k: v for k, v in g.items() if v != "stranger"})
+        vs.summarize(r, "X", {k: v for k, v in g.items() if v != "stranger"})
     r, g = suite(BASE)
     r.update(key=tp.EVAL_KEY, scene_set="test")
-    with pytest.raises(ValueError, match="picking scenes"):
-        ds.summarize(r, "X", g)
+    with pytest.raises(ValueError, match="validation scenes"):
+        vs.summarize(r, "X", g)
 
 
 def test_partner_groups_of_the_command():
-    specs, groups = ds.partner_specs("X", "x.zip", {"p": "p.zip"}, {"s": "s.zip"})
+    specs, groups = vs.partner_specs("X", "x.zip", {"p": "p.zip"}, {"s": "s.zip"})
     assert specs == {"X": "x.zip", "X-mirror": "mirror:x.zip", "easy": "script:easy",
                      "firm": "script:firm", "mild": "script:mild", "changer": "script:changer",
                      "wrong": "script:wrong", "p": "p.zip", "s": "s.zip"}
     assert groups == {"X": "self", "X-mirror": "mirror", "easy": "scripted", "firm": "scripted",
                       "mild": "scripted", "changer": "scripted", "wrong": "wrong", "p": "pool",
                       "s": "stranger"}
-    assert ds.SUMMARY_GROUPS == ("mirror", "scripted", "pool", "stranger")
+    assert vs.SUMMARY_GROUPS == ("mirror", "scripted", "pool", "stranger")
 
 
 @pytest.mark.parametrize("robot, pool, strangers, clash", [
@@ -148,7 +148,7 @@ def test_partner_groups_of_the_command():
 ])
 def test_partner_specs_refuses_any_shared_name(robot, pool, strangers, clash):
     with pytest.raises(ValueError, match=re.escape(f"more than one partner: {clash}")):
-        ds.partner_specs(robot, "x.zip", pool, strangers)
+        vs.partner_specs(robot, "x.zip", pool, strangers)
 
 
 # --- refusals at start: lineage --------------------------------------------------------------
@@ -188,11 +188,11 @@ REG = {"test_roots": ["s2", "s6", "s14", "s15", "s21", "s22"],
 
 
 def check(tree, x="X", pool=("P",), strangers=("S",), allow=False):
-    return ds.check_lineage(x.lower(), tree[x], {k.lower(): tree[k] for k in pool},
+    return vs.check_lineage(x.lower(), tree[x], {k.lower(): tree[k] for k in pool},
                             {k.lower(): tree[k] for k in strangers}, REG, allow)
 
 
-def test_a_true_dev_stranger_passes(tree):
+def test_a_true_validation_stranger_passes(tree):
     rec = check(tree)
     assert rec["roots"] == {"x": "s1", "p": "s11", "s": "s5"}
     assert rec["relations"] == {"s": "strangers"}
@@ -294,7 +294,7 @@ def zips(tmp_path, monkeypatch):
 ])
 def test_bad_partner_lists_are_refused(zips, argv, msg):
     with pytest.raises(SystemExit, match=re.escape(msg)):
-        ds.main([str(zips / "o.json"), "X=x/model.zip", *argv])
+        vs.main([str(zips / "o.json"), "X=x/model.zip", *argv])
     assert not (zips / "o.json").exists()
 
 
@@ -312,14 +312,14 @@ def test_bad_partner_lists_are_refused(zips, argv, msg):
 ])
 def test_bad_robot_under_test_is_refused(zips, robot, msg):
     with pytest.raises(SystemExit, match=re.escape(msg)):
-        # after "--" so that dev_suite's own parser hands it over (it refuses "--key=..." itself)
-        ds.main([str(zips / "o.json"), "--pool", "p=p/model.zip", "--stranger",
+        # after "--" so that val_suite's own parser hands it over (it refuses "--key=..." itself)
+        vs.main([str(zips / "o.json"), "--pool", "p=p/model.zip", "--stranger",
                  "s=s/model.zip", "--", robot])
 
 
 def test_names_allowed():
     for name in ("x", "X1", "stack2", "line5r", "V3_A.s1-r", "7"):
-        assert ds.NAME.fullmatch(name)
+        assert vs.NAME.fullmatch(name)
 
 
 @pytest.mark.parametrize("missing", ["--pool", "--stranger"])
@@ -327,12 +327,12 @@ def test_no_pool_or_no_stranger_is_refused(zips, missing):
     argv = {"--pool": "p=p/model.zip", "--stranger": "s=s/model.zip"}
     del argv[missing]
     with pytest.raises(SystemExit):
-        ds.main([str(zips / "o.json"), "X=x/model.zip", *[x for kv in argv.items() for x in kv]])
+        vs.main([str(zips / "o.json"), "X=x/model.zip", *[x for kv in argv.items() for x in kv]])
 
 
 def test_no_option_reaches_the_test_scenes(zips):
     with pytest.raises(SystemExit):
-        ds.main([str(zips / "o.json"), "X=x/model.zip", "--pool", "p=p/model.zip", "--stranger",
+        vs.main([str(zips / "o.json"), "X=x/model.zip", "--pool", "p=p/model.zip", "--stranger",
                  "s=s/model.zip", "--key", str(tp.EVAL_KEY)])
 
 
@@ -357,15 +357,15 @@ def test_child_argv_means_what_the_suite_meant(monkeypatch, kind):
     hostile = {"x": "--key=7.zip", "x-mirror": "mirror:--key=7.zip", "easy": "script:easy",
                "p": "-n.zip", "s": "--focus=p.zip", "q": "--=x.zip", "r": "- .zip"}
     for out in ("o.json", "-o.json", "--key=7", "--"):
-        cmd = ds.cross_eval_cmd(out, hostile, "x", 3, kind, 2)
-        assert cmd[:2] == [sys.executable, str(ds.CROSS_EVAL)]
+        cmd = vs.cross_eval_cmd(out, hostile, "x", 3, kind, 2)
+        assert cmd[:2] == [sys.executable, str(vs.CROSS_EVAL)]
         a = child_args(monkeypatch, cmd)
         assert (a.key, a.focus, a.n, a.kind, a.jobs) == (tp.SELECT_KEY, "x", 3, kind, 2)
         assert (a.rules, a.scenes) == ("spec", "spec")
         assert a.out == out
         assert a.models == [f"{k}={v}" for k, v in hostile.items()]
-    # even names that dev_suite refuses could not have moved an option past the "--"
-    cmd = ds.cross_eval_cmd("o.json", {"x": "x.zip", "--key": "7", "-n": "1.zip"}, "x", 3, "T1", 1)
+    # even names that val_suite refuses could not have moved an option past the "--"
+    cmd = vs.cross_eval_cmd("o.json", {"x": "x.zip", "--key": "7", "-n": "1.zip"}, "x", 3, "T1", 1)
     a = child_args(monkeypatch, cmd)
     assert (a.key, a.n, a.models) == (tp.SELECT_KEY, 3, ["x=x.zip", "--key=7", "-n=1.zip"])
 
@@ -375,35 +375,35 @@ def test_child_argv_means_what_the_suite_meant(monkeypatch, kind):
 
 @pytest.mark.parametrize("fail", ["fsync", "replace"])
 def test_an_interrupted_write_leaves_the_old_file(tmp_path, monkeypatch, fail):
-    out = tmp_path / "dev.json"
+    out = tmp_path / "val.json"
     old = b'{"summary": 0.5, "older": "result"}\n'
     out.write_bytes(old)
 
     def boom(*a, **k):
         raise OSError("interrupted")
 
-    monkeypatch.setattr(ds.os, fail, boom)
+    monkeypatch.setattr(vs.os, fail, boom)
     with pytest.raises(OSError, match="interrupted"):
-        ds.write_atomic(out, json.dumps({"summary": 0.25, "big": "x" * 100_000}))
+        vs.write_atomic(out, json.dumps({"summary": 0.25, "big": "x" * 100_000}))
     assert out.read_bytes() == old
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["dev.json"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["val.json"]
 
 
 def test_write_replaces_the_old_file(tmp_path):
-    out = tmp_path / "dev.json"
+    out = tmp_path / "val.json"
     out.write_text("old")
-    ds.write_atomic(out, '{"summary": 0.25}')
+    vs.write_atomic(out, '{"summary": 0.25}')
     assert json.loads(out.read_text()) == {"summary": 0.25}
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["dev.json"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["val.json"]
 
 
 # --- through the subprocess boundary, with a stub child --------------------------------------
 
 STUB = """import json, os, sys
 argv = sys.argv[1:]
-open(os.environ["DEV_STUB_ARGV"], "w").write(json.dumps(argv))
+open(os.environ["VAL_STUB_ARGV"], "w").write(json.dumps(argv))
 out = argv[argv.index("--") + 1]
-open(out, "w").write(open(os.environ["DEV_STUB_RESULT"]).read())
+open(out, "w").write(open(os.environ["VAL_STUB_RESULT"]).read())
 """
 
 
@@ -426,11 +426,11 @@ def run_stubbed(tmp_path, monkeypatch, argv, result):
     stub = tmp_path / "stub_cross_eval.py"
     stub.write_text(STUB)
     (tmp_path / "result.json").write_text(json.dumps(result))
-    monkeypatch.setattr(ds, "CROSS_EVAL", stub)
-    monkeypatch.setenv("DEV_STUB_RESULT", str(tmp_path / "result.json"))
-    monkeypatch.setenv("DEV_STUB_ARGV", str(tmp_path / "argv.json"))
-    out = tmp_path / "dev.json"
-    ds.main([str(out), *argv])
+    monkeypatch.setattr(vs, "CROSS_EVAL", stub)
+    monkeypatch.setenv("VAL_STUB_RESULT", str(tmp_path / "result.json"))
+    monkeypatch.setenv("VAL_STUB_ARGV", str(tmp_path / "argv.json"))
+    out = tmp_path / "val.json"
+    vs.main([str(out), *argv])
     return json.loads(out.read_text()), json.loads((tmp_path / "argv.json").read_text())
 
 
@@ -468,7 +468,7 @@ def test_nonzero_unequal_result_through_the_child(tree, tmp_path, monkeypatch, c
     assert j["summary"] == (0.625 + 0.4375 + 0.4375 + 0.375) / 4 == 0.46875
     assert j["lineage"]["roots"] == {"x": "s1", "p": "s11", "p2": "s12", "s": "s5"}
     assert j["lineage"]["test_roots_met"] == [] and j["cross_eval"]["pairs"]
-    assert "dev summary of x: 46.9%" in capsys.readouterr().out
+    assert "validation summary of x: 46.9%" in capsys.readouterr().out
     assert sorted(p.name for p in tmp_path.iterdir() if p.name.startswith(".")) == []
 
 
@@ -493,7 +493,7 @@ def test_unresolved_pool_is_recorded_when_allowed(tree, tmp_path, monkeypatch):
     argv = [f"x={tree['X']}", "--pool", f"g={tree['G']}", "--stranger", f"s={tree['S']}",
             "--n", "4"]
     with pytest.raises(SystemExit, match="cannot be traced"):
-        ds.main([str(tmp_path / "refused.json"), *argv])
+        vs.main([str(tmp_path / "refused.json"), *argv])
     assert not (tmp_path / "refused.json").exists()
     j, _ = run_stubbed(tmp_path, monkeypatch, [*argv, "--allow-unresolved"],
                        stub_result("x", succ, rel))
@@ -512,15 +512,15 @@ def loader_run(p: Path) -> Path:
 def test_loader_and_lineage_read_the_same_run_in_both_accepted_layouts(tmp_path):
     for p in (tmp_path / "RUN" / "model.zip",
               tmp_path / "RUN" / "checkpoints" / "model_5000000_steps.zip"):
-        assert loader_run(p) == lin.run_dir(p) == ds.model_run(p) == tmp_path / "RUN"
+        assert loader_run(p) == lin.run_dir(p) == vs.model_run(p) == tmp_path / "RUN"
     # the layouts that are refused are exactly ones where the two disagree
     for p in (tmp_path / "RUN" / "sub" / "snapshot.zip",
               tmp_path / "RUN" / "sub" / "model_5_steps.zip",
               tmp_path / "RUN" / "checkpoints" / "model.zip"):
-        assert loader_run(p) != lin.run_dir(p) and ds.model_run(p) is None
+        assert loader_run(p) != lin.run_dir(p) and vs.model_run(p) is None
     # a checkpoint name that is not model_<N>_steps.zip is refused too (no matching normalizer)
     for name in ("model_final.zip", "model_5_steps.zip.zip", "x_5_steps.zip"):
-        assert ds.model_run(tmp_path / "RUN" / "checkpoints" / name) is None
+        assert vs.model_run(tmp_path / "RUN" / "checkpoints" / name) is None
 
 
 def _write_cmd(d: Path, **cfg) -> None:
@@ -549,7 +549,7 @@ def test_stray_zip_between_two_configs_is_refused(tree, tmp_path, name):
         value = {"x": f"x={stray}", "pool": f"p={stray}", "stranger": f"s={stray}"}[role]
         with pytest.raises(SystemExit, match=re.escape(
                 "is not RUN/model.zip or RUN/checkpoints/model_<N>_steps.zip")):
-            ds.main([str(tmp_path / "o.json"), *ok_argv(tree, **{role: value})])
+            vs.main([str(tmp_path / "o.json"), *ok_argv(tree, **{role: value})])
     assert not (tmp_path / "o.json").exists()
 
 
@@ -558,14 +558,14 @@ def test_model_zip_in_a_folder_named_checkpoints_is_refused(tree, tmp_path):
     _write_cmd(d, seed=31)
     (d / "model.zip").write_bytes(b"")
     with pytest.raises(SystemExit, match="is not RUN/model.zip"):
-        ds.main([str(tmp_path / "o.json"), *ok_argv(tree, pool=f"p={d / 'model.zip'}")])
+        vs.main([str(tmp_path / "o.json"), *ok_argv(tree, pool=f"p={d / 'model.zip'}")])
 
 
 def test_checkpoint_layout_is_accepted(tree, tmp_path):
     ck = Path(tree["S"]).parent / "checkpoints" / "model_5000000_steps.zip"
     ck.parent.mkdir()
     ck.write_bytes(b"")
-    assert ds.split_robot(f"s={ck}", "--stranger") == ("s", str(ck), str(ck), str(ck.resolve()))
+    assert vs.split_robot(f"s={ck}", "--stranger") == ("s", str(ck), str(ck), str(ck.resolve()))
 
 
 ROLES = {"x": "the robot under test x", "pool": "pool robot p", "stranger": "stranger s"}
@@ -596,7 +596,7 @@ def test_symlink_at_or_below_run_is_refused(tree, tmp_path, role, target, what):
         (runs / "LINK").symlink_to(src.parent, target_is_directory=True)
         model = runs / "LINK" / "model.zip"
     with pytest.raises(SystemExit, match=f"{ARGS[role]}: the {what} .* is a symlink"):
-        ds.main([str(tmp_path / "o.json"), *role_argv(tree, role, model)])
+        vs.main([str(tmp_path / "o.json"), *role_argv(tree, role, model)])
 
 
 def test_symlinked_cmd_txt_is_refused(tree, tmp_path):
@@ -605,7 +605,7 @@ def test_symlinked_cmd_txt_is_refused(tree, tmp_path):
     (run / "model.zip").write_bytes(b"")
     (run / "cmd.txt").symlink_to(Path(tree["P2"]).parent / "cmd.txt")
     with pytest.raises(SystemExit, match="--pool p: cmd.txt .* is a symlink"):
-        ds.main([str(tmp_path / "o.json"), *role_argv(tree, "pool", run / "model.zip")])
+        vs.main([str(tmp_path / "o.json"), *role_argv(tree, "pool", run / "model.zip")])
 
 
 @pytest.mark.parametrize("role", list(ROLES))
@@ -616,13 +616,13 @@ def test_hard_linked_model_is_refused(tree, tmp_path, role):
     os.link(tree["T"], run / "model.zip")
     for model in (run / "model.zip", tree["T"]):
         with pytest.raises(SystemExit, match=f"{ARGS[role]}: .* has 2 hard links.*real copy"):
-            ds.main([str(tmp_path / "o.json"), *role_argv(tree, role, model)])
+            vs.main([str(tmp_path / "o.json"), *role_argv(tree, role, model)])
 
 
 def test_dot_dot_is_refused(tree, tmp_path):
     model = Path(tree["P2"]).parent / ".." / "P2" / "model.zip"
     with pytest.raises(SystemExit, match=re.escape("contains '..'")):
-        ds.main([str(tmp_path / "o.json"), *role_argv(tree, "pool", model)])
+        vs.main([str(tmp_path / "o.json"), *role_argv(tree, "pool", model)])
 
 
 def _lab(tmp_path, decoy_seed=None):
@@ -667,7 +667,7 @@ def test_test_root_ancestor_behind_a_symlinked_runs_folder_is_found(tmp_path):
     # the physical trace loses this ancestor; the trace on the given path finds s6
     m = _lab(tmp_path)
     with pytest.raises(SystemExit, match="the robot under test x: root s6 is a TEST root"):
-        ds.main([str(tmp_path / "o.json"), f"x={m['X6']}", "--pool", f"p={m['P']}",
+        vs.main([str(tmp_path / "o.json"), f"x={m['X6']}", "--pool", f"p={m['P']}",
                  "--stranger", f"s={m['S']}"])
     lin.lineage.cache_clear()
 
@@ -690,7 +690,7 @@ def test_above_run_symlink_into_a_test_root_tree_is_refused(tree, tmp_path, role
     assert lin.lineage(str(model))["root"] == "s31"
     argv = role_argv(tree, role, model) + (["--allow-unresolved"] if allow else [])
     with pytest.raises(SystemExit, match=f"{ROLES[role]}: root s6 is a TEST root .*resolved"):
-        ds.main([str(tmp_path / "o.json"), *argv])
+        vs.main([str(tmp_path / "o.json"), *argv])
 
 
 @pytest.mark.parametrize("allow", [False, True])
@@ -702,15 +702,15 @@ def test_missing_cmd_txt_is_refused_even_with_the_flag(tree, tmp_path, allow, la
     argv = ok_argv(tree, stranger=f"s={m}") + (["--allow-unresolved"] if allow else [])
     with pytest.raises(SystemExit, match=re.escape(
             f"stranger s: {tmp_path / 'runs' / 'who-leads' / 'NOCMD' / 'cmd.txt'} is missing")):
-        ds.main([str(tmp_path / "o.json"), *argv])
+        vs.main([str(tmp_path / "o.json"), *argv])
 
 
 def test_robot_named_like_a_scripted_partner_is_refused_before_lineage(tree, tmp_path,
                                                                         monkeypatch):
-    monkeypatch.setattr(ds, "check_lineage", lambda *a: pytest.fail("reached the lineage check"))
+    monkeypatch.setattr(vs, "check_lineage", lambda *a: pytest.fail("reached the lineage check"))
     for style in ("easy", "firm", "mild", "changer", "wrong"):
         with pytest.raises(SystemExit, match=f"'{style}' is named like a scripted partner"):
-            ds.main([str(tmp_path / "o.json"), *ok_argv(tree, x=f"{style}={tree['X']}")])
+            vs.main([str(tmp_path / "o.json"), *ok_argv(tree, x=f"{style}={tree['X']}")])
 
 
 # --- one tiny run, against cross_eval itself -------------------------------------------------
@@ -748,8 +748,8 @@ def test_tiny_run_matches_cross_eval(tmp_path, monkeypatch):
     lin.lineage.cache_clear()
     x, p, s = (_tiny(tmp_path, k, seed) for k, seed in (("x", 0), ("p", 11), ("s", 5)))
     n = 2
-    out = tmp_path / "dev.json"
-    ds.main([str(out), f"x={x}", "--pool", f"p={p}", "--stranger", f"s={s}", "--n", str(n)])
+    out = tmp_path / "val.json"
+    vs.main([str(out), f"x={x}", "--pool", f"p={p}", "--stranger", f"s={s}", "--n", str(n)])
     j = json.loads(out.read_text())
     assert (j["robot"], j["key"], j["scene_set"], j["n"], j["kind"]) == \
         ("x", tp.SELECT_KEY, "picking", n, "T1")
@@ -758,7 +758,7 @@ def test_tiny_run_matches_cross_eval(tmp_path, monkeypatch):
                                         "pool": {"p": str(Path(p).resolve())},
                                         "stranger": {"s": str(Path(s).resolve())}}}
     assert j["lineage"]["relations"] == {"s": "strangers"}
-    assert not list(tmp_path.glob(".dev_suite_*"))  # the temporary cross_eval file is gone
+    assert not list(tmp_path.glob(".val_suite_*"))  # the temporary cross_eval file is gone
 
     # the same seats through cross_eval.py's own command line, in this process
     ref_out = tmp_path / "ref.json"

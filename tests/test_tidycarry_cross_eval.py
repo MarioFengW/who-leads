@@ -118,7 +118,8 @@ def test_key_picks_the_scenes_and_is_named_in_the_output(tiny, tmp_path, monkeyp
 
 
 def args(**kw):
-    base = {"rules": "spec", "scenes": "spec", "n": 128, "kind": "T1", "key": tp.EVAL_KEY}
+    base = {"rules": "spec", "scenes": "spec", "n": 128, "kind": "T1", "key": tp.EVAL_KEY,
+            "scripted_pairs": False}
     return argparse.Namespace(**{**base, **kw})
 
 
@@ -132,6 +133,9 @@ def test_benchmark_only_on_the_test_key():
     assert ce.run_meta(args(rules="train"), {})["benchmark"] is False
     assert list(ce.run_meta(args(), {"t": None})) == ["rules", "scenes", "n", "benchmark",
                                                       "lineage"]
+    # --scripted-pairs is never a benchmark, whatever the key, n and task
+    for kw in ({}, {"n": 512, "kind": "T8"}, {"kind": "T4", "n": 1000}, {"key": tp.SELECT_KEY}):
+        assert ce.run_meta(args(scripted_pairs=True, **kw), {})["benchmark"] is False
 
 
 def test_key_stays_in_its_own_test_seeds():
@@ -169,3 +173,133 @@ def test_phase_counts_match_the_trips(tiny, tmp_path, monkeypatch):
         rs = [t for t in j["trips"] if (t["a"], t["b"]) == (p["a"], p["b"])]
         assert p["phases"] == {ph: sum(t["phase"] == ph for t in rs) for ph in ar.PHASES}
         assert sum(p["phases"].values()) == p["n"] - p["success"]
+
+
+
+# --- pairs of two scripted partners (--scripted-pairs, the scripted ceiling) -----------------
+
+
+def order(j):
+    return [(p["a"], p["b"]) for p in j["pairs"]]
+
+
+def by_pair(j):
+    out = {}
+    for t in j["trips"]:
+        out.setdefault((t["a"], t["b"]), []).append(t)
+    return out
+
+
+@pytest.fixture(scope="module")
+def tiny_train(tiny, tmp_path_factory):
+    """The tiny run with a pre-v3 cmd.txt (twist_mode, contact_ends), so --rules train can load
+    its rules."""
+    import shutil
+
+    d = tmp_path_factory.mktemp("runs") / "tiny_train"
+    shutil.copytree(Path(tiny).parent, d)
+    cfg = json.loads((d / "cmd.txt").read_text().split("\n", 1)[1])
+    cfg.update(output_dir=str(d), twist_mode="free_yaw", contact_ends=False)
+    (d / "cmd.txt").write_text("tiny\n" + json.dumps(cfg))
+    lin.lineage.cache_clear()
+    return str(d / "model.zip")
+
+
+@pytest.mark.parametrize("rules", ["spec", "train"])
+def test_without_the_flag_scripted_pairs_stay_skipped_under_focus(tiny_train, tmp_path,
+                                                                  monkeypatch, rules):
+    # the calls that worked at 3fba34d: a model with scripted partners, --focus on a script
+    j = cross_eval(monkeypatch, tmp_path / "a.json", "--n", "1", "--rules", rules, "--focus",
+                   "firm", f"t={tiny_train}", "firm=script:firm", "easy=script:easy")
+    assert order(j) == [("t", "firm"), ("firm", "t")]
+    assert not {"scripted_pairs", "scripted_pair_seat1_stream"} & set(j["meta"])
+    with pytest.raises(SystemExit, match="at least one trained model"):
+        cross_eval(monkeypatch, tmp_path / "b.json", "--focus", "firm", "firm=script:firm",
+                   "easy=script:easy")
+
+
+def test_with_the_flag_a_scripted_pair_is_played_with_independent_seats(tiny, tmp_path,
+                                                                        monkeypatch):
+    n = 4
+    j = cross_eval(monkeypatch, tmp_path / "s.json", "--n", str(n), "--key", str(tp.SELECT_KEY),
+                   "--scripted-pairs", "--focus", "firm,t", f"t={tiny}", "firm=script:firm",
+                   "easy=script:easy")
+    assert order(j) == [("t", "t"), ("t", "firm"), ("t", "easy"), ("firm", "t"),
+                        ("firm", "firm"), ("firm", "easy"), ("easy", "t"), ("easy", "firm")]
+    tr = by_pair(j)
+    for i in range(n):
+        # a model + scripted pair: the script draws from the standard stream in either seat
+        assert tr[("t", "firm")][i]["seat1"] == tr[("firm", "t")][i]["seat0"]
+        assert tr[("t", "easy")][i]["seat1"] == tr[("easy", "t")][i]["seat0"]
+        # two scripts: seat 0 keeps the standard stream, seat 1 draws from its own
+        assert tr[("firm", "easy")][i]["seat0"] == tr[("firm", "t")][i]["seat0"]
+        assert tr[("easy", "firm")][i]["seat0"] == tr[("easy", "t")][i]["seat0"]
+        assert tr[("firm", "easy")][i]["seed"] == tr[("t", "firm")][i]["seed"]
+    # seat 1 is not a copy of seat 0's draws: the two personalities are independent
+    for pair in (("firm", "easy"), ("easy", "firm"), ("firm", "firm")):
+        assert any(t["seat0"]["speed"] != t["seat1"]["speed"] for t in tr[pair])
+    assert [t["seat1"] for t in tr[("firm", "easy")]] != [t["seat1"] for t in tr[("t", "easy")]]
+    # the same fields as any other pair; relation is what two scripted partners always get
+    cell = {(p["a"], p["b"]): p for p in j["pairs"]}
+    assert cell[("firm", "easy")].keys() == cell[("t", "firm")].keys()
+    assert cell[("firm", "easy")]["relation"] == "scripted"
+    assert sum(cell[("firm", "easy")]["phases"].values()) == n - cell[("firm", "easy")]["success"]
+    model_keys = set(tr[("t", "firm")][0]) - {"seat1"}
+    for t in tr[("firm", "easy")]:
+        assert set(t) - {"seat0", "seat1"} == model_keys
+        assert t["phase"] == ar.phase(t)
+
+
+def test_the_flag_alone_plays_a_scripted_only_set(tmp_path, monkeypatch):
+    j = cross_eval(monkeypatch, tmp_path / "c.json", "--n", "1", "--key", str(tp.SELECT_KEY),
+                   "--scripted-pairs", "--focus", "firm", "firm=script:firm", "easy=script:easy")
+    assert order(j) == [("firm", "firm"), ("firm", "easy"), ("easy", "firm")]
+    assert j["scene_set"] == "picking"
+    # recorded only with the flag (without it OUT.json is byte for byte what it was)
+    assert j["meta"]["scripted_pairs"] is True
+    assert j["meta"]["scripted_pair_seat1_stream"] == "default_rng([1234, 1])"
+
+
+def fake_play(job) -> list[dict]:
+    """play() without the simulator: every trip a success, so a full-size call is quick."""
+    (na, _), (nb, _), kind, n, *_ = job
+    return [{"a": na, "b": nb, "kind": kind, "i": i, "outcome": "success", "time": 1.0,
+             "touch_count": 0, "contact_time": 0.0, "scenario": "s", "phase": None}
+            for i in range(n)]
+
+
+def test_scripted_pairs_on_the_test_key_are_never_a_benchmark(tiny, tmp_path, monkeypatch):
+    """The spec test call (default key, spec rules, n 128, T1) is a benchmark; the same call with
+    --scripted-pairs, or a scripted-only set with it, is not. Nothing else in meta changes."""
+    monkeypatch.setattr(ce, "play", fake_play)
+    models = ["--focus", "firm", f"t={tiny}", "firm=script:firm", "easy=script:easy"]
+    plain = cross_eval(monkeypatch, tmp_path / "p.json", *models)
+    assert plain["key"] == tp.EVAL_KEY and plain["meta"]["n"] == 128
+    assert plain["meta"]["benchmark"] is True  # unchanged from before
+    assert not {"scripted_pairs", "scripted_pair_seat1_stream"} & set(plain["meta"])
+    flag = cross_eval(monkeypatch, tmp_path / "f.json", "--scripted-pairs", *models)
+    assert flag["key"] == tp.EVAL_KEY and flag["scene_set"] == "test"
+    assert flag["meta"]["benchmark"] is False
+    extra = {"scripted_pairs": True, "scripted_pair_seat1_stream": "default_rng([1234, 1])"}
+    assert flag["meta"] == {**plain["meta"], "benchmark": False, **extra}
+    only = cross_eval(monkeypatch, tmp_path / "o.json", "--scripted-pairs", "--kind", "T8",
+                      "--n", "512", "--focus", "firm", "firm=script:firm", "easy=script:easy")
+    assert only["key"] == tp.EVAL_KEY and only["meta"]["benchmark"] is False
+
+
+@pytest.mark.parametrize("argv, msg", [
+    (["--rules", "train", "--focus", "firm"], "--rules spec only"),
+    (["--focus", "t"], "needs --focus naming a scripted partner"),
+    ([], "needs --focus naming a scripted partner"),
+])
+def test_the_flag_is_refused_at_start_where_it_cannot_apply(tiny, tmp_path, monkeypatch, argv,
+                                                           msg):
+    with pytest.raises(SystemExit, match=msg):
+        cross_eval(monkeypatch, tmp_path / "e.json", "--scripted-pairs", *argv, f"t={tiny}",
+                   "firm=script:firm", "easy=script:easy")
+    assert not (tmp_path / "e.json").exists()
+    # and play() itself refuses a scripted pair under train rules with a message
+    job = (("firm", "script:firm"), ("easy", "script:easy"), "T1", 1, "train", "spec",
+           tp.SELECT_KEY)
+    with pytest.raises(SystemExit, match="both scripted"):
+        ce.play(job)

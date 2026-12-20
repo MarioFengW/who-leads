@@ -329,6 +329,15 @@ pair.
 **E2. `val_eval.sh RUN...`**: runs the validation suite on the checkpoints at 5M steps apart and on the
 final model, writes `RUN/val.json`. `sweep_checkpoints.sh` picks the best checkpoint by the validation
 summary instead of self-play (the ledger already notes that self-play picking favours 1-3M).
+- Status (Dec 20, evening): `val_eval.sh` and `val_eval.py` are in review. The `sweep_checkpoints.sh`
+  part is **not done** and is deferred to its own change: the sweep still ranks checkpoints by
+  self-play on the picking scenes (`best.json`) and then replays the picked and the final model with
+  `analyze_run.py` on the test scenes (self-play only, `analysis_best/`, `analysis/`), as does the
+  end-of-run `eval.json`. Until that change lands, `best.json` is not a validation pick.
+  Self-play on the test scenes is allowed for decisions (Lucas, Dec 20): what the test set holds
+  back is the test strangers (test roots), which are never met in training and never used in
+  validation; a robot with itself is not a stranger pair. Small caveat: a self-play number on the
+  test scenes that was also used to choose is slightly optimistic as a reported result.
 **E3. Board**: plots `val.json` and the three noise columns; bars shown as a share of the ceiling.
 **E4. `preflight.sh`**, required before any wave of more than 2 runs:
 1. frozen check: the warm-start model at `--lr 0` for 200k steps in the wave's lanes must land

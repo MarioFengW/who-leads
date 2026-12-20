@@ -1,20 +1,20 @@
-"""The dev suite (AUDIT-SPEC section 3, work item E2): one robot under test against a fixed set of
-partners on the picking scenes, and the one summary number every decision before the final test
-is made on.
+"""The validation suite (AUDIT-SPEC section 3, work item E2): one robot under test against a fixed
+set of partners on the validation scenes (the picking key, SELECT_KEY), and the one summary number
+every decision before the final test is made on.
 
-    python scripts/tidycarry/dev_suite.py OUT.json X=MODEL.zip --pool NAME=MODEL.zip,... \
+    python scripts/tidycarry/val_suite.py OUT.json X=MODEL.zip --pool NAME=MODEL.zip,... \
         --stranger NAME=MODEL.zip [--n 32] [--jobs J] [--kind T1]
 
 X is the only robot under test (cross_eval --focus X). It is paired, deterministic, both seat
-orders, n trips per ordered pair, on the picking scenes (SELECT_KEY; there is no option for the
-test scenes) with these partners, each in a group:
+orders, n trips per ordered pair, on the validation scenes (the picking key, SELECT_KEY; there is
+no option for the test scenes) with these partners, each in a group:
 
     self      X with itself (one ordered pair: X in both seats)
     mirror    X with X run through the left-right mirror (named "<X>-mirror")
     scripted  script:easy, script:firm, script:mild, script:changer
     wrong     script:wrong
     pool      every --pool robot
-    stranger  every --stranger robot (a dev stranger: a train root X never met)
+    stranger  every --stranger robot (a validation stranger: a train root X never met)
 
 The trips are played by cross_eval.py itself, run as a subprocess with --key SELECT_KEY and
 --focus X, so trips, seats, scenes and phases are exactly cross_eval's (cross_eval.py has no entry
@@ -201,7 +201,8 @@ def check_names(robot: str, pool: dict, strangers: dict) -> None:
 
 
 def check_lineage(robot: str, spec: str, pool: dict, strangers: dict, reg: dict,
-                  allow_unresolved: bool, real: dict | None = None) -> dict:
+                  allow_unresolved: bool, real: dict | None = None,
+                  robot_role: str = "the robot under test") -> dict:
     """Lineage check of every model the suite loads (lineage.py, as cross_eval uses it). Returns
     the record for OUT.json; raises SystemExit if any model's root is a TEST root (always), if a
     lineage cannot be traced (unless allow_unresolved), or if a stranger is a relative of X (same
@@ -212,7 +213,7 @@ def check_lineage(robot: str, spec: str, pool: dict, strangers: dict, reg: dict,
     trace = {name: lin.lineage(s) for name, s in {robot: spec, **pool, **strangers}.items()}
     physical = {name: lin.lineage(r)["root"] for name, r in (real or {}).items()}
     for name, t in trace.items():
-        what = ("the robot under test" if name == robot
+        what = (robot_role if name == robot
                 else "pool robot" if name in pool else "stranger")
         resolved_at = f" (traced on the resolved path {(real or {}).get(name)})"
         for root, where in ((t["root"], ""), (physical.get(name), resolved_at)):
@@ -265,12 +266,14 @@ def _count(rows: list[dict]) -> dict:
 
 
 def summarize(result: dict, robot: str, groups: dict) -> dict:
-    """The dev-suite numbers from a cross_eval result (its OUT.json as a dict) and {partner: group}
+    """The validation-suite numbers from a cross_eval result (its OUT.json as a dict) and
+    {partner: group}
     (the robot itself is the "self" partner). Pure: reads nothing else. Refuses (ValueError) a
-    result that is not on the picking scenes, a missing ordered pair, a pair with fewer than n
+    result that is not on the validation scenes, a missing ordered pair, a pair with fewer than n
     trips, an unknown group or an empty summary group."""
     if result.get("scene_set") != "picking" or result.get("key") != SELECT_KEY:
-        raise ValueError(f"the dev suite is played on the picking scenes (key {SELECT_KEY}); "
+        raise ValueError("the validation suite is played on the validation scenes (the picking "
+                         f"key, SELECT_KEY = {SELECT_KEY}); "
                          f"this result is on {result.get('scene_set')} (key {result.get('key')})")
     n = result["meta"]["n"]
     cell = {(p["a"], p["b"]): p for p in result["pairs"]}
@@ -320,8 +323,8 @@ def table(robot: str, s: dict) -> str:
     for g, v in s["groups"].items():
         used = "" if g in SUMMARY_GROUPS else "  (not in summary)"
         lines.append(f"group {g:>9s}: {v['rate']:6.1%} over {v['partners']} partner(s){used}")
-    lines.append(f"dev summary of {robot}: {s['summary']:.1%} "
-                 f"(mean of {', '.join(SUMMARY_GROUPS)}; picking scenes)")
+    lines.append(f"validation summary of {robot}: {s['summary']:.1%} "
+                 f"(mean of {', '.join(SUMMARY_GROUPS)}; validation scenes)")
     return "\n".join(lines)
 
 
@@ -330,7 +333,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("out")
     ap.add_argument("robot", help="NAME=MODEL.zip, the robot under test")
     ap.add_argument("--pool", required=True, help="NAME=MODEL.zip,... X's pool robots")
-    ap.add_argument("--stranger", required=True, help="NAME=MODEL.zip,... dev strangers")
+    ap.add_argument("--stranger", required=True, help="NAME=MODEL.zip,... validation strangers")
     ap.add_argument("--n", type=int, default=32, help="trips per ordered pair")
     ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("--kind", default="T1")
@@ -350,7 +353,7 @@ def main(argv: list[str] | None = None) -> None:
               "in OUT.json (the suite does not play them)")
     specs, groups = partner_specs(robot, spec, pool, strangers)
     out = Path(a.out).absolute()
-    with tempfile.TemporaryDirectory(dir=out.parent, prefix=".dev_suite_") as tmp:
+    with tempfile.TemporaryDirectory(dir=out.parent, prefix=".val_suite_") as tmp:
         ce_out = str(Path(tmp) / "cross_eval.json")
         cmd = cross_eval_cmd(ce_out, specs, robot, a.n, a.kind, a.jobs)
         subprocess.run(cmd, check=True)

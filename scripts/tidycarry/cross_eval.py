@@ -15,8 +15,12 @@ A robot may also be NAME=mirror:MODEL.zip (the model run through the left-right 
 mirror.py: same skill, every left/right habit flipped) or NAME=script:STYLE (a scripted partner,
 partners.py; its personality is drawn per trip from a fixed seed, so every pair meets the same
 draws). Pairs of two scripted partners are skipped, and with --focus A,B only pairs that seat A
-or B are played (the other robots are partners, not under test). Each pair row says how the two robots are
-related (lineage.py): "same root", "met" (one practised with the other's root), "strangers",
+or B are played (the other robots are partners, not under test). --scripted-pairs (off by default)
+plays a pair of two scripted partners when --focus names one of them; it is how the scripted
+ceiling (script:firm with script:easy) is measured, with independent personalities: seat 0 draws
+from the standard stream, seat 1 from a separate one (only when both seats are scripted; a model +
+scripted pair draws from the standard stream in either seat). It takes --rules spec only. Each pair
+row says how the two robots are related (lineage.py): "same root", "met" (one practised with the other's root), "strangers",
 "scripted" or "unresolved" (a lineage that cannot be traced); only "strangers" rows measure
 never-met partners.
 
@@ -31,7 +35,8 @@ for every decision before the final test). OUT.json names it at top level: "key"
 ("test", "picking" or "other"), and the printed summary says it too. --scenes historical reruns
 pre-v3 results, which all used the test scenes, so it takes no other key. Keys are >= 0 and --n at
 most 100000 (check_key), so no scene comes from the training seeds or from another key's set.
-meta.benchmark is true only on the test key.
+meta.benchmark is true only on the test key, and never with --scripted-pairs (an experimental
+mode for the ceilings, not the spec test).
 
 Every failed trip gets its phase (analyze_run.phase, AUDIT-SPEC section 3): "launch" (grip loss or
 collision in the first 4 s), "pass" (never entered the goal circle), "settle" (entered it but
@@ -150,10 +155,11 @@ def scene_label(key: int) -> str:
 
 def run_meta(a, trace: dict) -> dict:
     """OUT.json "meta". benchmark is true only for the spec test: spec rules, spec scenes, the test
-    key (EVAL_KEY), n >= 128 and a spec task; picking-scene results are never benchmark numbers."""
+    key (EVAL_KEY), n >= 128, a spec task and no --scripted-pairs; picking-scene results and
+    scripted-pair runs are never benchmark numbers."""
     return {"rules": a.rules, "scenes": a.scenes, "n": a.n,
             "benchmark": a.rules == "spec" and a.scenes == "spec" and a.key == EVAL_KEY
-            and a.n >= 128 and a.kind in ("T1", "T4", "T8"),
+            and a.n >= 128 and a.kind in ("T1", "T4", "T8") and not a.scripted_pairs,
             "lineage": trace}
 
 
@@ -180,16 +186,22 @@ def play(job) -> list[dict]:
     (na, pa), (nb, pb), kind, n, rules, scene_set, key = job
     seats = [make_seat(pa), make_seat(pb)]
     cfgs = [x.cfg for x in seats if isinstance(x, ModelSeat)]
+    if rules == "train" and not cfgs:
+        raise SystemExit(f"{na} and {nb} are both scripted: --rules train needs a model's rules")
     if rules == "train" and len({c["twist_mode"] for c in cfgs}) > 1:
         raise SystemExit(f"{na} and {nb} trained with different wrists; use --rules spec")
-    params = run_params(cfgs[0], rules)  # "spec": the fixed v3 robot; "train": a model's rules
+    # "spec": the fixed v3 robot (no model needed); "train": a model's rules
+    params = run_params(cfgs[0] if cfgs else {}, rules)
     env = TidyCarryEnv(task_of(kind), params, record=True)
-    rng = np.random.default_rng(1234)  # scripted personalities: the same draws for every pair
+    # scripted personalities: the same draws for every pair (the standard stream); when both seats
+    # are scripted, seat 1 draws from a separate stream so the two personalities are independent
+    standard = np.random.default_rng(1234)
+    rngs = [standard, np.random.default_rng([1234, 1]) if not cfgs else standard]
     rows = []
     for i, sc in enumerate(eval_scenes(kind, n, params, key, scene_set)):
         obs, info = env.reset(scene=sc)
         for j, x in enumerate(seats):
-            x.reset(env, j, rng)
+            x.reset(env, j, rngs[j])
         events = []
         while True:
             o = _obs(env, obs)
@@ -223,23 +235,33 @@ def main() -> None:
     ap.add_argument("--focus", default=None,
                     help="comma list of NAMEs under test: only pairs with at least one of them "
                          "in a seat are played (default: every pair)")
+    ap.add_argument("--scripted-pairs", action="store_true",
+                    help="also play a pair of two scripted partners when --focus names one of "
+                         "them (the scripted ceiling); --rules spec only")
     ap.add_argument("--key", type=int, default=EVAL_KEY,
                     help=f"scene set: {EVAL_KEY} (EVAL_KEY) = test, {SELECT_KEY} (SELECT_KEY) = "
                          "picking scenes for decisions before the final test")
     a = ap.parse_args()
     check_key(a)
     models = [tuple(m.split("=", 1)) for m in a.models]
-    if all(spec.startswith("script:") for _, spec in models):
+    if all(spec.startswith("script:") for _, spec in models) and not a.scripted_pairs:
         raise SystemExit("at least one trained model is needed")
     focus = None if a.focus is None else {f for f in a.focus.split(",") if f}
     if focus is not None and not focus:
         raise SystemExit(f"--focus {a.focus!r} names no robot (omit it to play every pair)")
     if focus and focus - {n for n, _ in models}:
         raise SystemExit(f"--focus names not among the models: {sorted(focus - {n for n, _ in models})}")
+    scripted = {n for n, spec in models if spec.startswith("script:")}
+    if a.scripted_pairs and a.rules != "spec":
+        raise SystemExit("--scripted-pairs takes --rules spec only (a pair of two scripted "
+                         "partners has no model's rules)")
+    if a.scripted_pairs and not (focus and focus & scripted):
+        raise SystemExit("--scripted-pairs needs --focus naming a scripted partner")
     trace = {name: (lineage(model_path(spec)) if model_path(spec) else None)
              for name, spec in models}
     skipped = {(x, y) for (x, sx), (y, sy) in itertools.product(models, models)
-                     if (sx.startswith("script:") and sy.startswith("script:"))
+                     if (sx.startswith("script:") and sy.startswith("script:")
+                         and not (a.scripted_pairs and focus & {x, y}))
                      or (focus and x not in focus and y not in focus)}
     jobs = [(x, y, a.kind, a.n, a.rules, a.scenes, a.key)
             for x, y in itertools.product(models, models) if (x[0], y[0]) not in skipped]
@@ -260,6 +282,9 @@ def main() -> None:
                       "scenarios": dict(Counter(r["scenario"] for r in rs)),
                       "phases": {ph: sum(r["phase"] == ph for r in rs) for ph in PHASES}})
     meta = run_meta(a, trace)
+    if a.scripted_pairs:  # only then, so OUT.json without the flag is as it was
+        meta["scripted_pairs"] = True
+        meta["scripted_pair_seat1_stream"] = "default_rng([1234, 1])"
     label = scene_label(a.key)
     Path(a.out).write_text(json.dumps({"meta": meta, "pairs": pairs, "trips": trips,
                                        "key": a.key, "scene_set": label}))
