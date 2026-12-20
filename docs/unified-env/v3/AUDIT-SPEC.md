@@ -389,17 +389,34 @@ scenes (stackC x s30). `lineage.py` must label every A x B pair "strangers".
 
 ### H. Knowledge decides who leads (P3; replaces the waypoint as the first knowledge test)
 
-**H0. Code.** `--blind P` in `train_ppo.py`: per trip, with probability P, one seat gets its
-obstacle slots built as if the scene had no obstacles (walls stay). The robot is not told it is
-blind. Trips count under `~b`. `cross_eval.py` seat prefix `blind:MODEL`. No new reward: the
-team reward is unchanged, so the late-credit problem of the waypoint does not arise.
+Revised Dec 20 night: the full design is `orch/H_informed_design.md` ("who is more informed"
+leads). Sight pairs replace `--blind`; the knowledge variable is the obstacle sight range per seat
+(0 = blind: no obstacle slots, walls stay). No robot is told its range, its partner's or who knows
+more; no role input; team reward unchanged. Every verdict is on strangers.
 
-**H1. Cheap check, no training** (blocked trips only, 64 per pair): sighted + sighted (ceiling),
-blind + blind (floor), sighted + blind for the best A robot with itself and with its mirror.
-Measure: success, crashes into the post, and whether the bar passes on the sighted robot's side.
+**H0. Code** (branch `crasni/sub-informed`). `train_ppo.py --sight-pairs A:B@w,...` (`sight.py`,
+refused with `--sight-ranges`): per trip a pair drawn by weight, random seat order in self-play
+and mirror lanes; a pool or scripted lane's learner gets one value of the pairs, the partner keeps
+its own range. Trip records name the informed seat; outcomes rows count trips per pair type.
+`cross_eval.py` seat prefix `sight=R:MODEL` (also with `mirror:`, either order; refused for
+`script:`): benchmark false; trip rows get both seat ranges, `informed_seat`, useful and opposing
+work per seat over the trip and over the 3 s before the bar passes the first post, and
+`lead_share`. val_suite refuses `sight=`, val_eval never reuses such a result.
+`informed_lead.py` reads the H1 files and each robot's own self-play (habit side per scene,
+section 4.4 of the analysis report).
 
-**H2. Training.** Winning recipe + `--blind 0.3` in self-play and mirror lanes; with scripted
-`firm` the learner is sometimes blind. 2 seeds, 50M. Depends on C1.
+**H1. Matrix, no training** (picking scenes key 8, n 32, both seat orders), for X in
+`V3_W4_LG_s1`, `V3_W4_LG_s2`, `V3_W4_LG32_s1`, stackC 24M: with itself and with `mirror:X`,
+X(4)+X(4), X(0)+X(4), X(0)+X(0), X(1.5)+X(6); with the strangers (line5r2, g30-g33, n40)
+X(4)+S(0) (X must lead), X(0)+S(4) (X must follow), X(4)+S(4). Rule: X "leads when informed" if
+with a blind partner its success is at least halfway from floor to ceiling and the informed side
+wins >= 70% of disagreeing trips, in both control seeds, both above stackC; "follows when
+uninformed" likewise with X blind.
+
+**H2. Training.** `V3_W6_LGinf_s{1,2}`: LG base + `--sight-pairs 4:4@0.4,0:4@0.3,1.5:6@0.3`,
+32M. Beats the control if, on the H1 stranger block, "X must lead a blind stranger" success and
+informed side wins rise in both seeds above both control seeds (control at its 32M
+continuation), while the six-stranger breadth falls by at most one stranger.
 
 **H3. The test.** Sighted A + blind B and blind A + sighted B (strangers), against both sighted
 and both blind, 128 test scenes. Measures from `metrics/`: heading authority, yield latency.

@@ -203,8 +203,9 @@ from scenes import (  # noqa: E402, F401
     task_of,
     train_params,
 )
-from sight import by_sight  # noqa: E402
+from sight import by_pair_type, by_sight  # noqa: E402
 from sight import parse as parse_sight  # noqa: E402
+from sight import parse_pairs as parse_sight_pairs  # noqa: E402
 from warm import input_map, reader_layout, warm_start_normalizer, warm_start_policy  # noqa: E402, F401
 
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
@@ -312,6 +313,7 @@ def check_partner_args(a) -> None:
     scripted_spec(a)
     check_sampling(a)
     parse_sight(a)
+    parse_sight_pairs(a)
     if a.scripted and a.scripted_lanes < 1:
         raise SystemExit("--scripted needs --scripted-lanes K >= 1")
     if a.scripted_lanes and not a.scripted:
@@ -433,6 +435,9 @@ def main() -> None:
     ap.add_argument("--sight-ranges", default="",
                     help="R1,R2,...: each trip each learner seat senses obstacles within a range "
                          "drawn from the list (sight.py; partners keep theirs)")
+    ap.add_argument("--sight-pairs", default="",
+                    help="A:B@w,...: each trip a range pair drawn by weight, in random seat order "
+                         "(one learner seat: one value of the pairs; 0 = blind; sight.py)")
     ap.add_argument("--robot-steps", type=int, default=4_000_000)
     ap.add_argument("--lanes", type=int, default=16)
     ap.add_argument("--n-steps", type=int, default=512, help="decisions per lane per update")
@@ -619,6 +624,9 @@ def main() -> None:
                                   for k in sorted({e["kind"] for e in eps})}
                 if args.sight_ranges:
                     row["by_sight"], row["by_sight_pair"] = by_sight(eps)
+                if args.sight_pairs:
+                    row["by_sight"], row["by_sight_pair"] = by_sight(eps)
+                    row["by_sight_pairs"] = by_pair_type(eps)
                 with open(out / "outcomes.jsonl", "a") as f:
                     f.write(json.dumps(row) + "\n")
             if n >= self.next_ckpt:

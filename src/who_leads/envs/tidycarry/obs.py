@@ -26,6 +26,11 @@ obs_dim = 29 + 8 * 8 = 93):
            half size y (both = radius for a cylinder) (/ POS_SCALE), cos(2 yaw), sin(2 yaw)
            (box yaw relative to own frame; 2 yaw since a box turned by pi is the same box;
            0, 0 for cylinders). Missing slots are all zero.
+           A range of exactly 0 (Params.obstacle_range 0, or 0 for one robot of a pair) means
+           blind: the scene's obstacles are left out before the nearest are chosen (as if the
+           scene had none; masking them in place would leave a telltale empty slot before a
+           farther wall), and the walls (outer and inner) are listed within BLIND_WALL_RANGE
+           (4 m, the spec v3 range) as usual. A blind robot is not told it is blind.
 
 Seat symmetry: nothing in the observation says which end (minus or plus) a robot holds. Turn the
 world by pi about a vertical axis and swap the two robots, and each robot's observation is
@@ -47,6 +52,7 @@ from who_leads.envs.tidycarry.scene import Scene
 POS_SCALE = 5.0
 N_NEAREST = 8
 SLOT_SIZE = 8
+BLIND_WALL_RANGE = 4.0  # m: the walls a blind robot (range 0) still senses (spec v3 range)
 OBS_DIM = 29 + N_NEAREST * SLOT_SIZE
 
 
@@ -61,6 +67,7 @@ class ObsSpace:
     rounding: np.ndarray  # (n,) cylinder radius; 0 for boxes
     # (n, 5): is_box, half x / POS_SCALE, half y / POS_SCALE, cos 2yaw, sin 2yaw
     features: np.ndarray
+    n_walls: int = 0  # the first n_walls shapes are walls (outer, then inner), the rest obstacles
 
     @classmethod
     def from_scene(cls, scene: Scene) -> ObsSpace:
@@ -77,6 +84,7 @@ class ObsSpace:
             rounding=radius,
             features=np.column_stack((is_box, half / POS_SCALE, np.cos(2 * yaw) * is_box,
                                       np.sin(2 * yaw) * is_box)).reshape(-1, 5),
+            n_walls=len(scene.all_walls()),
         )
 
     def distances(self, points: np.ndarray) -> np.ndarray:
@@ -155,20 +163,30 @@ def observe_views(views: list[RobotView], space: ObsSpace, params: Params,
     if n:
         own = rows[:, 0] + 1j * rows[:, 1]
         dist = space.distances(own)
+        r = p.obstacle_range
+        if isinstance(r, tuple):  # one range per robot (train_ppo --sight-ranges / --sight-pairs)
+            if seats is None or len(seats) != k or any(s not in (0, 1) for s in seats):
+                raise ValueError(f"obstacle_range {r} is a pair: give each view's robot "
+                                 f"(seats 0 or 1), got {seats}")
+            r = np.array([[float(r[s])] for s in seats])
+        blind = None
+        if r is not None and np.any(np.asarray(r) == 0):  # blind rows (range 0, see the doc)
+            rk = np.broadcast_to(np.asarray(r, float).reshape(-1, 1), (k, 1))
+            blind = rk[:, 0] == 0
+            dist[np.ix_(blind, np.arange(space.n_walls, len(space.center)))] = np.inf
+            r = np.where(rk == 0, BLIND_WALL_RANGE, rk)
         nearest = np.argsort(dist, axis=1, kind="stable")[:, :n]  # (k, n)
         rel = (space.center[nearest] - own[:, None]) * turn / POS_SCALE
         f = space.features[nearest]  # (k, n, 5)
         rel2 = (f[..., 3] + 1j * f[..., 4]) * turn**2  # shape's 2 yaw relative to own yaw
         slots = np.stack((np.ones((k, n)), f[..., 0], rel.real, rel.imag, f[..., 1], f[..., 2],
                           rel2.real, rel2.imag), axis=-1)
-        if p.obstacle_range is not None:  # spec v3 4.2: beyond range -> empty slot (all zero)
-            r = p.obstacle_range
-            if isinstance(r, tuple):  # one range per robot (train_ppo --sight-ranges)
-                if seats is None or len(seats) != k or any(s not in (0, 1) for s in seats):
-                    raise ValueError(f"obstacle_range {r} is a pair: give each view's robot "
-                                     f"(seats 0 or 1), got {seats}")
-                r = np.array([[float(r[s])] for s in seats])
-            slots *= (np.take_along_axis(dist, nearest, 1) <= r)[..., None]
+        if r is not None:  # spec v3 4.2: beyond range -> empty slot (all zero)
+            near = np.take_along_axis(dist, nearest, 1)
+            slots *= (near <= r)[..., None]
+            if blind is not None:  # a hidden obstacle's slot: exact zeros (no -0.0 left from its
+                # numbers), as the empty slot of a scene without obstacles
+                slots[blind] = np.where(np.isinf(near[blind])[..., None], 0.0, slots[blind])
         out[:, 29:29 + n * SLOT_SIZE] = slots.reshape(k, -1)
     return out
 

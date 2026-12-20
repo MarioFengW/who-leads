@@ -43,7 +43,8 @@ also fresh only if val_suite's lineage check, run again, passes and finds the li
 recorded (roots, relations, unresolved, test_roots_met; for the ceilings each robot's root and
 unresolved). A result made with --allow-unresolved is not fresh for a call without it. A val_suite
 result played with a diagnostic (--knockout or --time-limit: "knockout" or "time_limit" in it or
-in its cross_eval meta) is never fresh (matches); val_eval has no such option.
+in its cross_eval meta; a sight= seat: "sight" there) is never fresh (matches); val_eval has no
+such option.
 
 Ceilings (AUDIT-SPEC section 3), measured once per validation set and host on the validation
 scenes (the picking key, SELECT_KEY) with the same n and kind: every pool robot and the stranger
@@ -369,13 +370,15 @@ def tag_fresh(doc: dict, d: dict, runs: Path, model: str, allow_unresolved: bool
     return now is not None and now == {k: lineage.get(k) for k in LINEAGE}
 
 
-DIAGNOSTICS = ("knockout", "time_limit")  # val_suite / cross_eval diagnostics: never matched
+# val_suite / cross_eval diagnostics: never matched ("sight": cross_eval's meta.sight, a sight=
+# seat; val_suite refuses one, so it can only come from a result made some other way)
+DIAGNOSTICS = ("knockout", "time_limit", "sight")
 
 
 def matches(doc: dict, d: dict, runs: Path, model: str) -> bool:
     """Whether a val_suite result is for MODEL with this validation set, n, kind and key, played
-    without the diagnostics (--knockout, --time-limit): a result that carries either, at top level
-    or in its cross_eval meta, never matches."""
+    without the diagnostics (--knockout, --time-limit, a sight= seat): a result that carries any
+    of them, at top level or in its cross_eval meta, never matches."""
     m = doc.get("models", {})
     meta = (doc.get("cross_eval") or {}).get("meta") or {}
     if any(k in doc or k in meta for k in DIAGNOSTICS):

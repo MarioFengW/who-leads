@@ -39,7 +39,8 @@ Refused at start, before anything is played:
   stranger;
 - X named like a scripted partner (easy, firm, mild, changer, wrong);
 - a model given as script: or mirror: (the suite makes its own mirror of X and its own scripted
-  partners), or whose absolute path (as given, symlinks not resolved) is not an existing
+  partners), or as sight= (cross_eval's obstacle-range diagnostic, never a validation result), or
+  whose absolute path (as given, symlinks not resolved) is not an existing
   RUN/model.zip (RUN not named "checkpoints") or RUN/checkpoints/model_<N>_steps.zip, or whose RUN
   has no cmd.txt (also with --allow-unresolved). Only in these two layouts does cross_eval load the
   config from the folder lineage.py traces;
@@ -156,6 +157,9 @@ def split_robot(arg: str, what: str) -> tuple[str, str, str, str]:
     if spec.startswith(("script:", "mirror:")):
         raise SystemExit(f"{what} {name}: {spec.split(':')[0]}: is not allowed; the suite adds "
                          "its own scripted partners and its own mirror of X")
+    if spec.startswith("sight="):
+        raise SystemExit(f"{what} {name}: sight= is not allowed; a robot with another obstacle "
+                         "range is a cross_eval diagnostic, never a validation result")
     p = Path(spec).absolute()
     if ".." in p.parts:
         raise SystemExit(f"{what} {name}: {spec!r} contains '..'; give the path without it")
