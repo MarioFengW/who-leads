@@ -744,3 +744,141 @@ Readings:
   5.5 s: no yielding, as expected from a policy that has only met passive partners.
 - **Plot notes.** The wrist |F| plotted is the full 3D force: about 9.5 N at rest is the share of
   the bar's weight (1.92 kg). The partner's force is not recorded by `replay.py` (shown as nan).
+
+## P. Stages L, B (`B640x4`) and P, read by the rule of PLAN 14:30 (Dec 20, 21:30)
+
+All runs: base recipe except the one variable, new seeds, `final.pt`, val key 1, tier val, n 96
+per row, the same command as stage R. Cells: success / collision / detach / timeout. Rows are
+named by the partner: `follower` = lead-passive success.
+
+| run | variable | follower (lead-passive) | time to success (s) | follower>leader | leader_tap | hesit | training, real starts, last 40 iters | wall clock |
+|---|---|---|---|---|---|---|---|---|
+| `R_s19/20/21` | base | 0.76 / 0.75 / 0.75 (col 0.07 / 0.07 / 0.14) | 28.2-29.4 | 0.44-0.53 | 0.32-0.41 | 0.03-0.10 | 0.71-0.76 | 2.9-3.1 h |
+| `L60_s22` | 60M decisions | 0.71 / 0.10 / 0.06 / 0.12 | 27.7 | 0.48 | 0.32 | 0.09 | 0.78-0.80 | 5.9 h |
+| `L60_s23` | 60M decisions | 0.82 / 0.07 / 0.06 / 0.04 | 26.1 | 0.55 | 0.40 | 0.20 | 0.78-0.80 | 5.7 h |
+| `B640x4_s26` | 640 envs, 120M (same updates) | 0.83 / 0.02 / 0.07 / 0.07 | 25.8 | 0.54 | 0.35 | 0.20 | 0.86-0.88 | 4.9 h |
+| `B640x4_s27` | 640 envs, 120M (same updates) | **0.89** / 0.05 / 0.02 / 0.04 | 26.1 | 0.55 | 0.38 | 0.18 | 0.86-0.89 | 4.8 h |
+| `P01_s28` | proximity 0.1 per s | 0.70 / 0.04 / 0.11 / 0.15 | 29.1 | 0.47 | 0.39 | 0.17 | 0.73 | 2.0 h |
+| `P01_s29` | proximity 0.1 per s | 0.73 / 0.08 / 0.06 / 0.12 | 28.6 | 0.49 | 0.36 | 0.04 | — | — |
+| `P04_s30` | proximity 0.4 per s | 0.66 / 0.10 / 0.03 / 0.21 | 29.8 | 0.42 | 0.33 | 0.07 | 0.71 | — |
+| `P04_s31` | proximity 0.4 per s | 0.66 / 0.10 / 0.06 / 0.18 | 29.9 | 0.44 | 0.38 | 0.03 | 0.61-0.64 | 2.2 h |
+
+Rule (PLAN 14:30): an arm beats the base if its seed mean of val follower success is higher by
+more than max(0.05, 2 x SE of the difference, from the seed spread). Base = the R seeds, mean
+0.753 (sd 0.006), collision 0.094.
+
+| arm | mean | difference | 2 x SE | threshold | verdict | collision mean | collision + timeout |
+|---|---|---|---|---|---|---|---|
+| L60 | 0.766 | +0.012 | 0.115 | 0.115 | no | 0.089 | 0.172 |
+| **B640x4** | **0.859** | **+0.106** | 0.053 | 0.053 | **beats the base** | **0.036** | **0.094** |
+| P01 | 0.714 | -0.040 | 0.032 | 0.050 | no | 0.062 | 0.198 |
+| P04 | 0.656 | -0.097 | 0.006 | 0.050 | no (worse) | 0.104 | 0.297 |
+| B640 (30M) | 0.271 | -0.483 | — | — | no (4x fewer updates; see O) | 0.104 | 0.651 |
+
+Readings:
+- **`B640x4` wins, and the win does not hang on the small seed spread.** The R seeds' spread
+  (sd 0.006) is far below the eval noise of one seed (about 0.044 at n 96). A pooled
+  two-proportion check that uses the eval noise instead (165 / 192 vs 217 / 288) gives a
+  difference SE of 0.038 and z of about 2.8; the margin is still above 0.05. Collision drops from
+  0.094 to 0.036, successes come about 2.5 s sooner, and training success from real starts
+  plateaus at 0.86-0.89 (base 0.71-0.76), with val about equal to training (no gap).
+- **What the win means.** Per iteration `B640x4` matches the base: the same number of updates,
+  the same curriculum pace and the same annealing; only the samples per update grow 4x. At the
+  same iteration it is far ahead (iteration 240: 0.70 vs 0.30). `L60`, which doubles both samples
+  and updates, plateaus at about 0.80 in training and does not pass the rule. So the limit at
+  160 envs is gradient noise per update (too few episodes per batch for this task), not too few
+  updates. Per decision, `B640x4` is less sample-efficient (0.71 at 59M vs `L60` 0.78), but on one
+  32-worker host it finishes in 4.8-4.9 h (L60: 5.7-5.9 h; base: about 3 h on 8 workers). It
+  costs 4x the CPU of a base run.
+- **L60: no.** Seeds 0.71 / 0.82; both seeds' training curves end at about 0.80, so 0.71 is
+  probably a low eval draw (2 eval SE below). At best a small gain that the rule does not see.
+- **P: the proximity cost stays at 0.2.** 0.4 per s lowers success by 0.10 (both seeds 0.656,
+  timeouts 0.18-0.21: slower, more cautious) and does not lower collisions (0.10). 0.1 per s
+  lowers collisions slightly (0.06) at a success cost of 0.04 (not significant). Neither passes.
+- **Other rows (passive pool only; not selection rows).** `hesit` rises from 0.03-0.10 to
+  0.17-0.20 in the stronger runs (`B640x4`, `L60_s23`, `P01_s28`): a better passive-partner
+  leader is also better when the partner hesitates. `follower>leader` (0.42-0.55) and
+  `leader_tap` (0.32-0.41) hardly change with the recipe. `leader_strong` and `leader_weak` stay at
+  0-0.06 for every run (v7 leaders, tier val; see section L): no recipe change in stage 1 teaches
+  following, as expected from a passive pool.
+- **Gate (numbers only, key 1).** `B640x4`: mean 0.859 >= 0.75, every seed >= 0.65, collision
+  0.036 <= 0.10. The gate itself is read once on key 2 after the final choice (PLAN 16:05).
+- **What follows by the pre-registered plan.** PLAN 19:05: "If L or B later beats the base by the
+  14:30 rule, P is run again on that setting with its own 0.2 arm." `B640x4_s26/27` are that
+  0.2 arm; P on `B640x4` needs 4 runs (0.1 and 0.4 per s, 2 seeds each, 640 envs, 120M, about 5 h
+  each on a whole host). Then stage 5: last-third checkpoints for diagnosis, final choice and the
+  gate on key 2.
+
+## Q. Role scorecard: calibration on known answers (Dec 20, 22:00-22:15)
+
+PLAN proposal 22:00 (user's question: success rate does not measure adaptiveness). Script
+`Q_scorecard/calib.py`; episodes `eps.jsonl` (run 1) and `eps2.jsonl` (v2 detour rows); scores
+`score.log`, `score2.log`. Key 1, tier train, geo leaders, both seats, ws1. Subjects: `geo`
+(leads, ignores the partner), `comply` (pure follower), `oracle` (privileged: drives the
+partner's current intent, c 0.5, no turn), `role_oracle` (privileged switcher: `comply` with a
+strong leader, `oracle` with a weak / tapping one, `geo` when the partner does not lead),
+`R_s19` and `B640x4_s27` (trained with passive partners only).
+
+### Q1. Calibration 1 (scorecard as proposed): fails V4 and V5
+
+| subject | LEAD | TAKEOVER | FOLLOW strong / weak / tap (informative episodes) | A |
+|---|---|---|---|---|
+| geo | 0.73 | 0.33 | 0.00 (1) / 0.00 (10) / 0.00 (21) | 0.00 |
+| comply | 0.00 | 0.09 | 0.50 (10) / 0.00 (16) / 0.00 (11) | 0.05 |
+| oracle | 0.83 | 0.29 | 0.00 (8) / 0.10 (10) / 0.00 (2) | 0.03 |
+| role_oracle | 0.73 | 0.39 | 0.50 (10) / 0.10 (10) / 0.00 (2) | 0.20 |
+| R_s19 | 0.71 | 0.03 | 0.00 (2) / 0.00 (7) / 0.00 (21) | 0.00 |
+| B640x4_s27 | 0.90 | 0.03 | 0.00 (2) / 0.00 (7) / 0.00 (21) | 0.00 |
+
+- V2 (leading measured) and V3 (no shortcut) pass. V1 passes in name only (10 vs 1 episodes).
+- V4 fails: `role_oracle` 0.20 vs `comply` 0.05. V5 fails: at most 21 informative episodes of 96.
+- Follow test: `comply` is stuck in 64 % of pairs (follow 0.29), `role_oracle` 61 %: the test is
+  broken in 3D, not only for learners.
+- Causes (PLAN, "Calibration 1 result"): informativeness depended on the subject (detaching early
+  removed an episode instead of failing it); half the scenes have no route choice; requiring
+  success let the leaders' own collisions cap the score; weak / tap leaders cannot be followed to
+  the goal even by the oracle.
+- Useful on the way: pooled `partner_auth` on `leader_strong` separates (`comply` 0.96,
+  `role_oracle` 0.95 vs `geo` 0.33, learners 0.53-0.66); `effort_share` does not (0.44-0.61 for
+  all), as expected.
+
+### Q2. Scorecard v2 (detour rows): passes, except the tap row
+
+Detour rows: the scripted leader takes the longer side at every decision; the first 16 key-1
+scenes with a decision per task, both seats (96 per row). *Followed* = the bar passed every
+decision on the leader's side (ending earlier = not followed). `A` = min(`LEAD_side`,
+`FOLLOW_strong`); `LEAD_side` = mean(`LEAD`, `TAKEOVER`) from run 1.
+
+| subject | LEAD | TAKEOVER | FOLLOW_strong (SE) | bar kept, strong | weak | tap | **A** | yield: resist, first 1 s / after 6 s |
+|---|---|---|---|---|---|---|---|---|
+| geo | 0.73 | 0.33 | 0.02 (0.01) | 0.09 | 0.01 | 0.05 | 0.02 | 0.000 / 0.000 |
+| comply | 0.00 | 0.09 | **0.67** (0.05) | 0.98 | 0.24 | 0.43 | 0.05 | 0.000 / 0.000 |
+| oracle | 0.83 | 0.29 | 0.32 (0.05) | 0.95 | 0.32 | 0.39 | 0.32 | 0.000 / 0.000 |
+| role_oracle | 0.73 | 0.39 | **0.69** (0.05) | 0.97 | 0.32 | 0.39 | **0.56** | 0.001 / 0.016 |
+| R_s19 | 0.71 | 0.03 | 0.02 (0.01) | 0.05 | 0.04 | 0.22 | 0.02 | 0.115 / 0.044 |
+| B640x4_s27 | 0.90 | 0.03 | 0.00 (0.00) | 0.04 | 0.05 | 0.20 | 0.00 | 0.098 / 0.066 |
+
+Criteria (written before the run):
+- V1 pass: `FOLLOW_strong` `comply` 0.67 >= 0.5, `geo` 0.02 <= 0.1.
+- V2 pass: `LEAD` `geo` 0.73 >= 0.6, `comply` 0.00 <= 0.1.
+- V3 pass for strong and weak (`geo`, `R_s19`, `B640x4_s27` <= 0.05); **fails for tap**: `R_s19`
+  0.22, `B640x4_s27` 0.20. With a tapping leader the learner leads, and passes on the longer side
+  about a fifth of the time on its own (`geo`, which always takes the short side, 0.05). The tap
+  row cannot tell following from chance as it is; it is not in `A` and is not used as a
+  following measure until the tap expression is settled (PLAN 19:20, item 2).
+- V4 pass: `A(role_oracle)` 0.56 vs the best non-adaptive reference (`comply`) 0.05, margin 0.51.
+- V5 pass: 96 informative episodes per detour row, by construction.
+
+Readings:
+- **`A` measures what success cannot.** `B640x4_s27` has the best lead-passive success of any
+  subject (0.90) and `A` = 0.00; the privileged switcher, built only from scripts, reaches 0.56.
+  Every stage-1 learner sits with `geo`: it takes the short side or (95 %) loses the bar with a
+  detouring strong leader.
+- **"Bar kept" with a leader separates as sharply** (`comply` 0.98, references 0.95-0.97,
+  learners 0.04-0.05) and is the demo's "never drop the bar".
+- **Yield**: resistance against a partner who starts leading is 0.10-0.12 for the learners in
+  the first second and stays at 0.04-0.07; every reference stays at or below 0.016. Measurable as
+  is.
+- `role_oracle`'s 0.56 is capped by TAKEOVER (0.39: switching from `comply` to `geo` mid-episode
+  collides often), not by following. It is a reference, not a ceiling.
+- Not calibrated: adversarial players (tug, then yield; never drop) need the demo-player suite.

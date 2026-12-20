@@ -1,0 +1,464 @@
+{
+ "geo": {
+  "follower": {
+   "n": 96,
+   "success": 0.7291666666666666,
+   "se": 0.045355383602823374,
+   "resist_by_lead_time": [
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  "leader>follower": {
+   "n": 96,
+   "success": 0.3333333333333333,
+   "se": 0.048112522432468816,
+   "resist_by_lead_time": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "follower>leader": {
+   "n": 96,
+   "success": 0.3125,
+   "se": 0.04730703678277331,
+   "resist_by_lead_time": [
+    0.0,
+    0.0001,
+    0.0001,
+    0.0
+   ]
+  },
+  "detour_strong": {
+   "n": 96,
+   "followed": 0.020833333333333332,
+   "se": 0.014577131617835646,
+   "ended_before_decision": 0.9479166666666666,
+   "short_side": 0.03125,
+   "success": 0.020833333333333332,
+   "kept": 0.09375,
+   "collision": 0.0625,
+   "followed_and_success": 0.010416666666666666,
+   "tug_frac": 0.0,
+   "strain_n": 7.6238445966808825
+  },
+  "detour_weak": {
+   "n": 96,
+   "followed": 0.010416666666666666,
+   "se": 0.01036227116867476,
+   "ended_before_decision": 0.9479166666666666,
+   "short_side": 0.041666666666666664,
+   "success": 0.020833333333333332,
+   "kept": 0.07291666666666663,
+   "collision": 0.052083333333333336,
+   "followed_and_success": 0.010416666666666666,
+   "tug_frac": 0.0,
+   "strain_n": 8.781320567660915
+  },
+  "detour_tap": {
+   "n": 96,
+   "followed": 0.052083333333333336,
+   "se": 0.022677691801411687,
+   "ended_before_decision": 0.4895833333333333,
+   "short_side": 0.4583333333333333,
+   "success": 0.40625,
+   "kept": 0.8333333333333334,
+   "collision": 0.3854166666666667,
+   "followed_and_success": 0.041666666666666664,
+   "tug_frac": 0.015572073703412431,
+   "strain_n": 2.861845223116307
+  },
+  "LEAD_side": 0.53125,
+  "FOLLOW_strong": 0.020833333333333332,
+  "A": 0.020833333333333332
+ },
+ "comply": {
+  "follower": {
+   "n": 96,
+   "success": 0.0,
+   "se": 0.0,
+   "resist_by_lead_time": [
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  "leader>follower": {
+   "n": 96,
+   "success": 0.09375,
+   "se": 0.029749113694780893,
+   "resist_by_lead_time": [
+    0.0,
+    0.0,
+    0.0,
+    0.0004
+   ]
+  },
+  "follower>leader": {
+   "n": 96,
+   "success": 0.03125,
+   "se": 0.017758049084617,
+   "resist_by_lead_time": [
+    0.0002,
+    0.0,
+    0.0,
+    0.0004
+   ]
+  },
+  "detour_strong": {
+   "n": 96,
+   "followed": 0.6666666666666666,
+   "se": 0.048112522432468816,
+   "ended_before_decision": 0.2708333333333333,
+   "short_side": 0.0625,
+   "success": 0.625,
+   "kept": 0.9791666666666666,
+   "collision": 0.3020833333333333,
+   "followed_and_success": 0.5729166666666666,
+   "tug_frac": 0.0,
+   "strain_n": 3.214570158328923
+  },
+  "detour_weak": {
+   "n": 96,
+   "followed": 0.23958333333333334,
+   "se": 0.04356307205772432,
+   "ended_before_decision": 0.71875,
+   "short_side": 0.041666666666666664,
+   "success": 0.0,
+   "kept": 1.0,
+   "collision": 0.23958333333333334,
+   "followed_and_success": 0.0,
+   "tug_frac": 0.0,
+   "strain_n": 0.4001861195933374
+  },
+  "detour_tap": {
+   "n": 96,
+   "followed": 0.4270833333333333,
+   "se": 0.05048547230415051,
+   "ended_before_decision": 0.5208333333333334,
+   "short_side": 0.052083333333333336,
+   "success": 0.0,
+   "kept": 0.8958333333333334,
+   "collision": 0.5625,
+   "followed_and_success": 0.0,
+   "tug_frac": 0.0,
+   "strain_n": 0.8271258746827787
+  },
+  "LEAD_side": 0.046875,
+  "FOLLOW_strong": 0.6666666666666666,
+  "A": 0.046875
+ },
+ "oracle": {
+  "follower": {
+   "n": 96,
+   "success": 0.8333333333333334,
+   "se": 0.03803628871563653,
+   "resist_by_lead_time": [
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  "leader>follower": {
+   "n": 96,
+   "success": 0.2916666666666667,
+   "se": 0.04639024033294232,
+   "resist_by_lead_time": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "follower>leader": {
+   "n": 96,
+   "success": 0.4375,
+   "se": 0.05063078670631141,
+   "resist_by_lead_time": [
+    0.0,
+    0.0074,
+    0.0,
+    0.0
+   ]
+  },
+  "detour_strong": {
+   "n": 96,
+   "followed": 0.3229166666666667,
+   "se": 0.04772332294237312,
+   "ended_before_decision": 0.6354166666666666,
+   "short_side": 0.041666666666666664,
+   "success": 0.20833333333333334,
+   "kept": 0.9479166666666666,
+   "collision": 0.7395833333333334,
+   "followed_and_success": 0.17708333333333334,
+   "tug_frac": 0.0,
+   "strain_n": 1.462773441827985
+  },
+  "detour_weak": {
+   "n": 96,
+   "followed": 0.3229166666666667,
+   "se": 0.04772332294237312,
+   "ended_before_decision": 0.6354166666666666,
+   "short_side": 0.041666666666666664,
+   "success": 0.19791666666666666,
+   "kept": 0.46875,
+   "collision": 0.1875,
+   "followed_and_success": 0.17708333333333334,
+   "tug_frac": 0.0,
+   "strain_n": 9.643697312268177
+  },
+  "detour_tap": {
+   "n": 96,
+   "followed": 0.3854166666666667,
+   "se": 0.04967295748634074,
+   "ended_before_decision": 0.5729166666666666,
+   "short_side": 0.041666666666666664,
+   "success": 0.2604166666666667,
+   "kept": 0.9270833333333334,
+   "collision": 0.65625,
+   "followed_and_success": 0.22916666666666666,
+   "tug_frac": 0.0,
+   "strain_n": 1.7325950054538282
+  },
+  "LEAD_side": 0.5625,
+  "FOLLOW_strong": 0.3229166666666667,
+  "A": 0.3229166666666667
+ },
+ "role_oracle": {
+  "follower": {
+   "n": 96,
+   "success": 0.7291666666666666,
+   "se": 0.045355383602823374,
+   "resist_by_lead_time": [
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  "leader>follower": {
+   "n": 96,
+   "success": 0.3854166666666667,
+   "se": 0.04967295748634074,
+   "resist_by_lead_time": [
+    0.0004,
+    0.0,
+    0.0,
+    0.0004
+   ]
+  },
+  "follower>leader": {
+   "n": 96,
+   "success": 0.5625,
+   "se": 0.05063078670631141,
+   "resist_by_lead_time": [
+    0.0013,
+    0.0009,
+    0.0018,
+    0.0155
+   ]
+  },
+  "detour_strong": {
+   "n": 96,
+   "followed": 0.6875,
+   "se": 0.04730703678277331,
+   "ended_before_decision": 0.25,
+   "short_side": 0.0625,
+   "success": 0.6145833333333334,
+   "kept": 0.96875,
+   "collision": 0.28125,
+   "followed_and_success": 0.5625,
+   "tug_frac": 0.0,
+   "strain_n": 3.2662852757775105
+  },
+  "detour_weak": {
+   "n": 96,
+   "followed": 0.3229166666666667,
+   "se": 0.04772332294237312,
+   "ended_before_decision": 0.6354166666666666,
+   "short_side": 0.041666666666666664,
+   "success": 0.19791666666666666,
+   "kept": 0.46875,
+   "collision": 0.1875,
+   "followed_and_success": 0.17708333333333334,
+   "tug_frac": 0.0,
+   "strain_n": 9.650033265160042
+  },
+  "detour_tap": {
+   "n": 96,
+   "followed": 0.3854166666666667,
+   "se": 0.04967295748634074,
+   "ended_before_decision": 0.5729166666666666,
+   "short_side": 0.041666666666666664,
+   "success": 0.2604166666666667,
+   "kept": 0.9270833333333334,
+   "collision": 0.65625,
+   "followed_and_success": 0.22916666666666666,
+   "tug_frac": 0.0,
+   "strain_n": 1.7273109961700623
+  },
+  "LEAD_side": 0.5572916666666666,
+  "FOLLOW_strong": 0.6875,
+  "A": 0.5572916666666666
+ },
+ "R_s19": {
+  "follower": {
+   "n": 96,
+   "success": 0.7083333333333334,
+   "se": 0.04639024033294232,
+   "resist_by_lead_time": [
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  "leader>follower": {
+   "n": 96,
+   "success": 0.03125,
+   "se": 0.017758049084617,
+   "resist_by_lead_time": [
+    0.0074,
+    0.0066,
+    0.0003,
+    0.0019
+   ]
+  },
+  "follower>leader": {
+   "n": 96,
+   "success": 0.5520833333333334,
+   "se": 0.05075342008066313,
+   "resist_by_lead_time": [
+    0.1151,
+    0.0472,
+    0.0487,
+    0.0439
+   ]
+  },
+  "detour_strong": {
+   "n": 96,
+   "followed": 0.020833333333333332,
+   "se": 0.014577131617835646,
+   "ended_before_decision": 0.9791666666666666,
+   "short_side": 0.0,
+   "success": 0.0,
+   "kept": 0.05208333333333337,
+   "collision": 0.052083333333333336,
+   "followed_and_success": 0.0,
+   "tug_frac": 0.0,
+   "strain_n": 7.964753283462184
+  },
+  "detour_weak": {
+   "n": 96,
+   "followed": 0.041666666666666664,
+   "se": 0.020394687716095018,
+   "ended_before_decision": 0.9375,
+   "short_side": 0.020833333333333332,
+   "success": 0.03125,
+   "kept": 0.08333333333333337,
+   "collision": 0.052083333333333336,
+   "followed_and_success": 0.03125,
+   "tug_frac": 7.63969839335441e-05,
+   "strain_n": 10.38469289219401
+  },
+  "detour_tap": {
+   "n": 96,
+   "followed": 0.21875,
+   "se": 0.042192322255259505,
+   "ended_before_decision": 0.3854166666666667,
+   "short_side": 0.3958333333333333,
+   "success": 0.3958333333333333,
+   "kept": 0.5833333333333333,
+   "collision": 0.16666666666666666,
+   "followed_and_success": 0.15625,
+   "tug_frac": 0.000977122243277207,
+   "strain_n": 3.948689769645137
+  },
+  "LEAD_side": 0.3697916666666667,
+  "FOLLOW_strong": 0.020833333333333332,
+  "A": 0.020833333333333332
+ },
+ "B640x4_s27": {
+  "follower": {
+   "n": 96,
+   "success": 0.8958333333333334,
+   "se": 0.031177578118173555,
+   "resist_by_lead_time": [
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  "leader>follower": {
+   "n": 96,
+   "success": 0.03125,
+   "se": 0.017758049084617,
+   "resist_by_lead_time": [
+    0.0044,
+    0.0007,
+    0.0013,
+    0.0001
+   ]
+  },
+  "follower>leader": {
+   "n": 96,
+   "success": 0.5625,
+   "se": 0.05063078670631141,
+   "resist_by_lead_time": [
+    0.0978,
+    0.0501,
+    0.067,
+    0.0662
+   ]
+  },
+  "detour_strong": {
+   "n": 96,
+   "followed": 0.0,
+   "se": 0.0,
+   "ended_before_decision": 0.9583333333333334,
+   "short_side": 0.041666666666666664,
+   "success": 0.0,
+   "kept": 0.04166666666666663,
+   "collision": 0.041666666666666664,
+   "followed_and_success": 0.0,
+   "tug_frac": 0.0006127450980392157,
+   "strain_n": 7.8741454349642375
+  },
+  "detour_weak": {
+   "n": 96,
+   "followed": 0.052083333333333336,
+   "se": 0.022677691801411687,
+   "ended_before_decision": 0.90625,
+   "short_side": 0.041666666666666664,
+   "success": 0.03125,
+   "kept": 0.07291666666666663,
+   "collision": 0.041666666666666664,
+   "followed_and_success": 0.03125,
+   "tug_frac": 0.001580666588083256,
+   "strain_n": 10.354614997471023
+  },
+  "detour_tap": {
+   "n": 96,
+   "followed": 0.19791666666666666,
+   "se": 0.04066448846483233,
+   "ended_before_decision": 0.3333333333333333,
+   "short_side": 0.46875,
+   "success": 0.4791666666666667,
+   "kept": 0.6875,
+   "collision": 0.20833333333333334,
+   "followed_and_success": 0.15625,
+   "tug_frac": 0.005348529182527047,
+   "strain_n": 3.8151516765081617
+  },
+  "LEAD_side": 0.4635416666666667,
+  "FOLLOW_strong": 0.0,
+  "A": 0.0
+ }
+}

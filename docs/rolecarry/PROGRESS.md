@@ -533,3 +533,40 @@ Newest first. Plan and decision rules: `PLAN.md`.
   ws5 and ws7 only (`CODE_ONLY=1 ws_sync.sh`); `S2P_s32` (ws5, started 19:50) and `S2P_s33` (ws7,
   19:47), 30M each, about 1,700-2,000 decisions/s at start (shared hosts; end about 23:30-00:30).
   Three evaluations each queued (stage-1 command; tier train with geo leaders; with v7 leaders).
+- 19:55 Committed `caf116a` (PLAN tie-break change, pilot pre-registration, PROGRESS) and pushed
+  `uuuu9923/zsc-carry` to origin (user's request).
+- 20:30–21:30 Stages L, B and P landed (all `final.pt` val files back; SUMMARY P). Rule of PLAN
+  14:30 against the R seeds (0.753): `L60` 0.766 (+0.01, no), **`B640x4` 0.859 (+0.106 > 0.053,
+  beats the base; collision 0.036)**, `P01` 0.714 (no), `P04` 0.656 (no, worse). The win also
+  holds with eval noise counted (pooled z about 2.8). Reading: at 160 envs the limit is gradient
+  noise per update, not the number of updates (`L60` doubles both and plateaus at about 0.80).
+  Proximity stays 0.2. By PLAN 19:05, P has to be rerun on the `B640x4` setting (4 runs at 640
+  envs, 120M); not queued yet, waiting for the user (CPU cost: 4 whole hosts for about 5 h).
+  Stage-2 pilot at 12-16M of 30M: real-start training success 0.05-0.06, curriculum skip still
+  0.17-0.19, detach 0.23 (interim only; the pre-registered reading is at 30M).
+- 21:45–21:55 Stage P rerun on the `B640x4` setting (user approved; PLAN note 21:45, written before
+  the runs): `P01x4_s34` ws9, `P01x4_s35` ws3, `P04x4_s36` ws10, `P04x4_s37` ws8 (14:50 code on
+  all four, as `B640x4`), 120M each, about 5 h; evaluations queued (stage-1 command).
+- 21:55 User question: is success rate the right measure of adaptiveness? Checked against the
+  existing process metrics (key 1, tier train, geo leaders): `partner_auth` separates following
+  from not following (`comply` 0.96 with strong leaders; `B640x4_s27` 0.38, and 0.09 on
+  `leader_tap`, where it still has 0.38 success by leading itself); `effort_share` does not
+  (`comply` 0.48 vs `B640x4_s27` 0.54), because a pure follower's command lines up with the bar's
+  motion and is counted as work; `resist_by_lead_time` of `B640x4_s27` with strong leaders rises
+  over the lead (0.0005 -> 0.028) instead of falling, then the wrist detaches (0.97); follow test
+  all stuck. Proposal to the user (not decided): success stays the stage-1 measure (lead-passive /
+  take-over skill), stage 2 gets a role scorecard, defined and calibrated on scripts with known
+  answers before any stage-2 result is read.
+- 22:00–22:15 Role scorecard (user: write the proposal and calibrate it). PLAN proposal 22:00 with
+  pass criteria V1-V5 written before any run; `Q_scorecard/calib.py` on ws1 (code synced to ws1;
+  `R_s19`, `B640x4_s27` checkpoints copied). Calibration 1 failed V4 / V5 (informativeness
+  depended on the subject; few scenes with a route choice; success-gated); the follow test is
+  broken even for `comply`. v2 written into PLAN before running (detour leader, "followed" =
+  passed every decision on the leader's side): V1, V2, V4, V5 pass, V3 fails for the tap row
+  only. `A`: `role_oracle` 0.56, `oracle` 0.32, `comply` 0.05, `geo` 0.02, `R_s19` 0.02,
+  `B640x4_s27` 0.00 (SUMMARY Q).
+- 22:20–22:30 User question: do training partners switch roles, and should switching wait until
+  the policy knows leading and following? Checked in code: stage 1 never switches; the pilot
+  switches from the start (only 20 % single-role episodes). PLAN pre-registration 22:30 (written,
+  not launched): arm F (no scheduled switches) vs arm S (pilot pool), read on scorecard `A` after
+  the pilot is read; rules for curriculum / keep / other levers fixed before any run.

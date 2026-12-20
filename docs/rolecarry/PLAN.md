@@ -526,6 +526,15 @@ Note (Dec 20, 19:05, user's choice): stage P is queued on the base now, before L
 are the 0.2 arm). The ws hosts run the code synced at 14:50, the same as the R runs. If L or B
 later beats the base by the 14:30 rule, P is run again on that setting with its own 0.2 arm.
 
+Note (Dec 20, 21:45, user approved; written before any of these runs started): `B640x4` beat the
+base by the 14:30 rule (SUMMARY P: 0.859 vs 0.753), so by the note above stage P is run again on
+the `B640x4` setting (640 envs = 32 x 20, 120M decisions, std cap 0.6 -> 0.15 over the 120M):
+`P01x4_s34` (ws9), `P01x4_s35` (ws3): 0.1 per s; `P04x4_s36` (ws10), `P04x4_s37` (ws8): 0.4 per s.
+`B640x4_s26/27` are the 0.2 arm. These hosts run the 14:50 code, the same as `B640x4`. Read with
+the 14:30 rule against `B640x4_s26/27` only (not against the R seeds); evaluation is the stage-1
+command (val, key 1, n 96 per row). If neither arm wins, the recipe for stage 5 is `B640x4` with
+proximity 0.2.
+
 ## What the replays found, and what to change (Dec 20, 19:20; proposals, not decided)
 
 From SUMMARY N2. Each item says whether it needs a change and how; none is applied yet.
@@ -582,3 +591,164 @@ Reading (descriptive; the pilot decides no recipe):
    `leader_tap` / `leader_weak` vs the oracle's 0.51 / 0.36; `leader>mind`; follow test (follow
    rate; the base and every learner so far: all stuck). `leader_tap` is not read as following.
 4. Held-out v7 leaders: the same rows, next to `comply` (`leader_strong` 0.57).
+
+## Proposal (Dec 20, 22:00; user asked for it and for its calibration): role scorecard for stage 2
+
+Why (user's question, 21:55): success rate cannot measure adaptiveness.
+1. Adaptiveness is a contrast: one policy acting differently with different partners. Each
+   single-row success is reachable by a non-adaptive script (`comply` 0.72 with strong leaders
+   and 0.00 with a passive partner; geo the other way round).
+2. Scripted leaders head for the same goal as the learner, so a learner that ignores its partner
+   can still succeed on leader rows (`B640x4_s27`: `leader_tap` success 0.38 with
+   `partner_auth` 0.09; SUMMARY N2).
+3. With an adversarial partner the wanted behaviour (tug briefly, then yield) lowers success.
+4. Success says nothing about the feel (tug, strain, how fast a role change is answered).
+
+Success stays the stage-1 measure (leading a passive partner / taking over is half of the demo).
+For stage 2 the scorecard below is the primary measure, success a constraint. All its inputs
+are already computed per episode by `evaluation._Metrics`.
+
+Definitions (episode level, key 1, tier train, geo leaders unless said otherwise):
+- *Informative episode* (for following): at least 1 s of decisions in which the partner leads,
+  its plan differs from the shortest-route direction by more than 45 degrees, and the bar moves
+  (`dis` >= 1 s). Only these can tell following from leading.
+- *auth* = `fol / dis`: the share of those decisions in which the bar moves more along the
+  partner's plan than along the shortest route.
+- Row scores:
+  - `LEAD` = success with a passive partner (row `follower`).
+  - `TAKEOVER` = success in `leader>follower` (the partner leads, then goes passive).
+  - `FOLLOW_strong` / `FOLLOW_weak` / `FOLLOW_tap` = among informative episodes of
+    `leader_strong` / `leader_weak` / `leader_tap`, the share with success and auth >= 0.7.
+- Side scores: `LEAD_side` = mean(`LEAD`, `TAKEOVER`); `FOLLOW_side` = mean of the three
+  `FOLLOW_*`.
+- **Adaptiveness `A` = min(`LEAD_side`, `FOLLOW_side`)**: a policy scores only if it does both.
+- Reported, not scored: the share of informative episodes, `follower>leader` (success; switch
+  latency found), `leader>mind`, detach / drop on leader rows ("the bar is kept"),
+  `resist_by_lead_time`, `tug_frac`, `strain_n`, `effort_share`, the follow test; auth thresholds
+  0.5 and 0.9 next to 0.7 (sensitivity only; 0.7 is fixed now).
+
+Calibration, before any learner is read with it (`results/rolecarry/diag/Q_scorecard/`):
+subjects with known answers, all on the same episodes (n 16 per task, T1 / T4 / T8, both seats =
+96 per row):
+- `geo` (leads, ignores the partner), `comply` (pure follower), `oracle` (privileged: drives the
+  partner's current intent, c 0.5, no turn: its best weak-leader variant in SUMMARY N);
+- `role_oracle` (privileged, a measuring stick only): reads the scripted partner's mode and acts
+  as `comply` with a strong leader, as `oracle` with a weak or tapping leader, as `geo` when the
+  partner does not lead. It is the known adaptive reference;
+- `R_s19`, `B640x4_s27`: trained with passive partners only, known not to follow.
+
+Pass criteria, written before the runs (binomial SE reported with every number):
+- V1 (following is measured): `FOLLOW_strong` of `comply` >= 0.5, and of `geo` <= 0.1. auth on
+  `leader_strong`: `comply` - `geo` >= 0.3.
+- V2 (leading is measured): `LEAD` of `geo` >= 0.6, of `comply` <= 0.1.
+- V3 (no shortcut): `geo`, `R_s19` and `B640x4_s27` each have `FOLLOW_weak` and `FOLLOW_tap`
+  <= 0.15, whatever their success on those rows.
+- V4 (adaptiveness is measured): `A(role_oracle)` exceeds the highest `A` of `geo`, `comply`,
+  `R_s19`, `B640x4_s27` by >= 0.2. If even the privileged switcher cannot, the score (or the
+  physics) caps it, and the score is redesigned before use.
+- V5 (enough informative episodes): >= 30 of 96 per leader row for every subject that keeps the
+  bar; otherwise the leader routes are made to differ more often before use.
+- `effort_share` is expected to fail (a pure follower's command lines up with the bar's motion
+  and is counted as work: `comply` 0.48 vs `B640x4_s27` 0.54); it is reported, not used.
+- The follow test is run for every subject: if `comply` is also "stuck", the test is broken in 3D
+  and is repaired before use (not the learners' fault).
+
+A failed criterion is reported as such; the metric is changed and calibrated again on the same
+references, never adjusted toward a learner's result. Not calibrated here: the adversarial-player
+rows (tug, then yield; never drop), which need the demo-player suite first.
+
+### Calibration 1 result (22:10) and scorecard v2 (written before v2 is run)
+
+Calibration 1 (`Q_scorecard/eps.jsonl`, `score.log`; SUMMARY Q): V2 and V3 pass; **V4 fails**
+(`A(role_oracle)` 0.20 vs `comply` 0.05, margin 0.15 < 0.2); **V5 fails** (at most 21 informative
+episodes of 96); V1 passes in name only (`comply` 0.50 on 10 informative episodes, `geo` on 1);
+the follow test is broken in 3D (`comply` stuck in 64 % of pairs). Causes, all in the design:
+1. Informativeness depended on the subject: a subject that detaches before the decision point
+   has no "differing" decisions and drops out of the denominator instead of counting as a
+   failure (`geo` 1 informative of 96 on `leader_strong`, with 78 % detach).
+2. Half the key-1 scenes have no route choice (`n_decisions` 0: T1 4 / 16, T4 7 / 16, T8 12 / 16),
+   and a leader on the testing route takes the short side half of the time: there, following
+   and leading are the same.
+3. `FOLLOW_*` required success, so the scripted leaders' own collisions (`comply` 0.21-0.53 on
+   leader rows) cap it; it measured obstacle skill as much as role.
+4. Weak and tapping leaders cannot be followed to the goal even by the privileged oracle
+   (`FOLLOW_weak` 0.10, `FOLLOW_tap` on 2 informative episodes).
+
+Scorecard v2 (same references, same criteria, changes only where the causes above say):
+- **Detour rows**: a leader forced to the *longer* side at every decision (`forced_sides` = the
+  opposite of the short side; the same mechanism as the follow test), on key-1 scenes with at
+  least one decision (the first 16 such scenes per task, both seats = 96 episodes per row). Every
+  episode is informative by construction, whatever the subject does.
+- **Followed** (per episode) = the bar passed every decision on the leader's side (tracker
+  `sides`); an episode that ends before a decision counts as not followed. Success is reported
+  next to it but not required.
+- `FOLLOW_strong` = followed share on `detour_strong`; `detour_weak` / `detour_tap` (AMPLIFY) are
+  reported, not in `A`, until a reference reaches them or the demo's tap expression is decided.
+- `LEAD_side` as before (`LEAD`, `TAKEOVER` on the first 16 scenes per task).
+- **`A` = min(`LEAD_side`, `FOLLOW_strong`)**.
+- Also reported: bar kept (1 - detach - drop) on detour rows, `resist_by_lead_time` on
+  `follower>leader` (yield), success on detour rows.
+- Criteria: V1-V4 as above with `FOLLOW_strong` from the detour row (V3 also on the detour weak /
+  tap rows); V5 = 96 detour episodes per row.
+
+### Calibration 2 result (22:15): scorecard v2 is usable; tap row excluded
+
+SUMMARY Q2. V1, V2, V4, V5 pass; V3 passes for strong and weak, fails for tap (learners pass on
+the leader's side 0.20-0.22 of the time without following). So: **`A` = min(`LEAD_side`,
+`FOLLOW_strong` on the detour row)** is the calibrated stage-2 measure; bar kept (detour strong)
+and yield resistance (`follower>leader`) are calibrated companions; `detour_weak` is reported;
+`detour_tap` and the paired follow test are not used until repaired. References: `role_oracle`
+0.56, `comply` 0.05, `geo` 0.02; stage-1 learners 0.00-0.02. Whether `A` becomes the
+stage-2 selection rule (and with what margin) is decided with the user before stage-2 results
+are read.
+
+## Pre-registration (Dec 20, 22:30; user approved writing it, not launching it): scheduled role switches on / off
+
+Question (user, 22:20): should partners that switch roles or change their mind wait until the
+policy knows what leading and following are? Facts:
+- Stage 1 (`--pool passive`): the partner never switches (takeovers are off for this pool).
+- The stage-2 pilot (`--pool axis`, defaults) switches from the start: only 20 % of episodes keep
+  one role (`p_single` 0.2); otherwise roles are redrawn after 3-60 s segments and at 50 % of
+  decision points (`p_redraw_dec`); leaders change their mind (`p_mind` 0.25, plus 30 % at a
+  segment end); half of the passive partners take over after 5-25 s; weak leaders yield when
+  blocked for 2-6 s; 20 % of routes drag off-goal for 4-20 s; 15 % of episodes end with a partner
+  passive for good (`p_dead_end`).
+- The actor is an MLP with about 1.2 s of force history plus traces: it re-reads the partner every
+  decision and cannot keep a belief about the partner's role. For it, a switch may cost little;
+  doing both roles with one policy may be the hard part. The pilot cannot tell these apart, since
+  it changes many things at once.
+
+Experiment (one variable: scheduled switches), started only after the pilot is read (PLAN 19:35):
+- **Arm S (switching)** = the pilot's pool: `--pool axis --p-dead-end 0.15` with defaults
+  (`--p-single 0.2 --p-redraw-dec 0.5 --p-mind 0.25`).
+- **Arm F (fixed)** = `--pool axis --p-single 1 --p-redraw-dec 0 --p-mind 0 --p-dead-end 0`: one
+  role per episode, no scheduled switches, no changes of mind, no quitting for good. Not removed,
+  because no flag exists and they are reactions, not schedules: passive partners that take over
+  (50 %, after 5-25 s), weak leaders that yield when blocked, drag routes. Reported as such.
+- Everything else as the stage-2 recipe at launch time (`--leader-ctl geo`, rays 16, proximity
+  0.2, critic goal, hold potential, ent 0.005, std 0.6 -> 0.15). If that recipe is still the
+  pilot's (160 envs, 30M), `S2P_s32/33` are arm S and only arm F is run (2 new seeds); if the
+  recipe changes (e.g. to the `B640x4` setting after stage 5), both arms are run new, 2 seeds each.
+- Hosts: ones with the 16:05+ code (`--leader-ctl`), synced before launch; never a host whose
+  running jobs use the 14:50 code.
+
+Measures (all on key 1; scorecard v2 of SUMMARY Q2, run with `Q_scorecard/calib.py` on the
+same scenes and seeds as the references):
+1. Learnability: training success from real starts over the last 2M decisions (< 0.2 = does not
+   learn), per arm.
+2. Scorecard: `A`, `FOLLOW_strong` (detour), `LEAD`, `TAKEOVER`, bar kept with a detouring strong
+   leader, yield resistance on `follower>leader`.
+3. Stage-1 command (tier val): lead-passive success, for interference.
+
+Rule (primary: `A`, seed mean; margin max(0.05, 2 x SE of the difference); n 96 per row):
+- **F learns (1 >= 0.2) and S does not, or `A`(F) > `A`(S) by the margin** -> switching slows
+  learning: curriculum. Train on arm F until `FOLLOW_strong` >= 0.5 and `LEAD` >= 0.65 (the
+  references: `comply` 0.67 follows, `geo` 0.73 leads), then warm start with switching on (arm S
+  pool) and read `A` and the switch measures (`TAKEOVER`, yield resistance) on the final policy.
+  The final policy must pass the switch measures: a fixed-role policy alone is not the goal.
+- **No difference beyond the margin** -> switching is not the obstacle; keep the switching pool.
+- **Neither arm learns, or both `A` <= 0.05** -> the obstacle is doing both roles, not the
+  switches. Next levers, each its own pre-registered one-variable experiment, in this order: the
+  `B640x4` batch setting (a mixed pool should have noisier gradients than the passive pool), warm
+  start from the stage-1 checkpoint, a curriculum on the leaders' share of the pool.
+- Thresholds above are fixed now and are not moved after results.
