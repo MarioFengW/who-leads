@@ -169,3 +169,149 @@ def test_single_view_observe_uses_its_own_seat(task, seed):
         p = Params(obstacle_range=r)
         assert observe(robot_view(raw, 1), env.obs_space, p).tobytes() == \
             observe_all(raw, env.obs_space, p)[1].tobytes()
+
+
+# --- range 0 = blind, and --sight-pairs ---------------------------------------------------------
+
+
+def _no_obstacles(scene):
+    return dataclasses.replace(scene, obstacles=())
+
+
+@pytest.mark.parametrize("task,seed", [("T1", 3), ("T4", 3), ("T8", 7), ("T8", 4)])
+def test_range_zero_is_blind_walls_stay(task, seed):
+    """Range 0 (global or one seat of a pair): every obstacle slot is gone, the walls are listed
+    as in the same scene without obstacles at the spec v3 range (4 m), nearest first with no gap
+    where an obstacle was; the other seat of a pair is untouched. Before, 0 masked every slot
+    the base centre was not inside (walls included)."""
+    from who_leads.envs.tidycarry.obs import BLIND_WALL_RANGE, ObsSpace, observe_all
+
+    assert BLIND_WALL_RANGE == 4.0
+    env = TidyCarryEnv(task, Params(obstacle_range=(0.0, 6.0)))
+    obs, _ = env.reset(scene=scene_from_seed(task, seed, env.params))
+    bare = ObsSpace.from_scene(_no_obstacles(env.scene))
+    assert env.obs_space.n_walls == bare.n_walls == len(bare.center) >= 4
+    rng = np.random.default_rng(seed)
+    walls_seen = differs = 0
+    for t in range(60):
+        raw = env.raw_state()
+        want = observe_all(raw, bare, dataclasses.replace(env.params, obstacle_range=4.0))
+        g0 = observe_all(raw, env.obs_space, dataclasses.replace(env.params, obstacle_range=0.0))
+        assert obs[0].tobytes() == want[0].tobytes() == g0[0].tobytes(), t
+        assert obs[1].tobytes() == _masked(env, 6.0)[1].tobytes(), t
+        assert g0[1].tobytes() == want[1].tobytes()
+        slots = obs[0, 29:].reshape(8, 8)
+        present = slots[:, 0] == 1
+        assert not present[np.argmin(present):].any()  # no empty slot before a full one
+        walls_seen += int(present.sum())
+        differs += int(_masked(env, 4.0)[0].tobytes() != obs[0].tobytes())
+        obs, *_ = env.step(rng.uniform(-0.3, 0.3, (2, 3)))
+        if env.outcome is not None:
+            break
+    assert differs > 0  # an obstacle within 4 m was hidden from seat 0
+    assert walls_seen > 0 or seed == 4  # T8 seed 4: no wall within 4 m at the start
+
+
+def test_pairs_refused():
+    for bad in ("4", "4:4", "4:4@0", "4:4@-1", "-1:4@1", "4:nan@1", "inf:4@1", "a:b@1",
+                "4:4@1,", "4:4@1,0:4", "4:4@inf"):
+        with pytest.raises(SystemExit, match="sight-pairs"):
+            tp.check_partner_args(_parse(["--lanes", "2", f"--sight-pairs={bad}"]))
+    with pytest.raises(SystemExit, match="cannot be combined"):
+        tp.check_partner_args(_parse(["--lanes", "2", "--sight-pairs", "4:4@1",
+                                      "--sight-ranges", "1,4"]))
+    assert sight.parse_pairs(_parse(["--sight-pairs", "4:4@0.4,0:4@0.3,1.5:6@0.3"])) == \
+        [(4.0, 4.0, 0.4), (0.0, 4.0, 0.3), (1.5, 6.0, 0.3)]
+    assert sight.parse_pairs(_parse([])) is None
+    import sampling
+
+    assert sight.PAIRS_TAG not in (sight.SIGHT_TAG, sampling.SAMPLING_TAG)
+
+
+PAIRS = "4:4@0.4,0:4@0.3,1.5:6@0.3"
+
+
+def test_self_play_gets_a_listed_pair_in_random_order(short_trips):
+    a = _parse(["--scenes", "T1:0.5,T4:0.5", "--lanes", "1", "--sight-pairs", PAIRS,
+                "--self-mirror", "0.5", "--seed", "3"])
+    lane = tp.Lane(a, 0, None)
+    obs = lane.reset()
+    seen, eps = [], []
+    for x in _actions(2, 1500, seed=2):
+        assert lane.env.params.obstacle_range == lane.sight.seats
+        if lane.flip is None:  # a mirrored seat's row is the mirror of the env's
+            _check_rows(lane, obs, [0, 1])
+        seen.append(lane.sight.seats)
+        obs, _, _, _, ep, _, _ = lane.step(x)
+        if ep is not None:
+            s = seen[-1]
+            assert ep["sight"]["seats"] == ep["sight"]["learner"] == list(s)
+            assert ep["sight"]["informed"] == (None if s[0] == s[1] else int(s[1] > s[0]))
+            assert ep["sight"]["pair"] in ("4:4", "0:4", "1.5:6")
+            assert sorted(s) == sorted(float(v) for v in ep["sight"]["pair"].split(":"))
+            eps.append(ep)
+    trips = set(seen)
+    assert {(0.0, 4.0), (4.0, 0.0), (1.5, 6.0), (6.0, 1.5), (4.0, 4.0)} == trips
+    counts = tp.by_pair_type(eps)
+    assert sum(n for n, _ in counts.values()) == len(eps)
+
+
+def test_pairs_do_not_move_any_other_draw(short_trips):
+    """The pair draws come from their own generator: the scenes, seats, partners and mirror
+    flips of a lane are those of the same lane without the option."""
+    def trips(extra):
+        a = _parse(["--scenes", "T1:0.5,T4:0.5", "--lanes", "2", "--scripted", "firm,easy",
+                    "--scripted-lanes", "1", "--self-mirror", "0.5", "--seed", "5", *extra])
+        out = []
+        for k in (0, 1):
+            lane = tp.Lane(a, k, tp.lane_partners(a, k, None))
+            lane.reset()
+            for x in _actions(2 if k == 1 else 1, 400, seed=k):
+                out.append((k, lane.kind, lane.env.scene.seed, lane.seat, lane.flip,
+                            lane.partner[0] if lane.partner else None))
+                lane.step(x)
+        return out
+
+    assert trips([]) == trips(["--sight-pairs", PAIRS])
+
+
+def test_one_learner_seat_draws_a_pair_value_partner_keeps_its_range(tmp_path, short_trips):
+    pytest.importorskip("stable_baselines3")
+    p25 = _partner(tmp_path / "p25", (0, 0), 1)
+    cmd = Path(p25).parent / "cmd.txt"
+    cmd.write_text("x\n" + json.dumps({"reader": 0, "reader_long": 0, "wrist_noise": "0.5,0.05",
+                                       "obstacle_range": "2.5"}))
+    a = _parse(["--scenes", "T1", "--lanes", "2", "--pool", f"p25={p25}", "--pool-lanes", "1",
+                "--scripted", "firm,easy", "--scripted-lanes", "1", "--obstacle-range", "3",
+                "--sight-pairs", "0:4@1,1.5:6@1", "--seed", "4"])
+    for k, other, kind in ((0, 2.5, "pool"), (1, 3.0, "scripted")):
+        lane = tp.Lane(a, k, tp.lane_partners(a, k, tp.load_pool(a) if k == 0 else None))
+        obs = lane.reset()
+        mine = set()
+        for x in _actions(1, 600, seed=k):
+            r = lane.sight.seats
+            assert r[1 - lane.seat] == other and r[lane.seat] in (0.0, 4.0, 1.5, 6.0)
+            _check_rows(lane, obs, [lane.seat])
+            mine.add(r[lane.seat])
+            seat = lane.seat
+            obs, _, _, _, ep, _, _ = lane.step(x)
+            if ep is not None:
+                assert ep["sight"]["seats"] == list(r) and ep["sight"]["learner"] == [r[seat]]
+                assert ep["sight"]["pair"] == f"{r[seat]:g}+{kind}"
+                want = None if r[0] == r[1] else int(r[1] > r[0])
+                assert ep["sight"]["informed"] == want
+        assert mine == {0.0, 4.0, 1.5, 6.0}
+
+
+def test_outcomes_rows_count_trips_by_pair_type(tmp_path):
+    pytest.importorskip("stable_baselines3")
+    flags = ["--lanes", "2", "--scenes", "empty-short", "--robot-steps", "768", "--log-every",
+             "256"]
+    run = _train_source(tmp_path / "pairs", flags + ["--sight-pairs", "0:4@1,4:4@1"]).parent
+    rows = [json.loads(x) for x in (run / "outcomes.jsonl").read_text().splitlines()]
+    for r in rows:
+        assert sum(n for n, _ in r["by_sight_pairs"].values()) == r["episodes"]
+        assert set(r["by_sight_pairs"]) <= {"0:4", "4:4"}
+        assert all(0 <= ok <= n for n, ok in r["by_sight_pairs"].values())
+        assert sum(n for n, _ in r["by_sight_pair"].values()) == r["episodes"]
+    assert sum(r["episodes"] for r in rows) > 0

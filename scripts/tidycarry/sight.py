@@ -21,6 +21,27 @@ Logged: each trip record gets "sight": {"seats": [range of seat 0, of seat 1], "
 learner seats' ranges]}; each outcomes.jsonl row gets "by_sight" ({range: [learner seat-trips,
 successes]}, a self-play trip counts once per seat) and "by_sight_pair" ({"a|b" (both seats'
 ranges, smaller first): [trips, successes]}).
+
+--sight-pairs A:B@w,... (default off; refused together with --sight-ranges): knowledge pairs for
+"who is more informed leads" (AUDIT-SPEC 4.H; replaces the planned --blind). Each trip, after the
+partner and seat draws (Lane._pick), the lane draws one listed pair (A, B) with probability
+w / sum(w) and an order bit, from a generator of its own (`pairs_rng`: the run seed with PAIRS_TAG
+and the lane as SeedSequence spawn key), the same two draws per trip in every lane kind:
+- a lane with two learner seats (self-play, also when one seat plays through the mirror): seat 0
+  gets A and seat 1 gets B, or the other way round (the order bit);
+- a lane with one learner seat (pool, scripted): the learner gets A or B (the order bit), i.e. one
+  value from the multiset of all pair values, each pair's two values weighted w / 2; the partner
+  keeps its own range exactly as under --sight-ranges (pool: its run's; scripted: this run's
+  --obstacle-range, which changes nothing for a partner that reads the scene).
+A, B: metres, finite and >= 0; 0 = blind (obs.py: no obstacle slots at all, walls stay). w: finite
+and > 0. The policy is told neither its range nor its partner's, nor who is more informed; the
+team reward is unchanged.
+
+Logged: each trip record gets "sight": {"seats", "learner"} as above, plus "informed" (the seat
+with the larger range, null if equal) and "pair" (the drawn pair's type: "A:B" as listed for a
+two-learner lane, "L+pool" / "L+scripted" with the learner's value L for a one-learner lane);
+each outcomes.jsonl row gets by_sight and by_sight_pair as above and "by_sight_pairs" ({pair type:
+[trips, successes]}).
 """
 
 from __future__ import annotations
@@ -30,6 +51,7 @@ import math
 import numpy as np
 
 SIGHT_TAG = 0x73696768  # "sigh" in ASCII
+PAIRS_TAG = 0x70616972  # "pair" in ASCII
 
 
 def sight_rng(seed: int, lane: int) -> np.random.Generator:
@@ -49,6 +71,40 @@ def parse(a) -> list[float] | None:
     if not out or not all(math.isfinite(x) and x > 0 for x in out):
         raise SystemExit(f"--sight-ranges must be R1,R2,... metres (finite, > 0), got {spec!r}")
     return out
+
+
+def pairs_rng(seed: int, lane: int) -> np.random.Generator:
+    """Lane `lane`'s --sight-pairs generator: key [seed, 0, 0, 0, PAIRS_TAG, lane]."""
+    return np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(PAIRS_TAG, lane)))
+
+
+def parse_pairs(a) -> list[tuple[float, float, float]] | None:
+    """The --sight-pairs list [(A, B, w), ...], None when off. Refuses bad lists, negative or
+    non-finite ranges, non-positive weights, and --sight-ranges at the same time."""
+    spec = getattr(a, "sight_pairs", "")
+    if not spec:
+        return None
+    if getattr(a, "sight_ranges", ""):
+        raise SystemExit("--sight-pairs and --sight-ranges cannot be combined (both set the "
+                         "seats' ranges)")
+    out = []
+    for part in str(spec).split(","):
+        ab, at, w = part.partition("@")
+        x, colon, y = ab.partition(":")
+        try:
+            r = (float(x), float(y), float(w))
+        except ValueError:
+            r = None
+        if (r is None or not at or not colon or not all(math.isfinite(v) for v in r)
+                or min(r[:2]) < 0 or r[2] <= 0):
+            raise SystemExit(f"--sight-pairs must be A:B@w,... (ranges in metres, finite and "
+                             f">= 0, 0 = blind; weights finite and > 0), got {spec!r}")
+        out.append(r)
+    return out
+
+
+def _informed(seats) -> int | None:
+    return None if seats[0] == seats[1] else int(seats[1] > seats[0])
 
 
 def as_range(r: float | None) -> float:
@@ -90,7 +146,39 @@ class SeatSight:
                 "learner": [self.seats[ln.seat]] if ln.partners else list(self.seats)}
 
 
+class SightPairs(SeatSight):
+    """One lane's --sight-pairs draws (see module doc); the partner's range as in SeatSight."""
+
+    def __init__(self, a, lane: int, pairs: list[tuple[float, float, float]],
+                 base: float | None):
+        super().__init__(a, lane, [], base)
+        self.pairs, self.rng = pairs, pairs_rng(a.seed, lane)
+        self.p = np.array([w for _, _, w in pairs]) / sum(w for _, _, w in pairs)
+        self.type = None
+
+    def draw(self, ln) -> tuple[float, float]:
+        i = int(self.rng.choice(len(self.pairs), p=self.p))
+        bit = int(self.rng.integers(2))
+        a, b = self.pairs[i][:2]
+        if ln.partners:
+            r = [0.0, 0.0]
+            r[ln.seat] = (a, b)[bit]
+            r[1 - ln.seat] = self.base if ln.scripted else self.pool[ln.partner[0]]
+            self.type = f"{_key(r[ln.seat])}+{'scripted' if ln.scripted else 'pool'}"
+        else:
+            r = [a, b] if bit == 0 else [b, a]
+            self.type = f"{_key(a)}:{_key(b)}"
+        self.seats = (float(r[0]), float(r[1]))
+        return self.seats
+
+    def record(self, ln) -> dict:
+        return {**super().record(ln), "informed": _informed(self.seats), "pair": self.type}
+
+
 def make_sight(a, lane: int, base: float | None) -> SeatSight | None:
+    pairs = parse_pairs(a)
+    if pairs:
+        return SightPairs(a, lane, pairs, base)
     ranges = parse(a)
     return SeatSight(a, lane, ranges, base) if ranges else None
 
@@ -114,3 +202,15 @@ def by_sight(eps: list[dict]) -> tuple[dict, dict]:
         c = pair.setdefault(k, [0, 0])
         c[0], c[1] = c[0] + 1, c[1] + ok
     return dict(sorted(one.items())), dict(sorted(pair.items()))
+
+
+def by_pair_type(eps: list[dict]) -> dict:
+    """by_sight_pairs of the trips `eps` (--sight-pairs): {pair type: [trips, successes]}."""
+    out = {}
+    for e in eps:
+        st = e.get("sight")
+        if st is None or "pair" not in st:
+            continue
+        c = out.setdefault(st["pair"], [0, 0])
+        c[0], c[1] = c[0] + 1, c[1] + int(e["outcome"] == "success")
+    return dict(sorted(out.items()))

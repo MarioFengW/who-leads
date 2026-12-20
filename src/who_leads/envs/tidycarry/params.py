@@ -116,7 +116,8 @@ class Params:
     wrist_noise_moment: float = 0.05  # N·m
     # The reference observation lists only obstacles whose nearest surface is within this many
     # metres of the robot's own base centre (outer walls included). None = no limit. A tuple
-    # gives each robot its own range (robot 0, robot 1; a training option, not the spec).
+    # gives each robot its own range (robot 0, robot 1; a training option, not the spec). 0 =
+    # blind: no obstacle at all, walls within 4 m (obs.py BLIND_WALL_RANGE).
     obstacle_range: float | tuple[float, float] | None = 4.0
 
     # --- geometry of the world --------------------------------------------------------------------
