@@ -66,3 +66,51 @@ class Reward:
         elif info["outcome"] in ("detach", "drop", "collision"):  # collision: --contact-ends
             r -= self.fail * scale
         return r
+
+
+class Rest:
+    """--r-rest C: pay for coming to rest at the goal (AUDIT-SPEC F: pairs that reach the goal but
+    time out with the bar still moving).
+
+    A rest decision: the bar centre within success_radius of the goal (the success rule's position
+    test) and its xy speed at most --rest-speed V (default 0.05 m/s = Params.success_speed, the
+    success rule's speed test), at the end of a decision that did not end the trip, or ended it in
+    success (a decision ending in detach, drop, collision or timeout never pays). With the default
+    V a rest decision is exactly one the env adds to its success hold. `run` counts consecutive
+    rest decisions; C is paid for a decision only when `run` beats the longest run of this trip so
+    far (`best`): the candidate record is min(run, need), need = success_hold / decision_dt (50),
+    and it may reach need only on the decision whose outcome is success (elsewhere it is capped at
+    need - 1). The success decision, too, pays only if its candidate beats `best`.
+
+    Why it cannot be farmed: the pay is a record, not a rate. A trip earns at most need * C in all
+    (each run length 1..need is paid once per trip), however long it lingers, circles slowly or
+    stops and starts inside the goal, and a trip without success at most (need - 1) * C, for any V
+    (with V above 0.05 a run can reach 50 without the env's hold moving). Keep (need - 1) * C well
+    below --r-success so stopping short of success is never the better deal (default C = 0: off;
+    e.g. C = 0.05 gives at most 2.45 against 10). --r-hold already pays every decision that meets
+    the success condition; this term differs by being capped per trip."""
+
+    def __init__(self, a, params):
+        self.c = float(getattr(a, "r_rest", 0.0) or 0.0)
+        self.speed = float(getattr(a, "rest_speed", params.success_speed))
+        self.need = max(1, round(params.success_hold / params.decision_dt))
+        self.reset()
+
+    def reset(self) -> None:
+        self.run, self.best, self.total = 0, 0, 0.0
+
+    def __call__(self, info: dict, radius: float) -> float:
+        vx, vy = info["bar_lin_vel"][:2]
+        outcome = info["outcome"]
+        rest = (outcome in (None, "success")
+                and info["goal_distance"] <= radius and vx * vx + vy * vy <= self.speed**2)
+        self.run = self.run + 1 if rest else 0
+        if not rest:
+            return 0.0
+        # a record only: the run, capped; only the success decision may reach the cap
+        candidate = min(self.run, self.need if outcome == "success" else self.need - 1)
+        if candidate <= self.best:
+            return 0.0
+        self.best = candidate
+        self.total += self.c
+        return self.c

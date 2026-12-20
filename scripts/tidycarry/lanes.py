@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 from reader import make_reader, mirror_policy_obs, policy_obs_dim
-from reward import Reward, clearance_potential
+from reward import Rest, Reward, clearance_potential
 from scenes import (
     EXAM_LIKE,
     make_scene,
@@ -228,6 +228,8 @@ class Lane:
         self.reader = make_reader(a)
         self.reward = Reward(a)
         self.radius = self.params.success_radius
+        # --r-rest (reward.Rest): None when off, so a run without it computes what it did before
+        self.rest = Rest(a, self.params) if getattr(a, "r_rest", 0.0) else None
         self.seats_total = transitions_per_step(a)
         self.prng = np.random.default_rng([a.seed, lane, 77])
         self.seat, self.partner, self.mirrored = 0, None, False
@@ -333,6 +335,8 @@ class Lane:
     def _begin(self) -> np.ndarray:
         obs, self.dist, self.kind = self._new_episode()
         self._pick()
+        if self.rest is not None:
+            self.rest.reset()
         self.pobs = obs
         self.phi = clearance_potential(self.env, self.a.r_clear, self.a.clear_dist)
         return obs
@@ -396,12 +400,16 @@ class Lane:
             phi2 = 0.0 if term else clearance_potential(env, a.r_clear, a.clear_dist)
             r += a.gamma * phi2 - self.phi
             self.phi = phi2
+        if self.rest is not None:
+            r += self.rest(info, self.radius)
         self.dist = info["goal_distance"]
         o = _obs(env, o)
         if term or trunc:
             ep = {"outcome": info["outcome"], "clean": bool(info["clean"]),
                   "kind": self._trip_name(),
                   "time": info["time"], "bump_decisions": info["bump_decisions"]}
+            if self.rest is not None:
+                ep["rest"] = self.rest.total  # this trip's --r-rest pay (outcomes rows sum it)
             final = self._mine(o)
             return self._mine(self._begin()), r, term, trunc, ep, final, guess
         self.pobs = o

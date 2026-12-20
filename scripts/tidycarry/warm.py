@@ -103,9 +103,14 @@ def warm_start_policy(model, args, warm: dict) -> None:
             widened.append(key)
         elif key in state:
             assert state[key].shape == w.shape, (key, state[key].shape, w.shape)
-    new_head = [k for k in mine if k not in state]  # a guess head the source did not have
+    new_head = [k for k in mine if k not in state]  # a guess head (or feed) the source lacks
     dropped = [k for k in state if k not in mine]  # a guess head this run does not use
-    assert all(k.startswith("guess_net.") for k in new_head + dropped), new_head + dropped
+    if any(k.startswith("guess_feed_net.") for k in dropped):  # the source acts on its guess
+        raise SystemExit(f"warm start: {args.init_from} feeds its guess into its actions "
+                         "(--guess-feed); dropping the feed would change how it acts, so continue "
+                         "it with --guess-feed")
+    assert all(k.startswith(("guess_net.", "guess_feed_net.")) for k in new_head + dropped), \
+        new_head + dropped
     state = {k: v for k, v in state.items() if k in mine}
     if widened or new_head or dropped:
         model.policy.load_state_dict({**mine, **state})
