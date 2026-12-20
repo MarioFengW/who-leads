@@ -74,17 +74,21 @@ class Rest:
 
     A rest decision: the bar centre within success_radius of the goal (the success rule's position
     test) and its xy speed at most --rest-speed V (default 0.05 m/s = Params.success_speed, the
-    success rule's speed test), at the end of a decision that did not end in a failure. With the
-    default V a rest decision is exactly one the env adds to its success hold. `run` counts
-    consecutive rest decisions; C is paid for a decision only when `run` beats the longest run of
-    this trip so far (`best`) and is at most `need` = success_hold / decision_dt (50).
+    success rule's speed test), at the end of a decision that did not end the trip, or ended it in
+    success (a decision ending in detach, drop, collision or timeout never pays). With the default
+    V a rest decision is exactly one the env adds to its success hold. `run` counts consecutive
+    rest decisions; C is paid for a decision only when `run` beats the longest run of this trip so
+    far (`best`), and the payment that brings `best` to the cap `need` = success_hold / decision_dt
+    (50) is made only on the decision whose outcome is success (on that decision C is paid if `best`
+    is still below the cap, whatever `run` is).
 
     Why it cannot be farmed: the pay is a record, not a rate. A trip earns at most need * C in all
     (each run length 1..need is paid once per trip), however long it lingers, circles slowly or
-    stops and starts inside the goal; with the default V, the need-th rest decision is the one
-    that ends the trip in success, so a trip without success earns at most (need - 1) * C.
-    Keep (need - 1) * C well below --r-success so stopping short of success is never the better
-    deal (default C = 0: off; e.g. C = 0.05 gives at most 2.45 against 10)."""
+    stops and starts inside the goal, and a trip without success at most (need - 1) * C, for any V
+    (with V above 0.05 a run can reach 50 without the env's hold moving). Keep (need - 1) * C well
+    below --r-success so stopping short of success is never the better deal (default C = 0: off;
+    e.g. C = 0.05 gives at most 2.45 against 10). --r-hold already pays every decision that meets
+    the success condition; this term differs by being capped per trip."""
 
     def __init__(self, a, params):
         self.c = float(getattr(a, "r_rest", 0.0) or 0.0)
@@ -97,11 +101,17 @@ class Rest:
 
     def __call__(self, info: dict, radius: float) -> float:
         vx, vy = info["bar_lin_vel"][:2]
-        rest = (info["outcome"] not in ("detach", "drop", "collision")
+        outcome = info["outcome"]
+        rest = (outcome in (None, "success")
                 and info["goal_distance"] <= radius and vx * vx + vy * vy <= self.speed**2)
         self.run = self.run + 1 if rest else 0
-        if self.best < self.run <= self.need:
+        if not rest or self.best >= self.need:
+            return 0.0
+        if outcome == "success":  # the only decision that may reach the cap
+            self.best = self.need
+        elif self.best < self.run < self.need:
             self.best = self.run
-            self.total += self.c
-            return self.c
-        return 0.0
+        else:
+            return 0.0
+        self.total += self.c
+        return self.c

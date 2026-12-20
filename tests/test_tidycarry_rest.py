@@ -42,20 +42,39 @@ def _rest(c=0.1, speed=P.success_speed):
 
 
 def test_rest_pays_each_run_length_once_up_to_the_success_hold():
-    """A run of NEED rest decisions is paid C each; a longer stay pays nothing more."""
+    """A run of rest decisions is paid C each up to NEED - 1; a longer stay without success pays
+    nothing more; the NEED-th payment comes with the success decision, and nothing after it."""
     rest = _rest()
     assert rest.need == NEED == 50
     pay = [rest(_info(0.1, 0.01), P.success_radius) for _ in range(NEED + 30)]
-    assert pay == [0.1] * NEED + [0.0] * 30
+    assert pay == [0.1] * (NEED - 1) + [0.0] * 31
+    assert rest(_info(0.1, 0.01, "success"), P.success_radius) == 0.1
+    assert rest(_info(0.1, 0.01, "success"), P.success_radius) == 0.0
     assert rest.total == pytest.approx(NEED * 0.1)
+
+
+def test_a_faster_rest_speed_cannot_reach_the_cap_without_success():
+    """--rest-speed 0.1 with the bar at 0.08 m/s (never stopped by the success rule, so the env's
+    hold never moves): at most (NEED - 1) * C however long the stay."""
+    rest = _rest(speed=0.1)
+    pay = [rest(_info(0.1, 0.08), P.success_radius) for _ in range(3 * NEED)]
+    assert sum(x > 0 for x in pay) == NEED - 1
+    assert rest.total == pytest.approx((NEED - 1) * 0.1)
 
 
 @pytest.mark.parametrize("info", [_info(P.success_radius + 1e-6, 0.0), _info(0.0, 0.0501),
                                   _info(0.0, 0.0, "detach"), _info(0.0, 0.0, "drop"),
-                                  _info(0.0, 0.0, "collision")])
+                                  _info(0.0, 0.0, "collision"), _info(0.0, 0.0, "timeout")])
 def test_rest_pays_nothing_outside_the_goal_moving_or_at_a_failure(info):
     rest = _rest()
     assert rest(info, P.success_radius) == 0.0 and rest.total == 0.0
+
+
+def test_a_timeout_decision_pays_nothing_and_ends_the_run():
+    rest = _rest()
+    assert rest(_info(0.1, 0.0), P.success_radius) == 0.1
+    assert rest(_info(0.1, 0.0, "timeout"), P.success_radius) == 0.0
+    assert rest.run == 0 and rest.total == pytest.approx(0.1)
 
 
 def test_rest_cannot_be_farmed_by_stopping_and_starting():

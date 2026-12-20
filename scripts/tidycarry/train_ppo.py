@@ -20,7 +20,10 @@ Team reward, the same number for both robots, per decision:
   + rest      optional (--r-rest C, default 0 = off): C for a decision with the bar centre inside
               the goal radius and its xy speed <= --rest-speed (default 0.05 m/s, the success
               rule), paid only when the current run of such decisions is the trip's longest so far
-              and at most 2 s long (reward.Rest): at most 50 C per trip, so it cannot be farmed;
+              and at most 2 s long (reward.Rest): at most 50 C per trip and 49 C without success
+              (the 50th only on the success decision; a decision ending in a failure or timeout
+              never pays), so it cannot be farmed; --r-hold already pays (uncapped) at the
+              success condition;
               outcomes.jsonl rows get rest_sum and rest_mean (per trip)
   + success   once, when the trip succeeds (stopped at the goal for 2 s)
   - fail      once, when a grip lets go (detach), the bar hits the floor (drop) or, with
@@ -433,8 +436,9 @@ def main() -> None:
                     help="cost per rad/s of bar yaw rate while the bar centre is near the goal")
     ap.add_argument("--spin-radius", type=float, default=1.0, help="m, near the goal (--r-spin)")
     ap.add_argument("--r-rest", type=float, default=0.0,
-                    help="pay per rest decision at the goal, as a record per trip (reward.Rest; "
-                         "0 = off)")
+                    help="pay per rest decision at the goal, as a record per trip, capped at "
+                         "50 C and at 49 C without success (reward.Rest; 0 = off). Note: --r-hold "
+                         "already pays every decision at the success condition (uncapped)")
     ap.add_argument("--rest-speed", type=float, default=STOP_SPEED,
                     help="m/s, 'at rest' for --r-rest (default: the success rule's 0.05)")
     ap.add_argument("--reader", type=int, default=0,
