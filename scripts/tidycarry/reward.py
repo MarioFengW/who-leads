@@ -78,9 +78,9 @@ class Rest:
     success (a decision ending in detach, drop, collision or timeout never pays). With the default
     V a rest decision is exactly one the env adds to its success hold. `run` counts consecutive
     rest decisions; C is paid for a decision only when `run` beats the longest run of this trip so
-    far (`best`), and the payment that brings `best` to the cap `need` = success_hold / decision_dt
-    (50) is made only on the decision whose outcome is success (on that decision C is paid if `best`
-    is still below the cap, whatever `run` is).
+    far (`best`): the candidate record is min(run, need), need = success_hold / decision_dt (50),
+    and it may reach need only on the decision whose outcome is success (elsewhere it is capped at
+    need - 1). The success decision, too, pays only if its candidate beats `best`.
 
     Why it cannot be farmed: the pay is a record, not a rate. A trip earns at most need * C in all
     (each run length 1..need is paid once per trip), however long it lingers, circles slowly or
@@ -105,13 +105,12 @@ class Rest:
         rest = (outcome in (None, "success")
                 and info["goal_distance"] <= radius and vx * vx + vy * vy <= self.speed**2)
         self.run = self.run + 1 if rest else 0
-        if not rest or self.best >= self.need:
+        if not rest:
             return 0.0
-        if outcome == "success":  # the only decision that may reach the cap
-            self.best = self.need
-        elif self.best < self.run < self.need:
-            self.best = self.run
-        else:
+        # a record only: the run, capped; only the success decision may reach the cap
+        candidate = min(self.run, self.need if outcome == "success" else self.need - 1)
+        if candidate <= self.best:
             return 0.0
+        self.best = candidate
         self.total += self.c
         return self.c

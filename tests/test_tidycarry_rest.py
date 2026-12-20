@@ -70,6 +70,18 @@ def test_rest_pays_nothing_outside_the_goal_moving_or_at_a_failure(info):
     assert rest(info, P.success_radius) == 0.0 and rest.total == 0.0
 
 
+def test_a_stricter_rest_speed_keeps_the_record_rule_on_the_success_decision():
+    """--rest-speed 0.01: 20 rest decisions at 0.005 m/s, 29 at 0.04 (stopped for the env, not at
+    rest here: the run resets), then success at 0.005: its run is 1, below the record 20, so the
+    success decision pays nothing and the record stays 20."""
+    rest = _rest(speed=0.01)
+    pay = [rest(_info(0.1, 0.005), P.success_radius) for _ in range(20)]
+    pay += [rest(_info(0.1, 0.04), P.success_radius) for _ in range(29)]
+    assert pay == [0.1] * 20 + [0.0] * 29
+    assert rest(_info(0.1, 0.005, "success"), P.success_radius) == 0.0
+    assert rest.best == 20 and rest.run == 1 and rest.total == pytest.approx(20 * 0.1)
+
+
 def test_a_timeout_decision_pays_nothing_and_ends_the_run():
     rest = _rest()
     assert rest(_info(0.1, 0.0), P.success_radius) == 0.1
