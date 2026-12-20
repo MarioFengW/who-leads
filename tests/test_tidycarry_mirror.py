@@ -57,7 +57,8 @@ def _pair(styles, env, seed, sides=None):
 
 CASES = [("T1", 3, "eval", ("firm", "easy")), ("T1", 8, "eval", ("easy", "firm")),
          ("T1", 21, "eval", ("firm", "firm")), ("T4", 7, "train", ("firm", "easy")),
-         ("T8", 11, "train", ("changer", "easy")), ("T1", 5, "eval", ("wrong", "firm"))]
+         ("T8", 11, "train", ("changer", "easy")), ("T1", 5, "eval", ("wrong", "firm")),
+         ("T1", 5, "eval", ("offby", "firm"))]
 
 
 @pytest.mark.parametrize("task, seed, layout, styles", CASES)

@@ -69,7 +69,7 @@ counts pool trips under "<kind>@<partner>" ("<kind>@<partner>~m" when mirrored).
 
 Scripted partners (--scripted STYLE[:WEIGHT],... --scripted-lanes K): the K lanes after the pool
 lanes pair the learner with a scripted partner (partners.py: easy, firm, wrong, mild, changer,
-parker), style drawn per trip by weight, its personality (compliance, speed, side) drawn per
+parker, offby; offby replaces wrong in new mixes), style drawn per trip by weight, its personality (compliance, speed, side) drawn per
 trip, learner in a random seat, one seat per lane. Counted under "<kind>@s:<style>".
 
 Adaptive robots (Stage 2: lead or follow by feel; the earlier robots are "normal"):
