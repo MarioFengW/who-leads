@@ -70,6 +70,30 @@ action 3):
 Own and bar velocity are not touch channels and are kept (the bar's motion still tells the robot
 what its partner does). OUT.json: meta.knockout = {"kind", "focus", "channels": {robot: indices},
 "value"}; meta.benchmark is false.
+
+Who is more informed (AUDIT-SPEC 4.H, H1): a robot NAME=sight=R:MODEL (also sight=R:mirror:MODEL
+or mirror:sight=R:MODEL, the same seat) plays that seat sensing obstacles within R metres (R
+finite, >= 0; 0 = blind: no obstacle at all, walls stay, obs.py); every other seat senses the
+rules' range (spec: 4 m). Refused for script: seats (they read the scene, not the observation).
+The robot is not told its range. Only when some robot of the call has the prefix:
+- every trip row (of every pair of the call) gets "seat_ranges" [seat 0, seat 1] (metres, null for
+  no limit), "informed_seat" (the seat with the larger range; null if equal or if neither seat of
+  the pair has the prefix), "post_collision" (a collision with an obstacle, not a wall), and the
+  work each seat does on the bar (metrics/effort.py work_split, both seats as [seat 0, seat 1], J):
+  "useful_work" / "opposing_work" over the trip and "approach_useful_work" /
+  "approach_opposing_work" over the approach window, "post_pass_s" (end of the first decision at
+  which the bar centre is at or past the first post (scene.obstacles[0], the post of post_side)
+  along the start-goal line), "approach_s" [start, end] = [max(0, post_pass_s - 3), post_pass_s]
+  (decisions ending in (start, end]); the window fields are null if the bar never gets there or
+  the scene has no post. "lead_share" = the informed seat's share of the useful work in the
+  window (null without an informed seat, a window or useful work in it).
+  The forces and velocity are sampled once per decision (25 Hz), not per physics step: the true
+  wrist force each robot puts on the bar (env info "wrench", world xy) and the bar's xy velocity
+  (info "bar_lin_vel") at the end of each decision, times the decision's length (info "step_dt").
+  The vertical part (holding the bar up) is left out.
+- OUT.json meta.sight = {"seats": {NAME: {"range": R or null, "mirror", "model"}}} for every
+  robot of the call ("model": the model path, null for script:), and meta.benchmark is false.
+Without the prefix, OUT.json is exactly as before.
 """
 
 from __future__ import annotations
@@ -78,6 +102,7 @@ import argparse
 import dataclasses
 import itertools
 import json
+import math
 import multiprocessing as mp
 import pickle
 import sys
@@ -108,6 +133,7 @@ from train_ppo import (  # noqa: E402
 )
 
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
+from who_leads.metrics.effort import work_split  # noqa: E402
 from who_leads.envs.tidycarry.mirror import mirror_action, mirror_obs  # noqa: E402
 from who_leads.envs.tidycarry.partners import Scripted  # noqa: E402
 
@@ -222,7 +248,47 @@ class ScriptSeat:
         pass
 
 
+SIGHT = "sight="
+APPROACH_S = 3.0  # s before the bar passes the first post: the approach window
+
+
+def has_sight(spec: str) -> bool:
+    return spec.startswith((SIGHT, "mirror:" + SIGHT))
+
+
+def parse_sight(spec: str) -> tuple[float, bool, str]:
+    """"sight=R:[mirror:]MODEL" or "mirror:sight=R:MODEL" -> (R, mirrored, MODEL)."""
+    r, mirrored, rest = None, False, spec
+    while rest.startswith((SIGHT, "mirror:")):
+        if rest.startswith("mirror:"):
+            if mirrored:
+                raise SystemExit(f"{spec!r}: mirror: given twice")
+            mirrored, rest = True, rest[len("mirror:"):]
+            continue
+        if r is not None:
+            raise SystemExit(f"{spec!r}: sight= given twice")
+        value, sep, rest = rest[len(SIGHT):].partition(":")
+        try:
+            r = float(value)
+        except ValueError:
+            r = math.nan
+        if not sep or not (math.isfinite(r) and r >= 0):
+            raise SystemExit(f"{spec!r}: expected sight=R:MODEL with R a range in metres "
+                             "(finite, >= 0; 0 = blind)")
+    if rest.startswith("script:"):
+        raise SystemExit(f"{spec!r}: sight= is refused for a scripted partner (it reads the "
+                         "scene, not the observation)")
+    return r, mirrored, rest
+
+
+def seat_sight(spec: str) -> float | None:
+    return parse_sight(spec)[0] if has_sight(spec) else None
+
+
 def make_seat(spec: str, knockout: str = "none"):
+    if has_sight(spec):
+        _, mirrored, path = parse_sight(spec)
+        return ModelSeat(path, mirrored=mirrored, knockout=knockout)
     if spec.startswith("script:"):
         if knockout != "none":
             raise ValueError("a scripted partner has no input to knock out")
@@ -233,6 +299,8 @@ def make_seat(spec: str, knockout: str = "none"):
 
 
 def model_path(spec: str) -> str | None:
+    if has_sight(spec):
+        return parse_sight(spec)[2]
     if spec.startswith("script:"):
         return None
     return spec.split(":", 1)[1] if spec.startswith("mirror:") else spec
@@ -245,14 +313,15 @@ def scene_label(key: int) -> str:
 
 def run_meta(a, trace: dict) -> dict:
     """OUT.json "meta". benchmark is true only for the spec test: spec rules, spec scenes, the test
-    key (EVAL_KEY), n >= 128, a spec task, no --scripted-pairs, no --knockout and no --time-limit;
-    picking-scene results, scripted-pair, knockout and other-time-limit runs are never benchmark
-    numbers."""
+    key (EVAL_KEY), n >= 128, a spec task, no --scripted-pairs, no --knockout, no --time-limit
+    and no sight= seat; picking-scene results, scripted-pair, knockout, other-time-limit and sight
+    runs are never benchmark numbers."""
     return {"rules": a.rules, "scenes": a.scenes, "n": a.n,
             "benchmark": a.rules == "spec" and a.scenes == "spec" and a.key == EVAL_KEY
             and a.n >= 128 and a.kind in ("T1", "T4", "T8") and not a.scripted_pairs
             and getattr(a, "knockout", "none") == "none"
-            and getattr(a, "time_limit", None) is None,
+            and getattr(a, "time_limit", None) is None
+            and not getattr(a, "sight_seats", None),
             "lineage": trace}
 
 
@@ -272,15 +341,69 @@ def check_key(a) -> None:
                          f"it takes no --key other than {EVAL_KEY}")
 
 
+def _range(r: float) -> float | None:
+    return None if math.isinf(r) else r
+
+
+def post_collision(events: list[str]) -> bool:
+    """A collision of the bar or a base with an obstacle (env event "collision:<a>/<b>")."""
+    return any(e.startswith("collision:") and "obstacle_" in e for e in events)
+
+
+def informed_seat(ranges, sight) -> int | None:
+    """The seat with the larger range, None if equal or if neither seat has a sight= prefix."""
+    if sight == [None, None] or ranges[0] == ranges[1]:
+        return None
+    return int(ranges[1] > ranges[0])
+
+
+def work_fields(scene, steps: list[tuple], informed: int | None) -> dict:
+    """The trip's work fields (module doc) from per-decision samples (time at the decision's end,
+    its length, bar xy, wrist forces xy (2, 2), bar velocity xy)."""
+    t = np.array([x[0] for x in steps])
+    dt = np.array([x[1] for x in steps])
+    pos = np.array([x[2] for x in steps]).reshape(-1, 2)
+    f = np.array([x[3] for x in steps]).reshape(-1, 2, 2)
+    v = np.array([x[4] for x in steps]).reshape(-1, 2)
+
+    def split(sel):
+        w = work_split(f[sel], v[sel], dt[sel])
+        return [round(float(x), 4) for x in w.useful], [round(float(x), 4) for x in w.opposing]
+
+    useful, opposing = split(np.ones(len(t), bool))
+    out = {"useful_work": useful, "opposing_work": opposing, "post_pass_s": None,
+           "approach_s": None, "approach_useful_work": None, "approach_opposing_work": None,
+           "lead_share": None}
+    if not scene.obstacles or not len(t):
+        return out
+    s, g = np.asarray(scene.start_center, float), np.asarray(scene.goal, float)
+    d = (g - s) / np.linalg.norm(g - s)
+    past = (pos - s) @ d >= (np.asarray(scene.obstacles[0].center, float) - s) @ d
+    if not past.any():
+        return out
+    end = float(t[np.argmax(past)])
+    start = max(0.0, end - APPROACH_S)
+    sel = (t > start + 1e-9) & (t <= end + 1e-9)
+    u, o = split(sel)
+    total = sum(u)
+    out.update(post_pass_s=round(end, 6), approach_s=[round(start, 6), round(end, 6)],
+               approach_useful_work=u, approach_opposing_work=o,
+               lead_share=(round(u[informed] / total, 4)
+                           if informed is not None and total > 0 else None))
+    return out
+
+
 def play(job) -> list[dict]:
     import torch
 
     torch.set_num_threads(1)
-    # opt (only with --knockout or --time-limit): {"knock": [seat 0, seat 1], "time_limit"}
+    # opt (only with --knockout, --time-limit or a sight= seat in the call): {"knock": [seat 0,
+    # seat 1], "time_limit"}, and "sight" [R or None per seat] when the call has a sight= seat
     (na, pa), (nb, pb), kind, n, rules, scene_set, key, *opt = job
     opt = opt[0] if opt else {}
     knock = opt.get("knock", ["none", "none"])
     limit = opt.get("time_limit")
+    sight = opt.get("sight")  # None: no sight= seat in the call, nothing measured or added
     seats = [make_seat(pa, knock[0]), make_seat(pb, knock[1])]
     cfgs = [x.cfg for x in seats if isinstance(x, ModelSeat)]
     if rules == "train" and not cfgs:
@@ -289,7 +412,13 @@ def play(job) -> list[dict]:
         raise SystemExit(f"{na} and {nb} trained with different wrists; use --rules spec")
     # "spec": the fixed v3 robot (no model needed); "train": a model's rules
     params = run_params(cfgs[0] if cfgs else {}, rules)
-    env = TidyCarryEnv(task_of(kind), params, record=True)
+    env_params, ranges = params, None
+    if sight is not None:  # a sight= seat senses R, the others the rules' range
+        base = math.inf if params.obstacle_range is None else float(params.obstacle_range)
+        ranges = [base if r is None else float(r) for r in sight]
+        if sight != [None, None]:
+            env_params = dataclasses.replace(params, obstacle_range=tuple(ranges))
+    env = TidyCarryEnv(task_of(kind), env_params, record=True)
     # scripted personalities: the same draws for every pair (the standard stream); when both seats
     # are scripted, seat 1 draws from a separate stream so the two personalities are independent
     standard = np.random.default_rng(1234)
@@ -302,7 +431,7 @@ def play(job) -> list[dict]:
         obs, info = env.reset(scene=sc)
         for j, x in enumerate(seats):
             x.reset(env, j, rngs[j])
-        events = []
+        events, steps = [], []
         while True:
             o = policy_obs(env, obs, own_limit)
             act = np.stack([x.act(env, o) for x in seats]).astype(np.float32)
@@ -310,6 +439,9 @@ def play(job) -> list[dict]:
             for x in seats:
                 x.push(obs, np.clip(act, -1.0, 1.0))
             events += info["events"]
+            if sight is not None:  # once per decision (module doc)
+                steps.append((info["time"], info["step_dt"], info["bar_pos"][:2].copy(),
+                              info["wrench"][:, :2].copy(), info["bar_lin_vel"][:2].copy()))
             if term or trunc:
                 break
         partner = {f"seat{j}": x.partner.info for j, x in enumerate(seats)
@@ -318,6 +450,11 @@ def play(job) -> list[dict]:
                **describe(env, info, env.frames, events)}
         row["phase"] = phase(row)
         row.update(arrival(env))
+        if sight is not None:
+            informed = informed_seat(ranges, sight)
+            row.update({"seat_ranges": [_range(r) for r in ranges], "informed_seat": informed,
+                        "post_collision": post_collision(events),
+                        **work_fields(env.scene, steps, informed)})
         rows.append(row)
     return rows
 
@@ -352,6 +489,8 @@ def main() -> None:
     if a.time_limit is not None and not (np.isfinite(a.time_limit) and a.time_limit > 0):
         raise SystemExit(f"--time-limit {a.time_limit}: a positive number of seconds")
     models = [tuple(m.split("=", 1)) for m in a.models]
+    sighted = {name: seat_sight(spec) for name, spec in models}  # refuses bad sight= seats
+    a.sight_seats = sorted(n for n, r in sighted.items() if r is not None)
     if all(spec.startswith("script:") for _, spec in models) and not a.scripted_pairs:
         raise SystemExit("at least one trained model is needed")
     focus = None if a.focus is None else {f for f in a.focus.split(",") if f}
@@ -381,10 +520,13 @@ def main() -> None:
         if name in focus}
 
     def options(x: str, y: str) -> tuple:  # nothing extra in the job without the options
-        if a.knockout == "none" and a.time_limit is None:
+        if a.knockout == "none" and a.time_limit is None and not a.sight_seats:
             return ()
-        return ({"knock": [a.knockout if z in knocked else "none" for z in (x, y)],
-                 "time_limit": a.time_limit},)
+        opt = {"knock": [a.knockout if z in knocked else "none" for z in (x, y)],
+               "time_limit": a.time_limit}
+        if a.sight_seats:
+            opt["sight"] = [sighted[x], sighted[y]]
+        return (opt,)
 
     jobs = [(x, y, a.kind, a.n, a.rules, a.scenes, a.key, *options(x[0], y[0]))
             for x, y in itertools.product(models, models) if (x[0], y[0]) not in skipped]
@@ -414,13 +556,21 @@ def main() -> None:
     if a.time_limit is not None:
         meta["time_limit"] = a.time_limit
         meta["time_left_input"] = "relative to the scene's own limit, held at 0 past it"
+    if a.sight_seats:  # only then, as above
+        meta["sight"] = {"seats": {
+            name: {"range": sighted[name],
+                   "mirror": parse_sight(spec)[1] if has_sight(spec) else spec.startswith(
+                       "mirror:"),
+                   "model": model_path(spec)} for name, spec in models}}
     label = scene_label(a.key)
     Path(a.out).write_text(json.dumps({"meta": meta, "pairs": pairs, "trips": trips,
                                        "key": a.key, "scene_set": label}))
     names = [m[0] for m in models]
     print(f"scenes: {label} (key {a.key}), {a.kind}, n {a.n} per ordered pair"
           + (f"; knockout {a.knockout} on {sorted(knocked)}" if knocked else "")
-          + (f"; time limit {a.time_limit} s" if a.time_limit is not None else ""))
+          + (f"; time limit {a.time_limit} s" if a.time_limit is not None else "")
+          + (f"; sight {', '.join(f'{n}={sighted[n]:g}' for n in a.sight_seats)}"
+             if a.sight_seats else ""))
     print("seat0 \\ seat1  " + "  ".join(f"{x:>10s}" for x in names))
     cell = {(p["a"], p["b"]): p for p in pairs}
     for na in names:
