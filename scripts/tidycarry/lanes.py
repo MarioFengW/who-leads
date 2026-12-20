@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 from reader import make_reader, mirror_policy_obs, policy_obs_dim
 from reward import Rest, Reward, clearance_potential
+from sampling import make_sampler
 from scenes import (
     EXAM_LIKE,
     make_scene,
@@ -25,6 +26,7 @@ from scenes import (
     task_of,
     train_params,
 )
+from sight import make_sight
 
 from who_leads.envs.tidycarry.env import TidyCarryEnv
 from who_leads.envs.tidycarry.mirror import ACTION_SIGN, mirror_action, mirror_obs
@@ -238,6 +240,9 @@ class Lane:
         self.scripted = bool(partners) and isinstance(partners[0][1], Scripted)
         self.weights = (normalized([p[2] for p in partners], "--scripted")
                         if self.scripted else None)
+        self.sampler = make_sampler(a, lane, partners, self.weights)  # --partner-sampling
+        self.partner_i = 0
+        self.sight = make_sight(a, lane, self.params.obstacle_range)  # --sight-ranges
         self.jobs: dict = {}  # (kind, seed) -> the scene of a coming trip, or its unfinished build
         self.misses = 0  # trips whose scene was not ready (built on the spot)
         self._begin()
@@ -252,7 +257,8 @@ class Lane:
         if a.noise_ramp:
             frac = min(1.0, self.steps_done() / a.noise_ramp)
             self.env.params = dataclasses.replace(
-                self.params, wrist_noise_force=frac * self.params.wrist_noise_force,
+                self.env.params if self.sight else self.params,  # sight: keep the trip's ranges
+                wrist_noise_force=frac * self.params.wrist_noise_force,
                 wrist_noise_moment=frac * self.params.wrist_noise_moment)
 
     def _draw(self, rng: np.random.Generator) -> tuple[str, int]:
@@ -325,16 +331,26 @@ class Lane:
             return
         self.seat = int(prng.integers(2))
         if self.scripted:
-            self.partner = partners[int(prng.choice(len(partners), p=self.weights))]
+            self.partner_i = int(prng.choice(len(partners), p=self.weights))
+            if self.sampler:  # the draw above is made and discarded (sampling.py)
+                self.partner_i = self.sampler.draw()
+            self.partner = partners[self.partner_i]
             self.partner[1].reset(self.env, 1 - self.seat, prng)
             self.mirrored = False
         else:
-            self.partner = partners[int(prng.integers(len(partners)))]
+            self.partner_i = int(prng.integers(len(partners)))
+            if self.sampler:
+                self.partner_i = self.sampler.draw()
+            self.partner = partners[self.partner_i]
             self.mirrored = bool(self.a.pool_mirror) and bool(prng.random() < self.a.pool_mirror)
 
     def _begin(self) -> np.ndarray:
         obs, self.dist, self.kind = self._new_episode()
         self._pick()
+        if self.sight:  # this trip's ranges per seat; the first observation seen with them
+            self.env.params = dataclasses.replace(self.env.params,
+                                                  obstacle_range=self.sight.draw(self))
+            obs = _obs(self.env, self.env.observe())
         if self.rest is not None:
             self.rest.reset()
         self.pobs = obs
@@ -408,6 +424,11 @@ class Lane:
             ep = {"outcome": info["outcome"], "clean": bool(info["clean"]),
                   "kind": self._trip_name(),
                   "time": info["time"], "bump_decisions": info["bump_decisions"]}
+            if self.sampler:  # before _begin() draws the next partner
+                self.sampler.update(self.partner_i, info["outcome"] == "success")
+                ep["sampling"] = self.sampler.state()
+            if self.sight:
+                ep["sight"] = self.sight.record(self)
             if self.rest is not None:
                 ep["rest"] = self.rest.total  # this trip's --r-rest pay (outcomes rows sum it)
             final = self._mine(o)

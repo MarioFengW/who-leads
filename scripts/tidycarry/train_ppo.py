@@ -186,6 +186,7 @@ from reader import (  # noqa: E402, F401
     policy_obs_dim,
 )
 from reward import BASE_REACH, STOP_SPEED, Reward, clearance_potential  # noqa: E402, F401
+from sampling import check as check_sampling  # noqa: E402
 from scenes import (  # noqa: E402, F401
     EMPTY_TRIPS,
     EXAM_LIKE,
@@ -201,6 +202,8 @@ from scenes import (  # noqa: E402, F401
     task_of,
     train_params,
 )
+from sight import by_sight  # noqa: E402
+from sight import parse as parse_sight  # noqa: E402
 from warm import input_map, reader_layout, warm_start_normalizer, warm_start_policy  # noqa: E402, F401
 
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
@@ -306,6 +309,8 @@ def check_partner_args(a) -> None:
         if not (math.isfinite(x) and 0.0 <= x <= 1.0):
             raise SystemExit(f"--{flag.replace('_', '-')} must be a probability in [0, 1], got {x}")
     scripted_spec(a)
+    check_sampling(a)
+    parse_sight(a)
     if a.scripted and a.scripted_lanes < 1:
         raise SystemExit("--scripted needs --scripted-lanes K >= 1")
     if a.scripted_lanes and not a.scripted:
@@ -393,6 +398,10 @@ def main() -> None:
                          "16M policy drop from ~40%% to ~5%% success within 100k steps)")
     ap.add_argument("--fresh-reset", action="store_true",
                     help="warm start: reset channels constant in the source (see docstring)")
+    ap.add_argument("--reader-norm-init", type=int, default=0,
+                    help="warm start: measure the inputs the source lacked over N robot steps "
+                         "(policy acting, no update) and set their normalizer mean/var "
+                         "(norm_init.py; 0 = off)")
     ap.add_argument("--penalty-ramp", type=int, default=0, help="bump/strain/fail 0->full over N")
     ap.add_argument("--r-clear", type=float, default=0.0, help="clearance shaping weight")
     ap.add_argument("--clear-dist", type=float, default=0.5, help="m, shaping starts below this")
@@ -404,6 +413,11 @@ def main() -> None:
                     help="probability a self-play trip has one seat (random) play mirrored")
     ap.add_argument("--scripted", default="", help="STYLE[:WEIGHT],... scripted partners")
     ap.add_argument("--scripted-lanes", type=int, default=0)
+    ap.add_argument("--partner-sampling", default="uniform", choices=("uniform", "failure"),
+                    help="failure: draw pool / scripted partners by prior x max(1 - recent "
+                         "success, --sampling-floor) (sampling.py)")
+    ap.add_argument("--sampling-floor", type=float, default=0.1,
+                    help="--partner-sampling failure: floor of a partner's weight")
     ap.add_argument("--allow-heldout", action="store_true",
                     help="skip the held-out stranger check (never for stranger-study runs)")
     ap.add_argument("--no-norm-reward", action="store_true")
@@ -415,6 +429,9 @@ def main() -> None:
                     help="a collision (spec v3 rule) ends training trips")
     ap.add_argument("--wrist-noise", default="0.5,0.05", help="F,M sensor noise (N, N·m)")
     ap.add_argument("--obstacle-range", default="4", help="metres, or none")
+    ap.add_argument("--sight-ranges", default="",
+                    help="R1,R2,...: each trip each learner seat senses obstacles within a range "
+                         "drawn from the list (sight.py; partners keep theirs)")
     ap.add_argument("--robot-steps", type=int, default=4_000_000)
     ap.add_argument("--lanes", type=int, default=16)
     ap.add_argument("--n-steps", type=int, default=512, help="decisions per lane per update")
@@ -505,6 +522,10 @@ def main() -> None:
     torch.set_num_threads(args.torch_threads)
     # read the source's layout before this run writes a cmd.txt (it may share the folder)
     warm = warm_start_normalizer(args) if args.init_from else None
+    if args.reader_norm_init:  # refused before any file is written when nothing is added
+        import norm_init
+
+        norm_init.check(args, warm)
     out = Path(args.output_dir)
     (out / "checkpoints").mkdir(parents=True, exist_ok=True)
     (out / "cmd.txt").write_text(" ".join(sys.argv) + "\n" + json.dumps(vars(args), indent=1))
@@ -532,8 +553,14 @@ def main() -> None:
     if warm:
         warm_start_policy(model, args, warm)
     apply_std_args(model, args)
+    if args.reader_norm_init:
+        norm_init.init_added_channels(args, model, venv, warm, out)
     model.set_logger(configure(str(out), ["csv"]))
     start = time.time()
+    if args.partner_sampling == "failure":
+        from sampling import Board
+
+        board = Board(args)
 
     class Log(BaseCallback):
         def __init__(self):
@@ -567,6 +594,8 @@ def main() -> None:
                 log.record("speed/worker_step_max_s", float(d["worker_step_s"].max()))
                 log.record("speed/prefetch_s", float(d["prefetch_s"].sum()))
                 log.record("speed/scenes_not_ready", int(d["scenes_not_ready"].sum()))
+            if args.partner_sampling == "failure":
+                board.record(log, venv.venv.episodes)
 
         def _on_step(self) -> bool:
             n = self.num_timesteps
@@ -587,6 +616,8 @@ def main() -> None:
                                       sum(e["kind"] == k and e["outcome"] == "success"
                                           for e in eps)]
                                   for k in sorted({e["kind"] for e in eps})}
+                if args.sight_ranges:
+                    row["by_sight"], row["by_sight_pair"] = by_sight(eps)
                 with open(out / "outcomes.jsonl", "a") as f:
                     f.write(json.dumps(row) + "\n")
             if n >= self.next_ckpt:
