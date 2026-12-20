@@ -152,9 +152,13 @@ def _known(run: Path, cfg: dict | None) -> dict | None:
 @cache
 def lineage(model: str) -> dict:
     """{"chain": [run names, newest first], "root": str, "met": sorted roots, "partners": paths},
-    plus "val_exposure" (sorted validation roots recorded as met by a run of the chain that is
-    known only from its record, see _known) when there is any: check_training enforces it like
-    validation roots met live. Test roots do not use it."""
+    plus "val_exposure" when it is not empty: the validation roots (of strangers.json's
+    val_roots seed families) this robot has been exposed to, transitively: those in its own met,
+    those every practice partner of its chain met or was exposed to (that partner's met and
+    val_exposure), and those recorded by any run of the chain (its lineage.json val_roots_met, or
+    the record a cut-off chain is known from, see _known). The same whether the chain is traced
+    live or read from a record or the index (build_index writes it), so check_training enforces
+    it on any host. Test roots do not use it."""
     run, chain, partners, extra = run_dir(model), [], [], set()
     exposure: set[str] = set()
     for _ in range(100):
@@ -172,6 +176,7 @@ def lineage(model: str) -> dict:
         if cfg is None:
             root = f"{UNKNOWN}{name}"
             break
+        exposure |= _recorded_exposure(run)
         partners += [str(localize(p, run)) for p in pool_paths(cfg)]
         if not cfg.get("init_from"):
             root = seed_root(cfg)
@@ -180,14 +185,30 @@ def lineage(model: str) -> dict:
     else:
         raise SystemExit(f"lineage of {model}: warm-start chain longer than 100 runs")
     met = {root} | extra
+    exposure |= met
     for p in partners:  # a partner's root, or its unknown marker if it cannot be traced
         t = lineage(p)
         met |= {t["root"]} | {r for r in t["met"] if r.startswith(UNKNOWN)}
+        exposure |= {t["root"], *t["met"], *t.get("val_exposure", [])}
     out = {"chain": chain, "root": root, "met": sorted(met), "partners": partners}
     out["resolved"] = resolved(out)
-    if exposure:  # only then, so other lineages are what they were
-        out["val_exposure"] = sorted(exposure)
+    exposure = listed_roots(exposure, registry().get("val_roots", []))
+    if exposure:  # only then, so lineages without validation exposure are what they were
+        out["val_exposure"] = exposure
     return out
+
+
+def _recorded_exposure(run: Path) -> set[str]:
+    """The validation roots a run's own lineage.json records as met at its launch (val_roots_met,
+    second-hand included), if it is a valid record (not an old unchecked bypass note)."""
+    f = run / "lineage.json"
+    if not f.exists():
+        return set()
+    try:
+        t = json.loads(f.read_text())
+    except json.JSONDecodeError:
+        return set()
+    return set(t.get("val_roots_met", [])) if "root" in t and "note" not in t else set()
 
 
 def _reachable(cfg: dict, run: Path) -> bool:
@@ -223,11 +244,11 @@ def check_training(init_from: str, pool: list[str], reg: dict | None = None,
     - TEST roots: non-transitive, as before Dec 20: the own root and the root of every practice
       partner of every run in the warm-start chain, plus the roots of the new run's pool partners.
       What a partner itself practised with is not counted.
-    - VALIDATION roots: that, plus second-hand exposure: a practice partner (of the new run, or of
-      any run in the warm-start chain) whose own lineage has met a validation root (its root or
-      the roots of its chain's partners) counts as meeting it, and so does validation exposure
-      recorded by a run known only from its record (lineage.json "val_roots_met", carried as
-      lineage "val_exposure"; the warm start's own path names it). val_roots_met lists the
+    - VALIDATION roots: that, plus exposure through partners, transitively: a practice partner
+      (of the new run, or of any run in the warm-start chain) whose own lineage met or was
+      exposed to a validation root counts as meeting it, and so does exposure recorded in a
+      lineage.json or the index (lineage "val_exposure", the same live or from a record; the warm
+      start's own path names what it carries beyond its own met). val_roots_met lists the
       roots, val_roots_via_partners {path: [validation roots]} names the partners or records."""
     reg = reg if reg is not None else registry()
     val_list = reg.get("val_roots", [])
@@ -242,12 +263,18 @@ def check_training(init_from: str, pool: list[str], reg: dict | None = None,
     via = {}  # second-hand: partners (direct, or of the warm-start chain) that met a val root
     # and validation exposure recorded in the lineage.json / index of a run that is known only
     # from its record (lineage "val_exposure"): enforced exactly like exposure traced live
-    for p, t in [*((p, lineage(p)) for p in [*pool, *(init["partners"] if init else [])]),
-                 *([(init_from, init)] if init else [])]:
-        second = listed_roots([*(t["met"] if p != init_from else []),
-                               *t.get("val_exposure", [])], val_list)
+    for p in [*pool, *(init["partners"] if init else [])]:
+        t = lineage(p)
+        second = listed_roots([*t["met"], *t.get("val_exposure", [])], val_list)
         if second:
             via[p] = sorted(set(via.get(p, [])) | set(second))
+    if init:  # the warm start's exposure not explained by its own met or the partners above
+        # (recorded in a lineage.json or the index for a part of the chain not on this host)
+        second = sorted(set(listed_roots(init.get("val_exposure", []), val_list))
+                        - set(listed_roots(init["met"], val_list))
+                        - {r for v in via.values() for r in v})
+        if second:
+            via[init_from] = sorted(set(via.get(init_from, [])) | set(second))
     val = listed_roots(met | {r for v in via.values() for r in v}, val_list)
     unknown = sorted(r for r in met if r.startswith(UNKNOWN))
     report.update(checked=not allow, test_roots_met=bad, val_roots_met=val,

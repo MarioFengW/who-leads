@@ -280,6 +280,53 @@ def test_recorded_validation_exposure_survives_an_off_host_ancestor(tmp_path):
     lin.lineage.cache_clear()
 
 
-def test_lineages_without_recorded_exposure_have_no_new_field(fam):
-    for k in fam:
-        assert "val_exposure" not in lin.lineage(fam[k])
+def test_val_exposure_only_where_there_is_some(fam):
+    exp = {k: lin.lineage(v).get("val_exposure") for k, v in fam.items()}
+    assert exp == {"X53": ["s53"], "W512": ["s53/512,512"], "XW": ["s53"], "P8": ["s53"],
+                   "C8": ["s53"], "A5": None, "A5R": None, "A5M": None, "P11": None, "S1": None}
+    assert "val_exposure" not in lin.lineage(fam["A5M"])  # lineages without it are unchanged
+
+
+def test_index_built_with_the_full_tree_keeps_exposure_on_an_index_only_host(tmp_path,
+                                                                            monkeypatch):
+    """Review repro: V (s53) -> P -> parent -> child, every cmd.txt present, child's
+    lineage.json records val_roots_met [s53]. build_index from the full tree, then the ancestors
+    and child's lineage.json are gone and only the index tells: child is still refused as a warm
+    start and as a pool partner, and the override names s53."""
+    import shutil
+
+    lin.lineage.cache_clear()
+    _run(tmp_path, "V", seed=53)
+    _run(tmp_path, "P", seed=8, pool=f"v={OTHER}/V/model.zip")
+    parent = _run(tmp_path, "parent", seed=9, pool=f"p={OTHER}/P/model.zip")
+    child = _run(tmp_path, "child", seed=9, init_from=f"{OTHER}/parent/model.zip")
+    trace = lin.check_training(parent, [], REG, allow=True)
+    trace["root"] = trace["init_from"]["root"]
+    (Path(child).parent / "lineage.json").write_text(json.dumps(trace, indent=1))
+    lin.lineage.cache_clear()
+    # live: P's exposure (it practised with V) reaches parent and child from cmd.txt files alone
+    assert lin.lineage(parent)["met"] == ["s8", "s9"]
+    assert lin.lineage(parent)["val_exposure"] == ["s53"]
+    index = lin.build_index(tmp_path)
+    assert index["child"] == {"root": "s9", "met": ["s8", "s9"], "val_exposure": ["s53"]}
+    assert index["parent"]["val_exposure"] == ["s53"] and "val_exposure" in index["P"]
+    (Path(child).parent / "lineage.json").unlink()
+    for name in ("V", "P", "parent"):
+        shutil.rmtree(Path(child).parents[1] / name)
+    # the index-only host: child's warm start (parent) is looked up in the index
+    monkeypatch.setattr(lin, "_index", lambda: index)
+    lin.lineage.cache_clear()
+    t = lin.lineage(child)
+    assert t["root"] == "s9" and t["val_exposure"] == ["s53"] and t["resolved"]
+    with pytest.raises(SystemExit, match="VALIDATION roots"):
+        lin.check_training(child, [], REG)
+    with pytest.raises(SystemExit, match="VALIDATION roots"):
+        lin.check_training("", [child], REG)
+    report = lin.check_training(child, [], REG, allow=True)
+    assert report["checked"] is False and report["val_roots_met"] == ["s53"]
+    assert report["val_roots_via_partners"] == {child: ["s53"]}
+    assert report["test_roots_met"] == []
+    report = lin.check_training("", [child], REG, allow=True)
+    assert report["val_roots_met"] == ["s53"] and report["val_roots_via_partners"] == {
+        child: ["s53"]}
+    lin.lineage.cache_clear()
