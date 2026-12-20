@@ -175,6 +175,7 @@ from reader import (  # noqa: E402, F401
     policy_obs_dim,
 )
 from reward import BASE_REACH, STOP_SPEED, Reward, clearance_potential  # noqa: E402, F401
+from sampling import check as check_sampling  # noqa: E402
 from scenes import (  # noqa: E402, F401
     EMPTY_TRIPS,
     EXAM_LIKE,
@@ -283,6 +284,7 @@ def check_partner_args(a) -> None:
         if not (math.isfinite(x) and 0.0 <= x <= 1.0):
             raise SystemExit(f"--{flag.replace('_', '-')} must be a probability in [0, 1], got {x}")
     scripted_spec(a)
+    check_sampling(a)
     if a.scripted and a.scripted_lanes < 1:
         raise SystemExit("--scripted needs --scripted-lanes K >= 1")
     if a.scripted_lanes and not a.scripted:
@@ -385,6 +387,11 @@ def main() -> None:
                     help="probability a self-play trip has one seat (random) play mirrored")
     ap.add_argument("--scripted", default="", help="STYLE[:WEIGHT],... scripted partners")
     ap.add_argument("--scripted-lanes", type=int, default=0)
+    ap.add_argument("--partner-sampling", default="uniform", choices=("uniform", "failure"),
+                    help="failure: draw pool / scripted partners by prior x max(1 - recent "
+                         "success, --sampling-floor) (sampling.py)")
+    ap.add_argument("--sampling-floor", type=float, default=0.1,
+                    help="--partner-sampling failure: floor of a partner's weight")
     ap.add_argument("--allow-heldout", action="store_true",
                     help="skip the held-out stranger check (never for stranger-study runs)")
     ap.add_argument("--no-norm-reward", action="store_true")
@@ -512,6 +519,10 @@ def main() -> None:
         norm_init.init_added_channels(args, model, venv, warm, out)
     model.set_logger(configure(str(out), ["csv"]))
     start = time.time()
+    if args.partner_sampling == "failure":
+        from sampling import Board
+
+        board = Board(args)
 
     class Log(BaseCallback):
         def __init__(self):
@@ -545,6 +556,8 @@ def main() -> None:
                 log.record("speed/worker_step_max_s", float(d["worker_step_s"].max()))
                 log.record("speed/prefetch_s", float(d["prefetch_s"].sum()))
                 log.record("speed/scenes_not_ready", int(d["scenes_not_ready"].sum()))
+            if args.partner_sampling == "failure":
+                board.record(log, venv.venv.episodes)
 
         def _on_step(self) -> bool:
             n = self.num_timesteps

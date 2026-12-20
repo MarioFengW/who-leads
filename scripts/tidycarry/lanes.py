@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 from reader import make_reader, mirror_policy_obs, policy_obs_dim
 from reward import Reward, clearance_potential
+from sampling import make_sampler
 from scenes import (
     EXAM_LIKE,
     make_scene,
@@ -236,6 +237,8 @@ class Lane:
         self.scripted = bool(partners) and isinstance(partners[0][1], Scripted)
         self.weights = (normalized([p[2] for p in partners], "--scripted")
                         if self.scripted else None)
+        self.sampler = make_sampler(a, lane, partners, self.weights)  # --partner-sampling
+        self.partner_i = 0
         self.jobs: dict = {}  # (kind, seed) -> the scene of a coming trip, or its unfinished build
         self.misses = 0  # trips whose scene was not ready (built on the spot)
         self._begin()
@@ -323,11 +326,17 @@ class Lane:
             return
         self.seat = int(prng.integers(2))
         if self.scripted:
-            self.partner = partners[int(prng.choice(len(partners), p=self.weights))]
+            self.partner_i = int(prng.choice(len(partners), p=self.weights))
+            if self.sampler:  # the draw above is made and discarded (sampling.py)
+                self.partner_i = self.sampler.draw()
+            self.partner = partners[self.partner_i]
             self.partner[1].reset(self.env, 1 - self.seat, prng)
             self.mirrored = False
         else:
-            self.partner = partners[int(prng.integers(len(partners)))]
+            self.partner_i = int(prng.integers(len(partners)))
+            if self.sampler:
+                self.partner_i = self.sampler.draw()
+            self.partner = partners[self.partner_i]
             self.mirrored = bool(self.a.pool_mirror) and bool(prng.random() < self.a.pool_mirror)
 
     def _begin(self) -> np.ndarray:
@@ -402,6 +411,9 @@ class Lane:
             ep = {"outcome": info["outcome"], "clean": bool(info["clean"]),
                   "kind": self._trip_name(),
                   "time": info["time"], "bump_decisions": info["bump_decisions"]}
+            if self.sampler:  # before _begin() draws the next partner
+                self.sampler.update(self.partner_i, info["outcome"] == "success")
+                ep["sampling"] = self.sampler.state()
             final = self._mine(o)
             return self._mine(self._begin()), r, term, trunc, ep, final, guess
         self.pobs = o
