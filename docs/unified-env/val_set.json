@@ -1,0 +1,24 @@
+{
+  "about": [
+    "The pinned validation set (AUDIT-SPEC section 3, the validation suite, work item E2): the",
+    "pool robots and the validation stranger every robot under test meets in val_suite.py, with",
+    "n trips per ordered pair and the task kind. scripts/tidycarry/val_eval.sh reads it (VAL_SET",
+    "may name another such file). Paths are relative to runs/who-leads on the host. The scenes",
+    "are always the validation scenes (the picking key, SELECT_KEY); the test scenes are never",
+    "used here. Changing any of pool, stranger, n or kind changes the validation-set hash:",
+    "validation numbers made with the old file and the new one are not comparable, and the",
+    "ceilings are measured again.",
+    "line5r2 (root s5) is a train root that is in no pool."
+  ],
+  "n": 32,
+  "kind": "T1",
+  "pool": {
+    "stack2": "_pool_v3a/stack2/checkpoints/model_31000000_steps.zip",
+    "s11": "_pool_v3a/s11/checkpoints/model_79000000_steps.zip",
+    "s12": "_pool_v3a/s12/checkpoints/model_112000000_steps.zip",
+    "s13": "_pool_v3a/s13/checkpoints/model_67000000_steps.zip"
+  },
+  "stranger": {
+    "line5r2": "V3_A_line5_s1_r2/checkpoints/model_6000000_steps.zip"
+  }
+}
