@@ -242,3 +242,65 @@ fail, diagnose (step through replays when the cause is unclear) and try an impro
 a change of direction is allowed if the method itself fails; the four-quadrant role training and
 evaluation of the original plan is the last resort. Everything is reported in the morning with the
 reasoning.
+
+## Decision (Dec 20, 03:35): route starts do not help; give the actor near-field perception
+
+Reading of the route-start runs, as pre-registered: no help beyond the noise (`H_route_s2` equals
+`H_ctrl` in training; val within 0.1), and the beeline is unchanged (cosine with the route where it
+and the straight line differ: 0.49-0.54, geo 0.98). Collision stays at about 0.30.
+
+Why (`results/rolecarry/diag/SUMMARY.md` section J): the learner's own base drives into obstacles
+at full command without slowing; its action does not depend more on the obstacle slots when one
+is close, and the clearance around its base is not decodable from the actor's hidden layer. The
+actor sees the goal direction and only local obstacles, so "head for the goal, go around what is
+in the way" is the right local strategy; what is missing is the "go around" part, i.e. near-field
+avoidance. Covering more route states cannot teach it.
+
+Two candidate causes, tested as a 2x2 from `H_route/final.pt` (12M decisions each, seed 15,
+route starts kept, std cap 0.2 -> 0.1):
+
+| run | rays | proximity cost |
+|---|---|---|
+| `I_ctrl` | - | - |
+| `I_ray` | 16 | - |
+| `I_prox` | - | 1 per s within 0.2 m |
+| `I_ray_prox` | 16 | 1 per s within 0.2 m |
+
+- Perception: `--feat-rays 16` appends a range sensor recoded from the 8 obstacle slots the
+  actor already has (free distance from the base footprint's edge along 16 directions, capped at
+  2 m). Same information, no route, no partner: a lidar-like coding an MLP can use directly.
+- Signal: `--r-proximity-per-s` adds a training-side cost while either base or the bar is within
+  the margin of a wall or obstacle, so the policy is told it is getting close before the -1 at the
+  touch.
+
+Reading: primary = real-start collision and `success_full` over the last 2M decisions against
+`I_ctrl`; an arm helps if collision drops by more than 0.05 (training noise about 0.03) without
+losing success. Secondary: traces (n 48) with `approach.py` / `obstacle_probe.py` (does the action
+now react to a close obstacle?), then one val evaluation each.
+
+Update (04:38): at 4.5M the 2x2 arms do not differ and the ray columns of the warm-started actor
+are still near zero (norm 0.06 vs 1.5 for the obstacle slots): the test is inconclusive, not
+negative. The proximity arms stop; a from-scratch pair takes their slots: `S_base` (the
+`F_cur_cg_hold` recipe, seed 16) and `S_ray` (the same + rays), until 08:00. Reading: real-start
+collision and success at matched decisions (from scratch, collision should first appear once the
+curriculum reaches the real starts, about 6M in `F_cur_cg_hold`).
+
+## Decision (Dec 20, 08:40): keep the rays; the next step is for the user to choose
+
+Result (`results/rolecarry/diag/SUMMARY.md` J4): rays lower collisions in three independent
+comparisons. Val follower collision falls from 0.32 to 0.21 (warm start, 12M), from 0.34 to 0.20
+(warm start, new seed), and from 0.30 to 0.06 (from scratch); follower success rises by 0.13 to
+0.22. Only the from-scratch actor wires the rays in fully and reacts more to close obstacles; it
+stops more instead of going round (timeout 0.33). Leading is unchanged (about 0). One seed per
+from-scratch arm.
+
+`--feat-rays 16` becomes part of the actor input for new runs (it recodes information the actor
+already has; no route, no partner state). The proximity cost stays an untested option.
+
+Options, not started (the user picks):
+
+1. From scratch with rays plus the `G_anneal` recipe (expected action, std annealing), longer
+   than 15M, 2 seeds; `S_ray/final.pt` can be the warm start of one.
+2. Seed replicate of the `S_base` / `S_ray` pair, to make the from-scratch result two-seed.
+3. Back to leading: the scripted leader fix and active-leader partners (open since Dec 19);
+   rays do not change the leading results.

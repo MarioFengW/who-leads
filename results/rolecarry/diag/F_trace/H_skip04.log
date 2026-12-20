@@ -1,0 +1,18 @@
+== H_ctrl  n=48  collision 0.44  detach 0.08  success 0.44  timeout 0.04
+   kinds {'collision:own': 21, 'detach:own': 4, 'timeout:?': 2}
+   collision n= 21 t=3.81 d0=5.82 d_end=5.13 e_end=4.51 e_min=4.51 reach_frac=0.00 in_r=0.0s still_in_r=0.0s hold=0.0s v_in_r=None still_far=0.2s v=0.25 flip=0.0 sat=0.0 f_max=14.67
+   detach    n=  4 t=8.78 d0=6.17 d_end=4.47 e_end=3.2 e_min=3.2 reach_frac=0.00 in_r=0.0s still_in_r=0.0s hold=0.0s v_in_r=None still_far=0.2s v=0.34 flip=0.0 sat=0.0 f_max=23.82
+   success   n= 21 t=21.01 d0=5.81 d_end=0.17 e_end=0.15 e_min=0.13 reach_frac=1.00 in_r=3.89s still_in_r=2.69s hold=2.0s v_in_r=0.05 still_far=0.2s v=0.29 flip=0.05 sat=0.0 f_max=18.56
+   timeout   n=  2 t=45.0 d0=5.1 d_end=0.31 e_end=0.32 e_min=0.32 reach_frac=0.00 in_r=0.0s still_in_r=0.0s hold=0.0s v_in_r=None still_far=0.18s v=0.14 flip=0.12 sat=0.0 f_max=18.77
+== H_route  n=48  collision 0.33  detach 0.04  success 0.60  timeout 0.02
+   kinds {'collision:own': 16, 'detach:own': 2, 'timeout:?': 1}
+   collision n= 16 t=3.82 d0=5.78 d_end=5.35 e_end=4.56 e_min=4.56 reach_frac=0.00 in_r=0.0s still_in_r=0.0s hold=0.0s v_in_r=None still_far=0.23s v=0.22 flip=0.0 sat=0.02 f_max=13.58
+   detach    n=  2 t=5.84 d0=6.93 d_end=5.54 e_end=4.35 e_min=4.35 reach_frac=0.00 in_r=0.0s still_in_r=0.0s hold=0.0s v_in_r=None still_far=0.2s v=0.3 flip=0.0 sat=0.0 f_max=22.59
+   success   n= 29 t=20.92 d0=5.76 d_end=0.17 e_end=0.15 e_min=0.13 reach_frac=1.00 in_r=3.91s still_in_r=2.67s hold=2.0s v_in_r=0.06 still_far=0.2s v=0.29 flip=0.04 sat=0.0 f_max=16.48
+   timeout   n=  1 t=45.0 d0=5.88 d_end=0.39 e_end=0.3 e_min=0.19 reach_frac=1.00 in_r=2.2s still_in_r=0.36s hold=0.2s v_in_r=0.1 still_far=0.2s v=0.14 flip=0.12 sat=0.01 f_max=20.09
+== H_route_s2  n=48  collision 0.29  detach 0.10  success 0.58  timeout 0.02
+   kinds {'collision:own': 12, 'detach:own': 5, 'collision:partner': 2, 'timeout:?': 1}
+   collision n= 14 t=3.66 d0=5.77 d_end=5.05 e_end=4.44 e_min=4.44 reach_frac=0.00 in_r=0.0s still_in_r=0.0s hold=0.0s v_in_r=None still_far=0.21s v=0.27 flip=0.0 sat=0.0 f_max=14.71
+   detach    n=  5 t=5.69 d0=6.43 d_end=4.9 e_end=4.22 e_min=4.22 reach_frac=0.00 in_r=0.0s still_in_r=0.0s hold=0.0s v_in_r=None still_far=0.21s v=0.27 flip=0.0 sat=0.01 f_max=22.75
+   success   n= 28 t=19.59 d0=5.74 d_end=0.16 e_end=0.14 e_min=0.11 reach_frac=1.00 in_r=3.75s still_in_r=2.3s hold=2.0s v_in_r=0.08 still_far=0.19s v=0.3 flip=0.04 sat=0.0 f_max=17.1
+   timeout   n=  1 t=45.0 d0=5.61 d_end=0.36 e_end=0.3 e_min=0.02 reach_frac=1.00 in_r=1.88s still_in_r=0.0s hold=0.0s v_in_r=0.27 still_far=0.2s v=0.14 flip=0.12 sat=0.0 f_max=19.89

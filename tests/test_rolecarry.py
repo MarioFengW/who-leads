@@ -307,6 +307,22 @@ def test_start_curriculum_schedule():
     assert c2.level == 0.3 and list(c2.recent) == [True, False] and c2.recent.maxlen == 4
 
 
+def test_start_curriculum_uniform():
+    from who_leads.rolecarry.curriculum import StartCurriculum
+
+    c = StartCurriculum(p_normal=0.5, uniform=[0.1, 0.6])
+    rng = np.random.default_rng(1)
+    d = np.array([c.draw(rng) for _ in range(4000)])
+    assert abs(np.mean(d == 0.0) - 0.5) < 0.03
+    assert d[d > 0].min() >= 0.1 and d[d > 0].max() <= 0.6
+    assert abs(d[d > 0].mean() - 0.35) < 0.02
+    for _ in range(100):
+        c.record(0.3, True)  # a fixed distribution: no level change
+    assert c.level == 0.6 and c.uniform == (0.1, 0.6)
+    with pytest.raises(ValueError):
+        StartCurriculum(uniform=(0.5, 1.0))
+
+
 def test_agent_action_repeat(tmp_path):
     """A checkpoint trained with action repeat k holds each action for k decisions in evaluation,
     while it still builds its observation every decision."""
@@ -373,8 +389,13 @@ def test_trainer_action_repeat_and_curriculum(tmp_path):
     # --init starts a new run from that checkpoint; --std-anneal caps the std down to TO
     cmd[cmd.index("smoke")] = "smoke_init"
     cmd[cmd.index("144")] = "96"
+    cmd[cmd.index("--start-curriculum") + 1] = '{"p_normal": 0.5, "uniform": [0.05, 0.8]}'
     out = subprocess.run(
-        [*cmd, "--init", str(run / "final.pt"), "--std-anneal", "0.5,0.2"],
+        [
+            *cmd,
+            *("--init", str(run / "final.pt"), "--std-anneal", "0.5,0.2"),
+            *("--feat-rays", "8", "--r-proximity-per-s", "0.5"),
+        ],
         capture_output=True,
         text=True,
         timeout=600,
@@ -382,7 +403,12 @@ def test_trainer_action_repeat_and_curriculum(tmp_path):
     assert out.returncode == 0, out.stderr[-2000:]
     ck2 = torch.load(tmp_path / "runs" / "smoke_init" / "final.pt", weights_only=False)
     assert ck2["env_steps"] == 96 and ck2["iteration"] == 2
+    # the 8 ray inputs were inserted after the old observation in both first layers
+    assert ck2["actor"]["obs_dim"] == ck["actor"]["obs_dim"] + 8
+    assert ck2["critic"]["v.0.weight"].shape[1] == ck["critic"]["v.0.weight"].shape[1] + 8
     assert ck2["actor"]["state_dict"]["log_std"].exp().max().item() <= 0.2 + 1e-5
+    rows = list(csv.DictReader(open(tmp_path / "runs" / "smoke_init" / "log.csv")))
+    assert {"collision_full", "detach_full", "timeout_full"} <= set(rows[0])
 
 
 def test_expected_action():
@@ -405,6 +431,66 @@ def test_expected_action():
     with torch.no_grad():
         actor.log_std.fill_(np.log(1e-3))
     assert torch.allclose(actor.expected_action(obs)[0], torch.tensor([-0.9, 0.0, 1.0]), atol=1e-4)
+
+
+def test_slot_rays_match_ray_marching():
+    """The range sensor recoded from the obstacle slots equals marching along each ray through the
+    true scene (when the first hit is within the slots' 4 m range)."""
+    from who_leads.envs.tidycarry.obs import ObsSpace, RobotView, observe_views
+    from who_leads.envs.tidycarry.scene import sample_scene
+    from who_leads.rolecarry.features import slot_rays
+
+    p = Params()
+    rng = np.random.default_rng(0)
+    n, errs = 16, []
+    for trial in range(6):
+        sc = sample_scene(("T4", "T8")[trial % 2], rng, p)
+        sp = ObsSpace.from_scene(sc)
+        for _ in range(3):
+            xy, yaw = rng.uniform((1, 1), (13, 9)), rng.uniform(-np.pi, np.pi)
+            v = RobotView(
+                pose=np.array((*xy, yaw)),
+                vel=np.zeros(3),
+                wrench=np.zeros(6),
+                bar_pos=np.array((*xy, 0.6)),
+                bar_mat=np.eye(3),
+                bar_lin_vel=np.zeros(3),
+                bar_ang_vel=np.zeros(3),
+                goal=np.asarray(sc.goal),
+            )
+            base = observe_views([v], sp, p)[0]
+            rays = slot_rays(base, n, 2.0, p) * 2.0
+            s = np.linspace(0, 4.5, 4501)
+            for j in range(n):
+                th = 2 * np.pi * j / n
+                inside = sp.distances(xy[0] + 1j * xy[1] + s * np.exp(1j * (th + yaw))).min(1) <= 0
+                if inside.any() and s[np.argmax(inside)] > 3.9:
+                    continue
+                u = np.array((np.cos(th), np.sin(th)))
+                with np.errstate(divide="ignore"):
+                    edge = min(p.base_length / 2 / abs(u[0]), p.base_width / 2 / abs(u[1]))
+                ref = 2.0 if not inside.any() else float(np.clip(s[np.argmax(inside)] - edge, 0, 2))
+                errs.append(abs(ref - rays[j]))
+    assert len(errs) > 100 and max(errs) < 2e-3
+
+
+def test_proximity_cost(t4):
+    """The proximity cost is 0 in the open and charges up to proximity_per_s dt per decision."""
+    from who_leads.rolecarry.runner import RewardConfig, pair_clearance
+
+    sc, rm = t4
+    rows = {}
+    for w in (0.0, 2.0):
+        ep = CarryEpisode(
+            RolePartner(np.random.default_rng(3), pool="passive"),
+            reward=RewardConfig(proximity_per_s=w, proximity_margin=5.0),
+        )
+        ep.reset(sc, rm, seat=0)
+        rows[w] = [ep.step(np.zeros(3))[1] for _ in range(3)]
+        clr = pair_clearance(ep.env.raw_state(), ep.space, ep.params) if w else None
+    diff = np.array(rows[2.0]) - np.array(rows[0.0])
+    assert 0 < clr < 5.0
+    assert diff[-1] == pytest.approx(-2.0 * 0.04 * (1 - clr / 5.0), rel=0.05)
 
 
 def test_critic_goal_terms(t4):

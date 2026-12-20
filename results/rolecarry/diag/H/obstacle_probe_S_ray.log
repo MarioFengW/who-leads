@@ -1,0 +1,10 @@
+ep0020 T8 collision at 7.7s  last 2 s: clear 0.36->0.67  obst 0.25  near 0.15  goal 0.54  all 0.37
+
+|delta a| by own-base clearance (collision episodes / others)
+  other <0.3     n= 126  obst 0.259  near 0.245  goal 0.622  all 0.513
+  other 0.3-0.6  n= 410  obst 0.216  near 0.235  goal 0.770  all 0.483
+  other 0.6-1.2  n=1985  obst 0.421  near 0.300  goal 0.747  all 0.426
+  other >1.2     n=4398  obst 0.339  near 0.274  goal 0.641  all 0.320
+  coll <0.3     n=  29  obst 0.395  near 0.256  goal 0.680  all 0.631
+  coll 0.3-0.6  n=  33  obst 0.499  near 0.370  goal 0.756  all 0.683
+  coll 0.6-1.2  n=   3  obst 0.223  near 0.171  goal 0.527  all 0.358

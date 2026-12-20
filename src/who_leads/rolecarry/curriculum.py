@@ -10,6 +10,10 @@ start. The start is computed from the route map (map knowledge the scripted part
 not from anyone's actions.
 
     `skip` = share of the route length already done at the start (0 = the scene's own start).
+
+`uniform=(lo, hi)` turns the schedule into a fixed start distribution instead: the scene's own
+start with probability `p_normal`, otherwise skip ~ U(lo, hi), so training sees the whole route
+(passing obstacles mid-route, not only the first stretch and the finish). It never changes.
 """
 
 from __future__ import annotations
@@ -31,7 +35,8 @@ STEP_M = 0.05  # march step along field 0 (m)
 class StartCurriculum:
     """Per-worker schedule. Every episode starts at the scene's own start with probability
     `p_normal`; otherwise at the worker's current skip level. After every `window` curriculum
-    episodes the level drops by `step` if their success rate is at least `up` (never rises)."""
+    episodes the level drops by `step` if their success rate is at least `up` (never rises).
+    With `uniform=(lo, hi)` the skip is drawn from U(lo, hi) instead and nothing changes."""
 
     skip0: float = 0.8
     p_normal: float = 0.25
@@ -39,18 +44,27 @@ class StartCurriculum:
     up: float = 0.5
     window: int = 20
     min_left_m: float = 1.5  # at least this much route (m) is left to go
+    uniform: tuple[float, float] | None = None
 
     def __post_init__(self) -> None:
+        if self.uniform is not None:
+            lo, hi = (float(x) for x in self.uniform)
+            if not 0.0 <= lo <= hi < 1.0:
+                raise ValueError(f"uniform must satisfy 0 <= lo <= hi < 1, got {self.uniform}")
+            self.uniform = (lo, hi)
+            self.skip0 = hi
         self.level = float(self.skip0)
         self.recent: deque[bool] = deque(maxlen=self.window)
 
     def draw(self, rng: np.random.Generator) -> float:
+        if self.uniform is not None:
+            return 0.0 if rng.random() < self.p_normal else float(rng.uniform(*self.uniform))
         if self.level <= 0 or rng.random() < self.p_normal:
             return 0.0
         return self.level
 
     def record(self, skip: float, success: bool) -> None:
-        if skip <= 0:
+        if skip <= 0 or self.uniform is not None:
             return
         self.recent.append(bool(success))
         if len(self.recent) == self.window:

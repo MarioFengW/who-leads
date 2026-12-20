@@ -1,0 +1,18 @@
+ep0002 T8 collision at 3.8s  last 2 s: clear 0.19->0.01  obst 0.20  near 0.46  goal 1.09  all 0.20
+ep0005 T8 collision at 5.9s  last 2 s: clear 0.52->0.02  obst 0.33  near 0.34  goal 0.34  all 0.33
+ep0011 T8 collision at 14.9s  last 2 s: clear 0.73->0.03  obst 0.31  near 0.23  goal 0.40  all 0.31
+ep0014 T8 collision at 16.4s  last 2 s: clear 0.55->0.01  obst 0.28  near 0.43  goal 0.27  all 0.28
+ep0016 T4 collision at 16.4s  last 2 s: clear 0.73->0.02  obst 0.22  near 0.31  goal 0.27  all 0.22
+ep0018 T1 collision at 13.2s  last 2 s: clear 0.02->0.24  obst 0.05  near 0.05  goal 0.26  all 0.05
+ep0020 T8 collision at 1.8s  last 2 s: clear 0.54->0.05  obst 0.16  near 0.28  goal 1.10  all 0.16
+ep0022 T4 collision at 14.6s  last 2 s: clear 0.00->0.45  obst 0.19  near 0.31  goal 0.23  all 0.19
+
+|delta a| by own-base clearance (collision episodes / others)
+  other <0.3     n= 110  obst 0.212  near 0.254  goal 0.345  all 0.212
+  other 0.3-0.6  n= 139  obst 0.303  near 0.294  goal 0.480  all 0.303
+  other 0.6-1.2  n= 827  obst 0.368  near 0.365  goal 0.602  all 0.368
+  other >1.2     n=2886  obst 0.243  near 0.327  goal 0.417  all 0.243
+  coll <0.3     n= 148  obst 0.189  near 0.306  goal 0.467  all 0.189
+  coll 0.3-0.6  n= 120  obst 0.306  near 0.382  goal 0.581  all 0.306
+  coll 0.6-1.2  n= 157  obst 0.312  near 0.350  goal 0.382  all 0.312
+  coll >1.2     n= 309  obst 0.276  near 0.277  goal 0.670  all 0.276

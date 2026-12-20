@@ -182,6 +182,20 @@ def write_status(out: Path, state: str, it: int, env_steps: int) -> None:
     (out / "status.tmp.json").replace(out / "status.json")
 
 
+def widen(state: dict, key: str, ck: dict, obs_dim: int) -> dict:
+    """--init from a checkpoint with a shorter observation (features appended at its end, e.g.
+    --feat-rays): insert zero input columns after the old observation in the first layer, so the
+    network starts out computing exactly what it did."""
+    old = int(ck["actor"]["obs_dim"])
+    if obs_dim == old:
+        return state
+    if obs_dim < old:
+        raise SystemExit(f"--init: checkpoint obs_dim {old} > this run's {obs_dim}")
+    w = state[key]
+    pad = torch.zeros(w.shape[0], obs_dim - old, dtype=w.dtype, device=w.device)
+    return dict(state, **{key: torch.cat((w[:, :old], pad, w[:, old:]), 1)})
+
+
 def main(argv=None) -> None:
     args = parse_args(argv)
     torch.set_num_threads(args.threads)
@@ -237,8 +251,8 @@ def main(argv=None) -> None:
     env_steps, it = 0, 0
     if args.init and not args.resume:
         ck = torch.load(args.init, map_location=dev, weights_only=False)
-        actor.load_state_dict(ck["actor"]["state_dict"])
-        critic.load_state_dict(ck["critic"])
+        actor.load_state_dict(widen(ck["actor"]["state_dict"], "mu.0.weight", ck, obs_dim))
+        critic.load_state_dict(widen(ck["critic"], "v.0.weight", ck, obs_dim))
 
     def std_cap() -> float | None:
         if not args.std_anneal:
@@ -485,6 +499,11 @@ def summarize(fin: list[dict]) -> dict:
     # reverse start curriculum: episodes from the scene's own start, mean skip, worker levels
     out["success_full"] = mean("success", lambda e: e.get("start_skip", 0.0) <= 0)
     out["n_full"] = sum(1 for e in fin if e.get("start_skip", 0.0) <= 0)
+    full = [e for e in fin if e.get("start_skip", 0.0) <= 0]
+    for o in ("detach", "collision", "timeout"):
+        out[o + "_full"] = (
+            round(float(np.mean([e["outcome"] == o for e in full])), 4) if full else float("nan")
+        )
     out["start_skip"] = mean("start_skip", lambda e: "start_skip" in e)
     out["cur_level"] = mean("cur_level", lambda e: "cur_level" in e)
     return out

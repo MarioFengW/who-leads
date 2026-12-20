@@ -346,3 +346,120 @@ collisions over all G traces with the learner's own body, at about 6.5 s. geo su
    1.08). So the value is there; the actor has not found the detour behaviour.
 4. The actor sees the obstacles (8 nearest within 4 m) but no route (spec v3 section 4), so it has to
    learn the detours from the obstacle layout.
+
+## J. Route starts, and why the learner hits obstacles (night of Dec 20)
+
+### J1. Route-start runs (`H_ctrl`, `H_route`, `H_route_s2`; from `G_cont`, 12M each)
+
+Training, real starts, last 2M decisions (`H/agg.py`):
+
+| run | success | detach | collision | timeout | T1 / T4 / T8 |
+|---|---|---|---|---|---|
+| `H_ctrl` | 0.57 | 0.05 | 0.31 | 0.07 | 0.95 / 0.55 / 0.20 |
+| `H_route` | 0.61 | 0.05 | 0.29 | 0.05 | 0.88 / 0.63 / 0.33 |
+| `H_route_s2` | 0.57 | 0.07 | 0.31 | 0.05 | 0.87 / 0.62 / 0.31 |
+
+Val (key 1, n 96 per role, deterministic E[clip(a)]): follower 0.52 / 0.61 / 0.50, follower>leader
+0.33 / 0.34 / 0.32, leader_tap 0.22 / 0.28 / 0.29; active leaders and spec about 0 (detach
+0.8-1.0); follow test stuck. Traces (n 48, `F_trace/H_skip0`, `H_skip04`): success 0.44 / 0.62 /
+0.56 from real starts, 0.44 / 0.60 / 0.58 from 40 % down the route; collision 0.42 / 0.33 / 0.35.
+
+Reading (pre-registered): no help beyond the noise; seed 2 equals the control in training. Route
+starts shift T1 down and T4 / T8 up a little. The beeline is unchanged (`heading.py`, real starts,
+where route and straight line differ by more than 30 degrees): cosine of the command with the route
+0.61 / 0.49 / 0.54 vs 0.87 / 0.88 / 0.85 with the straight line (geo 0.98 / 0.64). Even placed on
+the route, the learner leaves it at once (`H_route` from 40 %: 0.42 vs 0.92).
+
+### J2. What a collision looks like (`H/who_hit.py`, `H/approach.py`)
+
+- Who: the learner's own base in 90-100 % of collisions (H runs and `G_anneal`, both trace sets);
+  the bar never, the partner rarely. From real starts mostly the base in front (the learner pulls,
+  walking backwards: a0 < 0 in its own frame, whose x axis points to the partner).
+- How: it drives into the obstacle at nearly full command and speed. Typical last 3 s
+  (`G_anneal`, T8): clearance 1.1 -> 0.66 -> 0.31 -> 0 m at -3 / -2 / -1 / 0 s, closing at
+  0.4 m/s, a0 about -0.93 the whole time, no slowing and no turn. Averages over collision episodes
+  (`H_route`): clearance 0.50 m 2 s before, 0.28 m 1 s before, closing 0.16-0.19 m/s. Successful
+  episodes keep about 0.7 m at their closest.
+
+### J3. The actor does not use the obstacles near it (`H/obstacle_probe.py`, `H/readout.py`)
+
+- Sensitivity: blanking all 8 obstacle slots changes the executed action by 0.12-0.37 (L2 over
+  the 3 numbers) at every clearance band, with no rise when an obstacle is close (`G_anneal`, 24
+  episodes: 0.29 at < 0.3 m, 0.28 at > 1.2 m in collision episodes); blanking the goal changes it
+  by 0.7-1.4. An avoiding policy would react most when an obstacle is close.
+- Representation: ridge readouts (held-out episodes, best of 4 strengths) from the actor's last
+  hidden layer (`H_route`, 7,589 decisions): clearance around the own base R2 -0.31, range along
+  the commanded direction R2 -0.50, goal distance R2 0.97. The hidden layer does not encode how
+  close the base is to anything.
+
+Reading: the actor sees the goal and only local obstacles (no route, by design), so "head for the
+goal, go around what is in the way" is the right local strategy; it has learned the first half
+only. The obstacle slots give centres and half sizes sorted by distance (the order changes as the
+robot moves); the clearance in front of a 0.54 x 0.50 m base is a min over shapes of a nonlinear
+function of them, which the actor has not learned in 50M+ decisions. Reward-wise, the only signal
+is the -1 at the touch, after the base is already committed at 0.45 m/s. Covering more route
+states (J1) cannot fix either.
+
+### J4. Phase 2: perception x proximity signal (2x2 from `H_route`, Dec 20 03:34)
+
+`--feat-rays 16`: a range sensor recoded from the same 8 obstacle slots (free distance from the
+base footprint's edge along 16 directions in the own frame, / 2 m, capped at 1). No new
+information, no route, no partner; tested against ray marching in the true scene (1 mm).
+`--r-proximity-per-s 1 --r-proximity-margin 0.2`: a training-side cost of up to 1 per second while
+either base or the bar is within 0.2 m of a wall or obstacle. `--init` widens the first layers
+with zero columns, so every arm starts as `H_route`. 12M decisions each, seed 15, route starts,
+std cap 0.2 -> 0.1.
+
+Results:
+
+- 4.5M (04:37): the four arms are the same (real-start collision 0.28-0.31, success 0.59-0.63).
+  The warm-started rays are barely wired in, so the 2x2 was dropped: `I_prox` / `I_ray_prox`
+  stopped, their slots given to a from-scratch pair (`S_base`, `S_ray`). `I_ctrl` / `I_ray` went
+  on to 12M, then were continued until 08:00 with a new seed as `J_ctrl` / `J_ray` (seed 17,
+  std cap 0.1; 7.3M / 6.5M more).
+- Val, key 1, tier val, base variant, n = 96 per row (success / collision / detach / timeout):
+
+  | Subject | follower | leader_tap | follower>leader | hesit |
+  |---|---|---|---|---|
+  | `H_route` (start) | 0.61 / 0.29 / 0.04 / 0.05 | 0.28 / 0.43 / 0.28 / 0.01 | 0.34 / 0.28 / 0.36 / 0.01 | 0.08 / 0.29 / 0.42 / 0.21 |
+  | `I_ctrl` (12M) | 0.54 / 0.32 / 0.04 / 0.09 | 0.19 / 0.42 / 0.39 / 0.01 | 0.33 / 0.28 / 0.35 / 0.03 | 0.05 / 0.26 / 0.55 / 0.14 |
+  | `I_ray` (12M) | 0.68 / 0.21 / 0.03 / 0.08 | 0.34 / 0.38 / 0.28 / 0.00 | 0.31 / 0.18 / 0.49 / 0.02 | 0.05 / 0.30 / 0.40 / 0.25 |
+  | `J_ctrl` (+7.3M) | 0.48 / 0.34 / 0.07 / 0.10 | 0.21 / 0.43 / 0.34 / 0.02 | 0.30 / 0.33 / 0.32 / 0.04 | 0.14 / 0.30 / 0.51 / 0.05 |
+  | `J_ray` (+6.5M) | 0.70 / 0.20 / 0.04 / 0.06 | 0.38 / 0.43 / 0.20 / 0.00 | 0.38 / 0.19 / 0.43 / 0.01 | 0.10 / 0.31 / 0.36 / 0.22 |
+  | `S_base` (scratch, 16.7M) | 0.33 / 0.30 / 0.12 / 0.24 | 0.07 / 0.36 / 0.54 / 0.02 | 0.24 / 0.27 / 0.44 / 0.05 | 0.00 / 0.21 / 0.67 / 0.12 |
+  | `S_ray` (scratch, 15.1M) | 0.46 / 0.06 / 0.15 / 0.33 | 0.22 / 0.19 / 0.56 / 0.03 | 0.31 / 0.03 / 0.54 / 0.11 | 0.01 / 0.15 / 0.69 / 0.16 |
+
+  Spec and the active leaders (strong, weak, leader>follower, leader>mind) stay near 0 for
+  every subject (mostly detach); the follow test is stuck for all (28 pairs, 0 follow).
+- Training, real starts, last block: `J_ctrl` 0.57 success / 0.29 collision, `J_ray` 0.63-0.66 /
+  0.24-0.25; `S_base` 0.32 / 0.30 (timeout 0.30), `S_ray` 0.35 / 0.11 (timeout 0.50). Both S runs
+  are still climbing (0.23 -> 0.32 and 0.30 -> 0.35 over the last 2M).
+- Traces of `I_ctrl` vs `I_ray` (n 48 each from real starts, seed 5, and fresh scenes, seed 6):
+  success 0.54 / 0.67 and 0.56 / 0.62, collision 0.35 / 0.29 and 0.31 / 0.25. Paired over the 96
+  scenes: success ray-only 12 vs control-only 3 (sign test p about 0.035), collision avoided
+  ray-only 13 vs 7 (p about 0.26).
+- Wiring (first-layer column norms of the actor, same measure for all): rays block 0.82 in
+  `J_ray` vs 12.8 for the whole slot block (warm start: still being wired in); 5.96 vs 11.6 in
+  `S_ray` (from scratch: used like any other input).
+- Obstacle probe (24 episodes; |delta a| when slots and rays are blanked, by own-base clearance,
+  non-collision episodes): `S_ray` 0.51 at < 0.3 m, 0.48 at 0.3-0.6 m, 0.32 at > 1.2 m: the first
+  actor whose dependence on the obstacles rises near them. `S_base`, `I_*`, `J_*`: flat at
+  0.2-0.45. Collision episodes in these 24: `S_ray` 1, `S_base` 9, `J_ray` 5, `J_ctrl` 8.
+
+Reading:
+
+- The same information, recoded as distances from the base's edge, lowers collisions in three
+  independent comparisons (warm start 12M; warm start, new seed, +6.5M; from scratch). Val
+  follower collision: 0.21 vs 0.32, 0.20 vs 0.34, 0.06 vs 0.30. Follower success gap: +0.14,
+  +0.22, +0.13, beyond the ±0.1 noise of n 96 in all three. The control arms do not improve
+  with more training (`H_route` 0.61 -> `I_ctrl` 0.54 -> `J_ctrl` 0.48).
+- Warm start: the rays are a small new input to a converged actor, wired in slowly; the gain is
+  real but the behaviour is not a braking reflex (collisions still close at about 0.27 m/s; the
+  probe is flat). From scratch: the rays are wired in, the probe rises near obstacles, and
+  collisions almost vanish (0.06), but the agent stops more instead of going round (timeout 0.33
+  in follower, 0.50 in training). It has learned "do not drive into things", not yet "go round
+  them", and is still climbing at 15M.
+- Not tested yet: more than one seed per from-scratch arm; the proximity cost on its own (its
+  warm-start arms were stopped at 4.5M, where nothing differed).
+- Leading did not change: spec and active leaders stay at about 0. Rays fix the follower's
+  collisions; they do not give the learner a reason to lead.

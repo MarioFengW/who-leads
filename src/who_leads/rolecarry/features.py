@@ -21,6 +21,14 @@ Layout (obs_dim = 93 + 6 * history + 7):
     of the
              horizontal force in the own bar frame with tau 1 s (x, y) and 3 s (x, y), the 3 s
              average of its norm, and of the vertical torque with tau 1 s and 3 s
+    + rays   optional (`rays` > 0, off by default): a range sensor computed from the 8 obstacle
+             slots above (nothing new: the same walls and obstacles, recoded). `rays` directions
+             evenly spaced in the own frame from +x; each = the free distance from the edge of the
+             own base footprint to the first wall or obstacle along that direction, / ray_max,
+             capped at 1 (1 = nothing within ray_max). An MLP finds a clearance in front of the
+             base hard to compute from centres and half sizes sorted by distance; this hands it
+             over directly (Dec 20 night: the actor's action barely depends on the slots when an
+             obstacle is close; results/rolecarry/diag/SUMMARY.md section J)
 """
 
 from __future__ import annotations
@@ -29,7 +37,15 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 
-from who_leads.envs.tidycarry.obs import OBS_DIM, ObsSpace, RobotView, observe_views
+from who_leads.envs.tidycarry.obs import (
+    N_NEAREST,
+    OBS_DIM,
+    POS_SCALE,
+    SLOT_SIZE,
+    ObsSpace,
+    RobotView,
+    observe_views,
+)
 from who_leads.envs.tidycarry.params import Params
 from who_leads.envs.tidycarry.scene import Scene
 
@@ -40,10 +56,12 @@ class FeatureConfig:
     stride: int = 3  # decisions between history samples
     tau_fast: float = 1.0  # s
     tau_slow: float = 3.0  # s
+    rays: int = 0  # range-sensor directions computed from the obstacle slots (0 = off)
+    ray_max: float = 2.0  # m
 
     @property
     def obs_dim(self) -> int:
-        return OBS_DIM + 6 * self.history + 7
+        return OBS_DIM + 6 * self.history + 7 + self.rays
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -106,4 +124,51 @@ class FeatureBuilder:
         self._t += 1
         hist = self._ring[:: c.stride][: c.history].reshape(-1)
         traces = np.array((*self._fast, *self._slow, self._slow_norm, *self._mz), dtype=np.float32)
-        return np.concatenate((base, hist, traces)).astype(np.float32)
+        parts = [base, hist, traces]
+        if c.rays > 0:
+            parts.append(slot_rays(base, c.rays, c.ray_max, self.params))
+        return np.concatenate(parts).astype(np.float32)
+
+
+def slot_rays(base: np.ndarray, n: int, ray_max: float, params: Params) -> np.ndarray:
+    """(n,) range sensor from the reference observation's obstacle slots (obs.py layout), own
+    frame: for each direction the free distance from the own base footprint's edge to the first
+    slot shape along the ray from the base centre, / ray_max, in [0, 1]."""
+    th = 2 * np.pi * np.arange(n) / n
+    u = np.stack((np.cos(th), np.sin(th)), 1)  # (n, 2)
+    slots = base[29 : 29 + N_NEAREST * SLOT_SIZE].reshape(N_NEAREST, SLOT_SIZE)
+    slots = slots[slots[:, 0] > 0.5]
+    hit = np.full(n, np.inf)
+    for present, is_box, cx, cy, hx, hy, c2, s2 in slots:
+        del present
+        c = np.array((cx, cy)) * POS_SCALE
+        h = np.array((hx, hy)) * POS_SCALE
+        if is_box > 0.5:
+            yaw = 0.5 * np.arctan2(s2, c2)
+            cs, sn = np.cos(yaw), np.sin(yaw)
+            rot = np.array(((cs, sn), (-sn, cs)))  # own frame -> box frame
+            o = rot @ (-c)
+            ul = u @ rot.T  # (n, 2)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                t1 = (-h - o) / ul
+                t2 = (h - o) / ul
+            lo = np.where(
+                np.abs(ul) < 1e-9, np.where(np.abs(o) <= h, -np.inf, np.inf), np.minimum(t1, t2)
+            )
+            hi = np.where(
+                np.abs(ul) < 1e-9, np.where(np.abs(o) <= h, np.inf, -np.inf), np.maximum(t1, t2)
+            )
+            tmin, tmax = lo.max(1), hi.min(1)
+            t = np.where(tmax >= np.maximum(tmin, 0.0), np.maximum(tmin, 0.0), np.inf)
+        else:  # cylinder: the half sizes are its radius
+            r = h[0]
+            b = u @ (-c)
+            cc = c @ c - r * r
+            disc = b * b - cc
+            t = np.where(disc >= 0, -b - np.sqrt(np.maximum(disc, 0.0)), np.inf)
+            t = np.where(cc <= 0, 0.0, np.where(t >= 0, t, np.inf))
+        hit = np.minimum(hit, t)
+    hl, hw = params.base_length / 2, params.base_width / 2
+    with np.errstate(divide="ignore"):
+        edge = np.minimum(hl / np.abs(u[:, 0]), hw / np.abs(u[:, 1]))
+    return np.clip((hit - edge) / ray_max, 0.0, 1.0).astype(np.float32)

@@ -298,3 +298,77 @@ Newest first. Plan and decision rules: `PLAN.md`.
 - 01:20 (Dec 20) Night plan approved (route starts, `PLAN.md`). Committing the work since
   6993f19 before starting (traces and videos under `results/rolecarry/diag/F_trace/` stay
   uncommitted on /tmp2: about 400 MB).
+- 01:00–01:08 Committed 209b485 (not pushed). Route starts: `StartCurriculum(uniform=(lo, hi))`
+  (fixed distribution, no level change), `collision_full` / `detach_full` / `timeout_full` in the
+  training log; tests `test_start_curriculum_uniform` and the trainer smoke test with the uniform
+  mode; 24 rolecarry tests pass. `advanced_start` on 180 random draws: no fallbacks, 3.5 ms each.
+  Keeper `gpu_guard` 30,600 s (8.5 GPU-h kept for the day), `train_max` 3; G queues archived as
+  `queue.G` / `evalq.G`. 01:07 `H_ctrl`, `H_route`, `H_route_s2` started on GPU 0, about 1,500
+  decisions/s each (12M, about 03:20). The std cap 0.41 clamps `G_cont`'s widest dimension, so
+  they start at mean std 0.37. Val queued for the three.
+- 01:11 Baseline for the route-start runs: `G_anneal` placed 40 % down the route on the route's
+  own heading (trace n 48, `F_trace/G_skip04`): success 0.46, collision 0.44 at about 3.6 s (geo
+  0.83 / 0.15). Where route and straight line differ by more than 30 degrees its command has
+  cosine 0.43 with the route and 0.92 with the straight line (geo 0.98 / 0.64). So it leaves the
+  route even when put on it: the beeline is a policy-wide habit, not only a start problem.
+- 03:20–03:35 Route-start runs done (12M each, `results/rolecarry/diag/H/agg.py`). Last 2M,
+  real starts: `H_ctrl` success 0.57 / collision 0.31, `H_route` 0.61 / 0.29, `H_route_s2`
+  0.57 / 0.31. Val follower 0.52 / 0.61 / 0.50 (noise about 0.1). Traces (n 48, skip 0):
+  0.44 / 0.62 / 0.56 success, 0.42 / 0.33 / 0.35 collision. Pre-registered reading: route starts
+  do not help beyond the noise (seed 2 equals the control in training). Beeline unchanged: where
+  route and straight line differ by more than 30 degrees, cosine with the route 0.61 / 0.49 /
+  0.54 (geo 0.98). Collision stays at about 0.30, as since G.
+- 03:35–04:00 Why it hits (`SUMMARY.md` section J; new probes in `results/rolecarry/diag/H/`).
+  `who_hit.py`: the learner's own base hits in 90-100 % of collisions, mostly the front base
+  (the learner pulls, walking backwards). `approach.py`: it drives into the obstacle at full
+  command (a0 about -0.93, 0.45 m/s) from 1.2 m away without slowing; successful episodes keep
+  about 0.7 m. `obstacle_probe.py`: blanking the 8 obstacle slots changes the action by about
+  0.3 at every clearance (no rise when an obstacle is close; blanking the goal changes it by
+  0.7-1.4). `readout.py`: the clearance around the own base is not decodable from the actor's
+  last hidden layer (held-out R2 below 0, goal distance 0.97). So the policy has no near-field
+  avoidance: it cannot compute a clearance from obstacle centres and half sizes sorted by
+  distance. Route coverage cannot fix that; perception and the reward signal near an obstacle
+  might.
+- 03:34 Phase 2, a 2x2 on top of `H_route` (12M each, route starts, std cap 0.2 -> 0.1, seed 15,
+  4 runs on GPU 0, `train_max` 4): `I_ctrl` (no change), `I_ray` (`--feat-rays 16`: a 16-ray
+  range sensor from the base footprint, recoded from the same 8 obstacle slots, so no new
+  information and no route), `I_prox` (`--r-proximity-per-s 1 --r-proximity-margin 0.2`: a
+  training-side cost growing as either base or the bar comes within 0.2 m of a wall or obstacle),
+  `I_ray_prox` (both). `--init` widens the first layers with zero columns for the new inputs, so
+  every arm starts as `H_route`. Tests `test_slot_rays_match_ray_marching` (1 mm vs ray marching
+  in the true scene), `test_proximity_cost`, trainer smoke with rays + proximity.
+- 04:37 Phase 2 at about 4.5M: the four arms are the same (real-start collision 0.28-0.31,
+  success 0.59-0.63). The ray inputs are barely wired in: first-layer column norm 0.058 for the
+  rays vs 1.55 for the obstacle slots and 5.0 for the goal (`I_ray`, `I_ray_prox` ckpt 50). A
+  converged actor at std 0.14 fine-tunes too slowly to pick up a new input that matters in a few
+  % of the states, so the warm-start 2x2 cannot answer "is perception the bottleneck".
+- 04:38 Changed the plan: `I_prox` and `I_ray_prox` stopped (latest.pt kept; nothing different
+  at 4M). Their slots go to a from-scratch pair with the `F_cur_cg_hold` recipe (reverse start
+  curriculum, critic goal, hold 1, ent 0.005, seed 16, until 08:00): `S_base` and `S_ray` (the
+  same + `--feat-rays 16`). Rays present from the first update get wired in like any other input.
+  `I_ctrl` and `I_ray` continue to 12M (does the warm-started net wire the rays in eventually?).
+  Queues archived as `queue.I` / `evalq.I`.
+- 06:23–06:45 `I_ctrl` / `I_ray` done (12M). Training, real starts, last 4M: collision 0.28 / 0.25,
+  success 0.60-0.61 / 0.62-0.63 (rays column norm 0.06 -> 0.15: still being wired in). Val
+  follower (n 96): `I_ctrl` 0.54 (collision 0.32), `I_ray` 0.68 (collision 0.21); leader_tap
+  0.19 / 0.34. Traces n 48 from real starts, seed 5: 0.54 / 0.67 success, 0.35 / 0.29 collision;
+  fresh scenes seed 6: 0.56 / 0.62, 0.31 / 0.25 (geo 0.75 / 0.17). Paired over the 96 trace
+  scenes: success ray-only 12 vs control-only 3 (sign test p about 0.035), collision avoided
+  ray-only 13 vs 7 (p about 0.26). One training seed. Mechanism is not a braking reflex yet
+  (collisions still close at about 0.27 m/s; the action's dependence on the obstacles still does
+  not rise near them); `I_ray` passes closer in its successes (closest 0.59 m vs 0.69 m) and
+  beelines even more (route cosine 0.40 vs 0.53 where route and straight line differ).
+- From scratch at about 8M (06:23): `S_ray` collides far less than `S_base` (all episodes 0.07-0.14
+  vs 0.19-0.41; real starts 0.20-0.24 vs 0.35-0.50) but times out more (0.62-0.87 vs 0.38-0.75);
+  success similar (0.18 vs 0.14 at 7.7-8.8M). Its ray columns are wired in (norm 1.47, as the
+  obstacle slots).
+- 06:35 `J_ray` / `J_ctrl`: `I_ray` / `I_ctrl` continued until 08:00 (seed 17, std cap 0.1), to
+  see whether the gap grows as the rays are wired in. Val queued for J and S.
+- 08:00–08:40 `S_*` and `J_*` done, val (n 96, key 1, tier val, base variant). Follower success /
+  collision: `J_ctrl` 0.48 / 0.34, `J_ray` 0.70 / 0.20; `S_base` 0.33 / 0.30, `S_ray` 0.46 /
+  0.06 (timeout 0.33). leader_tap 0.21 / 0.38 (J), 0.07 / 0.22 (S). Spec and active leaders about
+  0 for all; follow test stuck. Obstacle probe: `S_ray` is the first actor whose action depends
+  more on the obstacles near them (0.51 at < 0.3 m vs 0.32 at > 1.2 m); the others are flat.
+  Ray column norm: `J_ray` 0.82 vs 12.8 for the slot block, `S_ray` 5.96 vs 11.6. SUMMARY J4
+  written; PLAN decision 08:40 (keep rays, options for the user). GPU remaining 58,351 s at
+  08:24; nothing queued.

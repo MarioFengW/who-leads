@@ -41,7 +41,7 @@ from dataclasses import asdict, dataclass
 import numpy as np
 
 from who_leads.envs.tidycarry import Params, TidyCarryEnv
-from who_leads.envs.tidycarry.obs import POS_SCALE, robot_view
+from who_leads.envs.tidycarry.obs import POS_SCALE, ObsSpace, robot_view
 from who_leads.envs.tidycarry.scene import Scene
 from who_leads.rolecarry.features import FeatureBuilder, FeatureConfig
 from who_leads.rolecarry.partners import LENGTH_SCALE, PRIV_DIM, RolePartner
@@ -66,6 +66,8 @@ class RewardConfig:
     role_tug_delay: float = 1.0
     role_tug_ramp: float = 2.0
     hold_potential: float = 0.0
+    proximity_per_s: float = 0.0
+    proximity_margin: float = 0.2
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -86,6 +88,23 @@ def own_frame(view) -> np.ndarray:
     x = np.asarray(view.bar_mat[:2, 0], float)
     y = np.asarray(view.bar_mat[:2, 1], float)
     return np.stack((x / max(np.hypot(*x), 1e-9), y / max(np.hypot(*y), 1e-9)))
+
+
+def _footprint(params: Params) -> np.ndarray:
+    """(m,) complex points on the edge of a base footprint, base frame."""
+    hl, hw = params.base_length / 2, params.base_width / 2
+    s = np.linspace(-1.0, 1.0, 5)
+    return np.concatenate((hl + 1j * hw * s, -hl + 1j * hw * s, hl * s + 1j * hw, hl * s - 1j * hw))
+
+
+def pair_clearance(raw: dict, space: ObsSpace, params: Params) -> float:
+    """Smallest distance from the two base footprints and the bar's centre line to any wall or
+    obstacle (m; negative when inside)."""
+    pts = [_footprint(params) * np.exp(1j * yaw) + (x + 1j * y) for x, y, yaw in raw["robot_pose"]]
+    c = complex(*raw["bar_pos"][:2])
+    ax = complex(*raw["bar_mat"][:2, 0])
+    pts.append(c + ax * np.linspace(-params.bar_length / 2, params.bar_length / 2, 9))
+    return float(space.distances(np.concatenate(pts)).min())
 
 
 class CarryEpisode:
@@ -125,6 +144,7 @@ class CarryEpisode:
         self.tracker.update(raw["bar_pos"])
         self.partner.reset(routes, self.tracker, 1 - seat)
         self.features.reset(scene)
+        self.space = ObsSpace.from_scene(scene) if self.reward_cfg.proximity_per_s else None
         self.view = robot_view(raw, seat)
         self.pview = robot_view(raw, 1 - seat)
         self.obs = self.features.observe(self.view)
@@ -213,6 +233,9 @@ class CarryEpisode:
             r += cfg.hold_potential * (phi_new - phi_old)
         self.time_in_goal = tig
         r -= cfg.time_per_s * dt
+        if self.space is not None:
+            clr = pair_clearance(raw, self.space, p)
+            r -= cfg.proximity_per_s * dt * max(0.0, 1.0 - clr / cfg.proximity_margin)
         if info["bumped"]:
             r -= cfg.contact_per_s * dt
         f_h = float(np.hypot(*info["wrench"][self.seat, :2]))
