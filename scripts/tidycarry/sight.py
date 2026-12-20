@@ -33,13 +33,29 @@ and the lane as SeedSequence spawn key), the same two draws per trip in every la
   value from the multiset of all pair values, each pair's two values weighted w / 2; the partner
   keeps its own range exactly as under --sight-ranges (pool: its run's; scripted: this run's
   --obstacle-range, which changes nothing for a partner that reads the scene).
+--sight-pairs-pool-partner (default off; refused without --sight-pairs): arm H2b. In pool lanes
+only, the same pair and order bit also set the partner's seat: the learner gets its value as
+above, the pool partner the other value of the pair, capped at its own trained range
+(min(other value, trained_range), so a 4 m-trained partner plays 6 as 4, and 0 and 1.5 as
+drawn). The learner can then be the informed side with a blind or short-sighted normal partner.
+No extra draw: no generator gets a different number of draws. With a fixed scene mix (no
+--ramp-from) and uniform pool sampling (no --partner-sampling failure), every learner pick
+(scenes, seats, partners, mirror flips, pair, order bit) is the same trip by trip with the flag on
+and off; only the pool partner's range changes. Under outcome- or time-dependent sampling the
+random streams are still untouched, but the picks can differ: a different trip outcome moves the
+failure weights, a different trip length moves the ramp. H2 and H2b use a fixed --scenes mix
+(T1:0.4,T1e:0.4,empty-short:0.2) and uniform pool sampling. Self-play, mirror and scripted lanes
+are unchanged.
+
 A, B: metres, finite and >= 0; 0 = blind (obs.py: no obstacle slots at all, walls stay). w: finite
 and > 0. The policy is told neither its range nor its partner's, nor who is more informed; the
 team reward is unchanged.
 
 Logged: each trip record gets "sight": {"seats", "learner"} as above, plus "informed" (the seat
 with the larger range, null if equal) and "pair" (the drawn pair's type: "A:B" as listed for a
-two-learner lane, "L+pool" / "L+scripted" with the learner's value L for a one-learner lane);
+two-learner lane, "L+pool" / "L+scripted" with the learner's value L for a one-learner lane;
+with --sight-pairs-pool-partner a pool lane's type is "L+poolP" with the partner's actual
+(capped) range P, e.g. "4+pool0" = learner informed, partner blind, "1.5+pool4" from 1.5:6);
 each outcomes.jsonl row gets by_sight and by_sight_pair as above and "by_sight_pairs" ({pair type:
 [trips, successes]}).
 """
@@ -80,9 +96,12 @@ def pairs_rng(seed: int, lane: int) -> np.random.Generator:
 
 def parse_pairs(a) -> list[tuple[float, float, float]] | None:
     """The --sight-pairs list [(A, B, w), ...], None when off. Refuses bad lists, negative or
-    non-finite ranges, non-positive weights, and --sight-ranges at the same time."""
+    non-finite ranges, non-positive weights, --sight-ranges at the same time, and
+    --sight-pairs-pool-partner without --sight-pairs."""
     spec = getattr(a, "sight_pairs", "")
     if not spec:
+        if getattr(a, "sight_pairs_pool_partner", False):
+            raise SystemExit("--sight-pairs-pool-partner needs --sight-pairs")
         return None
     if getattr(a, "sight_ranges", ""):
         raise SystemExit("--sight-pairs and --sight-ranges cannot be combined (both set the "
@@ -163,6 +182,7 @@ class SightPairs(SeatSight):
         self.pairs, self.rng = pairs, pairs_rng(a.seed, lane)
         self.p = pair_probs(pairs)
         self.type = None
+        self.pool_partner = bool(getattr(a, "sight_pairs_pool_partner", False))
 
     def draw(self, ln) -> tuple[float, float]:
         i = int(self.rng.choice(len(self.pairs), p=self.p))
@@ -173,6 +193,9 @@ class SightPairs(SeatSight):
             r[ln.seat] = (a, b)[bit]
             r[1 - ln.seat] = self.base if ln.scripted else self.pool[ln.partner[0]]
             self.type = f"{_key(r[ln.seat])}+{'scripted' if ln.scripted else 'pool'}"
+            if self.pool_partner and not ln.scripted:  # H2b: the partner plays the other value
+                r[1 - ln.seat] = min((b, a)[bit], r[1 - ln.seat])
+                self.type += _key(r[1 - ln.seat])
         else:
             r = [a, b] if bit == 0 else [b, a]
             self.type = f"{_key(a)}:{_key(b)}"

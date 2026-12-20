@@ -438,6 +438,9 @@ def main() -> None:
     ap.add_argument("--sight-pairs", default="",
                     help="A:B@w,...: each trip a range pair drawn by weight, in random seat order "
                          "(one learner seat: one value of the pairs; 0 = blind; sight.py)")
+    ap.add_argument("--sight-pairs-pool-partner", action="store_true",
+                    help="pool lanes: the partner gets the other value of the drawn pair, capped "
+                         "at its trained range (arm H2b; needs --sight-pairs; sight.py)")
     ap.add_argument("--robot-steps", type=int, default=4_000_000)
     ap.add_argument("--lanes", type=int, default=16)
     ap.add_argument("--n-steps", type=int, default=512, help="decisions per lane per update")

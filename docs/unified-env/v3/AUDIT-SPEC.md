@@ -418,6 +418,18 @@ uninformed" likewise with X blind.
 informed side wins rise in both seeds above both control seeds (control at its 32M
 continuation), while the six-stranger breadth falls by at most one stranger.
 
+**H2b. Blind pool partners** (branch `crasni/sub-h2b`). H1 showed adaptive robots follow a
+sighted stranger when blind but fail to lead a blind stranger when they see, and under plain
+`--sight-pairs` the learner never practises that: pool partners keep their 4 m. Flag
+`--sight-pairs-pool-partner` (needs `--sight-pairs`): in pool lanes the drawn pair and order bit
+also set the partner's seat, the other value capped at its trained range (6 becomes 4; 0 and 1.5
+as drawn). No extra random draws; with a fixed scene mix and uniform pool sampling, as H2 and
+H2b use (`--scenes T1:0.4,T1e:0.4,empty-short:0.2`, no `--ramp-from`, no `--partner-sampling
+failure`), the learner's picks are identical trip by trip with the flag off (with failure
+sampling or a ramp, outcomes and trip lengths can change later picks). Self-play, mirror and
+scripted lanes unchanged. Pool pair types read `L+poolP` (learner L, partner's actual P), e.g.
+`4+pool0` = learner informed, partner blind.
+
 **H3. The test.** Sighted A + blind B and blind A + sighted B (strangers), against both sighted
 and both blind, 128 test scenes. Measures from `metrics/`: heading authority, yield latency.
 Demo (Dec 28): the human sees the post, the robot does not.
