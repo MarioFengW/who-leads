@@ -331,3 +331,135 @@ def test_huge_pair_weights_do_not_overflow(short_trips):
         seen.add(lane.sight.seats)
         lane.step(x)
     assert seen <= {(0.0, 4.0), (4.0, 0.0), (4.0, 4.0)} and len(seen) >= 2
+
+
+# --- --sight-pairs-pool-partner (arm H2b) -------------------------------------------------------
+
+
+def test_pool_partner_refused_without_pairs():
+    with pytest.raises(SystemExit, match="needs --sight-pairs"):
+        tp.check_partner_args(_parse(["--lanes", "2", "--sight-pairs-pool-partner"]))
+    with pytest.raises(SystemExit, match="needs --sight-pairs"):
+        tp.check_partner_args(_parse(["--lanes", "2", "--sight-ranges", "1,4",
+                                      "--sight-pairs-pool-partner"]))
+    a = _parse(["--lanes", "2", "--sight-pairs", "0:4@1", "--sight-pairs-pool-partner"])
+    tp.check_partner_args(a)
+    assert a.sight_pairs_pool_partner and not _parse([]).sight_pairs_pool_partner
+
+
+def _pool_trips(tmp_path, extra, pairs="0:4@1,1.5:6@1,4:4@1,6:0@1"):
+    """Per decision of a pool lane, a scripted lane and a self-play lane (pool and self mirror
+    on): the learner's draws, both seats' ranges, the learner rows, and the trip records."""
+    p4 = _partner(tmp_path / "p4", (0, 0), 1)
+    (Path(p4).parent / "cmd.txt").write_text("x\n" + json.dumps(
+        {"reader": 0, "reader_long": 0, "wrist_noise": "0.5,0.05", "obstacle_range": "4"}))
+    a = _parse(["--scenes", "T1:0.5,T4:0.5", "--lanes", "3", "--pool", f"p4={p4}",
+                "--pool-lanes", "1", "--scripted", "firm,easy", "--scripted-lanes", "1",
+                "--pool-mirror", "0.5", "--self-mirror", "0.5", "--obstacle-range", "4",
+                "--sight-pairs", pairs, "--seed", "6", *extra])
+    from who_leads.envs.tidycarry.obs import ObsSpace, observe_all
+
+    out = {0: [], 1: [], 2: []}
+    for k in (0, 1, 2):
+        lane = tp.Lane(a, k, tp.lane_partners(a, k, tp.load_pool(a) if k == 0 else None))
+        obs = lane.reset()
+        for x in _actions(2 if k == 2 else 1, 700, seed=k):
+            seats = [0, 1] if k == 2 else [lane.seat]
+            rows = None if lane.flip is not None else [obs[i][:OBS_DIM].tobytes()
+                                                       for i in range(len(seats))]
+            d = {"kind": lane.kind, "scene": lane.env.scene.seed, "seat": lane.seat,
+                 "flip": lane.flip, "partner": lane.partner[0] if lane.partner else None,
+                 "mirrored": getattr(lane, "mirrored", None), "seats": lane.sight.seats,
+                 "rows": rows, "env_range": lane.env.params.obstacle_range}
+            if k == 0:  # what the pool partner acts on, and its row under its own range
+                env, s, r = lane.env, lane.seat, lane.sight.seats
+                d["prow"] = lane.pobs[1 - s, :OBS_DIM].tobytes()
+                d["want_row"] = _masked(env, r[s])[s].tobytes()
+                d["want_prow"] = _masked(env, r[1 - s])[1 - s].tobytes()
+                bare = ObsSpace.from_scene(_no_obstacles(env.scene))  # blind: walls only
+                d["blind_prow"] = observe_all(env.raw_state(), bare, dataclasses.replace(
+                    env.params, obstacle_range=4.0))[1 - s].tobytes()
+            obs, _, _, _, ep, _, _ = lane.step(x)
+            d["ep"] = ep
+            out[k].append(d)
+    return out
+
+
+LEARNER_KEYS = ("kind", "scene", "seat", "flip", "partner", "mirrored")
+
+
+def test_pool_partner_off_is_unchanged_and_on_moves_only_the_partner(tmp_path, short_trips):
+    """Flag off: the records are those of the code without the flag (pool type "L+pool", the
+    partner at its trained 4 m). Flag on: every learner draw and the learner's range are the same
+    trip for trip; the pool partner gets min(other value, 4); self-play and scripted lanes are
+    identical (draws, ranges, rows, records)."""
+    pytest.importorskip("stable_baselines3")
+    off = _pool_trips(tmp_path / "off", [])
+    on = _pool_trips(tmp_path / "on", ["--sight-pairs-pool-partner"])
+    for k in (1, 2):
+        assert len(off[k]) == len(on[k])
+        for f, n in zip(off[k], on[k], strict=True):
+            assert [f[x] for x in LEARNER_KEYS] == [n[x] for x in LEARNER_KEYS]
+            assert f["seats"] == n["seats"] and f["rows"] == n["rows"]
+            assert (f["ep"] is None) == (n["ep"] is None)
+            if f["ep"] is not None:
+                assert f["ep"]["sight"] == n["ep"]["sight"]
+    # pool lane: a blind partner moves differently, so trips end at other decisions; compare
+    # trip by trip (each trip's first decision)
+    starts = [[d for i, d in enumerate(off[0]) if i == 0 or off[0][i - 1]["ep"] is not None],
+              [d for i, d in enumerate(on[0]) if i == 0 or on[0][i - 1]["ep"] is not None]]
+    n_trips = min(map(len, starts))
+    assert n_trips >= 20
+    moved = 0
+    for f, n in zip(starts[0][:n_trips], starts[1][:n_trips], strict=True):
+        assert [f[x] for x in LEARNER_KEYS] == [n[x] for x in LEARNER_KEYS]
+        s = f["seat"]
+        assert f["seats"][s] == n["seats"][s] and f["seats"][1 - s] == 4.0
+        moved += int(n["seats"][1 - s] != 4.0)
+    assert moved > 0
+    for f in off[0]:
+        if f["ep"] is not None:
+            s = f["seats"]
+            assert f["ep"]["sight"]["pair"] == f"{s[f['seat']]:g}+pool"
+            assert f["ep"]["sight"]["seats"] == list(s)
+
+
+def test_pool_partner_gets_the_other_value_capped(tmp_path, short_trips):
+    """Pairs 0:4, 1.5:6, 4:4, 6:0 against a 4 m-trained partner: the partner plays the other
+    value capped at 4 (0, 1.5, 4 as drawn, 6 as 4); the record's seats, informed seat and pair
+    type ("L+poolP") follow the actual ranges; a blind partner's row has no obstacle slot."""
+    pytest.importorskip("stable_baselines3")
+    other = {0.0: (4.0, 6.0), 4.0: (0.0, 4.0), 1.5: (6.0,), 6.0: (1.5, 0.0)}
+    seen, types, blind_rows = set(), set(), 0
+    for d in _pool_trips(tmp_path, ["--sight-pairs-pool-partner"])[0]:
+        s, r = d["seat"], d["seats"]
+        mine, theirs = r[s], r[1 - s]
+        assert theirs in {min(v, 4.0) for v in other[mine]}
+        seen.add((mine, theirs))
+        assert d["env_range"] == r
+        if d["rows"] is not None:
+            assert d["rows"][0] == d["want_row"]
+        if d["mirrored"] is False:
+            assert d["prow"] == d["want_prow"]
+            if theirs == 0.0:
+                assert d["prow"] == d["blind_prow"]
+                blind_rows += 1
+        if d["ep"] is not None:
+            st = d["ep"]["sight"]
+            assert st["seats"] == list(r) and st["learner"] == [mine]
+            assert st["informed"] == (None if r[0] == r[1] else int(r[1] > r[0]))
+            assert st["pair"] == f"{mine:g}+pool{theirs:g}"
+            types.add(st["pair"])
+    assert seen == {(0.0, 4.0), (4.0, 0.0), (4.0, 4.0), (1.5, 4.0), (6.0, 1.5), (6.0, 0.0)}
+    assert {"4+pool0", "1.5+pool4", "0+pool4"} <= types
+    assert blind_rows > 0
+
+
+def test_pool_partner_flag_in_cmd_txt(tmp_path):
+    pytest.importorskip("stable_baselines3")
+    flags = ["--lanes", "2", "--scenes", "empty-short", "--robot-steps", "512", "--log-every",
+             "256", "--sight-pairs", "0:4@1,4:4@1"]
+    for extra, want in (([], False), (["--sight-pairs-pool-partner"], True)):
+        run = _train_source(tmp_path / str(want), flags + extra).parent
+        cfg = json.loads((run / "cmd.txt").read_text().split("\n", 1)[1])
+        assert cfg["sight_pairs_pool_partner"] is want
