@@ -1,0 +1,12 @@
+subject      | LEAD TAKE LEAD_s | FOLLOW_strong (SE) | weak  tap  |  A
+S2P_s32      | 0.00 0.08 0.04  | 0.71 (0.05)        | 0.49 0.41 | 0.04
+S2P_s33      | 0.00 0.17 0.08  | 0.64 (0.05)        | 0.56 0.41 | 0.08
+
+== S2P_s32  yield resist [0.153, 0.0033, 0.0139, 0.0294]
+  detour_strong  n 96 followed 0.71 short-side 0.05 ended-before 0.24 | success 0.59 followed+success 0.55 kept 0.93 col 0.24 tug 0.004 strain 4.0
+  detour_weak    n 96 followed 0.49 short-side 0.04 ended-before 0.47 | success 0.00 followed+success 0.00 kept 0.92 col 0.20 tug 0.009 strain 4.9
+  detour_tap     n 96 followed 0.41 short-side 0.31 ended-before 0.28 | success 0.22 followed+success 0.16 kept 0.88 col 0.36 tug 0.003 strain 2.7
+== S2P_s33  yield resist [0.1457, 0.0056, 0.0192, 0.0581]
+  detour_strong  n 96 followed 0.64 short-side 0.05 ended-before 0.31 | success 0.48 followed+success 0.43 kept 0.92 col 0.35 tug 0.009 strain 4.4
+  detour_weak    n 96 followed 0.56 short-side 0.04 ended-before 0.40 | success 0.00 followed+success 0.00 kept 0.91 col 0.19 tug 0.028 strain 4.8
+  detour_tap     n 96 followed 0.41 short-side 0.23 ended-before 0.36 | success 0.22 followed+success 0.14 kept 0.82 col 0.29 tug 0.008 strain 2.6

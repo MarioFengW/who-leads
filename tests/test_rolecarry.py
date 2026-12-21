@@ -641,3 +641,120 @@ def test_hold_potential_telescopes(t4):
     assert diff.max() == pytest.approx(0.04 / 2.0, abs=1e-6)
     assert diff[-1] < -0.9
     assert max(rows[1.0][1]) > 0.9
+
+
+def _rollout(t4, cfg, pool, n=120, drive=False, scene=None):
+    from who_leads.rolecarry.runner import own_frame
+
+    sc, rm = t4
+    ep = CarryEpisode(RolePartner(np.random.default_rng(3), pool=pool), reward=cfg)
+    ep.reset(scene or sc, rm, seat=0)
+    out = []
+    for _ in range(n):
+        a = np.zeros(3)
+        if drive:  # command the bar along the progress field's direction at full speed
+            bar = np.asarray(ep.env.raw_state()["bar_pos"][:2], float)
+            g = rm.direction(bar, ep.partner.shaping_fid)
+            a[:2] = own_frame(ep.view) @ g
+        _, r, term, trunc, info = ep.step(a)
+        out.append((r, info["partner_leading"]))
+        if term or trunc:
+            break
+    return out, ep
+
+
+def test_role_idle_reward(t4):
+    """Role idle (PLAN Dec 21 00:20): free for 1 s without a leading partner, then up to
+    role_idle_per_s dt relu(0.75 s - a . g); 0 while the learner drives along the field, 0 while the
+    partner leads, 0 near the goal; off by default."""
+    from who_leads.rolecarry.runner import RewardConfig
+
+    on = RewardConfig(role_idle_per_s=1.0)
+    off, _ = _rollout(t4, RewardConfig(), "passive")
+    idle, ep = _rollout(t4, on, "passive")
+    diff = np.array([a[0] for a in idle]) - np.array([b[0] for b in off])
+    assert not any(lead for _, lead in idle)
+    assert np.allclose(diff[:24], 0.0)  # first second free
+    from who_leads.rolecarry.partners import slow_near_obstacles
+
+    bar = np.asarray(ep.env.raw_state()["bar_pos"][:2], float)
+    want = -1.0 * 0.04 * 0.75 * slow_near_obstacles(ep.routes, bar)
+    assert diff[-1] == pytest.approx(want, rel=1e-3)  # full ramp after 3 s, learner still
+    assert (diff[80:] < 0).all()
+    assert (
+        ep.episode_summary(
+            {
+                "outcome": "timeout",
+                "time": 1.0,
+                "touch_count": 0,
+                "collision_count": 0,
+                "contact_time": 0.0,
+            }
+        )["role_idle"]
+        > 0
+    )
+    drv_off, _ = _rollout(t4, RewardConfig(), "passive", drive=True)
+    drv_on, _ = _rollout(t4, on, "passive", drive=True)
+    m = min(len(drv_off), len(drv_on))
+    assert np.allclose([a[0] for a in drv_on[:m]], [b[0] for b in drv_off[:m]])
+    lead_off, _ = _rollout(t4, RewardConfig(), "leaders")
+    lead_on, _ = _rollout(t4, on, "leaders")
+    for (r1, l1), (r0, _) in zip(lead_on, lead_off, strict=True):
+        if l1:
+            assert r1 == pytest.approx(r0)
+    import dataclasses
+
+    sc, _ = t4
+    near = dataclasses.replace(sc, start_center=tuple(sc.goal))
+    g_off, _ = _rollout(t4, RewardConfig(), "passive", n=40, scene=near)
+    g_on, _ = _rollout(t4, on, "passive", n=40, scene=near)
+    assert np.allclose([a[0] for a in g_on], [b[0] for b in g_off])
+
+
+def test_role_idle_final(t4):
+    """role_idle_final = 1 (PLAN Dec 21 04:40): within GOAL_SLOW of the goal the target is the
+    scripted leader's final stretch (straight at the goal, 0.75 d / GOAL_SLOW); off within
+    GOAL_HOLD; the default (0) keeps the 1 m cut-off."""
+    import dataclasses
+
+    from who_leads.rolecarry.partners import GOAL_SLOW
+    from who_leads.rolecarry.runner import RewardConfig
+
+    sc, _ = t4
+    near = dataclasses.replace(sc, start_center=(sc.goal[0] - 0.6, sc.goal[1]))
+    off, _ = _rollout(t4, RewardConfig(), "passive", n=100, scene=near)
+    cut, _ = _rollout(t4, RewardConfig(role_idle_per_s=1.0), "passive", n=100, scene=near)
+    fin, ep = _rollout(
+        t4, RewardConfig(role_idle_per_s=1.0, role_idle_final=1.0), "passive", n=100, scene=near
+    )
+    assert np.allclose([a[0] for a in cut], [b[0] for b in off])  # default: off inside 1 m
+    diff = np.array([a[0] for a in fin]) - np.array([b[0] for b in off])
+    assert np.allclose(diff[:24], 0.0)  # first second free
+    d = float(np.hypot(*(np.asarray(ep.env.raw_state()["bar_pos"][:2]) - np.asarray(sc.goal))))
+    assert 0.3 < d < GOAL_SLOW
+    assert diff[-1] == pytest.approx(-0.04 * 0.75 * d / GOAL_SLOW, rel=1e-2)
+    at = dataclasses.replace(sc, start_center=tuple(sc.goal))
+    a_off, _ = _rollout(t4, RewardConfig(), "passive", n=40, scene=at)
+    a_fin, _ = _rollout(
+        t4, RewardConfig(role_idle_per_s=1.0, role_idle_final=1.0), "passive", n=40, scene=at
+    )
+    assert np.allclose([a[0] for a in a_fin], [b[0] for b in a_off])  # off within GOAL_HOLD
+
+
+def test_p_takeover(t4):
+    """--p-takeover 0: passive partners never take over; the role draws are unchanged."""
+    from who_leads.rolecarry.partners import INF, PASSIVE
+
+    sc, rm = t4
+    finite = {0.5: 0, 0.0: 0}
+    fams = {0.5: [], 0.0: []}
+    for pt in (0.5, 0.0):
+        for k in range(200):
+            p = RolePartner(np.random.default_rng(k), pool="axis", p_takeover=pt)
+            p.reset(rm, DecisionTracker(rm), 1)
+            p.cur_j = 0
+            p._set_role()
+            fams[pt].append(p.fam)
+            finite[pt] += p.fam == PASSIVE and p.takeover_t < INF
+    assert fams[0.5] == fams[0.0]
+    assert finite[0.0] == 0 and finite[0.5] > 10

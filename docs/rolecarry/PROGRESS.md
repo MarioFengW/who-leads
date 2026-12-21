@@ -570,3 +570,112 @@ Newest first. Plan and decision rules: `PLAN.md`.
   switches from the start (only 20 % single-role episodes). PLAN pre-registration 22:30 (written,
   not launched): arm F (no scheduled switches) vs arm S (pilot pool), read on scorecard `A` after
   the pilot is read; rules for curriculum / keep / other levers fixed before any run.
+- 23:26 Committed `5fe3b1b` (stages L / B640x4 / P reading, P rerun note, role scorecard and calibration, switching pre-registration) and pushed `uuuu9923/zsc-carry` to origin (user's request). Raw scorecard episodes (`eps*.jsonl`) and the first pilot evaluations (`S2P_s32*`) are not in it.
+- 23:35–00:05 Stage-2 pilot landed (both seeds, 3 evaluations each) and was read per PLAN 19:35
+  (SUMMARY R), plus the scorecard v2 as a descriptive reading (`calib.py --no-refs` on ws1,
+  checkpoints copied). Learnability fails (0.07 / 0.11 < 0.2); lead-passive 0.01 / 0.00
+  (interference total); following learned for the first time (`leader_strong` 0.62 / 0.55,
+  follow test 0.50, `FOLLOW_strong` 0.71 / 0.64, bar kept 0.92-0.93, resists 1 s then yields).
+  `A` 0.04 / 0.08. The pilot is a follower, stage 1 a leader. Hypothesis: the pool and reward
+  make waiting cheap (time cost only, half the passive partners take over) and wrong leading
+  expensive (tug, detach). `calib.py` gained `--no-refs`.
+- 00:10–00:25 User: `A` approved as the stage-2 measure (margin max(0.05, 2 x SE)); asked whether
+  to raise success first, use the scorecard directly or both; approved three incentive arms at
+  once, more diagnosis with replays, wave 2 decided by me with the three checks (principles,
+  cheating, blind spots); detailed morning report. PLAN decision Dec 21 00:20 written (selection
+  rule with SE from max(seed spread, binomial), secondary "progress" rule, guardrails; wave 1
+  W1-idle / W1-notake / W1-warm; pre-launch code + D1-D3 diagnosis; stage-1 close-out; wave 2
+  checks; morning report). EVAL (scorecard section), RECIPE (B640x4, stage-2 flags to come),
+  README status updated. Waiting for the user's OK before launching.
+- 00:25–00:45 Overnight plan started (user OK 00:25; added: failed arms are diagnosed with replays
+  before being adjusted or dropped). Code: `RewardConfig.role_idle_*` (runner.py, off by default),
+  `--p-takeover` (partners.py / train.py, default 0.5), log column `role_idle`; tests
+  `test_role_idle_reward`, `test_p_takeover`; full suite 32 passed; ruff clean; smoke runs of the
+  three arm configs. Diagnosis D1-D3 (SUMMARY S): the pilot perceives roles (head AUC 0.80) but
+  under-acts when nobody leads (push 0.26 vs 0.63); replays show half-speed leading and a stall
+  after a leader quits. W1-idle target changed before launch to 0.75 x obstacle slow-down (PLAN
+  3b); W1-warm note corrected (starts at the checkpoint's std 0.15, not 0.6). Code synced to ws1,
+  2, 4, 5, 6, 7; `B640x4_s27` copied to ws6 / ws7. Wave 1 started 00:45: `S2I_s40/41` (ws1 / ws2),
+  `S2N_s42/43` (ws4 / ws5), `S2W_s44/45` (ws6 / ws7); three evaluations each queued.
+- 01:41 Wave-1 curves at 8-12M (training, real starts; no change made): `S2I` timeouts fall
+  (0.17-0.22 vs the pilot's 0.49-0.52 at the same point) but detach (0.38-0.43) and collision
+  (0.30-0.36) rise; success unchanged (0.05-0.06). `S2N` tracks the pilot. `S2W` starts at success
+  0.2 with real starts at once (skip 0), detach 0.60-0.70 (fights leaders), success creeping
+  0.21 -> 0.27, std 0.15 -> 0.166. P-x4 at 96-120M of 120M.
+- 02:41–02:50 P-x4 landed (SUMMARY T): 0.1 and 0.4 both 0.901 vs `B640x4` 0.859, +0.042 below the
+  thresholds (0.090 / 0.053): no winner, so the stage-1 recipe is `B640x4` with proximity 0.2
+  (PLAN 21:45). Stage 5 started: the single key-2 read (`K2_stage1`: `B640x4_s26/27` and
+  `R_s19/20/21`, rows follower and leader_tap, n 64 per task, tier val; ws9, 14:50 code as these
+  runs) and the last-third checkpoints of `B640x4_s26/27` on key 1 (`S5_ckpt`, ckpts 350 / 400 /
+  450, row follower; ws10), diagnosis only.
+- 02:44–02:47 Stage 5 done (SUMMARY T2): key 2, `B640x4` 0.839 / 0.857 vs R 0.708 / 0.745 / 0.732
+  (+0.119); gate passed (0.848, min 0.839, collision 0.065). Last-third checkpoints flat
+  (0.84-0.86). Stage 1 closed with `B640x4` (PLAN note 02:50, RECIPE updated).
+- 02:47–02:50 PLAN decision 02:47: batch lever on the pilot's pool started early on idle hosts
+  (`S2B_s46` ws3, `S2B_s47` ws8; 640 envs, 120M; code synced; three evaluations each queued).
+- 03:05–04:08 Wave 1 landed (`final.pt` of all six runs); the 18 queued evaluations ran on their
+  hosts automatically.
+- 04:10–04:25 Scorecards (`calib.py run/run2 --no-refs`) on each run's own host. First launch on
+  ws2 / ws4-ws7 failed (`N_oracle/oracle.py` had never been copied there: `calib.py` imports it);
+  the module was copied and the five were restarted (ws1 had it). An ssh launch without `-n`
+  hung the shell twice; later launches use `ssh -f` with redirected streams.
+- 04:15–04:35 Wave-1 read and diagnosis (SUMMARY U; PLAN "Wave-1 read" 04:35): W1-idle wins
+  (`A` 0.26 vs 0.06, +0.20 > 0.055, guardrails pass); W1-warm best `A` (0.38) but fails both
+  guardrails (bar kept 0.66, resist 0.029); W1-notake no effect (+0.04). New diagnosis scripts:
+  `U_wave1/replay2.py` (replays of the scorecard's own episodes incl. detour rows; outcomes match),
+  `U_wave1/endscan.py` (how lead rows end). Findings: every arm perceives roles (AUC 0.80-0.85);
+  W1-idle stops 0.25-0.5 m short of the goal in 0.41-0.52 of lead-passive episodes (where its idle
+  term is off); W1-warm over-drives leaders (|a| 0.93-0.97 vs 0.37-0.42) and detaches within 2 s,
+  std stuck at 0.15.
+- 04:25–04:45 Wave 2 (PLAN decision 04:40): new reward flag `--r-role-idle-final` (the scripted
+  leader's final stretch for the idle term) and trainer flag `--init-std`; tests
+  `test_role_idle_final` (+1, 33 passed), ruff clean, local smokes (std restarts at the cap; idle
+  term logged). Code synced to ws1/2/4/5/6/7/9/10. Started: `S2G_s50/51` (W2-final, ws1/ws2),
+  `S2IB_s52/53` (W1-idle at 640 envs, 120M, ws9/ws10), `S2X_s54/55` (W2-explore, ws6/ws7),
+  `S2I_s56/57` (W1-idle seeds 3-4, ws4/ws5); three evaluations each queued. 30M runs land about
+  08:20-08:45, the 640-env runs about 10:30-11:30; `S2B` about 07:15 / 09:00.
+- 06:32–06:50 First wave-2 seed and S2B_s46 landed early (runs are about 2 h, not 4). Scorecard
+  `S2X_s55` (W2-explore): LEAD 0.62, TAKE 0.41, FOLLOW_strong 0.667, A 0.516, kept 0.90, resistance
+  1-3 s 0.041 (over the 0.02 guardrail; seed mean with `S2X_s54` decides). New read script
+  `U_wave2/rule2.py` (all wave-2 arms vs their controls, W1-idle as 4 seeds). Blind spot found
+  and replayed: detach within 1 s of a takeover (PLAN 06:50), report-only measure `drop<1s`.
+- 07:05–07:26 Wave-2 scorecards (S2G_s50/51, S2X_s54, S2I_s56, S2B_s46) pulled; read with
+  `U_wave2/rule2.py` (PLAN "Wave-2 read" 07:18): W2-final beats W1-idle (+0.105 > 0.062,
+  guardrails pass) = new best (provisional); W2-explore +0.238 on `A` but resistance 0.030 > 0.02
+  = not chosen. Diagnosis: `resgoal.py` (73-96% of the guardrail's resistance is within 0.3 m of
+  the goal), end scan and head probe on ws7 (`U_wave2/end.log`, `head.run.log`), replays of
+  S2X's top-resistance episodes. Wave 3 (PLAN decision 07:18): `S2GB_s60/61` (W2-final x4,
+  ws3/ws2) and `S2XG_s62/63` (W2-explore + final-stretch term, ws4/ws6); 3 evaluations each
+  queued; auto-scorecard watcher started. Fixes at launch: ws3 had the 14:50 code (synced),
+  ws4 lacked `B640x4_s27/final.pt` (copied); both restarted from scratch by the watchdog.
+- 07:49 `S2I_s57` scorecard: `A` 0.333; W1-idle at 4 seeds 0.292. W2-final +0.091 > 0.060 with
+  guardrails passing: final, `S2G` is the stage-2 best (PLAN 07:49). W2-explore unchanged (not
+  chosen). Waiting: `S2B_s47` (~09:00), `S2XG` (~09:30), `S2IB` (~10:30), `S2GB` (~11:30).
+- 10:14–10:26 `S2B_s47`, `S2XG_s62/63`, `S2IB_s52/53` scorecards pulled (`S2IB` landed 08:43 /
+  09:19). Read (PLAN 10:26): x4 on the pilot beats the pilot (+0.148, guardrails pass); x4 on
+  W1-idle `A` 0.64 / 0.64 but resistance 0.026 > 0.02 (not chosen by the registered rule);
+  W3-explore-final dropped (no gain on `A`, kept 0.72, resistance 0.076; replays: over-driving
+  strong leaders as W1-warm). `resgoal.py` on the new arms; end scan and head probe started on
+  ws7 (`U_wave2/end3.log`, `head3.run.log`). `S2GB` at 80M of 120M (~11:30).
+- 11:47–11:53 `S2GB_s60/61` scorecards pulled. Read (PLAN 11:53): `A` 0.67 / 0.63 (mean 0.648,
+  +0.266 over S2G > 0.077) but resistance 0.040 > 0.02: not chosen; S2G stays the registered
+  best. Diagnosis: `resgoal.py` (92-95% of the resistance within 0.3 m of the goal; en route
+  0.011 / 0.012), end scan and head probe on ws7 (`U_wave2/end4.log`, `head4.run.log`: push
+  0.09 / 0.23 when the partner leads vs 0.64 / 0.65 when not; within-1m timeouts 0.09 / 0.04),
+  replays `U_wave2/videos_gb/` (top-resistance success = braking into the goal at the success
+  speed; a `drop<1s` detach = late then over-braking reversal). Decision (PLAN 11:53): replicate
+  S2GB and S2IB to 4 seeds (`S2GB_s64/65` ws4/ws6, `S2IB_s66/67` ws2/ws3, ~4 h), read
+  pre-registered; 3 evaluations each queued. 11:58 all 4 running (verified on each host); auto-scorecard watcher and pull-back waiter started (~16:00).
+- 13:17–13:31 User questions on the switch row, the guardrail, `drop<1s` and S2IB. Counterfactual
+  runs (`W_takeover/switch.py`, 9,120 episodes on ws7 / ws9 / ws10): the scripted takeover is a
+  dead stop; a smooth one removes nearly all drops within 1 s (SUMMARY W). Two statements of
+  06:50 / 11:53 corrected and scorecard v3 proposed (PLAN 13:31), waiting for the user. Four
+  replay clips. The 4 replication runs are at 39-42M of 120M (~15:50-16:10).
+- 13:52–14:01 Hand-over to a new agent (user's request; it knows nothing about the project). `HANDOVER.md`
+  rewritten, `OPERATIONS.md` new, README / EVAL / RECIPE updated, rules in Chinese in `../AGENTS.md`
+  (outside the repo). The scorecard step, until now a session script, is `scripts/rolecarry/scorecard.sh`
+  (checked: `S2GB_s60` rerun on ws7 is byte-identical to ws3; pull tested); its `auto` waiter runs for the
+  four replication runs. Tests: 33 passed on ws9. The connection, status, scorecard,
+  rule and replay commands were run from a clean shell; stop, pause and new-host sync were not re-tested.
+- 14:02 Committed and pushed `uuuu9923/zsc-carry` (user's request): stage-2 code, documents, evaluation results
+  and logs, the hand-over. Left out: raw scorecard episodes (`*.jsonl`), checkpoints, traces, videos.

@@ -23,6 +23,17 @@ The reward is ours alone (the spec shares no reward; TidyCarryEnv returns 0). Pe
                  bar velocity (world, fraction of max speed), plan = the partner's plan direction,
                  ramp from 0 to 1 between role_tug_delay and role_tug_delay + role_tug_ramp seconds
                  of leading (so a short initial resistance is free: "resist a little, then yield")
+    role idle    - role_idle_per_s dt ramp relu(role_idle_speed s - a . g) while the partner does
+                 not lead (the mirror of the role tug: "wait a little, then take over"): s =
+                 slow_near_obstacles (the scripted drivers' speed rule, 0.4-1), g = the unit
+                 direction of the progress term's field (the shortest route when the partner does
+                 not lead), ramp from 0 to 1 between role_idle_delay and role_idle_delay +
+                 role_idle_ramp seconds without a leading partner; off within role_idle_goal_m of
+                 the goal (stopping to hold is not idling). Off by default (PLAN Dec 21 00:20).
+                 With role_idle_final = 1 the final stretch follows the scripted leader's own rule
+                 instead of the cut-off: within GOAL_SLOW (1 m) of the goal g points straight at
+                 the goal and the target is scaled by d / GOAL_SLOW; off within GOAL_HOLD (0.08 m)
+                 (PLAN Dec 21 04:40).
     hold         + hold_potential (phi' - phi), phi = min(time held still at the goal,
                  success_hold) / success_hold (the env's time_in_goal), phi' = 0 on the terminal
                  decision: a
@@ -44,7 +55,14 @@ from who_leads.envs.tidycarry import Params, TidyCarryEnv
 from who_leads.envs.tidycarry.obs import POS_SCALE, ObsSpace, robot_view
 from who_leads.envs.tidycarry.scene import Scene
 from who_leads.rolecarry.features import FeatureBuilder, FeatureConfig
-from who_leads.rolecarry.partners import LENGTH_SCALE, PRIV_DIM, RolePartner
+from who_leads.rolecarry.partners import (
+    GOAL_HOLD,
+    GOAL_SLOW,
+    LENGTH_SCALE,
+    PRIV_DIM,
+    RolePartner,
+    slow_near_obstacles,
+)
 from who_leads.rolecarry.routes import DecisionTracker, RouteMap
 
 FAIL_OUTCOMES = ("detach", "drop", "collision")
@@ -68,6 +86,12 @@ class RewardConfig:
     hold_potential: float = 0.0
     proximity_per_s: float = 0.0
     proximity_margin: float = 0.2
+    role_idle_per_s: float = 0.0
+    role_idle_speed: float = 0.75
+    role_idle_delay: float = 1.0
+    role_idle_ramp: float = 2.0
+    role_idle_goal_m: float = 1.0
+    role_idle_final: float = 0.0  # 1 = scripted leader's final-stretch rule (see docstring)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -163,9 +187,11 @@ class CarryEpisode:
             flips=0,
             lead_s=0.0,
             role_tug=0.0,
+            role_idle=0.0,
             decisions=0,
         )
         self.prev_partner_yields = 0
+        self._idle_t = 0.0  # s since the partner last led
         return self.obs
 
     def g(self) -> np.ndarray:
@@ -256,6 +282,24 @@ class CarryEpisode:
             ramp = min(max((lead_t - cfg.role_tug_delay) / max(cfg.role_tug_ramp, 1e-9), 0.0), 1.0)
             tug = max(0.0, -float(a_world @ plan)) * ramp
             r -= cfg.role_tug_per_s * dt * tug
+        self._idle_t = 0.0 if lead_before else self._idle_t + dt
+        idle = 0.0
+        d_goal = math.dist(bar, self.routes.scene.goal)
+        final = cfg.role_idle_final > 0
+        if (
+            cfg.role_idle_per_s > 0
+            and not lead_before
+            and (d_goal >= GOAL_HOLD if final else d_goal >= cfg.role_idle_goal_m)
+        ):
+            span = max(cfg.role_idle_ramp, 1e-9)
+            ramp = min(max((self._idle_t - cfg.role_idle_delay) / span, 0.0), 1.0)
+            g_dir = self.routes.direction(bar, fid)
+            target = cfg.role_idle_speed * slow_near_obstacles(self.routes, bar)
+            if final and d_goal < GOAL_SLOW:  # as the scripted leader: straight in, slowing down
+                g_dir = np.subtract(self.routes.scene.goal, bar) / d_goal
+                target = cfg.role_idle_speed * d_goal / GOAL_SLOW
+            idle = max(0.0, target - float(a_world @ g_dir)) * ramp
+            r -= cfg.role_idle_per_s * dt * idle
 
         #  --- bookkeeping
         # ---------------------------------------------------------------------------
@@ -269,6 +313,7 @@ class CarryEpisode:
         s["flips"] = self.partner.n_flip
         s["lead_s"] += dt if lead_before else 0.0
         s["role_tug"] += tug
+        s["role_idle"] += idle
         s["decisions"] += 1
         self.obs = self.features.observe(self.view)
         info = dict(
@@ -306,6 +351,7 @@ class CarryEpisode:
             "flips": s["flips"],
             "lead_share": s["lead_s"] / max(info["time"], 1e-9),
             "role_tug": s["role_tug"] / n,
+            "role_idle": s["role_idle"] / n,
             "decisions_passed": int((self.tracker.sides != 0).sum()),
             "n_decisions": self.routes.n_decisions,
             "seat": self.seat,

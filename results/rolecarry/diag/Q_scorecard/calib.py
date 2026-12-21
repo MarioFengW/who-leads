@@ -136,8 +136,8 @@ def _job(job: dict) -> dict:
 
 
 def run(a) -> None:
-    subjects = [("geo", "geo"), ("comply", "comply"), ("oracle", "oracle")]
-    subjects += [("role_oracle", "role_oracle")]
+    subjects = [] if a.no_refs else [("geo", "geo"), ("comply", "comply"), ("oracle", "oracle")]
+    subjects += [] if a.no_refs else [("role_oracle", "role_oracle")]
     subjects += [tuple(c.split("=", 1)) for c in a.ckpt]
     jobs = []
     for name, spec in subjects:
@@ -205,8 +205,8 @@ def run2(a) -> None:
     from who_leads.envs.tidycarry.scene import test_scenes
     from who_leads.rolecarry.bank import RouteCache
 
-    subjects = [("geo", "geo"), ("comply", "comply"), ("oracle", "oracle")]
-    subjects += [("role_oracle", "role_oracle")]
+    subjects = [] if a.no_refs else [("geo", "geo"), ("comply", "comply"), ("oracle", "oracle")]
+    subjects += [] if a.no_refs else [("role_oracle", "role_oracle")]
     subjects += [tuple(c.split("=", 1)) for c in a.ckpt]
     cache, picked = RouteCache(), []
     for k, t in enumerate(TASKS):
@@ -439,6 +439,7 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("--ckpt", action="append", default=[], help="NAME=PATH (repeatable)")
+    r.add_argument("--no-refs", action="store_true", help="checkpoints only")
     r.add_argument("--out", required=True)
     r.add_argument("--n", type=int, default=16)
     r.add_argument("--max-j", type=int, default=2)
@@ -446,6 +447,7 @@ def main() -> None:
     r.add_argument("--workers", type=int, default=8)
     r2 = sub.add_parser("run2")
     r2.add_argument("--ckpt", action="append", default=[], help="NAME=PATH (repeatable)")
+    r2.add_argument("--no-refs", action="store_true", help="checkpoints only")
     r2.add_argument("--out", required=True)
     r2.add_argument("--n", type=int, default=16, help="scenes with a decision per task")
     r2.add_argument("--pool", type=int, default=64, help="key-1 scenes searched per task")

@@ -122,6 +122,13 @@ def parse_args(argv=None):
     p.add_argument(
         "--init", default=None, help="start from another run's checkpoint (actor + critic only)"
     )
+    p.add_argument(
+        "--init-std",
+        type=float,
+        default=None,
+        help="with --init: reset the policy std to this value (then capped by --std-anneal); "
+        "default keeps the checkpoint's std (PLAN Dec 21 04:40)",
+    )
     # partner pool
     p.add_argument("--p-single", type=float, default=0.2)
     p.add_argument("--p-redraw-dec", type=float, default=0.5)
@@ -131,6 +138,12 @@ def parse_args(argv=None):
         type=float,
         default=0.0,
         help="2D v7b fix: share of episodes whose partner turns passive for good (off by default)",
+    )
+    p.add_argument(
+        "--p-takeover",
+        type=float,
+        default=0.5,
+        help="share of passive partners that take the lead after 5-25 s (0 = no rescue)",
     )
     p.add_argument(
         "--stop-at",
@@ -235,6 +248,7 @@ def main(argv=None) -> None:
             p_redraw_dec=args.p_redraw_dec,
             p_mind=args.p_mind,
             p_dead_end=args.p_dead_end,
+            p_takeover=args.p_takeover,
             pool=args.pool,
             leader_ctl=args.leader_ctl,
         ),
@@ -260,6 +274,9 @@ def main(argv=None) -> None:
         ck = torch.load(args.init, map_location=dev, weights_only=False)
         actor.load_state_dict(widen(ck["actor"]["state_dict"], "mu.0.weight", ck, obs_dim))
         critic.load_state_dict(widen(ck["critic"], "v.0.weight", ck, obs_dim))
+        if args.init_std is not None:
+            with torch.no_grad():
+                actor.log_std.fill_(float(np.log(args.init_std)))
 
     def std_cap() -> float | None:
         if not args.std_anneal:
@@ -498,6 +515,7 @@ def summarize(fin: list[dict]) -> dict:
         against=mean("against"),
         flips=mean("flips"),
         role_tug=mean("role_tug"),
+        role_idle=mean("role_idle"),
         touches=mean("touch_count"),
         contact_time=mean("contact_time"),
     )

@@ -166,6 +166,7 @@ class RolePartner:
         p_dead_end: float = 0.0,
         dead_end_after: tuple[float, float] = (0.0, 20.0),
         leader_ctl: str = "v7",
+        p_takeover: float = 0.5,
     ):
         self.rng = rng
         if leader_ctl not in LEADER_CTLS:
@@ -176,6 +177,9 @@ class RolePartner:
         #  time drawn from dead_end_after (s) and stays passive to the end (no takeover, no more
         # switches)
         self.p_dead_end, self.dead_end_after = p_dead_end, dead_end_after
+        #  share of passive partners that take the lead after 5-25 s (0.5 = the 2D pool; 0 = no
+        # rescue for a learner that waits, PLAN Dec 21 00:20)
+        self.p_takeover = p_takeover
         if pool not in POOLS:
             raise ValueError(f"pool must be one of {POOLS}")
         self.pool = pool
@@ -314,7 +318,7 @@ class RolePartner:
         self.impatience = INF
         self.takeover_t = (
             self.t + self._u(5.0, 25.0)
-            if fam == PASSIVE and self.pool != "passive" and self.rng.random() < 0.5
+            if fam == PASSIVE and self.pool != "passive" and self.rng.random() < self.p_takeover
             else INF
         )
         self.mode = LEAD if lead_f else FOLLOW if fam == ASSIST else HES if fam == HESIT else STALL

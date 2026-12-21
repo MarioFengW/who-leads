@@ -1,0 +1,32 @@
+subject      | LEAD TAKE LEAD_s | FOLLOW_strong (SE) | weak  tap  |  A
+S2I_s40      | 0.22 0.27 0.24  | 0.59 (0.05)        | 0.36 0.23 | 0.24
+S2I_s41      | 0.27 0.29 0.28  | 0.49 (0.05)        | 0.41 0.29 | 0.28
+S2N_s42      | 0.05 0.19 0.12  | 0.69 (0.05)        | 0.49 0.44 | 0.12
+S2N_s43      | 0.02 0.14 0.08  | 0.67 (0.05)        | 0.50 0.40 | 0.08
+S2W_s44      | 0.48 0.36 0.42  | 0.42 (0.05)        | 0.47 0.39 | 0.42
+S2W_s45      | 0.71 0.35 0.53  | 0.34 (0.05)        | 0.48 0.29 | 0.34
+
+== S2I_s40  yield resist [0.1058, 0.0231, 0.0446, 0.0389]
+  detour_strong  n 96 followed 0.59 short-side 0.05 ended-before 0.35 | success 0.55 followed+success 0.52 kept 0.91 col 0.34 tug 0.003 strain 4.5
+  detour_weak    n 96 followed 0.36 short-side 0.08 ended-before 0.55 | success 0.05 followed+success 0.02 kept 0.98 col 0.21 tug 0.002 strain 7.4
+  detour_tap     n 96 followed 0.23 short-side 0.38 ended-before 0.40 | success 0.41 followed+success 0.15 kept 0.93 col 0.42 tug 0.002 strain 2.9
+== S2I_s41  yield resist [0.0674, 0.0124, 0.036, 0.0457]
+  detour_strong  n 96 followed 0.49 short-side 0.05 ended-before 0.46 | success 0.36 followed+success 0.32 kept 0.92 col 0.50 tug 0.002 strain 5.4
+  detour_weak    n 96 followed 0.41 short-side 0.05 ended-before 0.54 | success 0.10 followed+success 0.08 kept 0.99 col 0.30 tug 0.001 strain 7.1
+  detour_tap     n 96 followed 0.29 short-side 0.31 ended-before 0.40 | success 0.44 followed+success 0.22 kept 0.93 col 0.43 tug 0.001 strain 3.2
+== S2N_s42  yield resist [0.1836, 0.0094, 0.0212, 0.0314]
+  detour_strong  n 96 followed 0.69 short-side 0.05 ended-before 0.26 | success 0.60 followed+success 0.56 kept 0.98 col 0.31 tug 0.005 strain 3.1
+  detour_weak    n 96 followed 0.49 short-side 0.04 ended-before 0.47 | success 0.01 followed+success 0.01 kept 0.98 col 0.10 tug 0.013 strain 4.3
+  detour_tap     n 96 followed 0.44 short-side 0.22 ended-before 0.34 | success 0.32 followed+success 0.19 kept 0.90 col 0.32 tug 0.003 strain 2.0
+== S2N_s43  yield resist [0.1665, 0.0059, 0.0128, 0.0262]
+  detour_strong  n 96 followed 0.67 short-side 0.05 ended-before 0.28 | success 0.52 followed+success 0.49 kept 0.90 col 0.30 tug 0.003 strain 3.7
+  detour_weak    n 96 followed 0.50 short-side 0.04 ended-before 0.46 | success 0.00 followed+success 0.00 kept 1.00 col 0.27 tug 0.010 strain 4.2
+  detour_tap     n 96 followed 0.40 short-side 0.23 ended-before 0.38 | success 0.21 followed+success 0.12 kept 0.78 col 0.40 tug 0.005 strain 2.5
+== S2W_s44  yield resist [0.0576, 0.0402, 0.0747, 0.0165]
+  detour_strong  n 96 followed 0.42 short-side 0.04 ended-before 0.54 | success 0.34 followed+success 0.31 kept 0.72 col 0.33 tug 0.003 strain 5.6
+  detour_weak    n 96 followed 0.47 short-side 0.07 ended-before 0.46 | success 0.09 followed+success 0.04 kept 0.98 col 0.14 tug 0.002 strain 7.5
+  detour_tap     n 96 followed 0.39 short-side 0.24 ended-before 0.38 | success 0.43 followed+success 0.27 kept 0.84 col 0.40 tug 0.002 strain 2.5
+== S2W_s45  yield resist [0.0503, 0.0175, 0.033, 0.0182]
+  detour_strong  n 96 followed 0.34 short-side 0.04 ended-before 0.61 | success 0.23 followed+success 0.20 kept 0.60 col 0.34 tug 0.007 strain 5.7
+  detour_weak    n 96 followed 0.48 short-side 0.05 ended-before 0.47 | success 0.11 followed+success 0.10 kept 0.98 col 0.21 tug 0.003 strain 6.5
+  detour_tap     n 96 followed 0.29 short-side 0.27 ended-before 0.44 | success 0.39 followed+success 0.18 kept 0.88 col 0.40 tug 0.002 strain 2.4

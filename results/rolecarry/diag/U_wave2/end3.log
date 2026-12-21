@@ -1,0 +1,13 @@
+S2IB_s52     follower         n 96 success 0.70 timeout 0.20 = reached-not-held 0.04 + within-1m 0.15 + far 0.01 | d_end of reached-not-held 0.22
+S2IB_s52     leader>follower  n 96 success 0.58 timeout 0.21 = reached-not-held 0.05 + within-1m 0.14 + far 0.02 | d_end of reached-not-held 0.28
+S2IB_s53     follower         n 96 success 0.71 timeout 0.21 = reached-not-held 0.05 + within-1m 0.15 + far 0.01 | d_end of reached-not-held 0.30
+S2IB_s53     leader>follower  n 96 success 0.57 timeout 0.18 = reached-not-held 0.03 + within-1m 0.12 + far 0.02 | d_end of reached-not-held 0.24
+S2XG_s62     follower         n 96 success 0.78 timeout 0.11 = reached-not-held 0.03 + within-1m 0.04 + far 0.04 | d_end of reached-not-held 0.25
+S2XG_s62     leader>follower  n 96 success 0.51 timeout 0.18 = reached-not-held 0.07 + within-1m 0.07 + far 0.03 | d_end of reached-not-held 0.29
+S2XG_s63     follower         n 96 success 0.69 timeout 0.20 = reached-not-held 0.09 + within-1m 0.07 + far 0.03 | d_end of reached-not-held 0.34
+S2XG_s63     leader>follower  n 96 success 0.43 timeout 0.16 = reached-not-held 0.04 + within-1m 0.09 + far 0.02 | d_end of reached-not-held 0.26
+S2B_s46      follower         n 96 success 0.14 timeout 0.75 = reached-not-held 0.11 + within-1m 0.49 + far 0.15 | d_end of reached-not-held 0.42
+S2B_s46      leader>follower  n 96 success 0.32 timeout 0.54 = reached-not-held 0.14 + within-1m 0.27 + far 0.14 | d_end of reached-not-held 0.48
+S2B_s47      follower         n 96 success 0.08 timeout 0.88 = reached-not-held 0.09 + within-1m 0.43 + far 0.35 | d_end of reached-not-held 0.40
+S2B_s47      leader>follower  n 96 success 0.30 timeout 0.49 = reached-not-held 0.10 + within-1m 0.19 + far 0.20 | d_end of reached-not-held 0.38
+DONE

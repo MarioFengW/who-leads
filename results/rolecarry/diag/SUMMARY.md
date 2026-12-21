@@ -882,3 +882,331 @@ Readings:
 - `role_oracle`'s 0.56 is capped by TAKEOVER (0.39: switching from `comply` to `geo` mid-episode
   collides often), not by following. It is a reference, not a ceiling.
 - Not calibrated: adversarial players (tug, then yield; never drop) need the demo-player suite.
+
+## R. Stage-2 pilot read (Dec 21, 00:05; PLAN 19:35)
+
+`S2P_s32` (ws5), `S2P_s33` (ws7): base recipe with `--pool axis --p-dead-end 0.15 --leader-ctl
+geo`, 30M. Evaluations as pre-registered; the scorecard v2 (SUMMARY Q2, calibrated before the
+pilot was read) is added as a descriptive reading (`Q_scorecard/score2_S2P.log`).
+
+Pre-registered readings (s32 / s33):
+1. **Learnability: fails.** Training success from real starts, last 2M decisions: 0.07 / 0.11
+   (< 0.2). The reverse start curriculum never fully reached real starts (`start_skip` still
+   0.05 / 0.10 at 30M; base: 0 from 15M). Outcomes in training: timeout 0.51-0.53, collision
+   0.22-0.24, detach 0.12-0.18.
+2. **Interference: total.** Lead-passive success (tier val) 0.01 / 0.00 vs 0.75: the pilot does
+   not lead a passive partner. With a passive partner (tier train) it times out in 87-88 of 96
+   episodes; it pushes at half a leader's strain (3.4-3.6 N vs 5.5-7.5) and dithers (action
+   jitter 0.09-0.12 vs 0.05-0.06 for stage-1 learners).
+3. **Following: learned, for the first time.** Tier train, geo leaders: `leader_strong` 0.62 /
+   0.55 (`comply` 0.72); `leader>mind` 0.58 / 0.55 (`comply` 0.50); follow test follow 0.50 /
+   0.50 (every earlier learner 0.00; stuck 0.46); `partner_auth` 0.85-0.89. `leader_weak` 0.03 /
+   0.00 (oracle 0.36), `leader_tap` 0.28 / 0.29 with auth 0.16-0.26 (not following).
+4. **Held-out v7 leaders:** `leader_strong` 0.46 / 0.48 (`comply` 0.57), `leader>mind` 0.45 /
+   0.43.
+
+Scorecard v2 (descriptive):
+
+| subject | LEAD | TAKEOVER | FOLLOW_strong | bar kept, strong | weak (followed) | **A** | yield: resist first 1 s / after 6 s |
+|---|---|---|---|---|---|---|---|
+| `S2P_s32` | 0.00 | 0.08 | **0.71** | 0.93 | 0.49 | 0.04 | 0.153 / 0.029 |
+| `S2P_s33` | 0.00 | 0.17 | **0.64** | 0.92 | 0.56 | 0.08 | 0.146 / 0.058 |
+| `comply` | 0.00 | 0.09 | 0.67 | 0.98 | 0.24 | 0.05 | 0.000 / 0.000 |
+| `role_oracle` | 0.73 | 0.39 | 0.69 | 0.97 | 0.32 | 0.56 | 0.001 / 0.016 |
+| `B640x4_s27` | 0.90 | 0.03 | 0.00 | 0.04 | 0.05 | 0.00 | 0.098 / 0.066 |
+
+Readings:
+- **The pilot is the mirror image of stage 1.** Stage 1 learned to lead and drops the bar with
+  any leader; the pilot learned to follow (as well as `comply` with strong leaders, better than
+  every reference at going along a weak leader's side) and does not lead. Neither does both:
+  `A` 0.00-0.08 against `role_oracle` 0.56.
+- **The pilot already shows the demo's "resist a little, then yield"**: resistance 0.15 in the
+  first second of a partner's lead, then 0.003-0.006 (1-3 s); stage-1 learners keep resisting
+  (0.05-0.07). The role-tug reward's ramp (free for 1 s, full after 3 s) is the likely source.
+- **It seems to perceive the partner's role but not to act on it.** The role head's mean error is
+  0.17-0.18 against a passive partner (target 0) and 0.18-0.21 against strong leaders (targets
+  0.6-1.0), i.e. it outputs low values for passive partners and high ones for leaders. (Mean
+  error only; the head outputs per row are not yet logged.)
+- **Why "wait" wins in this pool (hypothesis, from the reward and pool definitions):** an error
+  in one direction is cheap and in the other expensive. Waiting with a passive partner costs
+  0.01 per s (0.45 per episode at most; a timeout is not a failure), and half of the passive
+  partners take over after 5-25 s and rescue the waiter. Leading against a leader costs strain
+  and role tug and often ends in a detach (-1). Leading is needed only with the passive partners
+  that never take over, the hesitant ones and the 15 % that quit, a minority. Under uncertainty
+  the optimum is to wait and follow; the passive pool of stage 1 had no such alternative.
+
+## S. Pre-launch diagnosis of the pilot (Dec 21, 00:30-00:40; PLAN Dec 21 00:20 section 3)
+
+`S_diag/headprobe.py` (D1), `S_diag/videos/S2P_s32/` (D2: npz, mp4, sheets), training logs (D3).
+Key 1, tier train, geo leaders, both seats, 96 episodes per row.
+
+D1, role head output (partner authority estimate) and own push along the shortest route (a . g):
+
+| subject | passive partner: head / push | strong leader: head / push | after a leader quits (`leader>follower`): head before -> after / push | when a passive partner starts leading (`follower>leader`): head before -> after | AUC (leading vs not) |
+|---|---|---|---|---|---|
+| `S2P_s32` | 0.16 / 0.27 | 0.62 / 0.62 | 0.54 -> 0.36 / 0.07 | 0.16 -> 0.63 | 0.80 |
+| `S2P_s33` | 0.18 / 0.26 | 0.69 / 0.59 | 0.60 -> 0.40 / 0.09 | 0.18 -> 0.71 | 0.80 |
+| `B640x4_s27` | 0.00 / 0.63 | 0.00 / 0.71 | 0.00 -> 0.00 / 0.33 | 0.00 -> 0.00 | 0.58 |
+
+- The pilot perceives the partner's role and its changes (head low with a passive partner, high
+  with a leader; it rises within 1-4 s when a passive partner starts to lead and falls, more
+  slowly, when a leader quits). It under-acts when nobody leads: push 0.26-0.27 against the
+  stage-1 leader's 0.63, and 0.07-0.09 after a leader quits.
+- `B640x4_s27`'s role head outputs 0 everywhere (trained with passive partners only, target 0):
+  a warm start from it has to learn the head anew.
+
+D2, replays of `S2P_s32` (T4 2 / T1 2, seat 0):
+- Passive partner: the pair moves toward the goal the whole time, at |a| 0.42 and 0.19 m/s
+  (`R_s19` on the same episode: 0.74 and 0.31 m/s, success at 32 s) and times out 1.8 m (T4) /
+  0.9 m (T1) short. Half-hearted leading, not waiting.
+- `leader>follower`: the leader takes the pair past the large post; after it quits, the pair
+  slows to 0.02 m/s and stalls 2.2 m from the goal beside the post, the learner's lengthwise
+  command oscillating (dither).
+- `leader_strong` and `follower>leader`: success (33 s, 38 s).
+
+D3, training logs (last 40 iterations): role penalties are small (yields 0.04, against 0.03-0.04
+per episode, role tug 0.013 per decision); outcomes timeout 0.52-0.55, collision 0.21-0.23,
+detach 0.13-0.17; strain half the base's (0.16-0.18 vs 0.32).
+
+Consequence (PLAN 3b): W1-idle's target was raised before launch from a flat 0.3 (would hardly
+bind) to 0.75 x the scripted drivers' obstacle slow-down (0.30-0.75).
+
+## T. Stage P on the `B640x4` setting, and the stage-1 recipe (Dec 21, 02:45; PLAN note 21:45)
+
+Val key 1, tier val, n 96 per row; read with the 14:30 rule against `B640x4_s26/27` (the 0.2 arm).
+
+| arm | seeds: follower (lead-passive) / collision / timeout | mean | difference | threshold | verdict |
+|---|---|---|---|---|---|
+| 0.2 (`B640x4_s26/27`) | 0.83 / 0.02 / 0.07; 0.89 / 0.05 / 0.04 | 0.859 | — | — | control |
+| 0.1 (`P01x4_s34/35`) | 0.94 / 0.01 / 0.03; 0.86 / 0.08 / 0.02 | 0.901 | +0.042 | 0.090 | no |
+| 0.4 (`P04x4_s36/37`) | 0.90 / 0.03 / 0.06; 0.91 / 0.03 / 0.02 | 0.901 | +0.042 | 0.053 | no |
+
+- Neither arm wins (the binomial 2 x SE, 0.066, would not change this). By the 21:45 note the
+  stage-1 recipe is **`B640x4` with proximity 0.2** (`RECIPE.md` base + 32 x 20 envs, 120M
+  decisions, std cap 0.6 -> 0.15 over the 120M).
+- At 640 envs the proximity weight hardly matters: all six seeds of the setting lie at
+  0.83-0.94 (mean 0.887, collision 0.01-0.08), while at 160 envs 0.4 cost 0.10 (SUMMARY P).
+  Other rows are flat too (`leader_tap` 0.35-0.45, `hesit` 0.12-0.24, `follower>leader`
+  0.54-0.59).
+
+### T2. Stage 5: the single key-2 read and the gate (Dec 21, 02:50)
+
+`K2_stage1.json`: `--scene-key 2 --set fixed --roles axis --only follower leader_tap --n 64
+--tier val` (384 episodes per row and subject, the same scenes and seats for every subject).
+
+| subject | lead-passive success | collision | detach | timeout | time (s) | leader_tap |
+|---|---|---|---|---|---|---|
+| `B640x4_s26` | **0.839** | 0.068 | 0.055 | 0.039 | 26.4 | 0.37 |
+| `B640x4_s27` | **0.857** | 0.062 | 0.047 | 0.034 | 26.7 | 0.36 |
+| `R_s19` | 0.708 | 0.102 | 0.081 | 0.109 | 27.8 | 0.41 |
+| `R_s20` | 0.745 | 0.086 | 0.117 | 0.052 | 29.4 | 0.25 |
+| `R_s21` | 0.732 | 0.117 | 0.062 | 0.088 | 29.7 | 0.30 |
+
+- The choice holds on fresh scenes: `B640x4` 0.848 vs the base 0.728, +0.119 (2 x SE 0.037
+  binomial, 0.028 seed spread). Key 1 had shown +0.106.
+- **Gate passed**: seed mean 0.848 >= 0.75, every seed >= 0.65, collision 0.065 <= 0.10.
+  Stage 1 (lead a passive partner) is closed with the `B640x4` recipe.
+- Last-third checkpoints (`S5_ckpt.json`, key 1, row follower): 0.84-0.86 for ckpts 350 / 400 /
+  450 of both seeds, the same as `final.pt` (0.83 / 0.89): the curve is flat at the end. The
+  `final.pt` files stay the stage-1 policies; the warm start of wave 1 used `B640x4_s27/final.pt`.
+
+## U. Stage-2 wave 1, read by the rule of PLAN Dec 21 00:20, and its diagnosis (Dec 21, 04:10-04:40)
+
+Runs (all on the pilot's pool, 160 envs, 30M, one change each): W1-idle `S2I_s40/41`
+(`--r-role-idle-per-s 0.2`), W1-notake `S2N_s42/43` (`--p-takeover 0`), W1-warm `S2W_s44/45`
+(`--init B640x4_s27/final.pt`). Control: pilot `S2P_s32/33`. Files: `Q_scorecard/eps*_S2[INW]_*`,
+`score2_W1.log`; `U_wave1/rule.py` + `rule.log` (the rule), `head.log` (role-head probe),
+`endscan.py` + `end.log` (how the lead rows end), `replay2.py` + `videos/` (replays of the
+scorecard's own episodes, detour rows included).
+
+### U1. Scorecard v2 (key 1, tier train, geo leaders)
+
+| subject | LEAD | TAKE | LEAD_side | FOLLOW_strong | weak | tap | `A` | bar kept (detour strong) | resist 1-3 s |
+|---|---|---|---|---|---|---|---|---|---|
+| `S2P_s32` | 0.00 | 0.08 | 0.04 | 0.71 | 0.49 | 0.41 | 0.04 | 0.93 | 0.003 |
+| `S2P_s33` | 0.00 | 0.17 | 0.08 | 0.64 | 0.56 | 0.41 | 0.08 | 0.92 | 0.006 |
+| `S2I_s40` | 0.22 | 0.27 | 0.24 | 0.59 | 0.36 | 0.23 | **0.24** | 0.91 | 0.023 |
+| `S2I_s41` | 0.27 | 0.29 | 0.28 | 0.49 | 0.41 | 0.29 | **0.28** | 0.92 | 0.012 |
+| `S2N_s42` | 0.05 | 0.19 | 0.12 | 0.69 | 0.49 | 0.44 | 0.12 | 0.98 | 0.009 |
+| `S2N_s43` | 0.02 | 0.14 | 0.08 | 0.67 | 0.50 | 0.40 | 0.08 | 0.90 | 0.006 |
+| `S2W_s44` | 0.48 | 0.36 | 0.42 | 0.42 | 0.47 | 0.39 | 0.42 | **0.72** | **0.040** |
+| `S2W_s45` | 0.71 | 0.35 | 0.53 | 0.34 | 0.48 | 0.29 | 0.34 | **0.60** | 0.018 |
+
+Rule (seed means; threshold max(0.05, 2 x max(seed SE, binomial SE))):
+- W1-idle: `A` 0.263 vs 0.062, +0.201 > 0.055; guardrails pass (kept 0.91, resist 0.018).
+  **Wave-1 winner.** Weak side: `LEAD_side` 0.26; `FOLLOW_strong` fell 0.67 -> 0.54.
+- W1-notake: +0.036 < 0.059: no.
+- W1-warm: +0.318 > 0.084 on `A`, but kept 0.66 < 0.85 and resist 0.029 > 0.02: **not chosen**.
+
+Other evaluations (`S2*_s4N.log`, `_geo`, `_v7`): lead-passive on tier val 0.27 / 0.32 (W1-idle),
+0.03 / 0.01 (W1-notake), 0.48 / 0.66 (W1-warm), pilot 0.01 / 0.00, stage-1 0.83-0.89. The v7
+held-out leader rows track the geo rows within about 0.1. Training (last 10%, real starts
+reached by W1-idle and W1-warm, curriculum level 0.00): success 0.17-0.20 (idle), 0.10-0.11
+(notake), 0.26-0.30 (warm), pilot 0.09-0.10; detach 0.32-0.33 / 0.12-0.14 / 0.35-0.43 / 0.12-0.17.
+
+### U2. Diagnosis
+
+- **Role head (`head.log`)**: every arm tells a leading partner from a non-leading one (AUC
+  0.80-0.85; the pilot 0.80). W1-warm relearned the head (`B640x4_s27`: 0 everywhere, AUC 0.58).
+  Push along the route with a passive partner: pilot 0.27, notake 0.30-0.31, idle 0.41-0.42, warm
+  0.42-0.48, stage 1 0.63. After a leader quits: pilot 0.07-0.09, notake 0.12-0.13, idle
+  0.19-0.20, warm 0.24-0.25. Perception is not the bottleneck; acting on it is.
+- **How the lead-passive episodes end (`end.log`, 96 episodes each)**:
+
+  | subject | success | timeout | reached 0.25 m, not held | timeout within 1 m | timeout farther |
+  |---|---|---|---|---|---|
+  | `B640x4_s27` | 0.90 | 0.03 | 0.00 | 0.03 | 0.00 |
+  | `S2P_s32` | 0.00 | 0.91 | 0.02 | 0.23 | 0.66 |
+  | `S2I_s40` | 0.22 | 0.56 | 0.19 | 0.35 | 0.02 |
+  | `S2I_s41` | 0.27 | 0.54 | 0.06 | 0.46 | 0.02 |
+  | `S2N_s42` | 0.05 | 0.89 | 0.09 | 0.41 | 0.39 |
+  | `S2W_s45` | 0.71 | 0.21 | 0.04 | 0.11 | 0.05 |
+
+  W1-idle gets the bar to the goal area (far timeouts 0.02 vs the pilot's 0.66) and then stops
+  short: the final distance of its timeouts is mostly 0.25-0.5 m (37 of 54, 29 of 52). This is the
+  region where its idle term is off (within 1 m of the goal). Replay `follower` T4 1 seat 1: at
+  0.24 m at 27 s, then |a| about 0.2 and the bar drifts out to 0.5 m until 45 s.
+- **W1-warm's guardrail failures (replays of the detour rows and `follower>leader`)**: the early
+  detaches are not a fight about direction. It pushes the way the leader goes (cos +0.96-0.99)
+  but at |a| 0.93-0.97 while the leader commands 0.37-0.42; the wrist reaches 22 N within 2 s.
+  Detach in `follower>leader` 0.57-0.64 (pilot 0.20). Its std stayed at 0.15-0.16 for the whole
+  run (the checkpoint's), and its training detach was still 0.35-0.43 at 30M (0.70 at the start):
+  it was unlearning the stage-1 full-speed habit with almost no exploration.
+- **Collisions**: early collisions (< 4 s) are rare for every subject (<= 0.06). The detour rows
+  collide often for everyone because the forced longer side passes obstacles (`comply` 0.30,
+  `oracle` 0.74, `role_oracle` 0.28); W1-idle 0.34-0.50, pilot 0.24.
+- **W1-notake**: indistinguishable from the pilot in every measure (push, endings, follow side).
+
+### U3. What it means
+
+- An incentive to lead when the partner does not (W1-idle) works where the pool alone did not:
+  the learner now drives the bar to the goal with a passive partner and takes over after a leader
+  quits (0.27-0.29 vs 0.08-0.17), while it still follows strong leaders (0.49-0.59) and yields
+  (resist 0.018). Its remaining lead failure is the last metre, where I had switched the term off.
+- Starting from the stage-1 leader (W1-warm) gives the best lead side and relearns role
+  perception, but the stage-1 habit of driving at full speed survives with the leaders, at the
+  cost of the bar: not acceptable for the demo (never drop the bar).
+- Removing the takeover rescue does nothing; the waiting was not caused by it.
+- Wave 2 (PLAN Dec 21 04:40): the idle term with the scripted leader's final stretch, the idle
+  arm at 640 envs, the warm start with a fresh run's exploration, two more idle seeds.
+
+## V. Stage-2 wave 2, read by the rule of PLAN Dec 21 00:20 / 04:40, and its diagnosis (Dec 21, 06:30-07:26)
+
+Runs (pilot pool, 160 envs, 30M unless noted; one change each against a named control):
+W2-final `S2G_s50/51` (W1-idle + `--r-role-idle-final 1`), W2-explore `S2X_s54/55` (W1-warm +
+`--init-std 0.6`), W1-idle seeds 3-4 `S2I_s56/57`, x4 `S2B_s46/47` (pilot at 640 envs, 120M),
+`S2IB_s52/53` (W1-idle at 640 envs, 120M). Runs took about 2 h (30M) / 3.9 h (120M). Files:
+`Q_scorecard/eps*_S2{G,X,B,I}_*`; `U_wave2/rule2.py` + `rule2.log` (the rule; report-only
+`drop<1s`), `resgoal.py` + `resgoal.log` (resistance split by distance to the goal), `end.log`,
+`head.run.log`, `videos/` (replays). `S2B_s47` and `S2IB` not in yet.
+
+### V1. Scorecard v2 (key 1, tier train, geo leaders)
+
+| subject | LEAD | TAKE | LEAD_side | FOLLOW_strong | `A` | kept | resist 1-3 s | drop<1s |
+|---|---|---|---|---|---|---|---|---|
+| `S2I_s56` | 0.25 | 0.36 | 0.31 | 0.60 | 0.31 | 0.86 | 0.020 | 0.33 |
+| `S2G_s50` | 0.50 | 0.31 | 0.41 | 0.44 | **0.41** | 0.89 | 0.018 | 0.35 |
+| `S2G_s51` | 0.39 | 0.33 | 0.36 | 0.52 | **0.36** | 0.88 | 0.020 | 0.28 |
+| `S2X_s54` | 0.51 | 0.52 | 0.52 | 0.68 | 0.52 | 0.93 | 0.019 | 0.46 |
+| `S2X_s55` | 0.62 | 0.41 | 0.52 | 0.67 | 0.52 | 0.90 | **0.041** | 0.52 |
+| `S2B_s46` | 0.14 | 0.32 | 0.23 | 0.76 | 0.23 | 0.99 | 0.007 | 0.40 |
+
+`drop<1s` = share of `follower>leader` episodes that end in a detach within 1 s of the partner
+taking the lead (PLAN 06:50). References: pilot 0.11 / 0.16, W1-idle 0.27 / 0.36, W1-warm 0.59 /
+0.55, stage-1 `B640x4_s27` 0.38, `oracle` 0.38, `geo` 0.45, `role_oracle` 0.10.
+
+Rule (control W1-idle with its 4 seeds, `S2I_s57` landed 07:49: `A` 0.333; mean 0.292):
+- W2-final: `A` 0.383, +0.091 > 0.060; guardrails pass (kept 0.88, resist 0.019). **New stage-2
+  best.** Weak side: `FOLLOW_strong` 0.48 (W1-idle 0.53).
+- W2-explore: `A` 0.516, +0.224 > 0.061, but resist 0.030 > 0.02 (`S2X_s55` 0.041, bootstrap SE
+  0.011): **not chosen**. kept 0.91 passes (W1-warm 0.66): the std reset fixed the over-driving.
+- x4 on the pilot: `S2B_s46` alone `A` 0.23 vs pilot 0.06; read when `S2B_s47` lands.
+
+### V2. Diagnosis
+
+- **Drop within 1 s of a takeover (all arms; replays `videos/follower>leader`).** When a weak or
+  tapping leader takes over, its command falls from about 0.85 to about 0.1 in one step while the
+  bar moves at 0.35-0.45 m/s with 10-13 N on the subject's wrist: the force passes 22 N in 0.2-0.3
+  s, for the pilot as for S2X; the policies cut their push 2-3 steps too late. It grows with
+  leading speed. The 1-3 s resistance guardrail is computed on survivors only and does not see it.
+- **The resistance guardrail is mostly measured at the goal (`resgoal.log`).** 73-96% of every
+  arm's 1-3 s resistance happens within 0.3 m of the goal (scripted leader's final stretch, route
+  direction ill-defined); en route: S2X 0.016 / 0.005, S2G 0.002 / 0.004, S2I 0.011 / 0.008. The
+  top S2X episodes are all successes (a 0.3 s tug at 0.2 m; station-keeping under 0.1 m).
+- **Role modulation (`head.run.log`, `follower>leader`, push when the partner leads vs not):**
+  S2G 0.11 vs 0.62 (both seeds), S2I_s56 0.15 vs 0.58, S2X_s55 0.24 vs 0.56, S2X_s54 0.37 vs 0.45.
+  Head AUC 0.79-0.84 everywhere. S2X's `A` comes partly from leading whatever the partner does.
+- **How lead-passive ends (`end.log`)**: timeouts within 1 m of the goal 0.44 (S2I_s56) -> 0.23 /
+  0.19 (S2G): the final-stretch term works; reached-not-held 0.07-0.15. S2X 0.17-0.18 within 1 m,
+  0.05-0.24 far.
+
+### V3. What it means
+
+The final stretch is the second incentive that works (W1-idle +0.20, then +0.091), and S2G is the
+arm that changes its behaviour most with the partner's role. The warm start with a fresh std
+(S2X) has the best numbers on both sides but fails the registered resistance guardrail, whose
+value is dominated by the goal; and it modulates less. Batch size helps the pilot on both sides.
+The open demo risk for every arm is the takeover drop (`drop<1s` 0.28-0.52). Wave 3 (PLAN 07:18)
+combines: S2G at x4 (`S2GB_s60/61`) and S2X + the final-stretch term (`S2XG_s62/63`).
+
+### V4. x4 and wave 3 (Dec 21, 10:14-10:31; PLAN 10:26)
+
+| subject | LEAD | TAKE | LEAD_side | FOLLOW_strong | `A` | kept | resist 1-3 s (en route) | drop<1s | push partner leads / not |
+|---|---|---|---|---|---|---|---|---|---|
+| `S2B_s46` | 0.14 | 0.32 | 0.23 | 0.76 | 0.23 | 0.99 | 0.007 (0.003) | 0.40 | 0.34 / 0.45 |
+| `S2B_s47` | 0.08 | 0.30 | 0.19 | 0.73 | 0.19 | 0.95 | 0.002 (0.001) | 0.19 | 0.38 / 0.38 |
+| `S2IB_s52` | 0.70 | 0.58 | 0.64 | 0.71 | **0.64** | 0.93 | 0.021 (0.012) | 0.42 | 0.14 / 0.60 |
+| `S2IB_s53` | 0.71 | 0.57 | 0.64 | 0.72 | **0.64** | 0.90 | 0.030 (0.027) | 0.43 | 0.12 / 0.63 |
+| `S2XG_s62` | 0.78 | 0.51 | 0.65 | 0.63 | 0.63 | 0.81 | 0.053 (0.030) | 0.47 | 0.18 / 0.58 |
+| `S2XG_s63` | 0.69 | 0.43 | 0.56 | 0.44 | 0.44 | 0.64 | 0.098 (0.065) | 0.42 | 0.09 / 0.64 |
+
+(push columns: head probe, `follower>leader` row.)
+
+- **x4 on the pilot** (`S2B`): +0.148 over the pilot, guardrails pass, the best follower so far
+  (0.75, kept 0.97) but still hardly leads (lead-passive 0.08-0.14; its timeouts end within 1 m
+  in 0.43-0.49 and far in 0.15-0.35) and does not modulate its push (0.34-0.38 vs 0.38-0.45).
+- **x4 on W1-idle** (`S2IB`): `A` 0.64 on both seeds, above the privileged `role_oracle` (0.56);
+  lead-passive 0.70-0.71 (within-1m timeouts 0.15); the clearest role modulation with S2G (0.12-
+  0.14 vs 0.60-0.63). It fails the registered resistance guardrail (0.026), partly en route
+  (`S2IB_s53` 0.027): not chosen by the rule.
+- **W3-explore-final** (`S2XG`): dropped; over-drives strong detouring leaders (|a| 1.05-1.31
+  vs 0.91-1.0 at the bar's top speed; detach 18 / 35 of 96 vs 7-10 for S2X).
+- So far x4 is the strongest lever and the idle term the strongest incentive; their combination
+  with the final stretch (`S2GB`) is the next read.
+
+### V5. W3-final-x4 `S2GB` (Dec 21, 11:47-11:53; PLAN 11:53)
+
+| subject | LEAD | TAKE | LEAD_side | FOLLOW_strong | `A` | kept | resist 1-3 s (en route) | drop<1s | push partner leads / not | within-1m timeouts |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `S2GB_s60` | 0.79 | 0.60 | 0.70 | 0.67 | **0.67** | 0.96 | 0.036 (0.011) | 0.47 | 0.09 / 0.64 | 0.09 |
+| `S2GB_s61` | 0.75 | 0.51 | 0.63 | 0.71 | **0.63** | 0.92 | 0.043 (0.012) | 0.45 | 0.23 / 0.65 | 0.04 |
+
+- Best `A` (0.648) and lead-passive (0.77) so far, kept 0.94, strong role modulation (AUC 0.84 /
+  0.85). Fails the registered resistance guardrail (0.040): S2G stays the stage-2 best.
+- The resistance is at the goal (92-95% within 0.3 m) and in successful episodes: the learner
+  brakes against a creeping geo leader so the bar arrives inside the 0.05 m/s hold (replay
+  `S2GB_s61` T1/0/0). En route it is 0.011 / 0.012.
+- `follower>leader` detaches (43-47 of 96) are all `drop<1s`; replay `S2GB_s61` T1/2/0 adds an
+  over-braking reversal 3 steps after a tap leader's command drop (12 -> 21.8 N in 0.2 s).
+- Next (PLAN 11:53): 4 seeds each for S2GB and S2IB; the en-route resistance question goes to
+  the user.
+
+## W. The `follower>leader` switch (Dec 21, 13:31; report-only, `W_takeover/switch.py`, `read.log`)
+
+Key 1, the scorecard's own episodes; `reg` reproduces the scorecard's outcomes 768 / 768.
+Drops within 1 s, share of switched episodes:
+
+| arm (2 seeds) | registered | smooth takeover | true sudden stop | ideal reaction (privileged) | no reversal |
+|---|---|---|---|---|---|
+| S2G | 0.45 / 0.43 | 0.05 / 0.05 | 0.47 / 0.43 | 0.07 / 0.05 | 0.45 / 0.43 |
+| S2IB | 0.52 / 0.59 | 0.01 / 0.03 | 0.58 / 0.62 | 0.05 / 0.03 | 0.56 / 0.61 |
+| S2GB | 0.59 / 0.69 | 0.01 / 0.02 | 0.63 / 0.73 | 0.11 / 0.06 | 0.61 / 0.73 |
+| S2B | 0.41 / 0.19 | 0.00 / 0.01 | 0.50 / 0.28 | 0.04 / 0.00 | 0.45 / 0.22 |
+
+- Success after the switch, registered -> smooth: S2G 0.55 / 0.54 -> 0.91 / 0.90, S2IB 0.44 / 0.39 ->
+  0.90 / 0.93, S2GB 0.41 / 0.29 -> 0.92 / 0.82.
+- Drops follow the speed at the switch: none below 0.2 m/s, 0.95-1.00 above 0.4 m/s (S2G, S2IB, S2GB).
+- Fixed route share alone (0.5, registered takeover) makes it worse: 0.78-0.99 dropped for S2X, S2XG,
+  S2B_s46 and `geo`, 1-18 episodes left in the 1-3 s window. With the smooth takeover 65-82 are left.
+- `leader>follower` has the same clock problem: 13-48 of 96 episodes end before the partner quits.
+- Videos: `W_takeover/videos/1..4_*.mp4`.

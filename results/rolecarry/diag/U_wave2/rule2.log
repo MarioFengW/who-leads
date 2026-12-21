@@ -1,0 +1,37 @@
+S2B_s46    LEAD 0.14 TAKE 0.32 LEAD_side 0.229 FOLLOW_strong 0.760 A 0.229 kept 0.99 res1-3s 0.007 drop<1s 0.40
+S2B_s47    LEAD 0.08 TAKE 0.30 LEAD_side 0.193 FOLLOW_strong 0.729 A 0.193 kept 0.95 res1-3s 0.002 drop<1s 0.19
+S2GB_s60   LEAD 0.79 TAKE 0.60 LEAD_side 0.698 FOLLOW_strong 0.667 A 0.667 kept 0.96 res1-3s 0.036 drop<1s 0.47
+S2GB_s61   LEAD 0.75 TAKE 0.51 LEAD_side 0.630 FOLLOW_strong 0.708 A 0.630 kept 0.92 res1-3s 0.043 drop<1s 0.45
+S2G_s50    LEAD 0.50 TAKE 0.31 LEAD_side 0.406 FOLLOW_strong 0.438 A 0.406 kept 0.89 res1-3s 0.018 drop<1s 0.35
+S2G_s51    LEAD 0.39 TAKE 0.33 LEAD_side 0.359 FOLLOW_strong 0.521 A 0.359 kept 0.88 res1-3s 0.020 drop<1s 0.28
+S2IB_s52   LEAD 0.70 TAKE 0.58 LEAD_side 0.641 FOLLOW_strong 0.708 A 0.641 kept 0.93 res1-3s 0.021 drop<1s 0.42
+S2IB_s53   LEAD 0.71 TAKE 0.57 LEAD_side 0.641 FOLLOW_strong 0.719 A 0.641 kept 0.90 res1-3s 0.030 drop<1s 0.43
+S2I_s40    LEAD 0.22 TAKE 0.27 LEAD_side 0.245 FOLLOW_strong 0.594 A 0.245 kept 0.91 res1-3s 0.023 drop<1s 0.36
+S2I_s41    LEAD 0.27 TAKE 0.29 LEAD_side 0.281 FOLLOW_strong 0.490 A 0.281 kept 0.92 res1-3s 0.012 drop<1s 0.27
+S2I_s56    LEAD 0.25 TAKE 0.36 LEAD_side 0.307 FOLLOW_strong 0.604 A 0.307 kept 0.86 res1-3s 0.020 drop<1s 0.33
+S2I_s57    LEAD 0.33 TAKE 0.33 LEAD_side 0.333 FOLLOW_strong 0.448 A 0.333 kept 0.92 res1-3s 0.019 drop<1s 0.29
+S2P_s32    LEAD 0.00 TAKE 0.08 LEAD_side 0.042 FOLLOW_strong 0.708 A 0.042 kept 0.93 res1-3s 0.003 drop<1s 0.16
+S2P_s33    LEAD 0.00 TAKE 0.17 LEAD_side 0.083 FOLLOW_strong 0.635 A 0.083 kept 0.92 res1-3s 0.006 drop<1s 0.11
+S2W_s44    LEAD 0.48 TAKE 0.36 LEAD_side 0.422 FOLLOW_strong 0.417 A 0.417 kept 0.72 res1-3s 0.040 drop<1s 0.59
+S2W_s45    LEAD 0.71 TAKE 0.35 LEAD_side 0.531 FOLLOW_strong 0.344 A 0.344 kept 0.60 res1-3s 0.018 drop<1s 0.55
+S2XG_s62   LEAD 0.78 TAKE 0.51 LEAD_side 0.646 FOLLOW_strong 0.625 A 0.625 kept 0.81 res1-3s 0.053 drop<1s 0.47
+S2XG_s63   LEAD 0.69 TAKE 0.43 LEAD_side 0.557 FOLLOW_strong 0.438 A 0.438 kept 0.64 res1-3s 0.098 drop<1s 0.42
+S2X_s54    LEAD 0.51 TAKE 0.52 LEAD_side 0.516 FOLLOW_strong 0.677 A 0.516 kept 0.93 res1-3s 0.019 drop<1s 0.46
+S2X_s55    LEAD 0.62 TAKE 0.41 LEAD_side 0.516 FOLLOW_strong 0.667 A 0.516 kept 0.90 res1-3s 0.041 drop<1s 0.52
+
+pilot                n=2 A 0.062 [0.042, 0.083] LEAD_side 0.062 FOLLOW 0.672 | kept 0.92 [0.93, 0.92] res1-3s 0.0044 [0.003, 0.006]
+W1-idle (4 seeds)    n=4 A 0.292 [0.245, 0.281, 0.307, 0.333] LEAD_side 0.292 FOLLOW 0.534 | kept 0.90 [0.91, 0.92, 0.86, 0.92] res1-3s 0.0185 [0.023, 0.012, 0.02, 0.019]
+                     vs pilot (n=2): diff +0.229 SE seed 0.028 bin 0.020 thr 0.056 -> BEATS; guardrails pass | LEAD +0.229 FOLLOW -0.138
+W1-warm              n=2 A 0.380 [0.417, 0.344] LEAD_side 0.477 FOLLOW 0.380 | kept 0.66 [0.72, 0.6] res1-3s 0.0289 [0.04, 0.018]
+S2B (pilot x4)       n=2 A 0.211 [0.229, 0.193] LEAD_side 0.211 FOLLOW 0.745 | kept 0.97 [0.99, 0.95] res1-3s 0.0046 [0.007, 0.002]
+                     vs pilot (n=2): diff +0.148 SE seed 0.028 bin 0.024 thr 0.055 -> BEATS; guardrails pass | LEAD +0.148 FOLLOW +0.073
+S2G (idle+final)     n=2 A 0.383 [0.406, 0.359] LEAD_side 0.383 FOLLOW 0.479 | kept 0.88 [0.89, 0.88] res1-3s 0.0190 [0.018, 0.02]
+                     vs W1-idle (4 seeds) (n=4): diff +0.091 SE seed 0.030 bin 0.030 thr 0.060 -> BEATS; guardrails pass | LEAD +0.091 FOLLOW -0.055
+S2IB (idle x4)       n=2 A 0.641 [0.641, 0.641] LEAD_side 0.641 FOLLOW 0.714 | kept 0.91 [0.93, 0.9] res1-3s 0.0258 [0.021, 0.03]
+                     vs W1-idle (4 seeds) (n=4): diff +0.349 SE seed 0.019 bin 0.029 thr 0.059 -> BEATS; guardrails FAIL | LEAD +0.349 FOLLOW +0.180
+S2X (warm+std0.6)    n=2 A 0.516 [0.516, 0.516] LEAD_side 0.516 FOLLOW 0.672 | kept 0.91 [0.93, 0.9] res1-3s 0.0298 [0.019, 0.041]
+                     vs W1-idle (4 seeds) (n=4): diff +0.224 SE seed 0.019 bin 0.030 thr 0.061 -> BEATS; guardrails FAIL | LEAD +0.224 FOLLOW +0.138
+S2GB (final x4)      n=2 A 0.648 [0.667, 0.63] LEAD_side 0.664 FOLLOW 0.688 | kept 0.94 [0.96, 0.92] res1-3s 0.0397 [0.036, 0.043]
+                     vs S2G (idle+final) (n=2): diff +0.266 SE seed 0.030 bin 0.039 thr 0.077 -> BEATS; guardrails FAIL | LEAD +0.281 FOLLOW +0.208
+S2XG (explore+final) n=2 A 0.531 [0.625, 0.438] LEAD_side 0.602 FOLLOW 0.531 | kept 0.72 [0.81, 0.64] res1-3s 0.0758 [0.053, 0.098]
+                     vs S2X (warm+std0.6) (n=2): diff +0.016 SE seed 0.094 bin 0.044 thr 0.188 -> no; guardrails FAIL | LEAD +0.086 FOLLOW -0.141

@@ -132,6 +132,35 @@ for 3D before the first validation read.
   (`R_s19`, SUMMARY N2). Following is shown by the follow test (opposite sides) and by rows whose
   leader leaves the learner's own way.
 
+### Stage-2 measure: the role scorecard (PLAN Dec 20 22:00 - Dec 21 00:20; SUMMARY Q, R)
+
+Success rate does not measure adaptiveness: each single row is won by a non-adaptive script, and
+a learner that ignores a leader whose route matches its own still succeeds. Stage 2 is read on
+the scorecard v2 (`results/rolecarry/diag/Q_scorecard/calib.py`; key 1, tier train, geo
+leaders, both seats):
+- `LEAD` = success with a passive partner; `TAKEOVER` = success in `leader>follower`;
+  `LEAD_side` = their mean.
+- `FOLLOW_strong` = on the detour row (a strong leader forced to the longer side at every
+  decision; the first 16 key-1 scenes with a decision per task), the share of episodes whose bar
+  passed every decision on the leader's side. Success is not required.
+- **`A` = min(`LEAD_side`, `FOLLOW_strong`)**: the primary stage-2 measure (PLAN Dec 21 00:20,
+  section 1, with its secondary rule and guardrails: bar kept with a detouring strong leader
+  >= 0.85, yield resistance 1-3 s <= 0.02).
+- **Known flaw (PLAN Dec 21 13:31, SUMMARY W):** in the switch rows the partner switches at a random time,
+  and in `follower>leader` its takeover is a dead stop. The yield resistance is read on survivors only.
+  Scorecard v3 is proposed, not registered.
+- Calibrated on known answers before any learner was read with it: `role_oracle` (privileged
+  switcher) 0.56, `oracle` 0.32, `comply` 0.05, `geo` 0.02; stage-1 learners 0.00-0.02; pilot
+  0.04-0.08.
+- Not valid as following measures: `detour_tap` (a non-following learner passes on the leader's
+  side 0.20-0.22 of the time), the paired follow test (stuck even for `comply`), `effort_share`.
+  `detour_weak` is reported only.
+- Diagnosis tools that go with it (SUMMARY U): `U_wave1/replay2.py` records any scorecard
+  episode (detour rows included, same scene, seat and seed: outcomes match the scorecard) for
+  `trace.py render`; `U_wave1/endscan.py` splits the lead rows' timeouts into "reached the goal,
+  not held", "stopped within 1 m" and "farther"; `S_diag/headprobe.py` gives the role head's
+  output and the learner's push per row.
+
 ## Baselines measured so far (scripts only, before any training)
 
 Measured on validation scenes (key 1), 16 per task, both seats. These numbers were used to tune the

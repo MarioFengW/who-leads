@@ -31,6 +31,19 @@ Base reproduced over 3 new seeds (stage R, `R_s19/20/21`): lead-passive success 
 collision 0.07 / 0.07 / 0.14 on key 1 (SUMMARY O). For stage 2 (leading partners), the partner
 pool will add `--leader-ctl geo` (PLAN Dec 20, 16:35); it does not change `--pool passive`.
 
+Since then (SUMMARY P, R, T): **the stage-1 recipe is `B640x4`**: the table above with
+`--workers 32 --envs-per-worker 20 --total-steps 120e6` (640 envs, the same number of updates as
+the base, std cap 0.6 -> 0.15 over the 120M). Key 1: 0.86 vs 0.75; key 2 (fresh scenes, the
+gate): 0.848 vs 0.728, collision 0.065. Proximity 0.1 / 0.4 at this setting did not differ. The stage-2 pilot (`--pool axis --p-dead-end 0.15 --leader-ctl geo` on this
+base) learned to follow and stopped leading; stage 2 now tests incentive changes against it
+(PLAN Dec 21 00:20): `--r-role-idle-per-s`, `--p-takeover`, `--init` from a stage-1 leader.
+Wave 1 (SUMMARY U): `--r-role-idle-per-s 0.2` is the current stage-2 best (`A` 0.26 vs the
+pilot's 0.06, guardrails pass); wave 2 (PLAN Dec 21 04:40) adds `--r-role-idle-final 1` (the
+idle term follows the scripted leader into the goal) and `--init-std` (a warm start with a fresh
+run's exploration). Not a recipe yet: stage 2 has no final read.
+Since then (SUMMARY V, W): the same terms at 640 envs / 120M are the candidates (`S2IB`, `S2GB`); their
+full flags are in `HANDOVER.md`, section 4.
+
 ## Goal behaviour
 
 Complement the partner on the role map (authority × effort):
