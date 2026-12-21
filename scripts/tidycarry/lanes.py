@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 from reader import make_reader, mirror_policy_obs, policy_obs_dim
-from reward import Rest, Reward, clearance_potential
+from reward import ClearTrue, Rest, Reward, clearance_potential
 from sampling import make_sampler
 from scenes import (
     EXAM_LIKE,
@@ -232,6 +232,8 @@ class Lane:
         self.radius = self.params.success_radius
         # --r-rest (reward.Rest): None when off, so a run without it computes what it did before
         self.rest = Rest(a, self.params) if getattr(a, "r_rest", 0.0) else None
+        # --r-clear-true (reward.ClearTrue): None when off, likewise
+        self.clear = ClearTrue(a, self.params) if getattr(a, "r_clear_true", 0.0) else None
         self.seats_total = transitions_per_step(a)
         self.prng = np.random.default_rng([a.seed, lane, 77])
         self.seat, self.partner, self.mirrored = 0, None, False
@@ -353,6 +355,8 @@ class Lane:
             obs = _obs(self.env, self.env.observe())
         if self.rest is not None:
             self.rest.reset()
+        if self.clear is not None:
+            self.clear.reset(self.env)
         self.pobs = obs
         self.phi = clearance_potential(self.env, self.a.r_clear, self.a.clear_dist)
         return obs
@@ -418,6 +422,9 @@ class Lane:
             self.phi = phi2
         if self.rest is not None:
             r += self.rest(info, self.radius)
+        if self.clear is not None:
+            r += self.clear(env)
+            self.clear.trip_reward += r
         self.dist = info["goal_distance"]
         o = _obs(env, o)
         if term or trunc:
@@ -431,6 +438,10 @@ class Lane:
                 ep["sight"] = self.sight.record(self)
             if self.rest is not None:
                 ep["rest"] = self.rest.total  # this trip's --r-rest pay (outcomes rows sum it)
+            if self.clear is not None:  # --r-clear-true: its cost, the closest pass, all reward
+                ep["clear_true"] = self.clear.total
+                ep["clear_min"] = self.clear.min
+                ep["trip_reward"] = self.clear.trip_reward
             final = self._mine(o)
             return self._mine(self._begin()), r, term, trunc, ep, final, guess
         self.pobs = o

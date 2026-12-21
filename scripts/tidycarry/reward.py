@@ -1,6 +1,9 @@
-"""The team reward of train_ppo.py (see its docstring) and the clearance shaping (--r-clear)."""
+"""The team reward of train_ppo.py (see its docstring), the clearance shaping (--r-clear) and the
+true-geometry clearance cost (--r-clear-true, ClearTrue)."""
 
 from __future__ import annotations
+
+import math
 
 import numpy as np
 
@@ -32,6 +35,213 @@ def clearance_potential(env: TidyCarryEnv, k: float, dist: float) -> float:
     gap = (np.linalg.norm(a + t[:, None] * ab - c, axis=1) - r).min()
     pen += max(0.0, dist - gap)
     return -k * pen
+
+
+# --- --r-clear-true: true geometry ----------------------------------------------------------------
+
+CLEAR_MARGIN = 0.3  # m, default --clear-margin
+CLEAR_BODIES = ("robot0", "robot1", "bar")
+
+
+def _rect_sdf(points: np.ndarray, center, axis, half) -> np.ndarray:
+    """Signed distance (negative inside) from points (..., 2) to oriented rectangles given by
+    center (..., 2), unit long axis (..., 2) and half sizes (..., 2), broadcast together."""
+    px, py = points[..., 0] - center[..., 0], points[..., 1] - center[..., 1]
+    c, s = axis[..., 0], axis[..., 1]
+    qx = np.abs(px * c + py * s) - half[..., 0]
+    qy = np.abs(py * c - px * s) - half[..., 1]
+    return np.hypot(np.maximum(qx, 0.0), np.maximum(qy, 0.0)) + np.minimum(np.maximum(qx, qy), 0.0)
+
+
+def _axes(yaw) -> np.ndarray:
+    yaw = np.asarray(yaw, float)
+    return np.stack([np.cos(yaw), np.sin(yaw)], -1)
+
+
+def _corners(center, axis, half) -> np.ndarray:
+    """(..., 4, 2) corners of oriented rectangles (center, unit long axis, half sizes)."""
+    ux = axis * half[..., :1]
+    uy = np.stack([-axis[..., 1], axis[..., 0]], -1) * half[..., 1:]
+    signs = np.array(((1, 1), (-1, 1), (-1, -1), (1, -1)), float)
+    return (center[..., None, :] + signs[:, :1] * ux[..., None, :]
+            + signs[:, 1:] * uy[..., None, :])
+
+
+def _reach(axis, half, n) -> np.ndarray:
+    """Half extent along unit directions n of rectangles (unit long axis, half sizes)."""
+    along = np.abs(axis[..., 0] * n[..., 0] + axis[..., 1] * n[..., 1])
+    across = np.abs(axis[..., 0] * n[..., 1] - axis[..., 1] * n[..., 0])
+    return half[..., 0] * along + half[..., 1] * across
+
+
+class ShapeSet:
+    """A scene's physical statics as arrays: the four outer walls, the interior walls and the
+    obstacles (model.build_xml makes exactly these collide with the bases and the bar; start and
+    goal are not bodies). Boxes keep their real size and yaw; posts are discs."""
+
+    def __init__(self, shapes):
+        boxes = [s for s in shapes if s.type != "cylinder"]
+        posts = [s for s in shapes if s.type == "cylinder"]
+        self.box_c = np.array([s.center for s in boxes], float).reshape(-1, 2)
+        self.box_h = np.array([s.half[:2] for s in boxes], float).reshape(-1, 2)
+        self.box_u = _axes([s.yaw for s in boxes]).reshape(-1, 2)
+        self.box_v = np.stack([-self.box_u[:, 1], self.box_u[:, 0]], -1)
+        self.box_corners = _corners(self.box_c, self.box_u, self.box_h)  # (B, 4, 2)
+        self.post_c = np.array([s.center for s in posts], float).reshape(-1, 2)
+        self.post_r = np.array([s.radius for s in posts], float)
+
+    @classmethod
+    def of_scene(cls, scene) -> ShapeSet:
+        return cls(scene.all_walls() + tuple(scene.obstacles))
+
+    def distances(self, centers, halves, yaws) -> np.ndarray:
+        """(K,) signed distances (m, negative = overlap depth) from K oriented rectangles to the
+        nearest shape. Box pairs: when apart, the smallest distance of a corner of one to the
+        other (exact for two convex polygons); when they overlap (separating axis test over the
+        four edge normals), minus the depth along the best axis. Posts: the signed distance from
+        the post's centre to the rectangle, minus the radius (exact)."""
+        c = np.asarray(centers, float).reshape(-1, 2)
+        h = np.asarray(halves, float).reshape(-1, 2)
+        u = _axes(yaws).reshape(-1, 2)
+        best = np.full(len(c), np.inf)
+        if len(self.post_r):
+            d = _rect_sdf(self.post_c[None], c[:, None], u[:, None], h[:, None]) - self.post_r
+            best = np.minimum(best, d.min(1))
+        if len(self.box_h):
+            mine = _corners(c, u, h)  # (K, 4, 2)
+            d_mine = _rect_sdf(mine[:, None], self.box_c[None, :, None], self.box_u[None, :, None],
+                               self.box_h[None, :, None]).min(2)  # (K, B)
+            d_theirs = _rect_sdf(self.box_corners[None], c[:, None, None], u[:, None, None],
+                                 h[:, None, None]).min(2)
+            apart = np.minimum(d_mine, d_theirs)
+            k, b = len(c), len(self.box_h)
+            v = np.stack([-u[:, 1], u[:, 0]], -1)
+            n = np.concatenate([np.broadcast_to(u[:, None, None], (k, b, 1, 2)),
+                                np.broadcast_to(v[:, None, None], (k, b, 1, 2)),
+                                np.broadcast_to(self.box_u[None, :, None], (k, b, 1, 2)),
+                                np.broadcast_to(self.box_v[None, :, None], (k, b, 1, 2))], 2)
+            gap = np.abs(((self.box_c[None] - c[:, None])[:, :, None] * n).sum(-1))  # (K, B, 4)
+            sep = (gap - _reach(u[:, None, None], h[:, None, None], n)
+                   - _reach(self.box_u[None, :, None], self.box_h[None, :, None], n)).max(2)
+            best = np.minimum(best, np.where(sep < 0, sep, apart).min(1))
+        return best
+
+    def distance(self, center, half, yaw: float) -> float:
+        """distances() for one rectangle."""
+        return float(self.distances([center], [half], [yaw])[0])
+
+    def polygon_distance(self, poly: np.ndarray) -> float:
+        """Signed distance (m, negative = overlap depth) from a convex polygon (V, 2), corners in
+        counter-clockwise order, to the nearest shape; exact as distances(). Boxes: when apart,
+        the smallest corner-to-other distance; when they overlap (separating axes: the polygon's
+        edge normals and the box's two), minus the depth along the best axis. Posts: the signed
+        distance from the centre to the polygon, minus the radius."""
+        poly = np.asarray(poly, float)
+        best = math.inf
+        if len(self.post_r):
+            best = float((_poly_sdf(self.post_c, poly) - self.post_r).min())
+        if len(self.box_h):
+            d_mine = _rect_sdf(poly[None], self.box_c[:, None], self.box_u[:, None],
+                               self.box_h[:, None]).min(1)  # (B,)
+            d_theirs = _poly_sdf(self.box_corners.reshape(-1, 2), poly).reshape(-1, 4).min(1)
+            apart = np.minimum(d_mine, d_theirs)
+            e = np.roll(poly, -1, 0) - poly
+            ln = np.hypot(e[:, 0], e[:, 1])
+            keep = ln > 1e-12
+            normals = np.stack([e[keep, 1], -e[keep, 0]], 1) / ln[keep, None]  # (E, 2)
+            n = np.concatenate([np.broadcast_to(normals[None], (len(self.box_h),) + normals.shape),
+                                self.box_u[:, None], self.box_v[:, None]], 1)  # (B, E + 2, 2)
+            pp = np.einsum("vk,bak->bav", poly, n)  # polygon corners on each axis
+            pb = np.einsum("bck,bak->bac", self.box_corners, n)  # box corners on each axis
+            sep = np.maximum(pb.min(2) - pp.max(2), pp.min(2) - pb.max(2)).max(1)
+            best = min(best, float(np.where(sep < 0, sep, apart).min()))
+        return best
+
+
+def _poly_sdf(points: np.ndarray, poly: np.ndarray) -> np.ndarray:
+    """Signed distance (negative inside) from points (P, 2) to a convex polygon (V, 2) with
+    counter-clockwise corners (a degenerate polygon, a segment or a point, has no inside)."""
+    a = poly[None]  # (1, V, 2)
+    e = np.roll(poly, -1, 0)[None] - a
+    w = points[:, None] - a  # (P, V, 2)
+    t = np.clip((w * e).sum(-1) / np.maximum((e * e).sum(-1), 1e-300), 0.0, 1.0)
+    d = np.hypot(*np.moveaxis(w - t[..., None] * e, -1, 0)).min(1)
+    cross = e[..., 0] * w[..., 1] - e[..., 1] * w[..., 0]
+    x, y = poly[:, 0], poly[:, 1]
+    area = float((x * np.roll(y, -1) - np.roll(x, -1) * y).sum())
+    inside = (cross > 0).all(1) & (area > 1e-12)
+    return np.where(inside, -d, d)
+
+
+def body_footprints(raw: dict, params) -> dict:
+    """(center, half sizes, yaw) of both bases (their collision boxes, base_length x base_width,
+    at the base pose; the bases only slide and turn about z, so this is exact)."""
+    return {name: ((float(x), float(y)), (params.base_length / 2, params.base_width / 2),
+                   float(yaw))
+            for name, (x, y, yaw) in zip(CLEAR_BODIES[:2], raw["robot_pose"], strict=True)}
+
+
+def bar_outline(raw: dict, params) -> np.ndarray:
+    """The bar's floor footprint: the convex hull (counter-clockwise) of the 8 corners of its geom
+    (bar_length x bar_width x bar_thickness at bar_pos, axes bar_mat) projected on the floor. The
+    bar is a free body: pitch and roll change this outline, not only its yaw. A projected box is
+    the sum of its three projected half axes (a zonogon): walking the axes in angle order gives
+    its (up to 6) corners."""
+    half = np.array((params.bar_length, params.bar_width, params.bar_thickness)) / 2
+    g = (np.asarray(raw["bar_mat"], float)[:2] * half).T  # (3, 2) projected half axes
+    g = g[np.hypot(g[:, 0], g[:, 1]) > 1e-12]
+    flip = (g[:, 1] < 0) | ((g[:, 1] == 0) & (g[:, 0] < 0))
+    g[flip] *= -1  # every axis pointing into the upper half plane
+    g = g[np.argsort(np.arctan2(g[:, 1], g[:, 0]))]
+    c = np.asarray(raw["bar_pos"], float)[:2]
+    if not len(g):
+        return c[None]
+    steps = np.concatenate([2 * g, -2 * g])
+    return c - g.sum(0) + np.concatenate([np.zeros((1, 2)), np.cumsum(steps, 0)[:-1]])
+
+
+def clear_cost(d: float, margin: float) -> float:
+    """clip((margin - d) / margin, 0, 1) ** 2: 0 at d >= margin, 1 at contact or overlap."""
+    x = min(1.0, max(0.0, (margin - d) / margin))
+    return x * x
+
+
+class ClearTrue:
+    """--r-clear-true W with --clear-margin M: a per-decision cost, after the decision,
+        -W * sum over b in (robot0 base, robot1 base, bar) of clip((M - d_b) / M, 0, 1) ** 2,
+    d_b = signed distance (m) from body b's real footprint to the nearest physical static (outer
+    and interior walls, obstacles as their real oriented boxes or discs; ShapeSet). Robot-robot
+    and bar-robot distances are left out. Never positive; 0 when every body is at least M from
+    everything; at most 3 W per decision. Unlike --r-clear it is not a potential: it does change
+    what is best (keep M away, or pass close for less time)."""
+
+    def __init__(self, a, params):
+        self.w = float(a.r_clear_true)
+        self.margin = float(getattr(a, "clear_margin", CLEAR_MARGIN))
+        self.params = params
+        self.shapes, self._scene = None, None
+        self.total, self.min, self.trip_reward = 0.0, math.inf, 0.0
+
+    def reset(self, env: TidyCarryEnv) -> None:
+        if self._scene is not env.scene:
+            self.shapes, self._scene = ShapeSet.of_scene(env.scene), env.scene
+        self.total, self.min, self.trip_reward = 0.0, math.inf, 0.0
+
+    def distances(self, env: TidyCarryEnv) -> dict:
+        """{body: signed distance (m) to the nearest static}, for the env's current state."""
+        raw = env.raw_state()
+        f = body_footprints(raw, self.params)
+        d = self.shapes.distances(*zip(*f.values(), strict=True))
+        out = dict(zip(f, map(float, d), strict=True))
+        out["bar"] = self.shapes.polygon_distance(bar_outline(raw, self.params))
+        return out
+
+    def __call__(self, env: TidyCarryEnv) -> float:
+        d = self.distances(env)
+        self.min = min(self.min, *d.values())
+        r = -self.w * sum(clear_cost(x, self.margin) for x in d.values())
+        self.total += r
+        return r
 
 
 class Reward:

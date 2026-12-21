@@ -49,7 +49,19 @@ Night-1 options (Dec 18): --init-from MODEL.zip warm-starts weights and normaliz
 checkpoint loads its own vecnormalize_<N>_steps.pkl); --penalty-ramp N scales bump, strain and fail
 from 0 to full over the first N robot steps; --r-clear K adds potential-based clearance shaping
 phi = -K * sum over robots and the bar of max(0, --clear-dist - gap to the nearest obstacle
-surface), reward += gamma * phi' - phi (obstacles only, not walls).
+surface), reward += gamma * phi' - phi (obstacles only, not walls; a box counts as its bounding
+circle, so do not use it on T4 / T8).
+--r-clear-true W (T148 plan 9.6, default 0 = off) with --clear-margin M (default 0.3 m): a cost
+after every decision, -W * sum over the two bases and the bar of clip((M - d) / M, 0, 1)^2, d = the
+signed distance (m) from that body's real footprint (base collision box 0.54 x 0.50 at its pose; the
+bar: the hull of its 1.8 x 0.16 x 0.004 plate's 8 corners projected on the floor, so pitch and roll
+count) to the nearest physical static: the outer and interior walls and every
+obstacle as its real oriented box or disc (reward.ClearTrue). The other robot and the bar-to-robot
+distance are not counted; start and goal are not bodies. Never positive, 0 when every body is at
+least M from everything, at most 3 W per decision. Not a potential: it pays to keep the margin, and
+also to spend less time inside it. Trip records get clear_true (the trip's cost), clear_min (the
+closest any of the three came, m) and trip_reward (the trip's whole team reward, cost included);
+outcomes.jsonl rows clear_true_mean, clear_min_mean and trip_reward_mean (per trip).
 
 Warm start detail: by default the warm-started robot acts exactly like the source (same weights,
 same normalizer mean/var; new Reader inputs get mean 0 / var 1 and zero weights). The normalizer
@@ -200,7 +212,13 @@ from reader import (  # noqa: E402, F401
     mirror_policy_obs,
     policy_obs_dim,
 )
-from reward import BASE_REACH, STOP_SPEED, Reward, clearance_potential  # noqa: E402, F401
+from reward import (  # noqa: E402, F401
+    BASE_REACH,
+    CLEAR_MARGIN,
+    STOP_SPEED,
+    Reward,
+    clearance_potential,
+)
 from sampling import check as check_sampling  # noqa: E402
 from scenes import (  # noqa: E402, F401
     EMPTY_TRIPS,
@@ -296,6 +314,15 @@ def check_rest_args(a) -> None:
         raise SystemExit(f"--rest-speed must be finite and > 0 m/s, got {v}")
 
 
+def check_clear_true_args(a) -> None:
+    """Refuse bad --r-clear-true / --clear-margin before any worker starts."""
+    w, m = getattr(a, "r_clear_true", 0.0), getattr(a, "clear_margin", CLEAR_MARGIN)
+    if not (math.isfinite(w) and w >= 0.0):
+        raise SystemExit(f"--r-clear-true must be finite and >= 0, got {w}")
+    if not (math.isfinite(m) and m > 0.0):
+        raise SystemExit(f"--clear-margin must be finite and > 0 m, got {m}")
+
+
 def check_output_dir(a) -> None:
     """Refuse an output folder that is the run folder of the warm start or of a pool partner:
     the new run would overwrite the model, normalizer and cmd.txt it starts from (and its lineage
@@ -316,6 +343,7 @@ def check_partner_args(a) -> None:
     check_adaptive_args(a)
     check_speed_args(a)
     check_rest_args(a)
+    check_clear_true_args(a)
     if a.lanes < 1:
         raise SystemExit("--lanes must be >= 1")
     if a.pool_lanes < 0 or a.scripted_lanes < 0:
@@ -499,6 +527,12 @@ def main() -> None:
     ap.add_argument("--penalty-ramp", type=int, default=0, help="bump/strain/fail 0->full over N")
     ap.add_argument("--r-clear", type=float, default=0.0, help="clearance shaping weight")
     ap.add_argument("--clear-dist", type=float, default=0.5, help="m, shaping starts below this")
+    ap.add_argument("--r-clear-true", type=float, default=0.0,
+                    help="W: per-decision cost -W * sum over both bases and the bar of "
+                         "clip((M - d) / M, 0, 1)^2, d = distance to the nearest wall or obstacle "
+                         "with true shapes (oriented boxes; reward.ClearTrue; 0 = off; for T4/T8)")
+    ap.add_argument("--clear-margin", type=float, default=CLEAR_MARGIN,
+                    help="M (m) of --r-clear-true: no cost at or beyond it (default 0.3)")
     ap.add_argument("--pool", default="", help="NAME=MODEL.zip,... frozen practice partners")
     ap.add_argument("--pool-lanes", type=int, default=0)
     ap.add_argument("--pool-mirror", type=float, default=0.0,
@@ -713,6 +747,10 @@ def main() -> None:
                 if args.r_rest:  # --r-rest: its pay summed over the trips of this row
                     row["rest_sum"] = round(sum(e["rest"] for e in eps), 6)
                     row["rest_mean"] = round(row["rest_sum"] / len(eps), 6) if eps else None
+                if args.r_clear_true:  # --r-clear-true: per-trip means over the trips of this row
+                    for k in ("clear_true", "clear_min", "trip_reward"):
+                        row[f"{k}_mean"] = (round(sum(e[k] for e in eps) / len(eps), 6)
+                                            if eps else None)
                 row["by_kind"] = {k: [sum(e["kind"] == k for e in eps),
                                       sum(e["kind"] == k and e["outcome"] == "success"
                                           for e in eps)]
