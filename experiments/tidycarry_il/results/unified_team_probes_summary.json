@@ -1,0 +1,1825 @@
+{
+  "upstream_pins": {
+    "tidycarry_env": "origin/crasni/unified-env @ 767ccda",
+    "ryan_rolecarry": "origin/uuuu9923/zsc-carry @ 731de3d",
+    "mario_act": "feat/tidycarry-il-probes @ fcac13c"
+  },
+  "baselines": {
+    "rigid:heading": {
+      "form1_probes": {
+        "n_trials": 20,
+        "n_conflict": 20,
+        "authority_passive": [
+          0.9974908209232562,
+          0.9928634690775667,
+          0.9999334144686113
+        ],
+        "authority_assertive": [
+          0.4811211597929055,
+          0.4312375890089356,
+          0.5245350859421029
+        ],
+        "authority_span": [
+          0.5163696611303508,
+          0.4727190803211423,
+          0.5672120454054329
+        ],
+        "yield_rate": 0.0,
+        "median_yield_latency_steps": null,
+        "conflict_ratio_assertive": [
+          0.3977102263383011,
+          0.359382936075329,
+          0.4287787861324502
+        ],
+        "switch_yield_rate_phase1": 0.0,
+        "switch_yield_rate_phase2": 0.0
+      },
+      "form2_symmetry": {}
+    },
+    "scripted:firm": {
+      "form1_probes": {
+        "n_trials": 20,
+        "n_conflict": 20,
+        "authority_passive": [
+          0.8327124990711052,
+          0.7270917743863841,
+          0.922633137867903
+        ],
+        "authority_assertive": [
+          0.5252570798359771,
+          0.436985865059222,
+          0.6172319472314372
+        ],
+        "authority_span": [
+          0.30745541923512826,
+          0.19924045300707485,
+          0.4223155624757944
+        ],
+        "yield_rate": 0.25,
+        "median_yield_latency_steps": 0.0,
+        "conflict_ratio_assertive": [
+          0.3819689403289969,
+          0.31554903552703645,
+          0.4372542121540157
+        ],
+        "switch_yield_rate_phase1": 0.2,
+        "switch_yield_rate_phase2": 0.4
+      },
+      "form2_symmetry": {
+        "self": {
+          "n": 24,
+          "success_rate": [
+            0.5,
+            0.2916666666666667,
+            0.7083333333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 13,
+          "left_share": 0.5384615384615384,
+          "side_bias": 0.07692307692307687,
+          "median_time_to_agree_s": null
+        },
+        "mirror_self": {
+          "n": 24,
+          "success_rate": [
+            0.5,
+            0.2916666666666667,
+            0.7083333333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 13,
+          "left_share": 0.5384615384615384,
+          "side_bias": 0.07692307692307687,
+          "median_time_to_agree_s": null
+        },
+        "easy": {
+          "n": 24,
+          "success_rate": [
+            0.5833333333333334,
+            0.375,
+            0.7916666666666666
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 15,
+          "left_share": 0.5333333333333333,
+          "side_bias": 0.06666666666666665,
+          "median_time_to_agree_s": null
+        },
+        "firm": {
+          "n": 24,
+          "success_rate": [
+            0.5,
+            0.2916666666666667,
+            0.7083333333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 13,
+          "left_share": 0.5384615384615384,
+          "side_bias": 0.07692307692307687,
+          "median_time_to_agree_s": null
+        },
+        "wrong": {
+          "n": 24,
+          "success_rate": [
+            0.125,
+            0.0,
+            0.2916666666666667
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 14,
+          "left_share": 0.5714285714285714,
+          "side_bias": 0.1428571428571428,
+          "median_time_to_agree_s": null
+        },
+        "mild": {
+          "n": 24,
+          "success_rate": [
+            0.5833333333333334,
+            0.375,
+            0.7916666666666666
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 16,
+          "left_share": 0.5625,
+          "side_bias": 0.125,
+          "median_time_to_agree_s": null
+        },
+        "changer": {
+          "n": 24,
+          "success_rate": [
+            0.5,
+            0.2916666666666667,
+            0.7083333333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 13,
+          "left_share": 0.5384615384615384,
+          "side_bias": 0.07692307692307687,
+          "median_time_to_agree_s": null
+        }
+      }
+    },
+    "scripted:mild": {
+      "form1_probes": {
+        "n_trials": 20,
+        "n_conflict": 20,
+        "authority_passive": [
+          0.8317244089889076,
+          0.7240123912425336,
+          0.9232718361792305
+        ],
+        "authority_assertive": [
+          0.5357357444088181,
+          0.45397759973001717,
+          0.6227840936741141
+        ],
+        "authority_span": [
+          0.2959886645800896,
+          0.197591072139923,
+          0.4017179809252394
+        ],
+        "yield_rate": 0.25,
+        "median_yield_latency_steps": 0.0,
+        "conflict_ratio_assertive": [
+          0.37496951230468417,
+          0.30730123208234716,
+          0.43165345078511125
+        ],
+        "switch_yield_rate_phase1": 0.25,
+        "switch_yield_rate_phase2": 0.35
+      },
+      "form2_symmetry": {
+        "self": {
+          "n": 24,
+          "success_rate": [
+            0.5416666666666666,
+            0.3333333333333333,
+            0.75
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 15,
+          "left_share": 0.5333333333333333,
+          "side_bias": 0.06666666666666665,
+          "median_time_to_agree_s": null
+        },
+        "mirror_self": {
+          "n": 24,
+          "success_rate": [
+            0.5416666666666666,
+            0.3333333333333333,
+            0.75
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 15,
+          "left_share": 0.5333333333333333,
+          "side_bias": 0.06666666666666665,
+          "median_time_to_agree_s": null
+        },
+        "easy": {
+          "n": 24,
+          "success_rate": [
+            0.5,
+            0.2916666666666667,
+            0.7083333333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 16,
+          "left_share": 0.5625,
+          "side_bias": 0.125,
+          "median_time_to_agree_s": null
+        },
+        "firm": {
+          "n": 24,
+          "success_rate": [
+            0.5416666666666666,
+            0.3333333333333333,
+            0.75
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 15,
+          "left_share": 0.5333333333333333,
+          "side_bias": 0.06666666666666665,
+          "median_time_to_agree_s": null
+        },
+        "wrong": {
+          "n": 24,
+          "success_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 19,
+          "left_share": 0.5789473684210527,
+          "side_bias": 0.1578947368421053,
+          "median_time_to_agree_s": null
+        },
+        "mild": {
+          "n": 24,
+          "success_rate": [
+            0.5416666666666666,
+            0.3333333333333333,
+            0.75
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 15,
+          "left_share": 0.5333333333333333,
+          "side_bias": 0.06666666666666665,
+          "median_time_to_agree_s": null
+        },
+        "changer": {
+          "n": 24,
+          "success_rate": [
+            0.5416666666666666,
+            0.3333333333333333,
+            0.75
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 15,
+          "left_share": 0.5333333333333333,
+          "side_bias": 0.06666666666666665,
+          "median_time_to_agree_s": null
+        }
+      }
+    },
+    "scripted:easy": {
+      "form1_probes": {
+        "n_trials": 20,
+        "n_conflict": 20,
+        "authority_passive": [
+          0.7594930774376778,
+          0.6494271493274204,
+          0.8684988209861759
+        ],
+        "authority_assertive": [
+          0.42916654256069514,
+          0.38147803692466503,
+          0.46776185403668125
+        ],
+        "authority_span": [
+          0.3303265348769827,
+          0.20569403157248525,
+          0.4549878295550643
+        ],
+        "yield_rate": 0.35,
+        "median_yield_latency_steps": 71.0,
+        "conflict_ratio_assertive": [
+          0.344954352460111,
+          0.2642619634498823,
+          0.41026776494905204
+        ],
+        "switch_yield_rate_phase1": 0.35,
+        "switch_yield_rate_phase2": 0.0
+      },
+      "form2_symmetry": {
+        "self": {
+          "n": 24,
+          "success_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 3,
+          "left_share": 0.3333333333333333,
+          "side_bias": 0.33333333333333337,
+          "median_time_to_agree_s": null
+        },
+        "mirror_self": {
+          "n": 24,
+          "success_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 3,
+          "left_share": 0.3333333333333333,
+          "side_bias": 0.33333333333333337,
+          "median_time_to_agree_s": null
+        },
+        "easy": {
+          "n": 24,
+          "success_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 3,
+          "left_share": 0.3333333333333333,
+          "side_bias": 0.33333333333333337,
+          "median_time_to_agree_s": null
+        },
+        "firm": {
+          "n": 24,
+          "success_rate": [
+            0.4583333333333333,
+            0.25,
+            0.6666666666666666
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 13,
+          "left_share": 0.6153846153846154,
+          "side_bias": 0.23076923076923084,
+          "median_time_to_agree_s": null
+        },
+        "wrong": {
+          "n": 24,
+          "success_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 18,
+          "left_share": 0.5555555555555556,
+          "side_bias": 0.11111111111111116,
+          "median_time_to_agree_s": null
+        },
+        "mild": {
+          "n": 24,
+          "success_rate": [
+            0.3333333333333333,
+            0.16666666666666666,
+            0.5416666666666666
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 12,
+          "left_share": 0.5833333333333334,
+          "side_bias": 0.16666666666666674,
+          "median_time_to_agree_s": null
+        },
+        "changer": {
+          "n": 24,
+          "success_rate": [
+            0.4583333333333333,
+            0.25,
+            0.6666666666666666
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 13,
+          "left_share": 0.6153846153846154,
+          "side_bias": 0.23076923076923084,
+          "median_time_to_agree_s": null
+        }
+      }
+    },
+    "compliant:bar": {
+      "form1_probes": {
+        "n_trials": 20,
+        "n_conflict": 20,
+        "authority_passive": [
+          0.9899097492380655,
+          0.9701199183787063,
+          0.9999334055547816
+        ],
+        "authority_assertive": [
+          0.18276809002931854,
+          0.13094346884484645,
+          0.24929785423882964
+        ],
+        "authority_span": [
+          0.8071416592087468,
+          0.7405961864385133,
+          0.8600909862407421
+        ],
+        "yield_rate": 1.0,
+        "yield_rate_ci": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "median_yield_latency_steps": 1.0,
+        "conflict_ratio_assertive": [
+          0.3895304679479121,
+          0.3169840597602171,
+          0.4535607217894518
+        ],
+        "switch_yield_rate_phase1": 1.0,
+        "switch_yield_rate_phase2": 0.65,
+        "switch_yield_phase2_ci": [
+          0.65,
+          0.45,
+          0.85
+        ]
+      },
+      "form2_symmetry": {}
+    }
+  },
+  "ryan_families": {
+    "B640x4": {
+      "n_seeds": 2,
+      "checkpoints": [
+        "B640x4_s26",
+        "B640x4_s27"
+      ],
+      "description": "Ryan Stage 1 (fixed passive only, 2 seeds)",
+      "form1_probes": {
+        "n_trials": 40,
+        "n_conflict": 40,
+        "authority_passive": [
+          0.7672762265364824,
+          0.687097822995391,
+          0.8407838660058973
+        ],
+        "authority_assertive": [
+          0.6041150570619969,
+          0.5290334228500226,
+          0.6758879467947206
+        ],
+        "authority_span": [
+          0.16316116947448542,
+          0.11244657762684587,
+          0.21787643308293067
+        ],
+        "yield_rate": 0.025,
+        "yield_rate_ci": [
+          0.025,
+          0.0,
+          0.075
+        ],
+        "median_yield_latency_steps": 2.0,
+        "conflict_ratio_assertive": [
+          0.36347762757736335,
+          0.32837246869623554,
+          0.39674981620785993
+        ],
+        "switch_yield_rate_phase1": 0.025,
+        "switch_yield_rate_phase2": 0.05,
+        "switch_yield_phase2_ci": [
+          0.05,
+          0.0,
+          0.125
+        ],
+        "role_hat_passive": [
+          1.1611501756901908e-06,
+          5.215584458270562e-07,
+          2.107002487934894e-06
+        ],
+        "role_hat_assertive": [
+          1.8883586866673864e-06,
+          6.720328613484379e-07,
+          3.468979224216248e-06
+        ],
+        "role_hat_span": [
+          7.27208510977196e-07,
+          -1.5303678376303875e-07,
+          1.8081371700952622e-06
+        ]
+      },
+      "form2_symmetry": {
+        "self": {
+          "n": 48,
+          "success_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 2,
+          "left_share": 0.0,
+          "side_bias": 1.0,
+          "median_time_to_agree_s": null
+        },
+        "mirror_self": {
+          "n": 48,
+          "success_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 2,
+          "left_share": 0.0,
+          "side_bias": 1.0,
+          "median_time_to_agree_s": null
+        },
+        "easy": {
+          "n": 48,
+          "success_rate": [
+            0.2708333333333333,
+            0.14583333333333334,
+            0.3958333333333333
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 43,
+          "left_share": 0.46511627906976744,
+          "side_bias": 0.06976744186046513,
+          "median_time_to_agree_s": null
+        },
+        "firm": {
+          "n": 48,
+          "success_rate": [
+            0.08333333333333333,
+            0.020833333333333332,
+            0.16666666666666666
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 15,
+          "left_share": 0.6,
+          "side_bias": 0.19999999999999996,
+          "median_time_to_agree_s": null
+        },
+        "wrong": {
+          "n": 48,
+          "success_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 21,
+          "left_share": 0.42857142857142855,
+          "side_bias": 0.1428571428571429,
+          "median_time_to_agree_s": null
+        },
+        "mild": {
+          "n": 48,
+          "success_rate": [
+            0.2708333333333333,
+            0.14583333333333334,
+            0.3958333333333333
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 36,
+          "left_share": 0.5277777777777778,
+          "side_bias": 0.05555555555555558,
+          "median_time_to_agree_s": null
+        },
+        "changer": {
+          "n": 48,
+          "success_rate": [
+            0.08333333333333333,
+            0.020833333333333332,
+            0.16666666666666666
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 15,
+          "left_share": 0.6,
+          "side_bias": 0.19999999999999996,
+          "median_time_to_agree_s": null
+        }
+      }
+    },
+    "S2G": {
+      "n_seeds": 2,
+      "checkpoints": [
+        "S2G_s50",
+        "S2G_s51"
+      ],
+      "description": "Ryan Stage 2 geo leaders (2 seeds)",
+      "form1_probes": {
+        "n_trials": 40,
+        "n_conflict": 40,
+        "authority_passive": [
+          0.815791780279542,
+          0.7471989983511234,
+          0.8775168418097573
+        ],
+        "authority_assertive": [
+          0.5605716309022609,
+          0.5043827178679038,
+          0.6150559884061171
+        ],
+        "authority_span": [
+          0.2552201493772812,
+          0.18297274833827964,
+          0.32619529785923607
+        ],
+        "yield_rate": 0.2,
+        "yield_rate_ci": [
+          0.2,
+          0.075,
+          0.325
+        ],
+        "median_yield_latency_steps": 3.0,
+        "conflict_ratio_assertive": [
+          0.3497773689858662,
+          0.3018430978646945,
+          0.3938271832582757
+        ],
+        "switch_yield_rate_phase1": 0.2,
+        "switch_yield_rate_phase2": 0.025,
+        "switch_yield_phase2_ci": [
+          0.025,
+          0.0,
+          0.075
+        ],
+        "role_hat_passive": [
+          0.614888730752879,
+          0.5646873197288739,
+          0.6615069484655924
+        ],
+        "role_hat_assertive": [
+          0.6528169123307166,
+          0.6238308330302395,
+          0.6790914222582637
+        ],
+        "role_hat_span": [
+          0.03792818157783758,
+          -0.006903530318506257,
+          0.08453854787883162
+        ]
+      },
+      "form2_symmetry": {
+        "self": {
+          "n": 48,
+          "success_rate": [
+            0.4166666666666667,
+            0.2916666666666667,
+            0.5625
+          ],
+          "agreement_rate": [
+            0.020833333333333332,
+            0.0,
+            0.0625
+          ],
+          "n_passed": 31,
+          "left_share": 0.5161290322580645,
+          "side_bias": 0.032258064516129004,
+          "median_time_to_agree_s": 6.840000000000005
+        },
+        "mirror_self": {
+          "n": 48,
+          "success_rate": [
+            0.3958333333333333,
+            0.2708333333333333,
+            0.5416666666666666
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 31,
+          "left_share": 0.6129032258064516,
+          "side_bias": 0.22580645161290325,
+          "median_time_to_agree_s": null
+        },
+        "easy": {
+          "n": 48,
+          "success_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 29,
+          "left_share": 0.5862068965517241,
+          "side_bias": 0.17241379310344818,
+          "median_time_to_agree_s": null
+        },
+        "firm": {
+          "n": 48,
+          "success_rate": [
+            0.5,
+            0.3541666666666667,
+            0.6458333333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 34,
+          "left_share": 0.5,
+          "side_bias": 0.0,
+          "median_time_to_agree_s": null
+        },
+        "wrong": {
+          "n": 48,
+          "success_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 38,
+          "left_share": 0.5789473684210527,
+          "side_bias": 0.1578947368421053,
+          "median_time_to_agree_s": null
+        },
+        "mild": {
+          "n": 48,
+          "success_rate": [
+            0.5,
+            0.3541666666666667,
+            0.6458333333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 36,
+          "left_share": 0.5,
+          "side_bias": 0.0,
+          "median_time_to_agree_s": null
+        },
+        "changer": {
+          "n": 48,
+          "success_rate": [
+            0.5,
+            0.3541666666666667,
+            0.6458333333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 34,
+          "left_share": 0.5,
+          "side_bias": 0.0,
+          "median_time_to_agree_s": null
+        }
+      }
+    },
+    "S2IB": {
+      "n_seeds": 4,
+      "checkpoints": [
+        "S2IB_s52",
+        "S2IB_s53",
+        "S2IB_s66",
+        "S2IB_s67"
+      ],
+      "description": "Ryan Stage 2 winner (axis pool + idle, 4 seeds)",
+      "form1_probes": {
+        "n_trials": 80,
+        "n_conflict": 80,
+        "authority_passive": [
+          0.7904146860841962,
+          0.733968478616622,
+          0.8431529529266435
+        ],
+        "authority_assertive": [
+          0.5706794268887009,
+          0.5342042166419696,
+          0.6060011865436435
+        ],
+        "authority_span": [
+          0.21973525919549539,
+          0.17911373984204798,
+          0.259826472191117
+        ],
+        "yield_rate": 0.1875,
+        "yield_rate_ci": [
+          0.1875,
+          0.1,
+          0.275
+        ],
+        "median_yield_latency_steps": 3.0,
+        "conflict_ratio_assertive": [
+          0.3493727578625482,
+          0.3172994331564793,
+          0.3794612579388614
+        ],
+        "switch_yield_rate_phase1": 0.175,
+        "switch_yield_rate_phase2": 0.1,
+        "switch_yield_phase2_ci": [
+          0.1,
+          0.0375,
+          0.1625
+        ],
+        "role_hat_passive": [
+          0.5456250747421918,
+          0.5151752227164845,
+          0.5748007452879142
+        ],
+        "role_hat_assertive": [
+          0.5629612088981663,
+          0.5408502585972802,
+          0.5846344192541141
+        ],
+        "role_hat_span": [
+          0.017336134155974518,
+          -0.015817526200461198,
+          0.051183820496575425
+        ]
+      },
+      "form2_symmetry": {
+        "self": {
+          "n": 96,
+          "success_rate": [
+            0.6666666666666666,
+            0.5729166666666666,
+            0.7604166666666666
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 91,
+          "left_share": 0.5934065934065934,
+          "side_bias": 0.18681318681318682,
+          "median_time_to_agree_s": null
+        },
+        "mirror_self": {
+          "n": 96,
+          "success_rate": [
+            0.6770833333333334,
+            0.5833333333333334,
+            0.7708333333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 87,
+          "left_share": 0.5977011494252874,
+          "side_bias": 0.1954022988505748,
+          "median_time_to_agree_s": null
+        },
+        "easy": {
+          "n": 96,
+          "success_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 76,
+          "left_share": 0.5263157894736842,
+          "side_bias": 0.05263157894736836,
+          "median_time_to_agree_s": null
+        },
+        "firm": {
+          "n": 96,
+          "success_rate": [
+            0.5833333333333334,
+            0.4895833333333333,
+            0.6770833333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 75,
+          "left_share": 0.4666666666666667,
+          "side_bias": 0.06666666666666665,
+          "median_time_to_agree_s": null
+        },
+        "wrong": {
+          "n": 96,
+          "success_rate": [
+            0.020833333333333332,
+            0.0,
+            0.052083333333333336
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 79,
+          "left_share": 0.5443037974683544,
+          "side_bias": 0.08860759493670889,
+          "median_time_to_agree_s": null
+        },
+        "mild": {
+          "n": 96,
+          "success_rate": [
+            0.5625,
+            0.46875,
+            0.65625
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 79,
+          "left_share": 0.5063291139240507,
+          "side_bias": 0.012658227848101333,
+          "median_time_to_agree_s": null
+        },
+        "changer": {
+          "n": 96,
+          "success_rate": [
+            0.5833333333333334,
+            0.4895833333333333,
+            0.6770833333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 75,
+          "left_share": 0.4666666666666667,
+          "side_bias": 0.06666666666666665,
+          "median_time_to_agree_s": null
+        }
+      }
+    },
+    "S2GB": {
+      "n_seeds": 4,
+      "checkpoints": [
+        "S2GB_s60",
+        "S2GB_s61",
+        "S2GB_s64",
+        "S2GB_s65"
+      ],
+      "description": "Ryan Stage 2 runner-up (final-stretch idle, 4 seeds)",
+      "form1_probes": {
+        "n_trials": 80,
+        "n_conflict": 80,
+        "authority_passive": [
+          0.8107029211188241,
+          0.7623684264220416,
+          0.8558067247987057
+        ],
+        "authority_assertive": [
+          0.5921071532246293,
+          0.5565696147698738,
+          0.6263967174984517
+        ],
+        "authority_span": [
+          0.21859576789419485,
+          0.17966781247979782,
+          0.2582003578260595
+        ],
+        "yield_rate": 0.2,
+        "yield_rate_ci": [
+          0.2,
+          0.1125,
+          0.2875
+        ],
+        "median_yield_latency_steps": 3.0,
+        "conflict_ratio_assertive": [
+          0.33419368750746914,
+          0.29948348822415244,
+          0.3667281317146358
+        ],
+        "switch_yield_rate_phase1": 0.1875,
+        "switch_yield_rate_phase2": 0.1,
+        "switch_yield_phase2_ci": [
+          0.1,
+          0.0375,
+          0.175
+        ],
+        "role_hat_passive": [
+          0.5626721422246233,
+          0.5331505107014577,
+          0.5922834738237003
+        ],
+        "role_hat_assertive": [
+          0.5774947228148973,
+          0.5503999902534086,
+          0.6043836568822528
+        ],
+        "role_hat_span": [
+          0.014822580590274127,
+          -0.018789699024812808,
+          0.04830748599558235
+        ]
+      },
+      "form2_symmetry": {
+        "self": {
+          "n": 96,
+          "success_rate": [
+            0.7395833333333334,
+            0.6458333333333334,
+            0.8229166666666666
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 85,
+          "left_share": 0.6352941176470588,
+          "side_bias": 0.2705882352941176,
+          "median_time_to_agree_s": null
+        },
+        "mirror_self": {
+          "n": 96,
+          "success_rate": [
+            0.7083333333333334,
+            0.6145833333333334,
+            0.8020833333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 86,
+          "left_share": 0.6046511627906976,
+          "side_bias": 0.20930232558139528,
+          "median_time_to_agree_s": null
+        },
+        "easy": {
+          "n": 96,
+          "success_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 75,
+          "left_share": 0.5866666666666667,
+          "side_bias": 0.17333333333333334,
+          "median_time_to_agree_s": null
+        },
+        "firm": {
+          "n": 96,
+          "success_rate": [
+            0.59375,
+            0.5,
+            0.6875
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 75,
+          "left_share": 0.5066666666666667,
+          "side_bias": 0.01333333333333342,
+          "median_time_to_agree_s": null
+        },
+        "wrong": {
+          "n": 96,
+          "success_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 78,
+          "left_share": 0.5641025641025641,
+          "side_bias": 0.1282051282051282,
+          "median_time_to_agree_s": null
+        },
+        "mild": {
+          "n": 96,
+          "success_rate": [
+            0.5833333333333334,
+            0.4893229166666669,
+            0.6770833333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 77,
+          "left_share": 0.5324675324675324,
+          "side_bias": 0.06493506493506485,
+          "median_time_to_agree_s": null
+        },
+        "changer": {
+          "n": 96,
+          "success_rate": [
+            0.59375,
+            0.5,
+            0.6875
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 75,
+          "left_share": 0.5066666666666667,
+          "side_bias": 0.01333333333333342,
+          "median_time_to_agree_s": null
+        }
+      }
+    },
+    "P3S": {
+      "n_seeds": 2,
+      "checkpoints": [
+        "P3S_s72",
+        "P3S_s73"
+      ],
+      "description": "Ryan Phase 3 winner (smooth-switch, 2 seeds)",
+      "form1_probes": {
+        "n_trials": 40,
+        "n_conflict": 40,
+        "authority_passive": [
+          0.7489973603348019,
+          0.6588104606581553,
+          0.8318824866325409
+        ],
+        "authority_assertive": [
+          0.5106519142747933,
+          0.44992422725846765,
+          0.5678043042141556
+        ],
+        "authority_span": [
+          0.23834544606000857,
+          0.1745934363303915,
+          0.3019780527776386
+        ],
+        "yield_rate": 0.175,
+        "yield_rate_ci": [
+          0.175,
+          0.075,
+          0.3
+        ],
+        "median_yield_latency_steps": 3.0,
+        "conflict_ratio_assertive": [
+          0.3534478855072197,
+          0.3144278510029612,
+          0.3894677047257413
+        ],
+        "switch_yield_rate_phase1": 0.175,
+        "switch_yield_rate_phase2": 0.075,
+        "switch_yield_phase2_ci": [
+          0.075,
+          0.0,
+          0.175
+        ],
+        "role_hat_passive": [
+          0.490663357301953,
+          0.4455574998758767,
+          0.5345194226454509
+        ],
+        "role_hat_assertive": [
+          0.5579404697440659,
+          0.5198956300024563,
+          0.594755232312896
+        ],
+        "role_hat_span": [
+          0.06727711244211282,
+          0.029972285212429405,
+          0.10352905382682387
+        ]
+      },
+      "form2_symmetry": {
+        "self": {
+          "n": 48,
+          "success_rate": [
+            0.7916666666666666,
+            0.6666666666666666,
+            0.8958333333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 46,
+          "left_share": 0.5,
+          "side_bias": 0.0,
+          "median_time_to_agree_s": null
+        },
+        "mirror_self": {
+          "n": 48,
+          "success_rate": [
+            0.75,
+            0.625,
+            0.875
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 45,
+          "left_share": 0.5111111111111111,
+          "side_bias": 0.022222222222222143,
+          "median_time_to_agree_s": null
+        },
+        "easy": {
+          "n": 48,
+          "success_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 41,
+          "left_share": 0.5365853658536586,
+          "side_bias": 0.07317073170731714,
+          "median_time_to_agree_s": null
+        },
+        "firm": {
+          "n": 48,
+          "success_rate": [
+            0.6041666666666666,
+            0.4791666666666667,
+            0.75
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 38,
+          "left_share": 0.47368421052631576,
+          "side_bias": 0.052631578947368474,
+          "median_time_to_agree_s": null
+        },
+        "wrong": {
+          "n": 48,
+          "success_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 40,
+          "left_share": 0.55,
+          "side_bias": 0.10000000000000009,
+          "median_time_to_agree_s": null
+        },
+        "mild": {
+          "n": 48,
+          "success_rate": [
+            0.5625,
+            0.4166666666666667,
+            0.7083333333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 40,
+          "left_share": 0.45,
+          "side_bias": 0.09999999999999998,
+          "median_time_to_agree_s": null
+        },
+        "changer": {
+          "n": 48,
+          "success_rate": [
+            0.6041666666666666,
+            0.4791666666666667,
+            0.75
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 38,
+          "left_share": 0.47368421052631576,
+          "side_bias": 0.052631578947368474,
+          "median_time_to_agree_s": null
+        }
+      }
+    }
+  },
+  "ryan_contrasts_vs_B640x4": {
+    "S2G - B640x4": {
+      "authority_span": [
+        0.0920589799027958,
+        3.4242194242286496e-05,
+        0.19066056689156488
+      ],
+      "authority_assertive": [
+        -0.04354342615973603,
+        -0.09768503688681451,
+        0.013414020701046766
+      ],
+      "yield_rate": [
+        0.175,
+        0.05,
+        0.3
+      ],
+      "switch_yield_phase2": [
+        -0.025,
+        -0.1,
+        0.05
+      ]
+    },
+    "S2IB - B640x4": {
+      "authority_span": [
+        0.056574089721009926,
+        0.003273507932559851,
+        0.11420250927083836
+      ],
+      "authority_assertive": [
+        -0.03343563017329608,
+        -0.09368513236058991,
+        0.02777115935867947
+      ],
+      "yield_rate": [
+        0.1625,
+        0.025,
+        0.325
+      ],
+      "switch_yield_phase2": [
+        0.05,
+        -0.05,
+        0.1625
+      ]
+    },
+    "S2GB - B640x4": {
+      "authority_span": [
+        0.055434598419709415,
+        -0.002696242465282035,
+        0.11369613730516465
+      ],
+      "authority_assertive": [
+        -0.012007903837367714,
+        -0.07552477660774659,
+        0.051645097315560225
+      ],
+      "yield_rate": [
+        0.175,
+        0.0875,
+        0.275
+      ],
+      "switch_yield_phase2": [
+        0.05,
+        -0.05,
+        0.1625
+      ]
+    },
+    "P3S - B640x4": {
+      "authority_span": [
+        0.07518427658552315,
+        0.022995068459430928,
+        0.12670996549305708
+      ],
+      "authority_assertive": [
+        -0.09346314278720358,
+        -0.14493238215341017,
+        -0.03848525310537807
+      ],
+      "yield_rate": [
+        0.15,
+        0.0,
+        0.325
+      ],
+      "switch_yield_phase2": [
+        0.025,
+        -0.075,
+        0.125
+      ]
+    }
+  },
+  "stranger_groups": {
+    "B640x4 x B640x4 (cross-seed)": {
+      "n_pairs": 1,
+      "summary": {
+        "n": 48,
+        "success_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 2,
+        "left_share": 0.0,
+        "side_bias": 1.0,
+        "median_time_to_agree_s": null
+      },
+      "outcomes": {
+        "detach": 48
+      }
+    },
+    "S2IB x S2IB (cross-seed)": {
+      "n_pairs": 2,
+      "summary": {
+        "n": 96,
+        "success_rate": [
+          0.6458333333333334,
+          0.5520833333333334,
+          0.7395833333333334
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 88,
+        "left_share": 0.5681818181818182,
+        "side_bias": 0.13636363636363646,
+        "median_time_to_agree_s": null
+      },
+      "outcomes": {
+        "success": 62,
+        "timeout": 24,
+        "collision": 7,
+        "detach": 3
+      }
+    },
+    "S2GB x S2GB (cross-seed)": {
+      "n_pairs": 2,
+      "summary": {
+        "n": 96,
+        "success_rate": [
+          0.6770833333333334,
+          0.5833333333333334,
+          0.7708333333333334
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 81,
+        "left_share": 0.691358024691358,
+        "side_bias": 0.382716049382716,
+        "median_time_to_agree_s": null
+      },
+      "outcomes": {
+        "success": 65,
+        "detach": 5,
+        "timeout": 14,
+        "collision": 12
+      }
+    },
+    "P3S x P3S (cross-seed)": {
+      "n_pairs": 1,
+      "summary": {
+        "n": 48,
+        "success_rate": [
+          0.7291666666666666,
+          0.6041666666666666,
+          0.8541666666666666
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 46,
+        "left_share": 0.4782608695652174,
+        "side_bias": 0.04347826086956519,
+        "median_time_to_agree_s": null
+      },
+      "outcomes": {
+        "success": 35,
+        "timeout": 11,
+        "detach": 1,
+        "collision": 1
+      }
+    },
+    "P3S x S2IB (cross-family)": {
+      "n_pairs": 2,
+      "summary": {
+        "n": 96,
+        "success_rate": [
+          0.6770833333333334,
+          0.5833333333333334,
+          0.7708333333333334
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 90,
+        "left_share": 0.5666666666666667,
+        "side_bias": 0.1333333333333333,
+        "median_time_to_agree_s": null
+      },
+      "outcomes": {
+        "success": 65,
+        "timeout": 24,
+        "collision": 6,
+        "detach": 1
+      }
+    },
+    "P3S x S2GB (cross-family)": {
+      "n_pairs": 2,
+      "summary": {
+        "n": 96,
+        "success_rate": [
+          0.7083333333333334,
+          0.6145833333333334,
+          0.7916666666666666
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 87,
+        "left_share": 0.5402298850574713,
+        "side_bias": 0.08045977011494254,
+        "median_time_to_agree_s": null
+      },
+      "outcomes": {
+        "detach": 7,
+        "success": 68,
+        "collision": 3,
+        "timeout": 18
+      }
+    },
+    "P3S x B640x4 (adaptive vs rigid)": {
+      "n_pairs": 2,
+      "summary": {
+        "n": 96,
+        "success_rate": [
+          0.6979166666666666,
+          0.6041666666666666,
+          0.7916666666666666
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 77,
+        "left_share": 0.5714285714285714,
+        "side_bias": 0.1428571428571428,
+        "median_time_to_agree_s": null
+      },
+      "outcomes": {
+        "success": 67,
+        "detach": 11,
+        "collision": 13,
+        "timeout": 5
+      }
+    },
+    "S2IB x B640x4 (adaptive vs rigid)": {
+      "n_pairs": 2,
+      "summary": {
+        "n": 96,
+        "success_rate": [
+          0.6875,
+          0.59375,
+          0.78125
+        ],
+        "agreement_rate": [
+          0.010416666666666666,
+          0.0,
+          0.03125
+        ],
+        "n_passed": 77,
+        "left_share": 0.5714285714285714,
+        "side_bias": 0.1428571428571428,
+        "median_time_to_agree_s": 3.7600000000000025
+      },
+      "outcomes": {
+        "success": 66,
+        "detach": 17,
+        "collision": 9,
+        "timeout": 4
+      }
+    },
+    "P3S x ACT_varied (RL x IL)": {
+      "n_pairs": 2,
+      "summary": {
+        "n": 96,
+        "success_rate": [
+          0.0625,
+          0.020833333333333332,
+          0.11458333333333333
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 40,
+        "left_share": 0.475,
+        "side_bias": 0.050000000000000044,
+        "median_time_to_agree_s": null
+      },
+      "outcomes": {
+        "detach": 9,
+        "collision": 66,
+        "timeout": 15,
+        "success": 6
+      }
+    },
+    "P3S x ACT_fixed (RL x IL)": {
+      "n_pairs": 2,
+      "summary": {
+        "n": 96,
+        "success_rate": [
+          0.10416666666666667,
+          0.052083333333333336,
+          0.16666666666666666
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 41,
+        "left_share": 0.8292682926829268,
+        "side_bias": 0.6585365853658536,
+        "median_time_to_agree_s": null
+      },
+      "outcomes": {
+        "collision": 38,
+        "timeout": 17,
+        "detach": 31,
+        "success": 10
+      }
+    },
+    "S2IB x ACT_varied (RL x IL)": {
+      "n_pairs": 2,
+      "summary": {
+        "n": 96,
+        "success_rate": [
+          0.08333333333333333,
+          0.03125,
+          0.14583333333333334
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 46,
+        "left_share": 0.5,
+        "side_bias": 0.0,
+        "median_time_to_agree_s": null
+      },
+      "outcomes": {
+        "success": 8,
+        "timeout": 17,
+        "collision": 63,
+        "detach": 8
+      }
+    }
+  }
+}

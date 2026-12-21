@@ -4,6 +4,7 @@ Accepts any focal policy specification:
   - ``rigid:heading``       RigidHeadingFocal baseline (from ``probe.py``)
   - ``scripted:<style>``    Scripted partner (``easy``, ``firm``, ``mild``, ``changer``)
   - ``act:<path.pt>``       TidyCarryACT imitation checkpoint (from ``experiments/tidycarry_il``)
+  - ``rolecarry:<path.pt>`` Ryan's ``rolecarry-actor-v1`` PPO checkpoint (``uuuu9923/zsc-carry``)
   - ``sb3:<path.zip>``      Stable-Baselines3 PPO checkpoint (Lucas's ``crasni/adaptive`` format)
 
 Usage:
@@ -36,6 +37,7 @@ from who_leads.metrics.symmetry import (
 )
 from who_leads.metrics.yielding import YieldCriterion, yield_rate
 from who_leads.probes.partner import make_probe_pair, make_switch_probe_pair
+from who_leads.probes.rolecarry_adapter import RoleCarryFocalPolicy
 from who_leads.probes.run import run_probe_trial
 from who_leads.types import CarryState
 
@@ -222,6 +224,8 @@ def eval_form1_probes(
 
     pair_results = []
     switch_results = []
+    role_passive_means: list[float] = []
+    role_assertive_means: list[float] = []
     for seed in range(seed_start, seed_start + n_seeds):
         d1 = _orthogonal_probe_dir(seed, task="T1")
         d2 = (-d1[0], -d1[1], 0.0)
@@ -242,9 +246,18 @@ def eval_form1_probes(
         if hasattr(focal, "reset_for_seed"):
             focal.reset_for_seed(seed)
         ep_p = run_probe_trial(probe_env, focal, passive, steps=PROBE_STEPS, seed=seed)
+        if isinstance(focal, RoleCarryFocalPolicy) and focal.role_trace:
+            # Post-onset role-head estimate (after PROBE_ONSET // action_repeat decisions)
+            cut = max(1, PROBE_ONSET // max(1, focal.action_repeat))
+            tail = focal.role_trace[cut:] or focal.role_trace
+            role_passive_means.append(float(np.mean(tail)))
         if hasattr(focal, "reset_for_seed"):
             focal.reset_for_seed(seed)
         ep_a = run_probe_trial(probe_env, focal, assertive, steps=PROBE_STEPS, seed=seed)
+        if isinstance(focal, RoleCarryFocalPolicy) and focal.role_trace:
+            cut = max(1, PROBE_ONSET // max(1, focal.action_repeat))
+            tail = focal.role_trace[cut:] or focal.role_trace
+            role_assertive_means.append(float(np.mean(tail)))
         pair_results.append(
             evaluate_probe_pair(ep_p, ep_a, assertive, CRITERION, axes=probe_env.metric_axes)
         )
@@ -264,7 +277,7 @@ def eval_form1_probes(
     lats = [r.yield_latency for r in use]
     sw_lats_1 = [r.yield_latency_first for r in switch_results if r.conflict_first]
     sw_lats_2 = [r.yield_latency_second for r in switch_results if r.conflict_second]
-    return {
+    res = {
         "n_trials": len(pair_results),
         "n_conflict": len(conflicts),
         "authority_passive": auth_p,
@@ -280,6 +293,10 @@ def eval_form1_probes(
         "switch_yield_rate_phase1": yield_rate(sw_lats_1) if sw_lats_1 else float("nan"),
         "switch_yield_rate_phase2": yield_rate(sw_lats_2) if sw_lats_2 else float("nan"),
     }
+    if role_passive_means and role_assertive_means:
+        res["role_hat_passive"] = _safe_ci(role_passive_means)
+        res["role_hat_assertive"] = _safe_ci(role_assertive_means)
+    return res
 
 
 def _load_focal(spec: str, env_holder: list[TidyCarryEnv], device: str = "cpu"):
@@ -291,6 +308,8 @@ def _load_focal(spec: str, env_holder: list[TidyCarryEnv], device: str = "cpu"):
         return ScriptedFocalAdapter(spec.split(":", 1)[1], env_holder)
     if spec.startswith("act:"):
         return ACTFocalPolicy(Path(spec.split(":", 1)[1]), device=device)
+    if spec.startswith("rolecarry:"):
+        return RoleCarryFocalPolicy(Path(spec.split(":", 1)[1]), env_holder, device=device)
     if spec.startswith("sb3:"):
         return SB3FocalPolicy(Path(spec.split(":", 1)[1]), device=device)
     raise ValueError(f"unsupported policy spec {spec!r}")
@@ -356,6 +375,17 @@ def eval_form2_symmetry(
                     ag.reset(e, seat=seat, rng=np.random.default_rng(e.scene.seed + 17 * seat))
                     state["done"] = True
                 return ag.act(e)
+
+            return _call
+
+        if policy_spec.startswith("rolecarry:"):
+            pol = RoleCarryFocalPolicy(
+                Path(policy_spec.split(":", 1)[1]), [env], device=device, mirrored=mirrored
+            )
+
+            def _call(e, o):
+                del o
+                return pol.act_env(e, seat=seat)
 
             return _call
 
