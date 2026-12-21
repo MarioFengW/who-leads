@@ -2,12 +2,17 @@
 
 1. flag-off identity: a short train_ppo run of v3a17 with every new flag off saves the files of the
    same run on crasni/adaptive (ddcbba1, unpacked with git archive), with and without the speed
-   flags (--native-step auto --prefetch-models --fast-collect);
+   flags (--native-step auto --prefetch-models --fast-collect --pin-lanes all);
 2. each playbook hook gives the same saved files with and without the speed flags (the fast paths
-   reproduce the old ones, or fall back to them).
+   reproduce the old ones, or fall back to them);
+3. the same, trip by trip: each hook's per-trip records (twin, goal_shift, post_shift, brake, ...)
+   from the lanes, with and without the native step and the prefetched models;
+4. the reward terms that short runs of an untrained robot never trigger (Brake, GoalDamp) give the
+   same values per decision in the Python loop, the native loop and on a prebuilt model.
 
-"The same saved files": model.zip's policy weights, vecnormalize.pkl's statistics, every trip of
-outcomes.jsonl and every progress.csv row (but the wall-clock and speed/ columns)."""
+"The same saved files": model.zip's policy weights, vecnormalize.pkl's statistics, every row of
+outcomes.jsonl (the trip counts and means of each --log-every) and progress.csv (but the
+wall-clock and speed/ columns; v3a17 also logs critic/ev_*, B2, which the base does not)."""
 
 from __future__ import annotations
 
@@ -26,7 +31,7 @@ import torch as th
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "ddcbba1"  # crasni/adaptive, the build v3a17 starts from
-SPEED = ["--native-step", "auto", "--prefetch-models", "--fast-collect"]
+SPEED = ["--native-step", "auto", "--prefetch-models", "--fast-collect", "--pin-lanes", "all"]
 COMMON = ["--lanes", "2", "--n-steps", "64", "--batch-size", "64", "--epochs", "1", "--net",
           "32,32", "--scenes", "T1:1,empty-short:1", "--robot-steps", "2048", "--log-every",
           "256", "--eval-n", "0", "--workers", "2", "--reader", "1", "--seed", "2"]
@@ -111,8 +116,9 @@ def test_flag_off_is_adaptive(base_run, tmp_path, speed):
     out = tmp_path / "v3a17"
     _run(ROOT, out, SPEED if speed else [])
     _same(base_run, out)
-    trips = _trips(out)
-    assert not any(k in t for t in trips for k in ("brake_mean", "twin", "goal_shift"))
+    new = _rows(out)[0].keys() - _rows(base_run)[0].keys()
+    assert all(k.startswith("critic/ev") for k in new), new
+    assert _trips(out)[0].keys() == _trips(base_run)[0].keys()
 
 
 # each hook alone, as the run manager would launch it (small weights; the numbers do not matter)
@@ -138,7 +144,8 @@ def test_hook_same_with_speed_flags(tmp_path, hook):
     _run(ROOT, a, HOOKS[hook])
     r = _run(ROOT, b, HOOKS[hook] + SPEED)
     _same(a, b)
-    assert "native step: on" in r.stdout
+    if "native step: unavailable" in r.stdout:
+        pytest.skip("no C loop on this host")
     # the lane-critic policies (B2, C2 student) collect with SB3's own loop (fast_collect.why_not)
     assert ("using Stable-Baselines3" in r.stdout) == (hook in FALLS_BACK), r.stdout[-1500:]
 
@@ -161,3 +168,144 @@ def test_pool_edit_and_student_same_with_speed_flags(tmp_path):
         r = _run(ROOT, b, extra + SPEED)
         _same(a, b)
         assert ("using Stable-Baselines3" in r.stdout) == (name == "student")
+
+
+# ---- 3. trip records, in process ----
+sys.path.insert(0, str(ROOT / "scripts" / "tidycarry"))
+
+
+def _parse(argv: list[str]):
+    import argparse
+
+    import train_ppo as tp
+
+    cap = {}
+    orig = argparse.ArgumentParser.parse_args
+
+    def grab(self, *x, **k):
+        cap["a"] = orig(self, ["--output-dir", "/unused", *argv])
+        raise SystemExit
+
+    argparse.ArgumentParser.parse_args = grab
+    try:
+        tp.main()
+    except SystemExit:
+        pass
+    finally:
+        argparse.ArgumentParser.parse_args = orig
+    return cap["a"]
+
+
+def _episodes(argv: list[str], decisions: int = 300) -> list[dict]:
+    import train_ppo as tp
+
+    a = _parse(argv)
+    tp.check_native_step(a)
+    venv = tp.make_vec_env(a)
+    try:
+        venv.reset()
+        rng = np.random.default_rng(7)
+        obs_sum = 0.0
+        for _ in range(decisions):
+            venv.step_async(rng.uniform(-1, 1, (venv.num_envs, 3)).astype(np.float32))
+            obs, rew, done, _ = venv.step_wait()
+            obs_sum += float(np.abs(obs).sum()) + float(np.abs(rew).sum())
+        eps = [{k: v for k, v in ep.items() if k != "elapsed_s"} for ep in venv.episodes]
+    finally:
+        venv.close()
+    return eps, obs_sum
+
+
+TRIP_HOOKS = {  # hook -> (flags, a key some trip record must carry)
+    "brake": (["--r-brake", "1.0"], "brake"),
+    "axial-damp": (["--r-axial", "1.0", "--r-goal-damp", "1.0"], "goal_damp"),
+    "goal-approach": (["--scenes", "goal-approach:1"], None),
+    "twins": (["--sight-twins", "0.7"], "twin"),
+    "twins-plain": (["--sight-twins", "0.7", "--sight-twins-mode", "plain"], "twin"),
+    "deform": (["--scripted", "deform", "--scripted-lanes", "2"], None),
+    "critic-lane": (["--critic-lane"], None),
+    "teacher-input": (["--teacher-input"], None),
+}
+LANES = ["--lanes", "3", "--n-steps", "50", "--scenes", "T1:1,empty-short:1", "--workers", "2",
+         "--prefetch", "2", "--seed", "3"]
+
+
+@pytest.mark.parametrize("hook", list(TRIP_HOOKS))
+def test_trip_records_same_with_native_and_prefetched_models(hook):
+    flags, key = TRIP_HOOKS[hook]
+    plain = _episodes(LANES + flags)
+    fast = _episodes(LANES + flags + ["--native-step", "auto", "--prefetch-models"])
+    assert plain == fast
+    eps = plain[0]
+    assert len(eps) >= 6
+    if key is not None:
+        assert any(key in ep for ep in eps), (hook, eps[0].keys())
+    if hook == "goal-approach":
+        assert all(ep["kind"] == "goal-approach" for ep in eps)
+
+
+def test_pool_edit_trip_records_same_with_native_and_prefetched_models(tmp_path):
+    partner = tmp_path / "partner"
+    _run(ROOT, partner, [])
+    flags = ["--pool", f"p={partner / 'model.zip'}", "--pool-lanes", "2", "--pool-goal-shift",
+             "0.1,0.3", "--pool-post-shift", "0.2,0.4", "--allow-heldout"]
+    plain = _episodes(LANES + flags)
+    assert plain == _episodes(LANES + flags + ["--native-step", "auto", "--prefetch-models"])
+    assert any("goal_shift" in ep for ep in plain[0])
+
+
+# ---- 4. Brake and GoalDamp per decision: Python loop, native loop, prebuilt model ----
+
+
+def _drive(kind: str, seed: int, native: bool, prebuilt: bool):
+    import argparse
+
+    from reward import Brake, GoalDamp
+    from scenes import make_scene
+
+    from who_leads.envs.tidycarry.env import TidyCarryEnv
+    from who_leads.envs.tidycarry.params import Params
+    from who_leads.envs.tidycarry.partners import Scripted
+
+    a = argparse.Namespace(r_brake=1.0, r_goal_damp=1.0, goal_damp_radius=0.35)
+    p = Params()
+    env = TidyCarryEnv("T1", p)
+    if native:
+        env.use_native()
+    sc = make_scene(kind, seed, p)
+    built = env.prebuild(sc) if prebuilt else None
+    env.reset(scene=sc, built=built) if built else env.reset(scene=sc)
+    rng = np.random.default_rng(seed)
+    drivers = [Scripted("deform"), Scripted("deform")]
+    for i, d in enumerate(drivers):
+        d.reset(env, i, rng)
+    brake, damp = Brake(a, p), GoalDamp(a)
+    brake.reset(env)
+    damp.reset()
+    out = []
+    for _ in range(600):
+        act = np.stack([d.act(env) for d in drivers]).astype(np.float32)
+        obs, _, term, trunc, info = env.step(act)
+        out.append((obs.tobytes(), brake(env, info["events"]), damp(info, 1.0),
+                    repr(info["events"])))
+        if term or trunc:
+            break
+    return out, brake.total, brake.contact_speed, damp.total, info["outcome"]
+
+
+def test_brake_and_goal_damp_same_in_the_native_loop():
+    from who_leads.envs.tidycarry import native
+
+    try:
+        native.load()
+    except native.NativeUnavailable:
+        pytest.skip("no C loop on this host")
+    brakes, damps = [], []
+    for kind in ("T1", "goal-approach"):
+        for seed in range(4):
+            runs = [_drive(kind, seed, n, b) for n, b in ((False, False), (True, False),
+                                                          (True, True))]
+            assert runs[1] == runs[0] and runs[2] == runs[0], (kind, seed)
+            brakes.append(runs[0][1])
+            damps.append(runs[0][3])
+    assert min(brakes) < 0 and min(damps) < 0  # both terms fire on some of these trips
