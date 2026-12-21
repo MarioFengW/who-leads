@@ -24,6 +24,7 @@ What is different from the pipes is only where the time goes:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import mmap
 import multiprocessing as mp
 import os
@@ -139,8 +140,11 @@ class Inbox:
 
 
 def _serve(lane_ids: list[int], a_dict: dict, bufs: dict, rows: dict, cmd_fd: int, rep_fd: int,
-           close_fds: list[int], ahead: int, spin: float, wid: int) -> None:
-    """A worker: step its lanes on command, build coming scenes in between."""
+           close_fds: list[int], ahead: int, spin: float, wid: int, core: int = -1) -> None:
+    """A worker: step its lanes on command, build coming scenes in between. `core` >= 0: the
+    only core it runs on."""
+    if core >= 0:
+        os.sched_setaffinity(0, {core})
     for fd in close_fds:  # the parent's ends of every pipe made before this fork
         os.close(fd)
     try:
@@ -201,9 +205,24 @@ class FastLanes:
     the workers are told a pause (the PPO update) follows."""
 
     def __init__(self, a, workers: int = 0, ahead: int = 4, spin_ms: float = 5.0,
-                 pause_every: int = 0):
+                 pause_every: int = 0, pin: str = "off"):
         cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count()
         self.n_workers = min(a.lanes, workers or max(1, cores - 1))
+        # pin: every worker on a core of its own ("lanes"), and the trainer's main thread on the
+        # cores left over while a rollout is collected ("all"). Processes that poll are otherwise
+        # stacked two on a core by the kernel now and then (a wake-up lands on a busy core and
+        # stays), and the whole decision waits for the one that is not running.
+        self._allowed, self._mine, pins = None, None, [-1] * self.n_workers
+        if pin != "off":
+            allowed = sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_setaffinity") else []
+            if self.n_workers < len(allowed):
+                pins = allowed[:self.n_workers]
+                if pin == "all":
+                    self._allowed, self._mine = set(allowed), set(allowed[self.n_workers:])
+            else:
+                print(f"fast lanes: not pinned ({self.n_workers} workers and the trainer need "
+                      f"{self.n_workers + 1} cores, {len(allowed)} allowed)", flush=True)
+        self._roaming = True  # the main thread may run on every allowed core
         if self.n_workers + 1 > cores:  # polling needs a core per process
             spin_ms = 0.0
         self.spin, self.pause_every = spin_ms / 1e3, pause_every
@@ -228,7 +247,8 @@ class FastLanes:
             rep_r, rep_w = os.pipe()
             p = ctx.Process(target=_serve, daemon=True,
                             args=(lane_ids, vars(a), self.bufs, self.rows, cmd_r, rep_w,
-                                  [*self.cmd, *self.rep, cmd_w, rep_r], ahead, self.spin, wid))
+                                  [*self.cmd, *self.rep, cmd_w, rep_r], ahead, self.spin, wid,
+                                  pins[wid]))
             p.start()
             os.close(cmd_r)
             os.close(rep_w)
@@ -240,6 +260,14 @@ class FastLanes:
         self.steps = 0
         self.wait_s = 0.0  # seconds spent inside send() and finish(): what the trainer waits
         self._pending = False  # a decision was sent and finish() has not picked it up yet
+
+    def _roam(self) -> None:
+        """Between rollouts every thread of the trainer may use every allowed core again (the
+        PPO update's threads too, also those created while the main thread was pinned)."""
+        self._roaming = True
+        for tid in os.listdir("/proc/self/task"):
+            with contextlib.suppress(OSError):  # a thread that has just ended
+                os.sched_setaffinity(int(tid), self._allowed)
 
     def _tell(self, cmd: bytes) -> None:
         for fd in self.cmd:
@@ -286,6 +314,9 @@ class FastLanes:
         if self._pending:
             raise RuntimeError("send() while a decision is still pending: call finish() first")
         t0 = time.perf_counter()
+        if self._roaming and self._mine:  # a rollout begins: the main thread leaves the
+            os.sched_setaffinity(0, self._mine)  # workers' cores (this call moves one thread)
+            self._roaming = False
         self.bufs["act"][:] = np.asarray(actions).reshape(-1, 3)
         self._tell(b"s")
         self._pending = True
@@ -300,6 +331,8 @@ class FastLanes:
         self.steps += 1
         if self.pause_every and self.steps % self.pause_every == 0:
             self._tell(b"p")
+            if self._mine:
+                self._roam()
         infos = [{} for _ in range(self.n_seats)]
         for lane, term, trunc, ep, final in ended:
             first = self.rows[lane].start
@@ -325,6 +358,8 @@ class FastLanes:
                 "prefetch_s": busy[:, 1], "scenes_not_ready": busy[:, 2]}
 
     def close(self) -> None:
+        if self._mine:
+            self._roam()
         for fd in self.cmd:
             try:
                 os.write(fd, b"c")
