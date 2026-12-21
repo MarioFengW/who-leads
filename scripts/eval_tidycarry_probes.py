@@ -122,22 +122,62 @@ class ACTFocalPolicy:
 
 
 class SB3FocalPolicy:
-    """Optional adapter for Lucas's Stable-Baselines3 ``.zip`` PPO checkpoints."""
+    """Adapter for Lucas's SB3 PPO checkpoints via ``cross_eval.ModelSeat``."""
 
-    def __init__(self, zip_path: Path, device: str = "cpu"):
-        from stable_baselines3 import PPO
+    def __init__(
+        self,
+        zip_path: Path,
+        env_holder: list[TidyCarryEnv],
+        mirrored: bool = False,
+    ):
+        import sys
 
-        self.model = PPO.load(str(zip_path), device=device)
+        tc_dir = str(Path(__file__).resolve().parent / "tidycarry")
+        if tc_dir not in sys.path:
+            sys.path.insert(0, tc_dir)
+        from cross_eval import ModelSeat
+        from train_ppo import _obs as tc_obs
 
-    def reset(self) -> None:
-        pass
+        self.env_holder = env_holder
+        self.seat = ModelSeat(str(zip_path), mirrored=mirrored)
+        self._tc_obs = tc_obs
+        self._reset_done = False
+        self._prev_act: np.ndarray | None = None
+        self._seat_idx = 0
 
-    def act_obs(self, obs: np.ndarray) -> np.ndarray:
-        act, _ = self.model.predict(np.asarray(obs, dtype=np.float32), deterministic=True)
-        return np.clip(np.asarray(act, dtype=np.float64), -1.0, 1.0)
+    def reset_for_seed(self, seed: int) -> None:
+        del seed
+        self._reset_done = False
+        self._prev_act = None
+
+    def reset_for_env(self, env: TidyCarryEnv, seat_idx: int) -> None:
+        self._seat_idx = seat_idx
+        self.seat.reset(env, seat_idx, None)
+        self._reset_done = True
+        self._prev_act = None
+
+    def act_env(self, env: TidyCarryEnv, obs: np.ndarray, seat_idx: int) -> np.ndarray:
+        if not self._reset_done or env.decisions == 0:
+            self.reset_for_env(env, seat_idx)
+        o = self._tc_obs(env, obs)
+        return np.clip(np.asarray(self.seat.act(env, o), dtype=np.float64), -1.0, 1.0)
+
+    def push_env(self, obs: np.ndarray, act_2x3: np.ndarray) -> None:
+        self.seat.push(obs, np.clip(act_2x3, -1.0, 1.0))
 
     def act(self, state: CarryState) -> np.ndarray:
-        return self.act_obs(state.observation)
+        env = self.env_holder[0]
+        obs_2x93 = env.observe(env.raw_state())
+        if not self._reset_done or state.step == 0:
+            self.reset_for_env(env, 0)
+        elif self._prev_act is not None:
+            both = np.zeros((2, 3), dtype=np.float32)
+            both[0] = self._prev_act
+            self.seat.push(obs_2x93, np.clip(both, -1.0, 1.0))
+        o = self._tc_obs(env, obs_2x93)
+        a = np.clip(np.asarray(self.seat.act(env, o), dtype=np.float64), -1.0, 1.0)
+        self._prev_act = a.astype(np.float32)
+        return a
 
 
 def _build_tidy_act(cfg: dict):
@@ -311,7 +351,7 @@ def _load_focal(spec: str, env_holder: list[TidyCarryEnv], device: str = "cpu"):
     if spec.startswith("rolecarry:"):
         return RoleCarryFocalPolicy(Path(spec.split(":", 1)[1]), env_holder, device=device)
     if spec.startswith("sb3:"):
-        return SB3FocalPolicy(Path(spec.split(":", 1)[1]), device=device)
+        return SB3FocalPolicy(Path(spec.split(":", 1)[1]), env_holder)
     raise ValueError(f"unsupported policy spec {spec!r}")
 
 

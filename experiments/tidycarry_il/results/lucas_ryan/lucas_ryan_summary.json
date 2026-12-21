@@ -1,0 +1,2348 @@
+{
+  "n_spec_scenes_per_ordered_pair": 32,
+  "lucas_form1_form2": {
+    "plain_stackC_24M": {
+      "name": "plain_stackC_24M",
+      "elapsed_s": 99.5,
+      "form1_probes": {
+        "n_trials": 20,
+        "n_conflict": 20,
+        "authority_passive": [
+          0.8092884514911413,
+          0.7263615902815486,
+          0.8893517397936248
+        ],
+        "authority_assertive": [
+          0.5935883827039984,
+          0.4984432970622094,
+          0.6886420701155989
+        ],
+        "authority_span": [
+          0.215700068787143,
+          0.14955650604322662,
+          0.29163627749786053
+        ],
+        "yield_rate": 0.3,
+        "median_yield_latency_steps": 76.5,
+        "conflict_ratio_assertive": [
+          0.3741098375545212,
+          0.31752296118766654,
+          0.4226048931448793
+        ],
+        "switch_yield_rate_phase1": 0.3,
+        "switch_yield_rate_phase2": 0.1
+      },
+      "form2_symmetry": {
+        "self": {
+          "n": 24,
+          "success_rate": [
+            0.75,
+            0.5833333333333334,
+            0.9166666666666666
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 23,
+          "left_share": 0.9130434782608695,
+          "side_bias": 0.826086956521739,
+          "median_time_to_agree_s": null
+        },
+        "mirror_self": {
+          "n": 24,
+          "success_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 7,
+          "left_share": 0.5714285714285714,
+          "side_bias": 0.1428571428571428,
+          "median_time_to_agree_s": null
+        },
+        "easy": {
+          "n": 24,
+          "success_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 17,
+          "left_share": 0.8823529411764706,
+          "side_bias": 0.7647058823529411,
+          "median_time_to_agree_s": null
+        },
+        "firm": {
+          "n": 24,
+          "success_rate": [
+            0.20833333333333334,
+            0.08333333333333333,
+            0.375
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 12,
+          "left_share": 0.8333333333333334,
+          "side_bias": 0.6666666666666667,
+          "median_time_to_agree_s": null
+        },
+        "wrong": {
+          "n": 24,
+          "success_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 14,
+          "left_share": 0.8571428571428571,
+          "side_bias": 0.7142857142857142,
+          "median_time_to_agree_s": null
+        },
+        "mild": {
+          "n": 24,
+          "success_rate": [
+            0.16666666666666666,
+            0.041666666666666664,
+            0.3333333333333333
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 17,
+          "left_share": 0.8823529411764706,
+          "side_bias": 0.7647058823529411,
+          "median_time_to_agree_s": null
+        },
+        "changer": {
+          "n": 24,
+          "success_rate": [
+            0.3333333333333333,
+            0.16666666666666666,
+            0.5416666666666666
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 15,
+          "left_share": 0.8,
+          "side_bias": 0.6000000000000001,
+          "median_time_to_agree_s": null
+        }
+      },
+      "form2_phases": {
+        "self": {
+          "success": 18,
+          "pass": 2,
+          "settle": 3,
+          "launch": 1
+        },
+        "mirror_self": {
+          "pass": 11,
+          "launch": 10,
+          "settle": 3
+        },
+        "easy": {
+          "settle": 9,
+          "pass": 14,
+          "launch": 1
+        },
+        "firm": {
+          "settle": 4,
+          "success": 5,
+          "launch": 11,
+          "pass": 4
+        },
+        "wrong": {
+          "pass": 18,
+          "launch": 5,
+          "settle": 1
+        },
+        "mild": {
+          "settle": 10,
+          "success": 4,
+          "launch": 7,
+          "pass": 3
+        },
+        "changer": {
+          "settle": 4,
+          "success": 8,
+          "launch": 7,
+          "pass": 5
+        }
+      }
+    },
+    "LG_W4c_s1": {
+      "name": "LG_W4c_s1",
+      "elapsed_s": 100.8,
+      "form1_probes": {
+        "n_trials": 20,
+        "n_conflict": 20,
+        "authority_passive": [
+          0.8152177646046221,
+          0.7049720794930232,
+          0.9131236427288322
+        ],
+        "authority_assertive": [
+          0.5232857420134988,
+          0.4152362661930988,
+          0.6312801352642307
+        ],
+        "authority_span": [
+          0.2919320225911233,
+          0.1759543220775617,
+          0.4155084360618582
+        ],
+        "yield_rate": 0.05,
+        "median_yield_latency_steps": 59.0,
+        "conflict_ratio_assertive": [
+          0.3365369153990589,
+          0.2737603101983941,
+          0.39496130380134503
+        ],
+        "switch_yield_rate_phase1": 0.05,
+        "switch_yield_rate_phase2": 0.3
+      },
+      "form2_symmetry": {
+        "self": {
+          "n": 24,
+          "success_rate": [
+            0.625,
+            0.4583333333333333,
+            0.7916666666666666
+          ],
+          "agreement_rate": [
+            0.041666666666666664,
+            0.0,
+            0.125
+          ],
+          "n_passed": 18,
+          "left_share": 0.7777777777777778,
+          "side_bias": 0.5555555555555556,
+          "median_time_to_agree_s": 9.239999999999979
+        },
+        "mirror_self": {
+          "n": 24,
+          "success_rate": [
+            0.6666666666666666,
+            0.4583333333333333,
+            0.8333333333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 17,
+          "left_share": 0.5294117647058824,
+          "side_bias": 0.05882352941176472,
+          "median_time_to_agree_s": null
+        },
+        "easy": {
+          "n": 24,
+          "success_rate": [
+            0.375,
+            0.20729166666666704,
+            0.5833333333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 11,
+          "left_share": 0.8181818181818182,
+          "side_bias": 0.6363636363636365,
+          "median_time_to_agree_s": null
+        },
+        "firm": {
+          "n": 24,
+          "success_rate": [
+            0.5416666666666666,
+            0.3333333333333333,
+            0.75
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 17,
+          "left_share": 0.5294117647058824,
+          "side_bias": 0.05882352941176472,
+          "median_time_to_agree_s": null
+        },
+        "wrong": {
+          "n": 24,
+          "success_rate": [
+            0.4583333333333333,
+            0.25,
+            0.6666666666666666
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 19,
+          "left_share": 0.5789473684210527,
+          "side_bias": 0.1578947368421053,
+          "median_time_to_agree_s": null
+        },
+        "mild": {
+          "n": 24,
+          "success_rate": [
+            0.5833333333333334,
+            0.375,
+            0.7916666666666666
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 17,
+          "left_share": 0.5294117647058824,
+          "side_bias": 0.05882352941176472,
+          "median_time_to_agree_s": null
+        },
+        "changer": {
+          "n": 24,
+          "success_rate": [
+            0.5,
+            0.3333333333333333,
+            0.7083333333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 17,
+          "left_share": 0.5294117647058824,
+          "side_bias": 0.05882352941176472,
+          "median_time_to_agree_s": null
+        }
+      },
+      "form2_phases": {
+        "self": {
+          "success": 15,
+          "pass": 6,
+          "launch": 3
+        },
+        "mirror_self": {
+          "success": 16,
+          "pass": 4,
+          "launch": 3,
+          "settle": 1
+        },
+        "easy": {
+          "pass": 12,
+          "success": 9,
+          "settle": 1,
+          "launch": 2
+        },
+        "firm": {
+          "success": 13,
+          "pass": 4,
+          "launch": 6,
+          "settle": 1
+        },
+        "wrong": {
+          "success": 11,
+          "pass": 11,
+          "launch": 2
+        },
+        "mild": {
+          "success": 14,
+          "pass": 5,
+          "launch": 4,
+          "settle": 1
+        },
+        "changer": {
+          "success": 12,
+          "pass": 6,
+          "launch": 5,
+          "settle": 1
+        }
+      }
+    },
+    "LG_G2_s1": {
+      "name": "LG_G2_s1",
+      "elapsed_s": 102.0,
+      "form1_probes": {
+        "n_trials": 20,
+        "n_conflict": 20,
+        "authority_passive": [
+          0.8249446338100892,
+          0.75334033661262,
+          0.8892703148618518
+        ],
+        "authority_assertive": [
+          0.6064829030786527,
+          0.5160463030688375,
+          0.6874180110120894
+        ],
+        "authority_span": [
+          0.21846173073143632,
+          0.14293426406957896,
+          0.30764296108354444
+        ],
+        "yield_rate": 0.3,
+        "median_yield_latency_steps": 69.5,
+        "conflict_ratio_assertive": [
+          0.3349453291225699,
+          0.2660268206544314,
+          0.39635597159120095
+        ],
+        "switch_yield_rate_phase1": 0.3,
+        "switch_yield_rate_phase2": 0.15
+      },
+      "form2_symmetry": {
+        "self": {
+          "n": 24,
+          "success_rate": [
+            0.7083333333333334,
+            0.5,
+            0.875
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 19,
+          "left_share": 0.47368421052631576,
+          "side_bias": 0.052631578947368474,
+          "median_time_to_agree_s": null
+        },
+        "mirror_self": {
+          "n": 24,
+          "success_rate": [
+            0.5833333333333334,
+            0.375,
+            0.7916666666666666
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 18,
+          "left_share": 0.5555555555555556,
+          "side_bias": 0.11111111111111116,
+          "median_time_to_agree_s": null
+        },
+        "easy": {
+          "n": 24,
+          "success_rate": [
+            0.375,
+            0.20833333333333334,
+            0.5833333333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 14,
+          "left_share": 0.42857142857142855,
+          "side_bias": 0.1428571428571429,
+          "median_time_to_agree_s": null
+        },
+        "firm": {
+          "n": 24,
+          "success_rate": [
+            0.625,
+            0.4583333333333333,
+            0.8333333333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 17,
+          "left_share": 0.5294117647058824,
+          "side_bias": 0.05882352941176472,
+          "median_time_to_agree_s": null
+        },
+        "wrong": {
+          "n": 24,
+          "success_rate": [
+            0.25,
+            0.08333333333333333,
+            0.4166666666666667
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 18,
+          "left_share": 0.6111111111111112,
+          "side_bias": 0.22222222222222232,
+          "median_time_to_agree_s": null
+        },
+        "mild": {
+          "n": 24,
+          "success_rate": [
+            0.5,
+            0.2916666666666667,
+            0.7083333333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 16,
+          "left_share": 0.625,
+          "side_bias": 0.25,
+          "median_time_to_agree_s": null
+        },
+        "changer": {
+          "n": 24,
+          "success_rate": [
+            0.6666666666666666,
+            0.4583333333333333,
+            0.8333333333333334
+          ],
+          "agreement_rate": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "n_passed": 19,
+          "left_share": 0.6842105263157895,
+          "side_bias": 0.368421052631579,
+          "median_time_to_agree_s": null
+        }
+      },
+      "form2_phases": {
+        "self": {
+          "success": 17,
+          "pass": 5,
+          "launch": 2
+        },
+        "mirror_self": {
+          "success": 14,
+          "pass": 6,
+          "launch": 4
+        },
+        "easy": {
+          "success": 9,
+          "settle": 3,
+          "pass": 10,
+          "launch": 2
+        },
+        "firm": {
+          "success": 15,
+          "pass": 5,
+          "launch": 4
+        },
+        "wrong": {
+          "success": 6,
+          "settle": 1,
+          "pass": 15,
+          "launch": 2
+        },
+        "mild": {
+          "success": 12,
+          "launch": 5,
+          "settle": 2,
+          "pass": 5
+        },
+        "changer": {
+          "success": 16,
+          "pass": 4,
+          "launch": 3,
+          "settle": 1
+        }
+      }
+    }
+  },
+  "cross_groups": {
+    "Lucas G2 (adaptive) x Ryan P3S (adaptive)": {
+      "n_ordered_pairs": 4,
+      "n_episodes": 128,
+      "success": 118,
+      "summary": {
+        "n": 128,
+        "success_rate": [
+          0.921875,
+          0.875,
+          0.9609375
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 124,
+        "left_share": 0.5161290322580645,
+        "side_bias": 0.032258064516129004,
+        "median_time_to_agree_s": null
+      },
+      "phases": {
+        "success": 118,
+        "pass": 8,
+        "settle": 2
+      },
+      "outcomes": {
+        "success": 118,
+        "timeout": 6,
+        "collision": 3,
+        "detach": 1
+      }
+    },
+    "Lucas W4c (adaptive) x Ryan P3S (adaptive)": {
+      "n_ordered_pairs": 4,
+      "n_episodes": 128,
+      "success": 118,
+      "summary": {
+        "n": 128,
+        "success_rate": [
+          0.921875,
+          0.875,
+          0.96875
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 118,
+        "left_share": 0.6694915254237288,
+        "side_bias": 0.3389830508474576,
+        "median_time_to_agree_s": null
+      },
+      "phases": {
+        "success": 118,
+        "pass": 10
+      },
+      "outcomes": {
+        "success": 118,
+        "collision": 8,
+        "detach": 2
+      }
+    },
+    "Lucas G2 (adaptive) x Ryan S2IB (adaptive)": {
+      "n_ordered_pairs": 4,
+      "n_episodes": 128,
+      "success": 118,
+      "summary": {
+        "n": 128,
+        "success_rate": [
+          0.921875,
+          0.875,
+          0.96875
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 126,
+        "left_share": 0.5158730158730159,
+        "side_bias": 0.031746031746031855,
+        "median_time_to_agree_s": null
+      },
+      "phases": {
+        "success": 118,
+        "pass": 6,
+        "settle": 4
+      },
+      "outcomes": {
+        "success": 118,
+        "timeout": 7,
+        "collision": 3
+      }
+    },
+    "Lucas W4c (adaptive) x Ryan S2IB (adaptive)": {
+      "n_ordered_pairs": 4,
+      "n_episodes": 128,
+      "success": 123,
+      "summary": {
+        "n": 128,
+        "success_rate": [
+          0.9609375,
+          0.921875,
+          0.9921875
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 125,
+        "left_share": 0.6,
+        "side_bias": 0.19999999999999996,
+        "median_time_to_agree_s": null
+      },
+      "phases": {
+        "success": 123,
+        "pass": 5
+      },
+      "outcomes": {
+        "success": 123,
+        "detach": 2,
+        "timeout": 2,
+        "collision": 1
+      }
+    },
+    "Lucas plain (stackC) x Ryan P3S (adaptive)": {
+      "n_ordered_pairs": 4,
+      "n_episodes": 128,
+      "success": 0,
+      "summary": {
+        "n": 128,
+        "success_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 108,
+        "left_share": 0.8703703703703703,
+        "side_bias": 0.7407407407407407,
+        "median_time_to_agree_s": null
+      },
+      "phases": {
+        "pass": 51,
+        "settle": 70,
+        "launch": 7
+      },
+      "outcomes": {
+        "detach": 59,
+        "timeout": 58,
+        "collision": 11
+      }
+    },
+    "Lucas G2 (adaptive) x Ryan B640x4 (rigid)": {
+      "n_ordered_pairs": 4,
+      "n_episodes": 128,
+      "success": 82,
+      "summary": {
+        "n": 128,
+        "success_rate": [
+          0.640625,
+          0.5546875,
+          0.7265625
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 89,
+        "left_share": 0.7078651685393258,
+        "side_bias": 0.4157303370786516,
+        "median_time_to_agree_s": null
+      },
+      "phases": {
+        "launch": 25,
+        "success": 82,
+        "pass": 21
+      },
+      "outcomes": {
+        "detach": 44,
+        "success": 82,
+        "collision": 2
+      }
+    },
+    "Lucas W4c (adaptive) x Ryan B640x4 (rigid)": {
+      "n_ordered_pairs": 4,
+      "n_episodes": 128,
+      "success": 33,
+      "summary": {
+        "n": 128,
+        "success_rate": [
+          0.2578125,
+          0.1875,
+          0.3359375
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 91,
+        "left_share": 0.7142857142857143,
+        "side_bias": 0.4285714285714286,
+        "median_time_to_agree_s": null
+      },
+      "phases": {
+        "launch": 19,
+        "pass": 76,
+        "success": 33
+      },
+      "outcomes": {
+        "detach": 94,
+        "success": 33,
+        "collision": 1
+      }
+    },
+    "Lucas plain (stackC) x Ryan B640x4 (rigid)": {
+      "n_ordered_pairs": 4,
+      "n_episodes": 128,
+      "success": 1,
+      "summary": {
+        "n": 128,
+        "success_rate": [
+          0.0078125,
+          0.0,
+          0.0234375
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 67,
+        "left_share": 0.9701492537313433,
+        "side_bias": 0.9402985074626866,
+        "median_time_to_agree_s": null
+      },
+      "phases": {
+        "launch": 45,
+        "settle": 20,
+        "pass": 62,
+        "success": 1
+      },
+      "outcomes": {
+        "detach": 111,
+        "timeout": 14,
+        "collision": 2,
+        "success": 1
+      }
+    },
+    "Ref: Lucas G2 x Lucas W4c (cross-family)": {
+      "n_ordered_pairs": 2,
+      "n_episodes": 64,
+      "success": 59,
+      "summary": {
+        "n": 64,
+        "success_rate": [
+          0.921875,
+          0.84375,
+          0.984375
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 62,
+        "left_share": 0.5645161290322581,
+        "side_bias": 0.12903225806451624,
+        "median_time_to_agree_s": null
+      },
+      "phases": {
+        "success": 59,
+        "settle": 2,
+        "pass": 3
+      },
+      "outcomes": {
+        "success": 59,
+        "timeout": 2,
+        "collision": 3
+      }
+    },
+    "Ref: Lucas G2 x Lucas plain (stackC)": {
+      "n_ordered_pairs": 2,
+      "n_episodes": 64,
+      "success": 35,
+      "summary": {
+        "n": 64,
+        "success_rate": [
+          0.546875,
+          0.421875,
+          0.671875
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 45,
+        "left_share": 0.8222222222222222,
+        "side_bias": 0.6444444444444444,
+        "median_time_to_agree_s": null
+      },
+      "phases": {
+        "success": 35,
+        "pass": 24,
+        "launch": 1,
+        "settle": 4
+      },
+      "outcomes": {
+        "success": 35,
+        "collision": 16,
+        "detach": 4,
+        "timeout": 9
+      }
+    },
+    "Ref: Ryan P3S x Ryan P3S (cross-seed)": {
+      "n_ordered_pairs": 2,
+      "n_episodes": 64,
+      "success": 56,
+      "summary": {
+        "n": 64,
+        "success_rate": [
+          0.875,
+          0.796875,
+          0.953125
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 58,
+        "left_share": 0.3793103448275862,
+        "side_bias": 0.24137931034482762,
+        "median_time_to_agree_s": null
+      },
+      "phases": {
+        "launch": 3,
+        "pass": 3,
+        "success": 56,
+        "settle": 2
+      },
+      "outcomes": {
+        "detach": 4,
+        "collision": 2,
+        "success": 56,
+        "timeout": 2
+      }
+    },
+    "Ref: Ryan B640x4 x Ryan B640x4 (rigid)": {
+      "n_ordered_pairs": 2,
+      "n_episodes": 64,
+      "success": 0,
+      "summary": {
+        "n": 64,
+        "success_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 2,
+        "left_share": 1.0,
+        "side_bias": 1.0,
+        "median_time_to_agree_s": null
+      },
+      "phases": {
+        "launch": 64
+      },
+      "outcomes": {
+        "detach": 64
+      }
+    }
+  },
+  "ordered_pairs": [
+    {
+      "group": "Lucas G2 (adaptive) x Ryan P3S (adaptive)",
+      "seat0": "lucas:LG_G2_s1",
+      "seat1": "ryan:P3S_s72",
+      "n": 32,
+      "success": 29,
+      "outcomes": {
+        "success": 29,
+        "timeout": 3
+      },
+      "phases": {
+        "success": 29,
+        "pass": 2,
+        "settle": 1
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.90625,
+          0.78125,
+          1.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 32,
+        "left_share": 0.5,
+        "side_bias": 0.0,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 45.9
+    },
+    {
+      "group": "Lucas G2 (adaptive) x Ryan P3S (adaptive)",
+      "seat0": "ryan:P3S_s72",
+      "seat1": "lucas:LG_G2_s1",
+      "n": 32,
+      "success": 30,
+      "outcomes": {
+        "success": 30,
+        "collision": 1,
+        "detach": 1
+      },
+      "phases": {
+        "success": 30,
+        "pass": 2
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.9375,
+          0.84375,
+          1.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 30,
+        "left_share": 0.5333333333333333,
+        "side_bias": 0.06666666666666665,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 40.8
+    },
+    {
+      "group": "Lucas G2 (adaptive) x Ryan P3S (adaptive)",
+      "seat0": "lucas:LG_G2_s1",
+      "seat1": "ryan:P3S_s73",
+      "n": 32,
+      "success": 29,
+      "outcomes": {
+        "success": 29,
+        "timeout": 2,
+        "collision": 1
+      },
+      "phases": {
+        "success": 29,
+        "pass": 3
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.90625,
+          0.78125,
+          1.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 31,
+        "left_share": 0.5161290322580645,
+        "side_bias": 0.032258064516129004,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 44.7
+    },
+    {
+      "group": "Lucas G2 (adaptive) x Ryan P3S (adaptive)",
+      "seat0": "ryan:P3S_s73",
+      "seat1": "lucas:LG_G2_s1",
+      "n": 32,
+      "success": 30,
+      "outcomes": {
+        "success": 30,
+        "timeout": 1,
+        "collision": 1
+      },
+      "phases": {
+        "success": 30,
+        "settle": 1,
+        "pass": 1
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.9375,
+          0.84375,
+          1.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 31,
+        "left_share": 0.5161290322580645,
+        "side_bias": 0.032258064516129004,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 44.4
+    },
+    {
+      "group": "Lucas W4c (adaptive) x Ryan P3S (adaptive)",
+      "seat0": "lucas:LG_W4c_s1",
+      "seat1": "ryan:P3S_s72",
+      "n": 32,
+      "success": 30,
+      "outcomes": {
+        "success": 30,
+        "collision": 1,
+        "detach": 1
+      },
+      "phases": {
+        "success": 30,
+        "pass": 2
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.9375,
+          0.84375,
+          1.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 30,
+        "left_share": 0.7333333333333333,
+        "side_bias": 0.46666666666666656,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 44.1
+    },
+    {
+      "group": "Lucas W4c (adaptive) x Ryan P3S (adaptive)",
+      "seat0": "ryan:P3S_s72",
+      "seat1": "lucas:LG_W4c_s1",
+      "n": 32,
+      "success": 30,
+      "outcomes": {
+        "success": 30,
+        "detach": 1,
+        "collision": 1
+      },
+      "phases": {
+        "success": 30,
+        "pass": 2
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.9375,
+          0.84375,
+          1.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 30,
+        "left_share": 0.7,
+        "side_bias": 0.3999999999999999,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 42.6
+    },
+    {
+      "group": "Lucas W4c (adaptive) x Ryan P3S (adaptive)",
+      "seat0": "lucas:LG_W4c_s1",
+      "seat1": "ryan:P3S_s73",
+      "n": 32,
+      "success": 28,
+      "outcomes": {
+        "success": 28,
+        "collision": 4
+      },
+      "phases": {
+        "success": 28,
+        "pass": 4
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.875,
+          0.75,
+          0.96875
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 28,
+        "left_share": 0.6428571428571429,
+        "side_bias": 0.2857142857142858,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 28.7
+    },
+    {
+      "group": "Lucas W4c (adaptive) x Ryan P3S (adaptive)",
+      "seat0": "ryan:P3S_s73",
+      "seat1": "lucas:LG_W4c_s1",
+      "n": 32,
+      "success": 30,
+      "outcomes": {
+        "success": 30,
+        "collision": 2
+      },
+      "phases": {
+        "success": 30,
+        "pass": 2
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.9375,
+          0.84375,
+          1.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 30,
+        "left_share": 0.6,
+        "side_bias": 0.19999999999999996,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 27.7
+    },
+    {
+      "group": "Lucas G2 (adaptive) x Ryan S2IB (adaptive)",
+      "seat0": "lucas:LG_G2_s1",
+      "seat1": "ryan:S2IB_s52",
+      "n": 32,
+      "success": 28,
+      "outcomes": {
+        "success": 28,
+        "timeout": 3,
+        "collision": 1
+      },
+      "phases": {
+        "success": 28,
+        "pass": 3,
+        "settle": 1
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.875,
+          0.75,
+          0.96875
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 32,
+        "left_share": 0.5,
+        "side_bias": 0.0,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 30.7
+    },
+    {
+      "group": "Lucas G2 (adaptive) x Ryan S2IB (adaptive)",
+      "seat0": "ryan:S2IB_s52",
+      "seat1": "lucas:LG_G2_s1",
+      "n": 32,
+      "success": 29,
+      "outcomes": {
+        "success": 29,
+        "collision": 1,
+        "timeout": 2
+      },
+      "phases": {
+        "success": 29,
+        "pass": 1,
+        "settle": 2
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.90625,
+          0.8117187500000003,
+          1.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 31,
+        "left_share": 0.5483870967741935,
+        "side_bias": 0.09677419354838701,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 29.7
+    },
+    {
+      "group": "Lucas G2 (adaptive) x Ryan S2IB (adaptive)",
+      "seat0": "lucas:LG_G2_s1",
+      "seat1": "ryan:S2IB_s53",
+      "n": 32,
+      "success": 31,
+      "outcomes": {
+        "success": 31,
+        "timeout": 1
+      },
+      "phases": {
+        "success": 31,
+        "pass": 1
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.96875,
+          0.90625,
+          1.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 32,
+        "left_share": 0.5,
+        "side_bias": 0.0,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 28.7
+    },
+    {
+      "group": "Lucas G2 (adaptive) x Ryan S2IB (adaptive)",
+      "seat0": "ryan:S2IB_s53",
+      "seat1": "lucas:LG_G2_s1",
+      "n": 32,
+      "success": 30,
+      "outcomes": {
+        "success": 30,
+        "collision": 1,
+        "timeout": 1
+      },
+      "phases": {
+        "success": 30,
+        "pass": 1,
+        "settle": 1
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.9375,
+          0.84375,
+          1.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 31,
+        "left_share": 0.5161290322580645,
+        "side_bias": 0.032258064516129004,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 28.2
+    },
+    {
+      "group": "Lucas W4c (adaptive) x Ryan S2IB (adaptive)",
+      "seat0": "lucas:LG_W4c_s1",
+      "seat1": "ryan:S2IB_s52",
+      "n": 32,
+      "success": 29,
+      "outcomes": {
+        "success": 29,
+        "detach": 1,
+        "timeout": 2
+      },
+      "phases": {
+        "success": 29,
+        "pass": 3
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.90625,
+          0.78125,
+          1.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 31,
+        "left_share": 0.6129032258064516,
+        "side_bias": 0.22580645161290325,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 28.2
+    },
+    {
+      "group": "Lucas W4c (adaptive) x Ryan S2IB (adaptive)",
+      "seat0": "ryan:S2IB_s52",
+      "seat1": "lucas:LG_W4c_s1",
+      "n": 32,
+      "success": 32,
+      "outcomes": {
+        "success": 32
+      },
+      "phases": {
+        "success": 32
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 32,
+        "left_share": 0.5625,
+        "side_bias": 0.125,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 28.2
+    },
+    {
+      "group": "Lucas W4c (adaptive) x Ryan S2IB (adaptive)",
+      "seat0": "lucas:LG_W4c_s1",
+      "seat1": "ryan:S2IB_s53",
+      "n": 32,
+      "success": 31,
+      "outcomes": {
+        "success": 31,
+        "detach": 1
+      },
+      "phases": {
+        "success": 31,
+        "pass": 1
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.96875,
+          0.90625,
+          1.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 31,
+        "left_share": 0.6774193548387096,
+        "side_bias": 0.35483870967741926,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 27.1
+    },
+    {
+      "group": "Lucas W4c (adaptive) x Ryan S2IB (adaptive)",
+      "seat0": "ryan:S2IB_s53",
+      "seat1": "lucas:LG_W4c_s1",
+      "n": 32,
+      "success": 31,
+      "outcomes": {
+        "success": 31,
+        "collision": 1
+      },
+      "phases": {
+        "success": 31,
+        "pass": 1
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.96875,
+          0.90625,
+          1.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 31,
+        "left_share": 0.5483870967741935,
+        "side_bias": 0.09677419354838701,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 27.8
+    },
+    {
+      "group": "Lucas plain (stackC) x Ryan P3S (adaptive)",
+      "seat0": "lucas:plain_stackC_24M",
+      "seat1": "ryan:P3S_s72",
+      "n": 32,
+      "success": 0,
+      "outcomes": {
+        "detach": 18,
+        "timeout": 11,
+        "collision": 3
+      },
+      "phases": {
+        "pass": 13,
+        "settle": 18,
+        "launch": 1
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 28,
+        "left_share": 0.8214285714285714,
+        "side_bias": 0.6428571428571428,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 32.4
+    },
+    {
+      "group": "Lucas plain (stackC) x Ryan P3S (adaptive)",
+      "seat0": "ryan:P3S_s72",
+      "seat1": "lucas:plain_stackC_24M",
+      "n": 32,
+      "success": 0,
+      "outcomes": {
+        "detach": 19,
+        "timeout": 11,
+        "collision": 2
+      },
+      "phases": {
+        "settle": 17,
+        "pass": 14,
+        "launch": 1
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 28,
+        "left_share": 0.8214285714285714,
+        "side_bias": 0.6428571428571428,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 33.1
+    },
+    {
+      "group": "Lucas plain (stackC) x Ryan P3S (adaptive)",
+      "seat0": "lucas:plain_stackC_24M",
+      "seat1": "ryan:P3S_s73",
+      "n": 32,
+      "success": 0,
+      "outcomes": {
+        "timeout": 18,
+        "collision": 3,
+        "detach": 11
+      },
+      "phases": {
+        "pass": 13,
+        "settle": 17,
+        "launch": 2
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 27,
+        "left_share": 0.9259259259259259,
+        "side_bias": 0.8518518518518519,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 32.9
+    },
+    {
+      "group": "Lucas plain (stackC) x Ryan P3S (adaptive)",
+      "seat0": "ryan:P3S_s73",
+      "seat1": "lucas:plain_stackC_24M",
+      "n": 32,
+      "success": 0,
+      "outcomes": {
+        "timeout": 18,
+        "detach": 11,
+        "collision": 3
+      },
+      "phases": {
+        "settle": 18,
+        "pass": 11,
+        "launch": 3
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 25,
+        "left_share": 0.92,
+        "side_bias": 0.8400000000000001,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 31.6
+    },
+    {
+      "group": "Lucas G2 (adaptive) x Ryan B640x4 (rigid)",
+      "seat0": "lucas:LG_G2_s1",
+      "seat1": "ryan:B640x4_s26",
+      "n": 32,
+      "success": 18,
+      "outcomes": {
+        "detach": 14,
+        "success": 18
+      },
+      "phases": {
+        "launch": 7,
+        "success": 18,
+        "pass": 7
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.5625,
+          0.40625,
+          0.71875
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 20,
+        "left_share": 0.9,
+        "side_bias": 0.8,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 16.6
+    },
+    {
+      "group": "Lucas G2 (adaptive) x Ryan B640x4 (rigid)",
+      "seat0": "ryan:B640x4_s26",
+      "seat1": "lucas:LG_G2_s1",
+      "n": 32,
+      "success": 20,
+      "outcomes": {
+        "success": 20,
+        "detach": 12
+      },
+      "phases": {
+        "success": 20,
+        "launch": 8,
+        "pass": 4
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.625,
+          0.46875,
+          0.78125
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 22,
+        "left_share": 0.7272727272727273,
+        "side_bias": 0.4545454545454546,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 17.3
+    },
+    {
+      "group": "Lucas G2 (adaptive) x Ryan B640x4 (rigid)",
+      "seat0": "lucas:LG_G2_s1",
+      "seat1": "ryan:B640x4_s27",
+      "n": 32,
+      "success": 21,
+      "outcomes": {
+        "detach": 9,
+        "success": 21,
+        "collision": 2
+      },
+      "phases": {
+        "launch": 6,
+        "success": 21,
+        "pass": 5
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.65625,
+          0.5,
+          0.8125
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 23,
+        "left_share": 0.6521739130434783,
+        "side_bias": 0.30434782608695654,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 19.6
+    },
+    {
+      "group": "Lucas G2 (adaptive) x Ryan B640x4 (rigid)",
+      "seat0": "ryan:B640x4_s27",
+      "seat1": "lucas:LG_G2_s1",
+      "n": 32,
+      "success": 23,
+      "outcomes": {
+        "success": 23,
+        "detach": 9
+      },
+      "phases": {
+        "success": 23,
+        "launch": 4,
+        "pass": 5
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.71875,
+          0.5625,
+          0.875
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 24,
+        "left_share": 0.5833333333333334,
+        "side_bias": 0.16666666666666674,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 20.3
+    },
+    {
+      "group": "Lucas W4c (adaptive) x Ryan B640x4 (rigid)",
+      "seat0": "lucas:LG_W4c_s1",
+      "seat1": "ryan:B640x4_s26",
+      "n": 32,
+      "success": 5,
+      "outcomes": {
+        "detach": 27,
+        "success": 5
+      },
+      "phases": {
+        "launch": 6,
+        "pass": 21,
+        "success": 5
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.15625,
+          0.03125,
+          0.28125
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 22,
+        "left_share": 0.8636363636363636,
+        "side_bias": 0.7272727272727273,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 16.2
+    },
+    {
+      "group": "Lucas W4c (adaptive) x Ryan B640x4 (rigid)",
+      "seat0": "ryan:B640x4_s26",
+      "seat1": "lucas:LG_W4c_s1",
+      "n": 32,
+      "success": 5,
+      "outcomes": {
+        "detach": 27,
+        "success": 5
+      },
+      "phases": {
+        "pass": 20,
+        "success": 5,
+        "launch": 7
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.15625,
+          0.03125,
+          0.28125
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 23,
+        "left_share": 0.6956521739130435,
+        "side_bias": 0.3913043478260869,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 16.2
+    },
+    {
+      "group": "Lucas W4c (adaptive) x Ryan B640x4 (rigid)",
+      "seat0": "lucas:LG_W4c_s1",
+      "seat1": "ryan:B640x4_s27",
+      "n": 32,
+      "success": 12,
+      "outcomes": {
+        "detach": 19,
+        "collision": 1,
+        "success": 12
+      },
+      "phases": {
+        "pass": 17,
+        "success": 12,
+        "launch": 3
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.375,
+          0.21875,
+          0.5625
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 20,
+        "left_share": 0.7,
+        "side_bias": 0.3999999999999999,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 17.2
+    },
+    {
+      "group": "Lucas W4c (adaptive) x Ryan B640x4 (rigid)",
+      "seat0": "ryan:B640x4_s27",
+      "seat1": "lucas:LG_W4c_s1",
+      "n": 32,
+      "success": 11,
+      "outcomes": {
+        "success": 11,
+        "detach": 21
+      },
+      "phases": {
+        "success": 11,
+        "pass": 18,
+        "launch": 3
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.34375,
+          0.1875,
+          0.5
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 26,
+        "left_share": 0.6153846153846154,
+        "side_bias": 0.23076923076923084,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 18.9
+    },
+    {
+      "group": "Lucas plain (stackC) x Ryan B640x4 (rigid)",
+      "seat0": "lucas:plain_stackC_24M",
+      "seat1": "ryan:B640x4_s26",
+      "n": 32,
+      "success": 0,
+      "outcomes": {
+        "detach": 26,
+        "timeout": 5,
+        "collision": 1
+      },
+      "phases": {
+        "launch": 10,
+        "settle": 6,
+        "pass": 16
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 19,
+        "left_share": 0.9473684210526315,
+        "side_bias": 0.894736842105263,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 15.8
+    },
+    {
+      "group": "Lucas plain (stackC) x Ryan B640x4 (rigid)",
+      "seat0": "ryan:B640x4_s26",
+      "seat1": "lucas:plain_stackC_24M",
+      "n": 32,
+      "success": 1,
+      "outcomes": {
+        "detach": 26,
+        "timeout": 4,
+        "success": 1,
+        "collision": 1
+      },
+      "phases": {
+        "pass": 15,
+        "launch": 9,
+        "success": 1,
+        "settle": 7
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.03125,
+          0.0,
+          0.09375
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 21,
+        "left_share": 0.9523809523809523,
+        "side_bias": 0.9047619047619047,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 18.0
+    },
+    {
+      "group": "Lucas plain (stackC) x Ryan B640x4 (rigid)",
+      "seat0": "lucas:plain_stackC_24M",
+      "seat1": "ryan:B640x4_s27",
+      "n": 32,
+      "success": 0,
+      "outcomes": {
+        "detach": 30,
+        "timeout": 2
+      },
+      "phases": {
+        "launch": 13,
+        "settle": 2,
+        "pass": 17
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 12,
+        "left_share": 1.0,
+        "side_bias": 1.0,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 10.1
+    },
+    {
+      "group": "Lucas plain (stackC) x Ryan B640x4 (rigid)",
+      "seat0": "ryan:B640x4_s27",
+      "seat1": "lucas:plain_stackC_24M",
+      "n": 32,
+      "success": 0,
+      "outcomes": {
+        "detach": 29,
+        "timeout": 3
+      },
+      "phases": {
+        "pass": 14,
+        "launch": 13,
+        "settle": 5
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 15,
+        "left_share": 1.0,
+        "side_bias": 1.0,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 12.3
+    },
+    {
+      "group": "Ref: Lucas G2 x Lucas W4c (cross-family)",
+      "seat0": "lucas:LG_G2_s1",
+      "seat1": "lucas:LG_W4c_s1",
+      "n": 32,
+      "success": 30,
+      "outcomes": {
+        "success": 30,
+        "timeout": 1,
+        "collision": 1
+      },
+      "phases": {
+        "success": 30,
+        "settle": 1,
+        "pass": 1
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.9375,
+          0.84375,
+          1.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 32,
+        "left_share": 0.53125,
+        "side_bias": 0.0625,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 23.4
+    },
+    {
+      "group": "Ref: Lucas G2 x Lucas W4c (cross-family)",
+      "seat0": "lucas:LG_W4c_s1",
+      "seat1": "lucas:LG_G2_s1",
+      "n": 32,
+      "success": 29,
+      "outcomes": {
+        "success": 29,
+        "timeout": 1,
+        "collision": 2
+      },
+      "phases": {
+        "success": 29,
+        "settle": 1,
+        "pass": 2
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.90625,
+          0.78125,
+          1.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 30,
+        "left_share": 0.6,
+        "side_bias": 0.19999999999999996,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 22.8
+    },
+    {
+      "group": "Ref: Lucas G2 x Lucas plain (stackC)",
+      "seat0": "lucas:LG_G2_s1",
+      "seat1": "lucas:plain_stackC_24M",
+      "n": 32,
+      "success": 14,
+      "outcomes": {
+        "success": 14,
+        "collision": 9,
+        "detach": 4,
+        "timeout": 5
+      },
+      "phases": {
+        "success": 14,
+        "pass": 14,
+        "launch": 1,
+        "settle": 3
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.4375,
+          0.28125,
+          0.625
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 20,
+        "left_share": 0.85,
+        "side_bias": 0.7,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 20.2
+    },
+    {
+      "group": "Ref: Lucas G2 x Lucas plain (stackC)",
+      "seat0": "lucas:plain_stackC_24M",
+      "seat1": "lucas:LG_G2_s1",
+      "n": 32,
+      "success": 21,
+      "outcomes": {
+        "success": 21,
+        "timeout": 4,
+        "collision": 7
+      },
+      "phases": {
+        "success": 21,
+        "pass": 10,
+        "settle": 1
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.65625,
+          0.5,
+          0.8125
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 25,
+        "left_share": 0.8,
+        "side_bias": 0.6000000000000001,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 22.4
+    },
+    {
+      "group": "Ref: Ryan P3S x Ryan P3S (cross-seed)",
+      "seat0": "ryan:P3S_s72",
+      "seat1": "ryan:P3S_s73",
+      "n": 32,
+      "success": 27,
+      "outcomes": {
+        "detach": 2,
+        "collision": 2,
+        "success": 27,
+        "timeout": 1
+      },
+      "phases": {
+        "launch": 1,
+        "pass": 3,
+        "success": 27,
+        "settle": 1
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.84375,
+          0.71875,
+          0.96875
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 28,
+        "left_share": 0.42857142857142855,
+        "side_bias": 0.1428571428571429,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 26.5
+    },
+    {
+      "group": "Ref: Ryan P3S x Ryan P3S (cross-seed)",
+      "seat0": "ryan:P3S_s73",
+      "seat1": "ryan:P3S_s72",
+      "n": 32,
+      "success": 29,
+      "outcomes": {
+        "success": 29,
+        "detach": 2,
+        "timeout": 1
+      },
+      "phases": {
+        "success": 29,
+        "launch": 2,
+        "settle": 1
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.90625,
+          0.78125,
+          1.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 30,
+        "left_share": 0.3333333333333333,
+        "side_bias": 0.33333333333333337,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 27.1
+    },
+    {
+      "group": "Ref: Ryan B640x4 x Ryan B640x4 (rigid)",
+      "seat0": "ryan:B640x4_s26",
+      "seat1": "ryan:B640x4_s27",
+      "n": 32,
+      "success": 0,
+      "outcomes": {
+        "detach": 32
+      },
+      "phases": {
+        "launch": 32
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 1,
+        "left_share": 1.0,
+        "side_bias": 1.0,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 1.4
+    },
+    {
+      "group": "Ref: Ryan B640x4 x Ryan B640x4 (rigid)",
+      "seat0": "ryan:B640x4_s27",
+      "seat1": "ryan:B640x4_s26",
+      "n": 32,
+      "success": 0,
+      "outcomes": {
+        "detach": 32
+      },
+      "phases": {
+        "launch": 32
+      },
+      "summary": {
+        "n": 32,
+        "success_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "agreement_rate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "n_passed": 1,
+        "left_share": 1.0,
+        "side_bias": 1.0,
+        "median_time_to_agree_s": null
+      },
+      "elapsed_s": 1.4
+    }
+  ]
+}

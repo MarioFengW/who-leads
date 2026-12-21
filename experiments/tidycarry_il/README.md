@@ -55,3 +55,23 @@ Form 2 (`n=24`), and zero-shot neural stranger protocols (48-96 eps/group, both 
 
 Outputs: `results/unified_team_probes_report.md`, `results/unified_team_probes_summary.json`,
 `results/ryan_probes/`, `figures/fig_unified_team_probes.png`.
+
+## Cross-Team Zero-Shot Evaluation: Lucas (IPPO) x Ryan (`rolecarry` PPO) (2026-12-21)
+
+Loaded Lucas's 3 shared T1 checkpoints (`LG_W4c_s1`, `LG_G2_s1`, `plain_stackC_24M`) via
+`cross_eval.ModelSeat` (`VecNormalize` + `Reader` + `_obs` + `push`, wired into `SB3FocalPolicy`
+in `scripts/eval_tidycarry_probes.py`) and Ryan's checkpoints via `RoleCarryFocalPolicy` on
+spec-v3 `TidyCarryEnv` (`experiments/tidycarry_il/eval_lucas_ryan.py`, 32 spec T1 scenes x both
+seat orders = 128 eps/group; sanity check verified `C+C = 7/8`, `W4c+W4c = 8/8`):
+
+- **Adaptive x Adaptive (never-met, independent RL stacks):**
+  - `Lucas W4c x Ryan S2IB`: **`96.1% [92.2, 99.2]`** (`123/128`, `S2IB_s52 x W4c`: `32/32`, `0` launch failures)
+  - `Lucas G2 x Ryan P3S`: **`92.2% [87.5, 96.1]`** (`118/128`, `side_bias = 0.03`, `0` launch failures)
+  - `Lucas W4c x Ryan P3S` & `Lucas G2 x Ryan S2IB`: **`92.2% [87.5, 96.9]`** (`118/128` each, `0` launch failures)
+  - Across all 512 cross-team adaptive episodes: **0 launch failures**.
+- **Adaptive rescuing Rigid (`Ryan B640x4`):** `Lucas G2 x Ryan B640x4` reaches **`64.1% [55.5, 72.7]`**
+  (`82/128`, `+63.3 pp` over `plain_stackC x B640x4` at `0.8%`), while `Lucas W4c x Ryan B640x4` reaches `25.8%`.
+- **Plain baseline controls:** `plain_stackC x Ryan B640x4` **`0.8%`** (`1/128`); `plain_stackC x Ryan P3S`
+  **`0.0%`** (`0/128`, `70/128` settle-phase failures due to private settling convention).
+
+Outputs: `results/lucas_ryan_cross_report.md`, `results/lucas_ryan/lucas_ryan_summary.json`.
