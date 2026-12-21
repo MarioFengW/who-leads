@@ -6,6 +6,9 @@ Every floating-point result is made by the same torch or numpy operation, on the
 random stream is drawn by the same call (`torch.empty(shape).normal_()`, what `Normal.rsample`
 does). What is left out is only plumbing:
 
+- the env step and the second half of the forward pass overlap: the actions go to the lanes as
+  soon as they are sampled, and the critic and the log-probabilities are computed while the lanes
+  step (they need nothing from the step and draw no random number);
 - the policy forward without `nn.Module` calls and without `torch.distributions.Normal`: the
   layers as `F.linear` / `torch.tanh` / `F.relu`, the sample and the log-probability written out
   as `Normal.rsample` and `Normal.log_prob` compute them; what depends on the standard deviation
@@ -175,14 +178,18 @@ class _Forward:
             th.distributions.Normal(th.zeros_like(std), std)  # raises SB3's error
 
     def __call__(self, obs: th.Tensor):
+        actions, rest = self.act(obs)
+        return (actions, *rest())
+
+    def act(self, obs: th.Tensor):
+        """The half of the forward pass the env step waits for: the sampled actions, shaped for
+        the env, and `rest`, a function that returns (values, log_prob). `rest` draws no random
+        number and changes nothing, so it gives the same tensors whether it runs before the env
+        step (as in SB3) or while the lanes are stepping."""
         features = obs.float()  # preprocess_obs of a Box; Flatten of (N, D) is the same tensor
         latent_pi = features
         for w, b, act in self.actor:
             latent_pi = act(F.linear(latent_pi, w, b))
-        latent_vf = features
-        for w, b, act in self.critic:
-            latent_vf = act(F.linear(latent_vf, w, b))
-        values = F.linear(latent_vf, self.value.weight, self.value.bias)
         if self.feed:  # GuessFeedPolicy._get_action_dist_from_latent
             pol = self.pol
             g = F.linear(latent_pi, pol.guess_net.weight, pol.guess_net.bias).detach()
@@ -196,16 +203,23 @@ class _Forward:
         actions = mean + eps * scale
         if self.validate and np.isnan(actions.numpy()).any():  # a NaN mean: a NaN action
             th.distributions.Normal(mean, scale).log_prob(actions)  # raises SB3's error
-        # Normal.log_prob, then sum_independent_dims
-        log_prob = (-((actions - mean) ** 2) / self.two_var - self.log_scale
-                    - LOG_SQRT_2PI).sum(dim=1)
-        return actions.reshape(self.shape), values, log_prob
+
+        def rest():
+            latent_vf = features
+            for w, b, act in self.critic:
+                latent_vf = act(F.linear(latent_vf, w, b))
+            values = F.linear(latent_vf, self.value.weight, self.value.bias)
+            # Normal.log_prob, then sum_independent_dims
+            log_prob = (-((actions - mean) ** 2) / self.two_var - self.log_scale
+                        - LOG_SQRT_2PI).sum(dim=1)
+            return values, log_prob
+
+        return actions.reshape(self.shape), rest
 
 
-def _step(venv: VecNormalize, actions: np.ndarray):
-    """VecNormalize.step(actions) (step_async + step_wait), without the deepcopy before
-    normalising and with the terminal-observation loop over ended seats only."""
-    venv.venv.step_async(actions)
+def _step_wait(venv: VecNormalize):
+    """VecNormalize.step_wait(), without the deepcopy before normalising and with the
+    terminal-observation loop over ended seats only."""
     obs, rewards, dones, infos = venv.venv.step_wait()
     venv.old_obs = obs
     venv.old_reward = rewards
@@ -263,11 +277,16 @@ def collect(self, env, callback, rollout_buffer: RolloutBuffer, n_rollout_steps:
     while n_steps < n_rollout_steps:
         with th.no_grad():
             obs_tensor = th.as_tensor(self._last_obs, device=self.device)
-            actions, values, log_probs = forward(obs_tensor)
+            actions, rest = forward.act(obs_tensor)
         actions = actions.numpy()
         clipped_actions = np.clip(actions, low, high)
 
-        new_obs, rewards, dones, infos = _step(env, clipped_actions)
+        # the lanes start now; the critic and the log-probabilities (nothing the actions depend
+        # on, no random draw) are computed while they step: the same numbers, off the lanes' wait
+        env.venv.step_async(clipped_actions)  # VecNormalize.step_async only passes them on
+        with th.no_grad():
+            values, log_probs = rest()
+        new_obs, rewards, dones, infos = _step_wait(env)
 
         self.num_timesteps += env.num_envs
 

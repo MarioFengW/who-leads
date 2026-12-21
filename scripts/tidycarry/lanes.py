@@ -623,11 +623,11 @@ def make_vec_env(args):
         def reset(self):
             return self.lanes.reset()
 
-        def step_async(self, actions):
-            self._actions = actions
+        def step_async(self, actions):  # the lanes start at once (the actions are copied)
+            self.lanes.send(actions)
 
         def step_wait(self):
-            obs, rews, dones, infos, guess = self.lanes.step(self._actions)
+            obs, rews, dones, infos, guess = self.lanes.finish()
             self.guess_log.append((guess, dones.copy()))
             return obs, rews, dones, infos
 

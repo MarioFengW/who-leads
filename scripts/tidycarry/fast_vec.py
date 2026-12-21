@@ -274,9 +274,18 @@ class FastLanes:
         return self.bufs["obs"].copy()
 
     def step(self, actions):
-        t0 = time.perf_counter()
+        self.send(actions)
+        return self.finish()
+
+    def send(self, actions) -> None:
+        """Start one decision on every lane (`finish()` waits for it). What the trainer does in
+        between runs while the lanes step."""
+        self._t0 = time.perf_counter()
         self.bufs["act"][:] = np.asarray(actions).reshape(-1, 3)
         self._tell(b"s")
+
+    def finish(self):
+        t0 = self._t0
         ended = self._answers()
         self.steps += 1
         if self.pause_every and self.steps % self.pause_every == 0:
