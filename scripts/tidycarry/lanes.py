@@ -15,6 +15,7 @@ from pathlib import Path
 
 import critic_lane
 import numpy as np
+import teacher
 from reader import make_reader, mirror_policy_obs
 from reward import ClearTrue, Rest, Reward, clearance_potential
 from sampling import make_sampler
@@ -247,6 +248,7 @@ class Lane:
         self.partner_i = 0
         self.sight = make_sight(a, lane, self.params.obstacle_range)  # --sight-ranges
         self.critic = critic_lane.on(a)  # --critic-lane: privileged columns after each row
+        self.teach = teacher.stage(a) is not None
         self.jobs: dict = {}  # (kind, seed) -> the scene of a coming trip, or its unfinished build
         self.misses = 0  # trips whose scene was not ready (built on the spot)
         self._begin()
@@ -377,6 +379,8 @@ class Lane:
         return self._priv(o)
 
     def _priv(self, o: np.ndarray) -> np.ndarray:  # --critic-lane: the critic's extra columns
+        if self.teach:  # --teacher-input / --teacher (C2): partner state (and trip time)
+            o = np.concatenate((o, teacher.lane_columns(self)), 1)
         return np.concatenate((o, critic_lane.privileged(self)), 1) if self.critic else o
 
     def _guess_targets(self, act: np.ndarray) -> np.ndarray:

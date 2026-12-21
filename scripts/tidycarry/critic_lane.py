@@ -54,8 +54,10 @@ def on(a) -> bool:
 
 def learner_obs_dim(a) -> int:
     """Width of a learner input row as PPO sees it: the actor's input, plus PRIV_DIM with
-    --critic-lane."""
-    return policy_obs_dim(a.reader, a.reader_long) + (PRIV_DIM if on(a) else 0)
+    --critic-lane, plus teacher.extra_dim with --teacher-input / --teacher (C2)."""
+    from teacher import extra_dim
+
+    return policy_obs_dim(a.reader, a.reader_long) + (PRIV_DIM if on(a) else 0) + extra_dim(a)
 
 
 def ev_by_lane_kind(a, values: np.ndarray, returns: np.ndarray) -> dict:
@@ -152,7 +154,8 @@ class Export:
         self.model, self.venv = model, venv
         self.dim = policy_obs_dim(args.reader, args.reader_long)
         base = BASE_OF[type(model.policy)]
-        kwargs = {k: v for k, v in model.policy_kwargs.items() if k != "actor_dim"}
+        kwargs = {k: v for k, v in model.policy_kwargs.items()
+                  if k not in ("actor_dim", "critic_dim", "advisor")}
         space = gym.spaces.Box(-np.inf, np.inf, (self.dim,), np.float32)
 
         class Spaces(gym.Env):
@@ -163,12 +166,17 @@ class Export:
                              policy_kwargs=kwargs, device="cpu", verbose=0)
 
     def actor_state(self) -> dict:
-        """The training policy's weights in the plain policy's shapes: everything as it is, the
-        critic's first layer without the privileged columns."""
-        sd = dict(self.model.policy.state_dict())
-        key = "mlp_extractor.value_net.0.weight"
-        sd[key] = sd[key][:, :self.dim]
-        return sd
+        """The training policy's weights in the plain policy's shapes: everything as it is, a
+        first layer wider than the actor's input without its extra columns (the critic's
+        privileged ones), and no head the plain class lacks (the C2 student's advisor_net)."""
+        sd = self.model.policy.state_dict()
+        out = {}
+        for key, ref in self.plain.policy.state_dict().items():
+            v = sd[key]
+            if v.shape != ref.shape and v.dim() == 2 and v.shape[0] == ref.shape[0]:
+                v = v[:, :ref.shape[1]]
+            out[key] = v
+        return out
 
     def sync(self):
         """The plain model (current weights) and the plain normalizer."""

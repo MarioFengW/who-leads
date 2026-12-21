@@ -155,6 +155,12 @@ before); the full training model is kept in critic_lane/. Not with --reader-norm
 (with the flag or not) logs critic/ev_self, critic/ev_pool, critic/ev_scripted in progress.csv: the
 explained variance of the value per lane kind over each rollout (the B2 health check).
 
+--teacher-input / --teacher MODEL --teacher-coef C (team proposal C2, default off): a teacher that
+also reads the partner's physical state (base pose and velocity in the own frame, sight range),
+then a student (the normal robot) that imitates it, weighted per row by how well the student's own
+features already predict the teacher (ADVISOR), never in a trip's first --teacher-warmup seconds.
+See teacher.py. The student's files are plain; the teacher's are wider and never deployed.
+
 Writes into --output-dir: cmd.txt (arguments), progress.csv (SB3 logger), outcomes.jsonl (one row
 per --log-every robot steps: episodes and outcome counts since the last row, the run board reads
 it), checkpoints/model_<steps>_steps.zip + vecnormalize_<steps>_steps.pkl, model.zip +
@@ -171,8 +177,8 @@ import copy  # noqa: F401  (kept importable from train_ppo, as before the split)
 import dataclasses  # noqa: F401
 import json
 import math
-import os
 import multiprocessing as mp  # noqa: F401
+import os
 import sys
 import time
 from collections import deque  # noqa: F401
@@ -184,6 +190,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 # the split (J3): every module-level name train_ppo had stays importable from it
+import critic_lane  # noqa: E402
+import teacher as teach  # noqa: E402
 from lanes import (  # noqa: E402, F401
     PARTNER_FRAME,
     FrozenPartner,
@@ -221,7 +229,6 @@ from reader import (  # noqa: E402, F401
     mirror_policy_obs,
     policy_obs_dim,
 )
-import critic_lane  # noqa: E402
 from reward import (  # noqa: E402, F401
     BASE_REACH,
     CLEAR_MARGIN,
@@ -354,6 +361,7 @@ def check_partner_args(a) -> None:
     check_speed_args(a)
     check_rest_args(a)
     check_clear_true_args(a)
+    teach.check(a)
     if getattr(a, "critic_lane", False) and getattr(a, "reader_norm_init", 0):
         raise SystemExit("--critic-lane with --reader-norm-init is not supported")
     if a.lanes < 1:
@@ -473,7 +481,7 @@ def eval_scenes(kind: str, n: int, params: Params, key: int = EVAL_KEY,
 
 
 def evaluate(model, vecnorm, kind: str, n: int, params: Params,
-             mem: Reader | None = None) -> list[dict]:
+             mem: Reader | None = None, extra=None) -> list[dict]:
     rows = []
     env = TidyCarryEnv(task_of(kind), params)
     for sc in eval_scenes(kind, n, params):
@@ -482,6 +490,8 @@ def evaluate(model, vecnorm, kind: str, n: int, params: Params,
             mem.reset()
         while True:
             o = mem.obs(_obs(env, obs)) if mem else _obs(env, obs)
+            if extra is not None:  # --teacher-input: the teacher's partner-state columns
+                o = np.concatenate((o, extra(env)), 1)
             o = vecnorm.normalize_obs(o) if vecnorm is not None else o
             act, _ = model.predict(o, deterministic=True)
             obs, _, term, trunc, info = env.step(act)
@@ -626,6 +636,21 @@ def main() -> None:
                     help="the value network also reads lane kind, scripted style and compliance "
                          "and both sight ranges (critic_lane.py); the actor and saved models "
                          "are unchanged")
+    ap.add_argument("--teacher-input", action="store_true",
+                    help="C2 stage 1: the actor also reads the partner's base pose, velocity and "
+                         "sight range (teacher.py; never deployed or judged)")
+    ap.add_argument("--teacher", default="",
+                    help="C2 stage 2: RUN/model.zip of a --teacher-input run to imitate where the "
+                         "student can follow (ADVISOR; teacher.py)")
+    ap.add_argument("--teacher-coef", type=float, default=0.0,
+                    help="C2: weight C of the imitation KL (w = C exp(-alpha gap))")
+    ap.add_argument("--teacher-alpha", type=float, default=1.0,
+                    help="C2: alpha of the ADVISOR weight (larger = imitate only where the "
+                         "advisor head already matches the teacher closely)")
+    ap.add_argument("--teacher-warmup", type=float, default=2.0,
+                    help="C2: no imitation in the first S seconds of a trip")
+    ap.add_argument("--teacher-epochs", type=int, default=1,
+                    help="C2: passes of the imitation phase per update")
     ap.add_argument("--std-set", default="",
                     help="F,L,T: set the action noise (standard deviations, not logs) after any "
                          "warm start")
@@ -686,25 +711,34 @@ def main() -> None:
                         gamma=args.gamma)
     if warm:
         venv.obs_rms, venv.ret_rms = warm["norm"].obs_rms, warm["norm"].ret_rms
-        if args.critic_lane:  # the critic's columns: mean 0 / var 1, the source's count
-            venv.obs_rms = critic_lane.widen_normalizer(venv.obs_rms, critic_lane.PRIV_DIM)
+        added = critic_lane.learner_obs_dim(args) - policy_obs_dim(args.reader, args.reader_long)
+        if added:  # --critic-lane / --teacher-input / --teacher: mean 0 / var 1, source's count
+            venv.obs_rms = critic_lane.widen_normalizer(venv.obs_rms, added)
     ppo_kw = dict(n_steps=args.n_steps, batch_size=args.batch_size, n_epochs=args.epochs,
                   learning_rate=args.lr, gamma=args.gamma, gae_lambda=args.gae_lambda,
                   ent_coef=args.ent_coef, seed=args.seed, verbose=0,
                   policy_kwargs={"net_arch": [int(x) for x in args.net.split(",")]})
-    lane_critic = critic_lane.policy_class if args.critic_lane else (lambda p: p)
-    if args.critic_lane:  # the actor reads the first policy_obs_dim inputs
+    student = teach.stage(args) == "student"
+    lane_critic = critic_lane.policy_class if args.critic_lane or student else (lambda p: p)
+    if args.critic_lane or student:  # the actor reads the first policy_obs_dim inputs
         ppo_kw["policy_kwargs"]["actor_dim"] = policy_obs_dim(args.reader, args.reader_long)
+    if student:  # C2 student: the critic too; the advisor head (teacher.py)
+        ppo_kw["policy_kwargs"].update(critic_dim=ppo_kw["policy_kwargs"]["actor_dim"],
+                                       advisor=True)
+    advised = (lambda c: teach.with_advisor(c, args, teach.load_teacher(args), venv,
+                                            ppo_kw["policy_kwargs"]["actor_dim"])) \
+        if student else (lambda c: c)
     if args.guess_coef:
         from who_leads.envs.tidycarry.guess import GuessFeedPolicy, GuessPolicy, GuessPPO
-        algo = std_bounded(GuessPPO, args.std_max) if args.std_max is not None else GuessPPO
+        algo = advised(std_bounded(GuessPPO, args.std_max) if args.std_max is not None
+                       else GuessPPO)
         policy = GuessFeedPolicy if args.guess_feed else GuessPolicy  # --guess-feed
         model = algo(lane_critic(policy), venv, guess_coef=args.guess_coef,
                      guess_clone=args.guess_clone, guess_shuffle=args.guess_shuffle,
                      guess_ahead=args.guess_ahead, guess_log=lambda: venv.venv.guess_log,
                      **ppo_kw)
     else:
-        algo = std_bounded(PPO, args.std_max) if args.std_max is not None else PPO
+        algo = advised(std_bounded(PPO, args.std_max) if args.std_max is not None else PPO)
         model = algo(lane_critic("MlpPolicy"), venv, **ppo_kw)
     if warm:
         warm_start_policy(model, args, warm)
@@ -712,7 +746,7 @@ def main() -> None:
     if args.reader_norm_init:
         norm_init.init_added_channels(args, model, venv, warm, out)
     model.set_logger(configure(str(out), ["csv"]))
-    export = critic_lane.Export(model, venv, args) if args.critic_lane else None
+    export = critic_lane.Export(model, venv, args) if args.critic_lane or student else None
 
     def save(model_path: Path, norm_path: Path) -> None:  # --critic-lane: the plain files
         if export is not None:
@@ -810,7 +844,11 @@ def main() -> None:
     params = run_params(vars(args), "spec")
     report = {"rows": [], "summary": {}}
     for kind in eval_kinds(args.scenes):
-        rows = evaluate(actor, actor_norm, kind, args.eval_n, params, make_reader(args))
+        extra = None
+        if teach.stage(args) == "teacher":  # both seats' partner state, as in the lanes
+            def extra(env):
+                return teach.partner_state(env.raw_state(), teach.seat_ranges(env.params), (0, 1))
+        rows = evaluate(actor, actor_norm, kind, args.eval_n, params, make_reader(args), extra)
         report["rows"] += rows
         report["summary"][kind] = summarize(rows)
     (out / "eval.json").write_text(json.dumps(report, indent=1))

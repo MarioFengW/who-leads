@@ -111,7 +111,8 @@ def warm_start_policy(model, args, warm: dict) -> None:
         raise SystemExit(f"warm start: {args.init_from} feeds its guess into its actions "
                          "(--guess-feed); dropping the feed would change how it acts, so continue "
                          "it with --guess-feed")
-    assert all(k.startswith(("guess_net.", "guess_feed_net.")) for k in new_head + dropped), \
+    assert all(k.startswith(("guess_net.", "guess_feed_net.", "advisor_net."))
+               for k in new_head + dropped), \
         new_head + dropped
     state = {k: v for k, v in state.items() if k in mine}
     if widened or new_head or dropped:
