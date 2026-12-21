@@ -193,6 +193,20 @@ M1 causing F1, F5 and M4 is a hypothesis; B1 and C1 test it.
   root (`val_roots_via_partners` names it); every lineage carries its `val_exposure`, also in
   `lineage_index.json`, so the rule holds on hosts without the ancestors.
   Both lists are matched on the seed part (`s53` covers `s53/512,512`).
+  One exception (`train_ppo --heldout-self`, branch `crasni/sub-heldout`, T148 plan 9.1): a robot
+  of any root, test and validation roots included, may be continued with itself only. It needs
+  `--init-from`, whose lineage is resolved, met only its own root and has no practice partner in
+  its chain, and whose whole chain reads as plain self-play: no pool, scripted or mirror setting
+  in any run's cmd.txt (`lineage.self_play_history`); where an ancestor's cmd.txt is not on the
+  host, only a `--heldout-self` lineage.json vouches for the history (fail closed). The run is
+  refused with `--pool`, `--pool-lanes`, `--pool-mirror`, `--scripted`, `--scripted-lanes`,
+  `--self-mirror`, `--sight-pairs-pool-partner` or `--allow-heldout`, and needs a new or empty
+  `--output-dir`, reserved atomically (`heldout_self.claim`) before anything is written; every
+  model path of the chain must be its run folder's own (no symlink at the model, checkpoints
+  folder, run folder, cmd.txt or lineage.json, no hard-linked model, as `val_suite`'s model check)
+  (`lineage.check_self_only`, `train_ppo.check_heldout_self_args`). Its `lineage.json` keeps the root, met only that root, `checked:
+  true`, `heldout_self: true`, so `check_training`, `val_suite` and `cross_eval` treat the result
+  exactly as the root (a validation root stays a validation stranger, a test root stays refused).
 - Every adaptive run uses `--self-mirror` and `--pool-mirror`. At most 2 seeds per arm at a time.
 - Adaptive arms train to about 50M. Runs are not stopped midway unless failure is near certain;
   a planned cut with `stop_at.sh` is fine.

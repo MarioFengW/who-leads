@@ -24,6 +24,11 @@ built by `--index CMD_TREE`); otherwise the root is "unknown:<folder>".
 Unresolved provenance fails closed: a lineage with any "unknown:" root (its own or one it met) has
 "resolved": False; `check_training` refuses it (unless allow=True, which records it) and
 `pair_relation` labels such a pair "unresolved", never "strangers".
+
+One exception to the refusal, for any root including test and validation roots: a robot that
+has met only itself continued with itself only (train_ppo --heldout-self, `check_self_only`):
+no partner of any kind, so the new run's root and met are its warm start's and every later
+check treats it exactly as the root it continues.
 """
 
 from __future__ import annotations
@@ -288,6 +293,124 @@ def check_training(init_from: str, pool: list[str], reg: dict | None = None,
         raise SystemExit(f"held-out stranger check failed: {why}; report: "
                          f"{json.dumps(report, indent=1)}")
     return report
+
+
+# the train_ppo settings that bring a partner other than the robot itself into a run (a pool
+# model, a scripted partner, a mirrored seat); a key missing from an old cmd.txt is off (the
+# setting did not exist yet)
+PRACTICE_KEYS = (
+    ("pool", lambda v: bool(v)), ("pool_lanes", lambda v: (v or 0) > 0),
+    ("pool_mirror", lambda v: (v or 0) > 0), ("scripted", lambda v: bool(v)),
+    ("scripted_lanes", lambda v: (v or 0) > 0), ("self_mirror", lambda v: (v or 0) > 0),
+    ("sight_pairs_pool_partner", lambda v: bool(v)))
+
+
+def practice_settings(cfg: dict) -> list[str]:
+    """The partner settings a cmd.txt has on (PRACTICE_KEYS), as "key=value"."""
+    return [f"{k}={cfg[k]}" for k, on in PRACTICE_KEYS if k in cfg and on(cfg[k])]
+
+
+def _self_only_record(run: Path) -> bool:
+    """True if the run's lineage.json was written by a checked --heldout-self launch
+    (check_self_only): proof, at that launch, that the warm start's whole chain was plain
+    self-play."""
+    f = run / "lineage.json"
+    if not f.exists():
+        return False
+    try:
+        t = json.loads(f.read_text())
+    except json.JSONDecodeError:
+        return False
+    return (t.get("heldout_self") is True and t.get("checked") is True and "root" in t
+            and "note" not in t and not t.get("partners"))
+
+
+def _foreign_links(model: Path) -> list[str]:
+    """Why the model file at `model` may not be the run folder's own (empty: it is): a symlink at
+    the model file, a checkpoints folder, the run folder, its cmd.txt or lineage.json (the trainer
+    loads the link's target while run_dir reads the metadata where the link sits), or a model
+    file with more than one hard link (it may belong to another run). As val_suite's model check;
+    paths that do not exist are skipped."""
+    run = run_dir(model)
+    below = [model, run, run / "cmd.txt", run / "lineage.json"]
+    if model.parent != run:
+        below.insert(1, model.parent)
+    why = [f"{q} is a symlink" for q in below if q.is_symlink()]
+    if model.is_file() and not model.is_symlink() and model.stat().st_nlink > 1:
+        why.append(f"{model} has {model.stat().st_nlink} hard links")
+    return why
+
+
+def self_play_history(model: str) -> list[str]:
+    """Why the warm-start chain of `model` is not provably plain self-play (empty: it is). Walks
+    the chain through each run's cmd.txt and refuses any run with a partner setting on
+    (practice_settings). Fails closed: a run without a readable cmd.txt, or whose warm start's
+    cmd.txt is not on this host, is accepted only if its own lineage.json is a checked
+    --heldout-self record (_self_only_record); any other record (check_training's, an alias, the
+    index) does not record scripted lanes or mirrors and so cannot establish the history. Every
+    model path of the chain (the one given, each run's init_from) and its run's metadata must be
+    that run's own, with no symlink or extra hard link (_foreign_links): the history read must be
+    the history of the file loaded."""
+    path, seen, why = Path(model), set(), []
+    for _ in range(100):
+        run = run_dir(path)
+        links = _foreign_links(path)
+        if links:
+            return why + [f"{path} may not be its run folder's own model: {'; '.join(links)}"]
+        key = run.resolve()
+        if key in seen:
+            return why + [f"its warm-start chain loops at {run}"]
+        seen.add(key)
+        cfg = _cfg(run)
+        if cfg is None:
+            return why if _self_only_record(run) else why + [
+                f"{run} has no readable cmd.txt and no --heldout-self lineage.json"]
+        bad = practice_settings(cfg)
+        if bad:
+            why.append(f"{run.name} trained with partners ({', '.join(bad)})")
+        if not cfg.get("init_from"):
+            return why
+        if not _reachable(cfg, run):
+            return why if _self_only_record(run) else why + [
+                f"the warm start of {run.name} ({cfg['init_from']}) is not on this host and "
+                f"{run.name} has no --heldout-self lineage.json to vouch for it"]
+        path = localize(cfg["init_from"], run)
+    return why + [f"warm-start chain of {model} longer than 100 runs"]
+
+
+def check_self_only(init_from: str, reg: dict | None = None) -> dict:
+    """train_ppo --heldout-self: a run that continues one robot in plain self-play and meets no
+    other model. Allowed for any root, test and validation roots included, since the new run
+    meets nothing it has not met: its lineage is its warm start's. Raises SystemExit unless the
+    warm start's lineage is resolved and has met only its own root (met == [root], no practice
+    partner anywhere in its chain, no validation exposure but its own root's) and its chain is
+    provably plain self-play (self_play_history: no pool, scripted or mirror setting in any run,
+    failing closed where the history cannot be read). Returns a report
+    with check_training's keys, "checked": True and "heldout_self": True; test_roots_met and
+    val_roots_met name the run's own root when it is a test or validation root (recorded, not a
+    refusal), so lineage.json still says what it is, and anything that later warm-starts from or
+    practises with the run is refused by check_training as it would be with the root itself."""
+    reg = reg if reg is not None else registry()
+    if not init_from:
+        raise SystemExit("--heldout-self needs --init-from MODEL.zip (the robot to continue)")
+    t = lineage(init_from)
+    root = t["root"]
+    others = sorted(set(t["met"]) - {root})
+    exposure = sorted(set(t.get("val_exposure", [])) - {root})
+    why = "; ".join(x for x in (
+        f"provenance cannot be traced: {root}" if not t["resolved"] else "",
+        f"it has met other roots {others}" if others else "",
+        f"its chain practised with partners {t['partners']}" if t["partners"] else "",
+        f"it was exposed to validation roots {exposure}" if exposure else "",
+        *self_play_history(init_from)) if x)
+    if why:
+        raise SystemExit(f"--heldout-self refused: {init_from} (root {root}) has not met only "
+                         f"itself: {why}; lineage: {json.dumps(t, indent=1)}")
+    met = [root]
+    return {"init_from": t, "partners": {}, "met": met, "checked": True,
+            "test_roots_met": listed_roots(met, reg["test_roots"]),
+            "val_roots_met": listed_roots(met, reg.get("val_roots", [])),
+            "val_roots_via_partners": {}, "unresolved": [], "heldout_self": True}
 
 
 def _family_key(reg: dict):
