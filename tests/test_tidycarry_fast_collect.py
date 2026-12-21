@@ -8,8 +8,10 @@ every policy parameter and the optimizer state. Once on a deterministic fake vec
 truncations with final observations, info dicts with episode records), once on the real lanes."""
 
 import argparse
+import os
 import subprocess
 import sys
+import threading
 from collections import deque
 from pathlib import Path
 
@@ -490,3 +492,83 @@ def test_a_failing_critic_pass_leaves_no_step_half_done(monkeypatch):
         assert lanes.steps == 6
     finally:
         venv.close()
+
+
+# ---- --pin-lanes: where processes run, never what they compute ----
+needs_cores = pytest.mark.skipif(not hasattr(os, "sched_setaffinity")
+                                 or len(os.sched_getaffinity(0)) < 3, reason="needs 3 cores")
+
+
+def _stream(pin: str, steps: int = 90):
+    a = _parse([*SMALL, "--pin-lanes", pin])
+    venv = tp.make_vec_env(a)
+    rng = np.random.default_rng(1)
+    try:
+        out = [venv.reset()]
+        for _ in range(steps):  # crosses two rollout ends (n_steps 40)
+            out += venv.step(rng.uniform(-1, 1, (venv.num_envs, 3)).astype(np.float32))[:3]
+    finally:
+        venv.close()
+    return out
+
+
+@needs_cores
+@pytest.mark.parametrize("pin", ["lanes", "all"])
+def test_pinned_lanes_give_the_same_numbers(pin):
+    for want, got in zip(_stream("off"), _stream(pin), strict=True):
+        np.testing.assert_array_equal(want, got)
+
+
+@needs_cores
+@pytest.mark.parametrize("pin", ["off", "lanes", "all"])
+def test_pinned_lanes_run_where_they_should(pin):
+    allowed = os.sched_getaffinity(0)
+    cores = sorted(allowed)
+    a = _parse([*SMALL, "--pin-lanes", pin])
+    venv = tp.make_vec_env(a)
+    lanes = venv.lanes
+    act = np.zeros((venv.num_envs, 3), np.float32)
+    try:
+        venv.reset()
+        for wid, p in enumerate(lanes.procs):
+            assert os.sched_getaffinity(p.pid) == ({cores[wid]} if pin != "off" else allowed)
+        for _ in range(a.n_steps - 1):
+            venv.step(act)
+        # inside a rollout: the main thread is off the workers' cores, other threads are not held
+        inside = set(cores[2:]) if pin == "all" else allowed
+        assert os.sched_getaffinity(0) == inside
+        born, stop = threading.Event(), threading.Event()
+        late = threading.Thread(target=lambda: (born.set(), stop.wait(30)), daemon=True)
+        late.start()  # a thread made inside the rollout (a torch pool thread, say) inherits the pin
+        born.wait(5)
+        assert os.sched_getaffinity(late.native_id) == inside
+        venv.step(act)  # the rollout's last decision: the PPO update may use every core
+        assert os.sched_getaffinity(late.native_id) == allowed
+        for tid in os.listdir("/proc/self/task"):
+            assert os.sched_getaffinity(int(tid)) == allowed
+        stop.set()
+        venv.step(act)
+        assert os.sched_getaffinity(0) == (set(cores[2:]) if pin == "all" else allowed)
+    finally:
+        venv.close()
+    assert os.sched_getaffinity(0) == allowed
+
+
+@needs_cores
+def test_pinning_is_skipped_without_a_core_per_process(capfd):
+    allowed = os.sched_getaffinity(0)
+    os.sched_setaffinity(0, set(sorted(allowed)[:2]))  # 2 workers and the trainer need 3
+    try:
+        a = _parse([*SMALL, "--pin-lanes", "all"])
+        venv = tp.make_vec_env(a)
+        try:
+            venv.reset()
+            assert all(os.sched_getaffinity(p.pid) == os.sched_getaffinity(0)
+                       for p in venv.lanes.procs)
+            venv.step(np.zeros((venv.num_envs, 3), np.float32))
+            assert os.sched_getaffinity(0) == set(sorted(allowed)[:2])
+        finally:
+            venv.close()
+    finally:
+        os.sched_setaffinity(0, allowed)
+    assert "not pinned" in capfd.readouterr().out

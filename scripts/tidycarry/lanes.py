@@ -675,7 +675,8 @@ def make_vec_env(args):
             from fast_vec import FastLanes
 
             self.lanes = FastLanes(args, workers=args.workers, ahead=args.prefetch,
-                                   spin_ms=args.spin_ms, pause_every=args.n_steps)
+                                   spin_ms=args.spin_ms, pause_every=args.n_steps,
+                                   pin=getattr(args, "pin_lanes", "off"))
             obs_space = gym.spaces.Box(-np.inf, np.inf,
                                        (critic_lane.learner_obs_dim(args),), np.float32)
             super().__init__(self.lanes.n_seats, obs_space,

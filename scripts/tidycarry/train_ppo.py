@@ -821,6 +821,10 @@ def main() -> None:
     ap.add_argument("--spin-ms", type=float, default=5.0,
                     help="fast lanes: ms a worker polls for its next command before it blocks "
                          "(0 = block at once)")
+    ap.add_argument("--pin-lanes", choices=["off", "lanes", "all"], default="off",
+                    help="fast lanes: every worker on a core of its own (lanes), and the trainer's "
+                         "main thread on the cores left over while a rollout is collected (all); "
+                         "the same numbers, only where processes run (default off)")
     ap.add_argument("--fast-collect", action="store_true",
                     help="collect rollouts with fast_collect.py: SB3's loop without its Python "
                          "overhead, the same numbers (default off)")
