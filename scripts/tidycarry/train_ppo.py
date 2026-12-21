@@ -209,6 +209,13 @@ then a student (the normal robot) that imitates it, weighted per row by how well
 features already predict the teacher (ADVISOR), never in a trip's first --teacher-warmup seconds.
 See teacher.py. The student's files are plain; the teacher's are wider and never deployed.
 
+--sight-twins P (team proposal C1, default 0 = off) with --sight-twins-mode twins|plain: a share P of
+self-play trips (self and self-mirror; never pool or scripted lanes) become sight twin trips: a T1e
+scene from a twin pair (the post moved across the start-goal line so that the shorter detour
+reverses), one seat seeing at --obstacle-range, the other blind; "plain" is the control (the same
+draws and sight on the pair's unpaired original scene). Kinds T1tw / T1tp; trip records get "twin".
+See twins.py. Not with --sight-ranges or --sight-pairs.
+
 Writes into --output-dir: cmd.txt (arguments), progress.csv (SB3 logger), outcomes.jsonl (one row
 per --log-every robot steps: episodes and outcome counts since the last row, the run board reads
 it), checkpoints/model_<steps>_steps.zip + vecnormalize_<steps>_steps.pkl, model.zip +
@@ -305,6 +312,7 @@ from scenes import (  # noqa: E402, F401
 from sight import by_pair_type, by_sight  # noqa: E402
 from sight import parse as parse_sight  # noqa: E402
 from sight import parse_pairs as parse_sight_pairs  # noqa: E402
+from twins import check as check_twins  # noqa: E402
 from warm import input_map, reader_layout, warm_start_normalizer, warm_start_policy  # noqa: E402, F401
 
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
@@ -462,6 +470,7 @@ def check_partner_args(a) -> None:
     teach.check(a)
     if getattr(a, "critic_lane", False) and getattr(a, "reader_norm_init", 0):
         raise SystemExit("--critic-lane with --reader-norm-init is not supported")
+    check_twins(a)
     if a.lanes < 1:
         raise SystemExit("--lanes must be >= 1")
     if a.pool_lanes < 0 or a.scripted_lanes < 0:
@@ -637,7 +646,8 @@ def main() -> None:
     ap.add_argument("--route-margin", type=float, default=0.0,
                     help="M (m): every training scene has a route for the pair grown by M on "
                          "every side (see docstring; 0 = off, the scenes of before; goal-approach "
-                         "keeps its own 0.2 m start clearance check)")
+                         "keeps its own 0.2 m start clearance check; --sight-twins scenes are exam "
+                         "route-checked T1e scenes, also left as they are)")
     ap.add_argument("--init-from", default="", help="warm start: model zip (+ its vecnormalize)")
     ap.add_argument("--init-layout", default="",
                     help="warm start: SHORT,LONG Reader windows of the source when it has no "
@@ -665,6 +675,11 @@ def main() -> None:
                     help="W: per-decision cost -W * sum over both bases and the bar of "
                          "max(0, v - sqrt(2 * 0.5 * max(0, d - 0.05)))^2, d = true distance to the "
                          "nearest static, v = closing speed toward it (reward.Brake; 0 = off)")
+    ap.add_argument("--sight-twins", type=float, default=0.0,
+                    help="share of self-play trips played as sight twins (twins.py; 0 = off)")
+    ap.add_argument("--sight-twins-mode", default="twins", choices=("twins", "plain"),
+                    help="twins: the twin scenes; plain: the control, same draws and sight on the "
+                         "pair's original scene")
     ap.add_argument("--pool", default="", help="NAME=MODEL.zip,... frozen practice partners")
     ap.add_argument("--pool-lanes", type=int, default=0)
     ap.add_argument("--pool-goal-shift", default="",
