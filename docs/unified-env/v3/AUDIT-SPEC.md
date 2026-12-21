@@ -514,6 +514,29 @@ on top). `V3_W4_LGshuf_s1/s2` (D1, `--guess-shuffle`, code 1e05155 after a lab p
 against the same control. Candidates not launched: `--gamma 0.998` (horizon 20 s instead of 8 s),
 a lower learning rate for continuations past 80M (after `V3_W4_LGlr1`), new scripted styles (F2).
 
+### M. T8 clearance repair (T148 plan 9.6, branch `crasni/sub-clear`)
+
+The T8 failure read (T148 6.2) found 38 of 41 failures to be a robot base hitting an obstacle while
+passing it at an unchanged 0.42 m/s; successful trips pass just as fast. `--r-clear` cannot be used
+there: it treats a box as its bounding circle and ignores walls. `--r-clear-true W` (default 0 = off)
+with `--clear-margin M` (default 0.3 m) adds, after every decision,
+`-W * sum over (base 0, base 1, bar) of clip((M - d) / M, 0, 1)^2`, where `d` is the signed distance
+(negative = overlap depth) from the body's real footprint (base collision box 0.54 x 0.50 at its
+pose; the bar: the convex hull of its 1.8 x 0.16 x 0.004 plate's 8 corners projected on the floor,
+so pitch and roll count) to the nearest physical static: the four outer walls, interior walls
+and every obstacle as its real oriented box or disc (`reward.ClearTrue`, exact for convex shapes).
+The other robot and the bar-to-robot distance are not counted; start and goal are not bodies. The
+term is never positive, 0 when every body is at least M from everything, at most 3 W per decision.
+It is not a potential: it pays to keep the margin and also to spend less time inside it. Why 0.3 m:
+the base is 0.50 m wide, so a pair needs a 1.1 m gap to pass at no cost; 0.3 m is 0.7 s at 0.42 m/s,
+time to brake or steer; scenes guarantee only 0.10 m at the start and 0.05 m along the checked route,
+so the cost is a soft margin, not a rule. Trip records get `clear_true`, `clear_min` and
+`trip_reward` (the whole team reward, cost included); outcomes.jsonl rows their per-trip means
+(`clear_true_mean`, `clear_min_mean`, `trip_reward_mean`). Flag off: rewards, observations, draws
+and trips are unchanged (`tests/test_tidycarry_clear_true.py`). Size at W = 1 (scripted pairs on
+T8 / T8e, PPO + REW_LG rewards): about -0.06 to -0.08 per decision, -10 to -30 per trip against a
+task reward of about 20-30 for a success; first arm W = 0.05.
+
 ### J. Housekeeping
 
 - J1. Ask the lab admins what the monitor measures (four whole-account kills in two days, cause
