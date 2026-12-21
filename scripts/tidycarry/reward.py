@@ -1,5 +1,6 @@
 """The team reward of train_ppo.py (see its docstring), the clearance shaping (--r-clear) and the
-true-geometry clearance cost (--r-clear-true, ClearTrue)."""
+true-geometry clearance cost (--r-clear-true, ClearTrue) and the stopping-envelope cost on the
+same geometry (--r-brake, Brake)."""
 
 from __future__ import annotations
 
@@ -240,6 +241,106 @@ class ClearTrue:
         d = self.distances(env)
         self.min = min(self.min, *d.values())
         r = -self.w * sum(clear_cost(x, self.margin) for x in d.values())
+        self.total += r
+        return r
+
+
+# --- --r-brake: stopping-envelope cost on the true-clearance geometry ---------------------------
+
+BRAKE_ACCEL = 0.5  # m/s^2, a: the bases' max_accel (a shaping scale; the bar has no guaranteed one)
+BRAKE_BUFFER = 0.05  # m, the stopping distance is d' = max(0, d - this)
+BRAKE_EPS = 1e-3  # s, the step of the closing-speed derivative (state moved along its velocity)
+
+
+def _spin(mat: np.ndarray, w: np.ndarray, t: float) -> np.ndarray:
+    """Rotation matrix mat turned by the world angular velocity w (rad/s) for t seconds
+    (Rodrigues)."""
+    ang = float(np.linalg.norm(w)) * t
+    if ang < 1e-15:
+        return mat
+    k = np.asarray(w, float) / np.linalg.norm(w)
+    kx = np.array(((0, -k[2], k[1]), (k[2], 0, -k[0]), (-k[1], k[0], 0)))
+    r = np.eye(3) + math.sin(ang) * kx + (1 - math.cos(ang)) * kx @ kx
+    return r @ mat
+
+
+def v_safe(d: float, accel: float = BRAKE_ACCEL, buffer: float = BRAKE_BUFFER) -> float:
+    """sqrt(2 a max(0, d - buffer)): the closing speed that can still stop before d - buffer."""
+    return math.sqrt(2.0 * accel * max(0.0, d - buffer))
+
+
+def static_contact(event: str) -> bool:
+    """True for an env event "touch:<a>/<b>" or "collision:<a>/<b>" in which a base or the bar
+    touches something that is not a base or the bar (a wall or an obstacle)."""
+    kind, _, pair = event.partition(":")
+    if kind not in ("touch", "collision"):
+        return False
+    return any(x not in CLEAR_BODIES for x in pair.split("/"))
+
+
+class Brake:
+    """--r-brake W: a per-decision cost, after the decision,
+        -W * sum over b in (robot0 base, robot1 base, bar) of max(0, v_b - v_safe(d_b)) ** 2,
+    d_b = ClearTrue's signed distance (m) from body b's real footprint to the nearest physical
+    static, v_b = its closing speed (m/s, > 0 approaching) = -d/dt d_b with the body moving at its
+    current velocity: the bases slide and turn (vx, vy, yaw rate), the bar moves and turns about
+    all three axes (linear velocity and world angular velocity), so a swinging bar end counts even
+    when the bar's centre stands still. Computed as (d_b(now) - d_b(now + e)) / e with every body
+    moved rigidly along its velocity for e = BRAKE_EPS seconds. v_safe(d) = sqrt(2 a max(0,
+    d - 0.05)), a = 0.5 m/s^2 (the bases' max acceleration, a scale only). Zero in open space,
+    when moving away or along, and when creeping slowly past; never positive. The other robot is
+    not a static (as in ClearTrue)."""
+
+    def __init__(self, a, params):
+        self.w = float(a.r_brake)
+        self.params = params
+        self.shapes, self._scene = None, None
+        self.reset_trip()
+
+    def reset_trip(self) -> None:
+        self.total, self.excess_max = 0.0, 0.0
+        # closing speed (m/s, max over the three bodies) after the decision before the first
+        # contact with a static; None if there was none
+        self.contact_speed = None
+        self._last_v = None
+
+    def reset(self, env: TidyCarryEnv) -> None:
+        if self._scene is not env.scene:
+            self.shapes, self._scene = ShapeSet.of_scene(env.scene), env.scene
+        self.reset_trip()
+        self._last_v = max(self.measure(env)[1].values())
+
+    def _distances(self, raw: dict) -> dict:
+        f = body_footprints(raw, self.params)
+        d = self.shapes.distances(*zip(*f.values(), strict=True))
+        out = dict(zip(f, map(float, d), strict=True))
+        out["bar"] = self.shapes.polygon_distance(bar_outline(raw, self.params))
+        return out
+
+    def measure(self, env: TidyCarryEnv) -> tuple[dict, dict]:
+        """({body: d (m)}, {body: closing speed (m/s)}) for the env's current state."""
+        raw = env.raw_state()
+        d0 = self._distances(raw)
+        e = BRAKE_EPS
+        pose = np.asarray(raw["robot_pose"], float)
+        vel = np.asarray(raw["robot_vel"], float)
+        moved = {"robot_pose": pose + e * vel,
+                 "bar_pos": np.asarray(raw["bar_pos"], float) + e * np.asarray(raw["bar_vel"])[:3],
+                 "bar_mat": _spin(np.asarray(raw["bar_mat"], float),
+                                  np.asarray(raw["bar_angvel_world"], float), e)}
+        d1 = self._distances(moved)
+        return d0, {k: (d0[k] - d1[k]) / e for k in d0}
+
+    def __call__(self, env: TidyCarryEnv, events=()) -> float:
+        """The cost of the state after a decision; events: that decision's info["events"] (its
+        first contact of a base or the bar with a static sets contact_speed)."""
+        d, v = self.measure(env)
+        excess = [max(0.0, v[k] - v_safe(d[k])) for k in d]
+        if self.contact_speed is None and any(static_contact(e) for e in events):
+            self.contact_speed = self._last_v
+        self._last_v = max(v.values())
+        self.excess_max = max(self.excess_max, *excess)
+        r = -self.w * sum(x * x for x in excess)
         self.total += r
         return r
 

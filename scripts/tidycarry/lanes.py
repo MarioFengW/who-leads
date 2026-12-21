@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 from reader import make_reader, mirror_policy_obs, policy_obs_dim
-from reward import ClearTrue, Rest, Reward, clearance_potential
+from reward import Brake, ClearTrue, Rest, Reward, clearance_potential
 from sampling import make_sampler
 from scenes import (
     EXAM_LIKE,
@@ -234,6 +234,8 @@ class Lane:
         self.rest = Rest(a, self.params) if getattr(a, "r_rest", 0.0) else None
         # --r-clear-true (reward.ClearTrue): None when off, likewise
         self.clear = ClearTrue(a, self.params) if getattr(a, "r_clear_true", 0.0) else None
+        # --r-brake (reward.Brake): None when off, likewise
+        self.brake = Brake(a, self.params) if getattr(a, "r_brake", 0.0) else None
         self.seats_total = transitions_per_step(a)
         self.prng = np.random.default_rng([a.seed, lane, 77])
         self.seat, self.partner, self.mirrored = 0, None, False
@@ -357,6 +359,8 @@ class Lane:
             self.rest.reset()
         if self.clear is not None:
             self.clear.reset(self.env)
+        if self.brake is not None:
+            self.brake.reset(self.env)
         self.pobs = obs
         self.phi = clearance_potential(self.env, self.a.r_clear, self.a.clear_dist)
         return obs
@@ -422,6 +426,8 @@ class Lane:
             self.phi = phi2
         if self.rest is not None:
             r += self.rest(info, self.radius)
+        if self.brake is not None:
+            r += self.brake(env, info["events"])
         if self.clear is not None:
             r += self.clear(env)
             self.clear.trip_reward += r
@@ -442,6 +448,10 @@ class Lane:
                 ep["clear_true"] = self.clear.total
                 ep["clear_min"] = self.clear.min
                 ep["trip_reward"] = self.clear.trip_reward
+            if self.brake is not None:  # --r-brake: its cost, the worst excess, contact speed
+                ep["brake"] = self.brake.total
+                ep["brake_excess_max"] = self.brake.excess_max
+                ep["contact_speed"] = self.brake.contact_speed
             final = self._mine(o)
             return self._mine(self._begin()), r, term, trunc, ep, final, guess
         self.pobs = o
