@@ -27,6 +27,7 @@ from scenes import (
     train_params,
 )
 from sight import make_sight
+from twins import make_twins
 
 from who_leads.envs.tidycarry.env import TidyCarryEnv
 from who_leads.envs.tidycarry.mirror import ACTION_SIGN, mirror_action, mirror_obs
@@ -245,6 +246,8 @@ class Lane:
         self.sampler = make_sampler(a, lane, partners, self.weights)  # --partner-sampling
         self.partner_i = 0
         self.sight = make_sight(a, lane, self.params.obstacle_range)  # --sight-ranges
+        self.twins = make_twins(a, lane, self.params)  # --sight-twins (self-play lanes)
+        self.twin_ranges = None
         self.jobs: dict = {}  # (kind, seed) -> the scene of a coming trip, or its unfinished build
         self.misses = 0  # trips whose scene was not ready (built on the spot)
         self._begin()
@@ -259,7 +262,7 @@ class Lane:
         if a.noise_ramp:
             frac = min(1.0, self.steps_done() / a.noise_ramp)
             self.env.params = dataclasses.replace(
-                self.env.params if self.sight else self.params,  # sight: keep the trip's ranges
+                self.env.params if self.sight or self.twins else self.params,  # keep the ranges
                 wrist_noise_force=frac * self.params.wrist_noise_force,
                 wrist_noise_moment=frac * self.params.wrist_noise_moment)
 
@@ -314,9 +317,15 @@ class Lane:
     def _new_episode(self):
         kind, seed = self._draw(self.rng)
         env = self.env
-        env.task = task_of(kind)
+        twin = self.twins.draw() if self.twins else None  # --sight-twins: replaces the scene
+        self.twin_ranges = twin[2] if twin else None
+        env.task = task_of(kind) if twin is None else "T1"
         self._set_noise()
-        obs, info = env.reset(scene=self._scene(kind, seed))
+        if twin is None:
+            obs, info = env.reset(scene=self._scene(kind, seed))
+        else:
+            kind = twin[0]
+            obs, info = env.reset(scene=twin[1])
         self._plan()
         if self.reader:
             self.reader.reset()
@@ -352,6 +361,10 @@ class Lane:
         if self.sight:  # this trip's ranges per seat; the first observation seen with them
             self.env.params = dataclasses.replace(self.env.params,
                                                   obstacle_range=self.sight.draw(self))
+            obs = _obs(self.env, self.env.observe())
+        if self.twins:  # a twin trip's (seeing, blind) ranges, else the run's range
+            self.env.params = dataclasses.replace(
+                self.env.params, obstacle_range=self.twin_ranges or self.params.obstacle_range)
             obs = _obs(self.env, self.env.observe())
         if self.rest is not None:
             self.rest.reset()
@@ -436,6 +449,8 @@ class Lane:
                 ep["sampling"] = self.sampler.state()
             if self.sight:
                 ep["sight"] = self.sight.record(self)
+            if self.twins and self.twins.trip is not None:
+                ep["twin"] = dict(self.twins.trip)
             if self.rest is not None:
                 ep["rest"] = self.rest.total  # this trip's --r-rest pay (outcomes rows sum it)
             if self.clear is not None:  # --r-clear-true: its cost, the closest pass, all reward

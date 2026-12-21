@@ -146,6 +146,13 @@ before 2026-12-19. Both give the same numbers for the same arguments. --torch-th
 update's thread count, --collect-threads (default 1) the one used while collecting. progress.csv
 gets speed/* columns (seconds collecting, updating, waiting for the lanes, per rollout).
 
+--sight-twins P (team proposal C1, default 0 = off) with --sight-twins-mode twins|plain: a share P of
+self-play trips (self and self-mirror; never pool or scripted lanes) become sight twin trips: a T1e
+scene from a twin pair (the post moved across the start-goal line so that the shorter detour
+reverses), one seat seeing at --obstacle-range, the other blind; "plain" is the control (the same
+draws and sight on the pair's unpaired original scene). Kinds T1tw / T1tp; trip records get "twin".
+See twins.py. Not with --sight-ranges or --sight-pairs.
+
 Writes into --output-dir: cmd.txt (arguments), progress.csv (SB3 logger), outcomes.jsonl (one row
 per --log-every robot steps: episodes and outcome counts since the last row, the run board reads
 it), checkpoints/model_<steps>_steps.zip + vecnormalize_<steps>_steps.pkl, model.zip +
@@ -236,6 +243,7 @@ from scenes import (  # noqa: E402, F401
     train_params,
 )
 from sight import by_pair_type, by_sight  # noqa: E402
+from twins import check as check_twins  # noqa: E402
 from sight import parse as parse_sight  # noqa: E402
 from sight import parse_pairs as parse_sight_pairs  # noqa: E402
 from warm import input_map, reader_layout, warm_start_normalizer, warm_start_policy  # noqa: E402, F401
@@ -344,6 +352,7 @@ def check_partner_args(a) -> None:
     check_speed_args(a)
     check_rest_args(a)
     check_clear_true_args(a)
+    check_twins(a)
     if a.lanes < 1:
         raise SystemExit("--lanes must be >= 1")
     if a.pool_lanes < 0 or a.scripted_lanes < 0:
@@ -533,6 +542,11 @@ def main() -> None:
                          "with true shapes (oriented boxes; reward.ClearTrue; 0 = off; for T4/T8)")
     ap.add_argument("--clear-margin", type=float, default=CLEAR_MARGIN,
                     help="M (m) of --r-clear-true: no cost at or beyond it (default 0.3)")
+    ap.add_argument("--sight-twins", type=float, default=0.0,
+                    help="share of self-play trips played as sight twins (twins.py; 0 = off)")
+    ap.add_argument("--sight-twins-mode", default="twins", choices=("twins", "plain"),
+                    help="twins: the twin scenes; plain: the control, same draws and sight on the "
+                         "pair's original scene")
     ap.add_argument("--pool", default="", help="NAME=MODEL.zip,... frozen practice partners")
     ap.add_argument("--pool-lanes", type=int, default=0)
     ap.add_argument("--pool-mirror", type=float, default=0.0,
