@@ -51,8 +51,19 @@ def use_native(env: TidyCarryEnv, mode: str) -> bool:
 
 def _obs(env: TidyCarryEnv, obs: np.ndarray) -> np.ndarray:
     left = 1.0 - env.time / env.scene.time_limit_s
-    return np.concatenate((obs, np.full((2, 1), left, np.float32)), axis=1)
+    if type(obs) is not np.ndarray or obs.dtype != np.float32 or obs.ndim != 2 \
+            or obs.shape[0] != 2:
+        return np.concatenate((obs, np.full((2, 1), left, np.float32)), axis=1)
+    out = np.empty((2, obs.shape[1] + 1), np.float32)  # the concatenation, in place
+    out[:, :-1] = obs
+    out[:, -1] = left  # rounded to float32 as np.full did
+    return out
 
+
+try:  # the ufunc np.clip calls for float arrays with both bounds (numpy._core._methods._clip)
+    from numpy._core.umath import clip as _clip
+except ImportError:  # pragma: no cover (numpy < 2)
+    _clip = np.clip
 
 PARTNER_FRAME = np.array((-1.0, -1.0, 1.0), np.float32)  # partner's bar frame -> mine (x, y flip)
 
@@ -413,7 +424,11 @@ class Lane:
     def _guess_targets(self, act: np.ndarray) -> np.ndarray:
         if self.partners:
             return partner_in_my_frame(act[1 - self.seat])[None]
-        return np.stack([partner_in_my_frame(act[1 - i], self.flip == i) for i in range(2)])
+        # row i = partner_in_my_frame(act[1 - i], flip == i), both rows at once (act: float32)
+        v = _clip(act[::-1], -1.0, 1.0) * PARTNER_FRAME
+        if self.flip is not None:
+            v[self.flip] *= ACTION_SIGN
+        return v
 
     # -- the two commands -------------------------------------------------------------------------
 
