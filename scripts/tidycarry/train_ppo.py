@@ -83,6 +83,17 @@ least M from everything, at most 3 W per decision. Not a potential: it pays to k
 also to spend less time inside it. Trip records get clear_true (the trip's cost), clear_min (the
 closest any of the three came, m) and trip_reward (the trip's whole team reward, cost included);
 outcomes.jsonl rows clear_true_mean, clear_min_mean and trip_reward_mean (per trip).
+--r-brake W (team proposal B3, default 0 = off): a stopping-envelope cost on the same true geometry,
+after every decision -W * sum over the two bases and the bar of max(0, v - v_safe(d))^2, d = that
+body's signed distance to the nearest static (as --r-clear-true), v = its closing speed toward it
+(m/s, -dd/dt with every body moved along its current velocity, the bar's rotation included, so a
+swinging end counts), v_safe(d) = sqrt(2 * 0.5 m/s^2 * max(0, d - 0.05 m)) (reward.Brake). Zero in
+open space, moving away or along a wall, and creeping slowly (inside 0.05 m any closing
+speed costs). Independent of --r-clear-true (both may be on).
+Trip records get brake (the trip's cost), brake_excess_max (largest v - v_safe, m/s) and
+contact_speed (the closing speed of the body that first touches a static, after the decision
+before that contact; None without one); outcomes.jsonl rows brake_mean, brake_excess_max_mean and
+contact_speed_mean (over trips with a contact) and contact_trips.
 
 Warm start detail: by default the warm-started robot acts exactly like the source (same weights,
 same normalizer mean/var; new Reader inputs get mean 0 / var 1 and zero weights). The normalizer
@@ -385,6 +396,8 @@ def check_native_step(a) -> None:
         if mode == "require":
             raise SystemExit(f"--native-step require: the C loop is unavailable: {why}") from None
         print(f"native step: unavailable, using the Python loop ({why})", flush=True)
+
+
 def check_axial_args(a) -> None:
     """Refuse bad --r-axial / --r-goal-damp / --goal-damp-radius before any worker starts."""
     w, k = getattr(a, "r_axial", 0.0), getattr(a, "r_goal_damp", 0.0)
@@ -395,6 +408,13 @@ def check_axial_args(a) -> None:
         raise SystemExit(f"--r-goal-damp must be finite and >= 0, got {k}")
     if not (math.isfinite(rad) and rad > 0.0):
         raise SystemExit(f"--goal-damp-radius must be finite and > 0 m, got {rad}")
+
+
+def check_brake_args(a) -> None:
+    """Refuse a bad --r-brake before any worker starts."""
+    w = getattr(a, "r_brake", 0.0)
+    if not (math.isfinite(w) and w >= 0.0):
+        raise SystemExit(f"--r-brake must be finite and >= 0, got {w}")
 
 
 def check_output_dir(a) -> None:
@@ -420,6 +440,7 @@ def check_partner_args(a) -> None:
     check_clear_true_args(a)
     check_route_margin_args(a)
     check_axial_args(a)
+    check_brake_args(a)
     if a.lanes < 1:
         raise SystemExit("--lanes must be >= 1")
     if a.pool_lanes < 0 or a.scripted_lanes < 0:
@@ -616,6 +637,10 @@ def main() -> None:
                          "with true shapes (oriented boxes; reward.ClearTrue; 0 = off; for T4/T8)")
     ap.add_argument("--clear-margin", type=float, default=CLEAR_MARGIN,
                     help="M (m) of --r-clear-true: no cost at or beyond it (default 0.3)")
+    ap.add_argument("--r-brake", type=float, default=0.0,
+                    help="W: per-decision cost -W * sum over both bases and the bar of "
+                         "max(0, v - sqrt(2 * 0.5 * max(0, d - 0.05)))^2, d = true distance to the "
+                         "nearest static, v = closing speed toward it (reward.Brake; 0 = off)")
     ap.add_argument("--pool", default="", help="NAME=MODEL.zip,... frozen practice partners")
     ap.add_argument("--pool-lanes", type=int, default=0)
     ap.add_argument("--pool-goal-shift", default="",
@@ -869,6 +894,13 @@ def main() -> None:
                     for k in ("clear_true", "clear_min", "trip_reward"):
                         row[f"{k}_mean"] = (round(sum(e[k] for e in eps) / len(eps), 6)
                                             if eps else None)
+                if getattr(args, "r_brake", 0.0):  # --r-brake: per-trip means over this row
+                    for k in ("brake", "brake_excess_max"):
+                        row[f"{k}_mean"] = (round(sum(e[k] for e in eps) / len(eps), 6)
+                                            if eps else None)
+                    hit = [e["contact_speed"] for e in eps if e["contact_speed"] is not None]
+                    row["contact_trips"] = len(hit)
+                    row["contact_speed_mean"] = round(sum(hit) / len(hit), 6) if hit else None
                 row["by_kind"] = {k: [sum(e["kind"] == k for e in eps),
                                       sum(e["kind"] == k and e["outcome"] == "success"
                                           for e in eps)]
