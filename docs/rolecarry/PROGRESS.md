@@ -712,3 +712,19 @@ Newest first. Plan and decision rules: `PLAN.md`.
   (peak 19.0 N) and completes both `F>L>F` and `L>F>L` multi-switch cycles. Staged 12 milestone
   checkpoints (`B640x4`, `S2G`, 4-seed `S2IB`, 4-seed `S2GB`, 32 MB) in
   `results/rolecarry/checkpoints/` for commit and push.
+- 16:53 Committed `bc4db87` and pushed to `origin/uuuu9923/zsc-carry` (user approved): docs, 4-seed
+  logs, Scorecard v3 scripts/logs, and 12 milestone checkpoints (32 MB).
+- 17:10–17:20 Phase 2 (both tracks in parallel, user approved; pre-registered in `PLAN.md` 17:10):
+  - Track A (`Z_demo_suite/suite.py`, key 1, 6,048 episodes on `ws9`/`ws10`, `SUMMARY.md` Z): `S2IB`
+    (4 seeds) generalizes zero-shot to 8-key `v7_long_press` (`fol` 0.665 vs `comply` 0.67, `kept`
+    0.935), `tap_fast` / `tap_slow` (`fol` 0.45 / 0.55, `succ` 0.505 / 0.56 vs `role_oracle` 0.24 /
+    0.27), cuts `random_walk` collisions vs `comply` (0.335 vs 0.56), and holds `kept` 0.86 on
+    `obstacle_seeker`. Two remaining gaps exposed (both linear >22 N detaches, 4 MP4 replays in
+    `Z_demo_suite/videos/`): `post_reverse` first-second drops (`drp1` 0.42, `kept` 0.53; after 1 s
+    it yields cleanly with `res16` 0.025, `auth16` 0.815) and `orienting_leader` detaches (`kept`
+    0.768 vs `comply` 0.99; `S2GB` 0.625).
+  - Track B (`src/who_leads/rolecarry/demo3d.py`, `scripts/rolecarry/demo3d_app.py`, ruff clean):
+    built 3D interactive keyboard demo prototype with D5 physics (`c=0.90` released, `0.25 m/s^2`
+    ramp pressed, Space brake, J/L turn, obstacle editor, 3D MuJoCo camera + 2D minimap, role-head
+    gauge, wrist-force bar). Headless `--selftest` passed at 3.23 ms/step median (12x real time);
+    `S2IB_s52` led, yielded to human push, and took back over to finish at 26.3 s (`d_end 0.09 m`).

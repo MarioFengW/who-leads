@@ -1286,3 +1286,40 @@ Single read on fresh scene key 3 (16,416 episodes, `tier="train"`, `leader_ctl="
   `+0.64 s`, while `S2IB_s52` yields early (`0.77 -> 0.59 -> 0.09`, peak 19.0 N). `2_FLF` and `3_LFL`
   confirm `S2IB_s52` succeeds through both switches (`30.3 s` / `33.1 s`). `4a` vs `4b` (`T4_13_s1`)
   illustrates the remaining tradeoff (`S2IB_s52` parks 0.52 m short; `S2GB_s65` finishes at 28.7 s).
+
+## Z. Phase-2 Demo-Player Stress Test Suite & 3D Demo Prototype (Dec 21, 17:10-17:20; `Z_demo_suite/`)
+
+Key 1, 96 episodes/row, 7 OOD / human-demo player rows (`Z_demo_suite/suite.log`, 6,048 episodes).
+Note: `role_oracle` fails custom rows (`post_reverse`, `random_walk`, `obstacle_seeker`) because its
+scripted heuristic reads `p.re >= 0.7` (which stays 0 on custom PASSIVE-based rows); `comply` is
+the true compliant reference on those rows.
+
+| subject | `post_reverse`: `kept` / `drp1` / `tug01` / `res16` / `auth16` / `succ` | `random_walk`: `kept` / `col` / `surv` | `obs_seeker`: `kept` / `col` / `surv` | `orienting`: `fol` / `kept` / `col` / `succ` | `v7_long`: `fol` / `kept` / `succ` | `tap_fast`: `fol` / `kept` / `succ` | `tap_slow`: `fol` / `kept` / `succ` |
+|---|---|---|---|---|---|---|---|
+| `comply` | 1.00 / - / 0.00 / 0.00 / 0.00 / 0.00 | 0.90 / 0.56 / 30.5 s | 0.88 / 0.88 / 6.3 s | **0.81 / 0.99** / 0.16 / 0.54 | 0.67 / 0.97 / 0.64 | 0.45 / 0.89 / 0.00 | 0.53 / 0.98 / 0.03 |
+| `geo` | 0.14 / 0.69 / 0.66 / 0.47 / 0.11 / 0.00 | 0.01 / 0.01 / 1.5 s | 0.04 / 0.04 / 1.4 s | 0.03 / 0.05 / 0.05 / 0.00 | 0.02 / 0.05 / 0.01 | 0.06 / 0.89 / 0.40 | 0.11 / 0.85 / 0.47 |
+| **`S2IB` (4 seeds)** | **0.53 / 0.42** / 0.58 / **0.025** / **0.815** / 0.28 | 0.77 / **0.335** / 30.0 s | **0.86 / 0.86** / 6.6 s | 0.685 / **0.768** / 0.155 / 0.515 | **0.665 / 0.935** / 0.54 | **0.45 / 0.91 / 0.505** | **0.55 / 0.905 / 0.56** |
+| `S2GB` (`s60, s65`) | 0.49 / 0.375 / 0.58 / 0.025 / 0.81 / 0.295 | **0.885** / 0.405 / 30.8 s | 0.875 / 0.875 / 6.6 s | 0.60 / **0.625** / 0.15 / 0.415 | 0.665 / 0.945 / 0.515 | 0.39 / 0.885 / 0.495 | 0.47 / 0.875 / 0.47 |
+
+Key findings (`Z_demo_suite/videos/`, 4 MP4s for `S2IB_s52`):
+- **Strong zero-shot OOD generalization**: `S2IB` matches `comply` on 8-key `v7_long_press` (0.665
+  vs 0.67, `kept` 0.935), matches/beats `comply` on `tap_fast` and `tap_slow` following (0.45 /
+  0.55) while finishing 0.505 / 0.56 (vs `comply` 0.00 / 0.03, `role_oracle` 0.24 / 0.27), cuts
+  `random_walk` collisions nearly in half vs `comply` (0.335 vs 0.56), and never detaches against
+  `obstacle_seeker` (`kept` 0.86).
+- **Two clear remaining gaps** (both confirmed to be > 22 N linear-force detaches, `maxM <= 0.39 N·m`,
+  not wrist torque):
+  1. **`post_reverse` initial detach (`drp1` 0.42, `kept` 0.53)**: when a partner smoothly pulls 180 deg
+     backwards mid-route, `S2IB` gives the desired brief tug (`tug01` 0.58) and yields cleanly once
+     past 1 s (`res16` 0.025, `auth16` 0.815, `succ` 0.28), but detaches within the first 0.7 s in
+     35-46% of episodes (`1_post_reverse_S2IB_s52_drop.mp4`, `2_post_reverse_S2IB_s52_yield_ok.mp4`).
+  2. **`orienting_leader` detaches (`kept` 0.768 vs `comply` 0.99; `S2GB` 0.625)**: turning leaders
+     were never in the training pool (`ALIGN_GAIN = 0`); `S2IB` handles them far better than `S2GB`
+     (0.768 vs 0.625, `succ` 0.515 vs `comply` 0.54) but still detaches 18-30% (`3_orienting...mp4`,
+     `4_orienting...mp4`).
+- **3D interactive keyboard demo prototype** (`src/who_leads/rolecarry/demo3d.py`,
+  `scripts/rolecarry/demo3d_app.py`): D5 keyboard physics (`c=0.90` released, `0.25 m/s^2` bumpless
+  ramp pressed, Space brake, J/L turn, obstacle editor, 3D MuJoCo camera + 2D minimap, role-head
+  meter, wrist-force bar). Headless `--selftest` passed: `S2IB_s52` smoothly led passive start
+  (`role_hat 0.04`), yielded to 4 s human push (`role_hat 0.63`, `f_h 9.8 N`), and took back over
+  to finish at `26.3 s` (`d_end 0.09 m`); speed `3.23 ms/step` median (12x real-time on CPU).

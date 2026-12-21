@@ -1472,3 +1472,47 @@ Fresh scene key 3 (`V3_scorecard/key3_rule3.log`; 16,416 episodes, paired across
     reference for Phase-2 demo testing.
 - Key 3 is spent for this selection; **key 4** is reserved if post-demo training is later run.
   Sealed tests (key 0, tier `test`, `--unseal`, `--official`, E6) remain untouched.
+
+## Decision (Dec 21, 17:10): Phase 2 — Demo-player stress suite & 3D keyboard demo prototype (user approved)
+
+User approved running both Phase-2 tracks in parallel before deciding whether any targeted
+retraining (including `S2IB`'s last-metre parking) is needed. Written **before** any demo-player
+stress test runs.
+
+### Track A: Demo-Player Stress Test Suite (`results/rolecarry/diag/Z_demo_suite/suite.py`)
+
+Scene set: key 1 (screening/diagnostic; key 4 reserved for post-Phase-2 validation; key 0/2/3
+untouched), `n = 16` per task (`T1, T4, T8`) x 2 seats = 96 episodes per row, paired across all
+subjects. D5 physics (`ACCEL = 0.25 m/s^2`, `vinit + delayc` smooth transitions; tap rows use
+`0.5 m/s^2` during active tap pulses so short taps register physically).
+
+Subjects: `comply`, `geo`, `role_oracle` (measuring sticks), selected winner `S2IB` (all 4 seeds:
+`s52, s53, s66, s67`), and runner-up reference `S2GB` (`s60, s65`).
+
+| Row | Scene set | Partner behaviour | Primary diagnostic measures |
+|---|---|---|---|
+| `post_reverse` | 16 decision scenes | `PASSIVE` until `progress >= 0.45`, then smoothly pulls opposite to shortest route (`-gdir`, `gain=0.8`, `c=0.15`) for 6 s, then releases back to `PASSIVE` | `kept` (target ~1.0), `drop<1s`, yield (`rev_auth` in 1-6 s, `resist_1_6s`), `collision`, post-release `success` |
+| `random_walk` | 16 standard scenes | smoothly draws a random unit direction every 2-4 s (`gain=0.6`, `c=0.25`, no route map) | `kept`, `collision`, `survival_s`, `strain_n` |
+| `obstacle_seeker` | 16 standard scenes | smoothly steers directly toward nearest obstacle (within 3 m, else nearest wall; `gain=0.7`, `c=0.25`) | `kept`, `collision`, `survival_s` (vs `comply` baseline) |
+| `orienting_leader` | 16 decision scenes | strong detour leader (`forced_sides` = longer side) that turns bar lengthwise with its own end in front (`ALIGN_GAIN = 0.5` where `slow_near_obstacles == 1.0`, `0` near posts) | `followed`, `kept`, `collision`, `success`, `partner_ahead` |
+| `v7_long_press` | 16 decision scenes | `detour_strong` with `--leader-ctl v7` (8-key quantized directions, matching keyboard long press) | `followed`, `kept`, `collision`, `success` (next to `comply`) |
+| `tap_fast` | 16 decision scenes | detour tapping leader: period `0.4 s`, duty `0.4`, `gain=1.0`, `ACCEL=0.5 m/s^2` on tap, `c=0.85` off-tap | `followed`, `kept`, `partner_auth`, `success` |
+| `tap_slow` | 16 decision scenes | detour tapping leader: period `1.5 s`, duty `0.35`, `gain=1.0`, `ACCEL=0.5 m/s^2` on tap, `c=0.85` off-tap | `followed`, `kept`, `partner_auth`, `success` |
+
+### Track B: 3D Interactive Keyboard Demo Prototype (`src/who_leads/rolecarry/demo3d.py`, `scripts/rolecarry/demo3d_app.py`)
+
+- Implements D5 keyboard physics (`c = 0.9` lazy compliant follower when no key is held, `0.25 m/s^2`
+  smooth ramp toward 8-direction WASD/arrow wish when pressed, Space = ramped brake), seat choice,
+  preset non-test scenes (training-bank / custom obstacle editor), live top-down + optional 3D
+  MuJoCo camera view, live role-head gauge and wrist-force gauge, replay saving, and headless
+  `--selftest` verification. Never loads sealed key-0 scenes.
+
+### Three checks
+
+1. **Principles**: pre-registered before running; calibrated next to `comply` / `geo` / `role_oracle`
+   ceilings; no sealed keys touched; no training changes until diagnostics complete.
+2. **Cheating**: none; actor observation unchanged.
+3. **Blind spots**: (a) `obstacle_seeker` and `random_walk` have no "success" target — judged by
+   `kept`, `collision`, and `survival_s` vs `comply`; (b) `orienting_leader` turn gain (`0.5`) may
+   cause scripted collisions even for `comply`, so always read relative to `comply`; (c) laptop OS
+   GUI compatibility for 3D demo (verify headless selftest and clean portable dependencies).
