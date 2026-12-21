@@ -264,6 +264,10 @@ class Lane:
         self.sight = make_sight(a, lane, self.params.obstacle_range)  # --sight-ranges
         # --route-margin (scenes.make_scene): None when off, so the scenes are those of before
         self.route_margin = getattr(a, "route_margin", 0.0) or None
+        # --prefetch-models: the MuJoCo models of coming trips, built ahead ((kind, seed) -> the
+        # result of env.prebuild); empty when off, so reset builds its model as before
+        self.prebuild = bool(getattr(a, "prefetch_models", False))
+        self.models: dict = {}
         self.jobs: dict = {}  # (kind, seed) -> the scene of a coming trip, or its unfinished build
         self.misses = 0  # trips whose scene was not ready (built on the spot)
         self._begin()
@@ -306,25 +310,34 @@ class Lane:
 
     def _plan(self) -> None:
         """Look `ahead` trips ahead on a copy of the scene stream and queue the scenes worth
-        building early (the kinds with a route check; every kind with --route-margin)."""
+        building early (the kinds with a route check; every kind with --route-margin or
+        --prefetch-models)."""
         if not self.ahead:
             return
         peek, want = copy.deepcopy(self.rng), {}
-        every = self.route_margin is not None
+        every = self.route_margin is not None or self.prebuild
         for _ in range(self.ahead):
             key = self._draw(peek)
             if (every or key[0] in EXAM_LIKE) and key not in want:
                 want[key] = self.jobs.get(key) or make_scene_steps(*key, self.params,
                                                                    self.route_margin)
         self.jobs = want
+        if self.models:
+            self.models = {k: v for k, v in self.models.items() if k in want}
 
-    def prefetch(self, depth: int) -> bool:
-        """Do one slice of work on the scene `depth` trips ahead; False if it needs none."""
+    def prefetch(self, depth: int, heavy: bool = False) -> bool:
+        """Do one slice of work on the scene `depth` trips ahead; False if it needs none.
+        `heavy`: a long slice is welcome now (a pause): with --prefetch-models, a scene that is
+        ready gets its MuJoCo model built (about 1 ms, in one piece)."""
         if depth >= len(self.jobs):
             return False
         key = list(self.jobs)[depth]
         job = self.jobs[key]
         if isinstance(job, Scene):
+            if heavy and self.prebuild and key not in self.models and not (
+                    depth == 0 and (job.arena, job.walls, job.obstacles) == self.env._model_key):
+                self.models[key] = self.env.prebuild(job)
+                return True
             return False
         try:
             next(job)
@@ -337,7 +350,9 @@ class Lane:
         env = self.env
         env.task = task_of(kind)
         self._set_noise()
-        obs, info = env.reset(scene=self._scene(kind, seed))
+        scene = self._scene(kind, seed)
+        built = self.models.pop((kind, seed), None) if self.models else None
+        obs, info = env.reset(scene=scene, built=built) if built else env.reset(scene=scene)
         self._plan()
         if self.reader:
             self.reader.reset()

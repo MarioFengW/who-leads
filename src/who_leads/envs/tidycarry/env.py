@@ -54,7 +54,7 @@ import math
 import mujoco
 import numpy as np
 
-from who_leads.envs.tidycarry.model import ROBOT_NAMES, build_model
+from who_leads.envs.tidycarry.model import ROBOT_NAMES, build_xml
 from who_leads.envs.tidycarry.obs import ObsSpace, observe_all
 from who_leads.envs.tidycarry.params import Params
 from who_leads.envs.tidycarry.scene import TEST_SEED_BASE, Scene, scene_from_seed
@@ -93,12 +93,27 @@ class TidyCarryEnv:
     # ------------------------------------------------------------------------------------------
     # model and reset
     # ------------------------------------------------------------------------------------------
-    def _load_model(self, scene: Scene) -> None:
+    def prebuild(self, scene: Scene) -> tuple:
+        """The slow part of `reset(scene=scene)`, done ahead of time (train_ppo
+        --prefetch-models): the compiled MuJoCo model of the scene and its data. Pass the result
+        as `reset(scene=scene, built=...)`. reset uses it only if it was compiled from the same
+        model description as it would compile now (the XML of this scene with the env's Params at
+        that moment), so the model is the same either way."""
+        xml = build_xml(scene, self.params)
+        m = mujoco.MjModel.from_xml_string(xml)
+        return xml, m, mujoco.MjData(m)
+
+    def _load_model(self, scene: Scene, built: tuple | None = None) -> None:
         key = (scene.arena, scene.walls, scene.obstacles)
         if key == self._model_key:
             return
-        m = build_model(scene, self.params)
-        self.model, self.data, self._model_key = m, mujoco.MjData(m), key
+        xml = build_xml(scene, self.params)
+        if built is not None and built[0] == xml:
+            m, d = built[1], built[2]
+        else:
+            m = mujoco.MjModel.from_xml_string(xml)
+            d = mujoco.MjData(m)
+        self.model, self.data, self._model_key = m, d, key
         self._stepper = None  # the C loop's handle belongs to the old model
 
         def qadr(name):
@@ -128,15 +143,17 @@ class TidyCarryEnv:
         for n in ROBOT_NAMES:
             self._geom_label[m.geom(f"{n}_base").id] = n
 
-    def reset(self, seed: int | None = None, scene: Scene | None = None):
+    def reset(self, seed: int | None = None, scene: Scene | None = None,
+              built: tuple | None = None):
         """Start an episode on `scene`, or on the scene drawn from `seed` (same seed -> same scene
-        and, with the same actions, the same trajectory). Returns (obs, info)."""
+        and, with the same actions, the same trajectory). Returns (obs, info). `built`: the
+        result of `prebuild(scene)`, to skip the model build (the same model)."""
         if scene is None:
             if seed is None:
                 seed = int(self._rng.integers(0, TEST_SEED_BASE))
             scene = scene_from_seed(self.task, seed, self.params)
         self.scene = scene
-        self._load_model(scene)
+        self._load_model(scene, built)
         p, m, d = self.params, self.model, self.data
         mujoco.mj_resetData(m, d)
         cx, cy = scene.start_center

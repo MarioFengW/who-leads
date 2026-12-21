@@ -154,6 +154,10 @@ scenes built ahead in spare moments (--prefetch). --vec-env pipe: one process an
 before 2026-12-19. Both give the same numbers for the same arguments. --torch-threads is the PPO
 update's thread count, --collect-threads (default 1) the one used while collecting. progress.csv
 gets speed/* columns (seconds collecting, updating, waiting for the lanes, per rollout).
+--prefetch-models (default off): the MuJoCo models of the coming trips (--prefetch of them) are
+compiled ahead too, during the PPO update, so a trip's start no longer stops every lane for the
+model build. The same model: reset takes the one built ahead only if it was compiled from the
+same XML it would compile itself.
 --native-step auto|require (default off): the env's substep loop (the servo, mj_step, the wrist
 load checks; 20 substeps per decision) runs in C (envs/tidycarry/tidystep.c, built with the host's
 C compiler on first use and checked against Python at load: native.py). Every number is the same
@@ -669,6 +673,9 @@ def main() -> None:
     ap.add_argument("--vec-env", default="fast", choices=("fast", "pipe"),
                     help="fast: fast_vec.py (default); pipe: one process and pipe per lane (the "
                          "old way, same data, slower)")
+    ap.add_argument("--prefetch-models", action="store_true",
+                    help="fast lanes: also compile the coming trips' MuJoCo models ahead "
+                         "(during the PPO update; same models)")
     ap.add_argument("--native-step", default="off", choices=("off", "auto", "require"),
                     help="run the env's substep loop in C (same numbers; see docstring). auto: "
                          "fall back to Python if it cannot be built; require: refuse then")

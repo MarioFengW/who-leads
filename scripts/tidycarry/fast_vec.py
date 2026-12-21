@@ -94,11 +94,11 @@ def _read(fd: int, n: int) -> bytes:
 
 class Inbox:
     """A worker's end of the command pipe. `get()` waits for the next command byte without
-    sleeping at first. It does spare work (`spare()` runs one slice, False = nothing to do) only
-    in the first half of the shortest gap between two decisions seen lately, so a command hardly
-    ever waits for a slice; then it polls (with `spin` = 0 it blocks instead). After PATIENCE
-    seconds, or at once after `pause()` (the trainer said a PPO update comes), it does the
-    remaining spare work and blocks."""
+    sleeping at first. It does spare work (`spare(heavy)` runs one slice, False = nothing to
+    do) only in the first half of the shortest gap between two decisions seen lately, so a command
+    hardly ever waits for a slice; then it polls (with `spin` = 0 it blocks instead). After
+    PATIENCE seconds, or at once after `pause()` (the trainer said a PPO update comes), it does
+    the remaining spare work, long slices included (`heavy` = True), and blocks."""
 
     PATIENCE = 0.003
 
@@ -125,7 +125,7 @@ class Inbox:
             now = clock()
             long = long or now - t0 > self.patience
             if work and (long or now - t0 < self.safe):
-                work = self.spare()
+                work = self.spare(long)
                 self.spare_s += clock() - now
             elif long:
                 select.select([self.fd], [], [])
@@ -155,10 +155,10 @@ def _serve(lane_ids: list[int], a_dict: dict, bufs: dict, rows: dict, cmd_fd: in
         act, obs, guess, rew, done, busy = (bufs[k] for k in
                                             ("act", "obs", "guess", "rew", "done", "busy"))
 
-        def spare() -> bool:
+        def spare(heavy: bool = False) -> bool:
             for depth in range(ahead):  # every lane's next trip before anyone's second
                 for ln in lanes:
-                    if ln.prefetch(depth):
+                    if ln.prefetch(depth, heavy):
                         return True
             return False
 
