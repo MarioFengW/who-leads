@@ -382,7 +382,7 @@ def _passes(scene, p, m) -> bool:
 
 
 @pytest.mark.parametrize("m", [0.15, 0.25])
-@pytest.mark.parametrize("kind", kinds.SCENE_KINDS)
+@pytest.mark.parametrize("kind", [k for k in kinds.SCENE_KINDS if k != kinds.GOAL_APPROACH])
 def test_flag_on_scenes(kind, m):
     p = Params()
     n = 12 if kind in kinds.EXAM_LIKE else 40

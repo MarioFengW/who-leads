@@ -60,7 +60,8 @@ proof on a fine grid, else the exam's route search with every move checked, at m
 of the exam's 0.05). The start yaw is drawn until the pair has max(0.10, M) of room at the start
 pose; a scene without such a route is drawn again as a whole, on the same random stream, so a
 seed whose scene already passes keeps that scene. Held-out test and validation scenes never use
-it. The checks run ahead of time in the lanes' spare moments (--prefetch).
+it, and goal-approach scenes keep their own start clearance check instead. The checks run ahead
+of time in the lanes' spare moments (--prefetch).
 goal-approach (PROPOSAL B4, plays as T1): a T1e scene with the start 0.8-1.6 m from the goal on its
 line, the bar yawed up to 20 deg, the pair already moving toward the goal at 0.15-0.40 m/s
 (env.reset starts bar, bases and servos at that velocity), a 15 s trip whose time input is
@@ -613,7 +614,8 @@ def main() -> None:
     ap.add_argument("--scenes", default="T1")
     ap.add_argument("--route-margin", type=float, default=0.0,
                     help="M (m): every training scene has a route for the pair grown by M on "
-                         "every side (see docstring; 0 = off, the scenes of before)")
+                         "every side (see docstring; 0 = off, the scenes of before; goal-approach "
+                         "keeps its own 0.2 m start clearance check)")
     ap.add_argument("--init-from", default="", help="warm start: model zip (+ its vecnormalize)")
     ap.add_argument("--init-layout", default="",
                     help="warm start: SHORT,LONG Reader windows of the source when it has no "
