@@ -19,6 +19,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
 import pickle
 import subprocess
 import sys
@@ -146,6 +147,8 @@ def test_hook_same_with_speed_flags(tmp_path, hook):
     _same(a, b)
     if "native step: unavailable" in r.stdout:
         pytest.skip("no C loop on this host")
+    if len(os.sched_getaffinity(0)) > 3:  # 2 workers and the trainer, each on a core
+        assert "fast lanes: pinned" in r.stdout, r.stdout[-1500:]
     # the lane-critic policies (B2, C2 student) collect with SB3's own loop (fast_collect.why_not)
     assert ("using Stable-Baselines3" in r.stdout) == (hook in FALLS_BACK), r.stdout[-1500:]
 
@@ -196,7 +199,16 @@ def _parse(argv: list[str]):
     return cap["a"]
 
 
-def _episodes(argv: list[str], decisions: int = 300) -> list[dict]:
+def _need_native() -> None:
+    from who_leads.envs.tidycarry import native
+
+    try:
+        native.load()
+    except native.NativeUnavailable:
+        pytest.skip("no C loop on this host")
+
+
+def _episodes(argv: list[str], decisions: int = 300) -> tuple[list[dict], float]:
     import train_ppo as tp
 
     a = _parse(argv)
@@ -232,6 +244,7 @@ LANES = ["--lanes", "3", "--n-steps", "50", "--scenes", "T1:1,empty-short:1", "-
 
 @pytest.mark.parametrize("hook", list(TRIP_HOOKS))
 def test_trip_records_same_with_native_and_prefetched_models(hook):
+    _need_native()
     flags, key = TRIP_HOOKS[hook]
     plain = _episodes(LANES + flags)
     fast = _episodes(LANES + flags + ["--native-step", "auto", "--prefetch-models"])
@@ -245,13 +258,15 @@ def test_trip_records_same_with_native_and_prefetched_models(hook):
 
 
 def test_pool_edit_trip_records_same_with_native_and_prefetched_models(tmp_path):
+    _need_native()
     partner = tmp_path / "partner"
     _run(ROOT, partner, [])
     flags = ["--pool", f"p={partner / 'model.zip'}", "--pool-lanes", "2", "--pool-goal-shift",
              "0.1,0.3", "--pool-post-shift", "0.2,0.4", "--allow-heldout"]
     plain = _episodes(LANES + flags)
     assert plain == _episodes(LANES + flags + ["--native-step", "auto", "--prefetch-models"])
-    assert any("goal_shift" in ep for ep in plain[0])
+    edited = [ep for ep in plain[0] if ep.get("goal_shift") is not None]
+    assert edited and any(ep.get("post_shift") is not None for ep in plain[0])
 
 
 # ---- 4. Brake and GoalDamp per decision: Python loop, native loop, prebuilt model ----
@@ -294,12 +309,7 @@ def _drive(kind: str, seed: int, native: bool, prebuilt: bool):
 
 
 def test_brake_and_goal_damp_same_in_the_native_loop():
-    from who_leads.envs.tidycarry import native
-
-    try:
-        native.load()
-    except native.NativeUnavailable:
-        pytest.skip("no C loop on this host")
+    _need_native()
     brakes, damps = [], []
     for kind in ("T1", "goal-approach"):
         for seed in range(4):
@@ -309,3 +319,43 @@ def test_brake_and_goal_damp_same_in_the_native_loop():
             brakes.append(runs[0][1])
             damps.append(runs[0][3])
     assert min(brakes) < 0 and min(damps) < 0  # both terms fire on some of these trips
+
+
+def _lane_trips(argv: list[str], trips: int = 8) -> tuple[list[dict], float]:
+    """A self-play Lane (train_ppo's own wiring of the reward terms) driven on both seats by the
+    deform scripted partner, which reaches goals and meets posts; prefetched models built as the
+    fast lanes do in their spare moments."""
+    import train_ppo as tp
+
+    from who_leads.envs.tidycarry.partners import Scripted
+
+    a = _parse(argv)
+    tp.check_native_step(a)
+    lane = tp.Lane(a, 0, tp.lane_partners(a, 0, None))
+    lane.reset()
+    rng = np.random.default_rng(5)
+    drivers = [Scripted("deform"), Scripted("deform")]
+    for i, d in enumerate(drivers):
+        d.reset(lane.env, i, rng)
+    eps, total = [], 0.0
+    while len(eps) < trips:
+        while lane.prefetch(0, True):
+            pass
+        out = lane.step(np.stack([d.act(lane.env) for d in drivers]).astype(np.float32))
+        total += float(np.sum(out[1]))
+        if out[4] is not None:
+            eps.append({k: v for k, v in out[4].items() if k != "elapsed_s"})
+            for i, d in enumerate(drivers):
+                d.reset(lane.env, i, rng)
+    return eps, total
+
+
+def test_reward_terms_through_the_lane_same_in_the_native_loop():
+    _need_native()
+    argv = ["--lanes", "1", "--scenes", "T1:1,goal-approach:1", "--prefetch", "2", "--seed", "3",
+            "--r-brake", "1.0", "--r-goal-damp", "1.0", "--r-axial", "1.0"]
+    plain = _lane_trips(argv)
+    assert plain == _lane_trips(argv + ["--native-step", "auto", "--prefetch-models"])
+    eps = plain[0]
+    assert any(ep["brake"] < 0 for ep in eps) and any(ep["goal_damp"] < 0 for ep in eps)
+    assert any(ep["kind"] == "goal-approach" for ep in eps)
