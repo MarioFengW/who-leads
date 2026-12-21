@@ -133,6 +133,8 @@ def test_flags_need_pool_lanes():
     for flag in ("--pool-goal-shift", "--pool-post-shift"):
         with pytest.raises(SystemExit, match="needs pool lanes"):
             tp.check_partner_args(_parse(["--lanes", "2", flag, "0.1,0.3"]))
+        with pytest.raises(SystemExit, match="needs pool lanes"):  # lanes but no --pool
+            tp.check_partner_args(_parse(["--lanes", "2", "--pool-lanes", "1", flag, "0.1,0.3"]))
         with pytest.raises(SystemExit, match=flag[2:]):
             tp.check_partner_args(_parse(["--lanes", "2", flag, "0.3,0.1"]))
     a = _parse([])

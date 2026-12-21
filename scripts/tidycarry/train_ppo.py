@@ -365,7 +365,7 @@ def check_partner_args(a) -> None:
         raise SystemExit("--scripted needs --scripted-lanes K >= 1")
     for flag in ("--pool-goal-shift", "--pool-post-shift"):  # pool_edit.py
         if parse_range(getattr(a, flag[2:].replace("-", "_"), ""), flag) is not None and \
-                a.pool_lanes < 1:
+                (a.pool_lanes < 1 or not a.pool):
             raise SystemExit(f"{flag} needs pool lanes (--pool, --pool-lanes K >= 1)")
     if a.scripted_lanes and not a.scripted:
         raise SystemExit("--scripted-lanes needs --scripted STYLE,...")
