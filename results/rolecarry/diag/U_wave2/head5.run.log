@@ -1,0 +1,32 @@
+== S2GB_s64  AUC(head: leading vs not) 0.8636455318200235
+  follower         head lead   -   not  0.12 | push lead   -   not  0.56 | {'success': 69, 'timeout': 13, 'collision': 12, 'detach': 2, 'drop': 0}
+  hesit            head lead   -   not  0.47 | push lead   -   not  0.51 | {'success': 56, 'timeout': 15, 'collision': 21, 'detach': 4, 'drop': 0}
+  leader_strong    head lead  0.67 not  0.29 | push lead  0.64 not  0.64 | {'success': 65, 'timeout': 1, 'collision': 24, 'detach': 6, 'drop': 0}
+  leader_weak      head lead  0.62 not  0.29 | push lead  0.39 not  0.64 | {'success': 30, 'timeout': 51, 'collision': 14, 'detach': 1, 'drop': 0}
+  leader_tap       head lead  0.50 not  0.29 | push lead  0.61 not  0.64 | {'success': 55, 'timeout': 3, 'collision': 32, 'detach': 6, 'drop': 0}
+  leader>follower  head lead  0.60 not  0.27 | push lead  0.64 not  0.29 | head before  0.56 after  0.35 | {'success': 49, 'timeout': 16, 'collision': 23, 'detach': 8, 'drop': 0}
+  follower>leader  head lead  0.47 not  0.13 | push lead  0.12 not  0.65 | head before  0.12 after  0.54 | {'success': 45, 'timeout': 0, 'collision': 12, 'detach': 39, 'drop': 0}
+== S2GB_s65  AUC(head: leading vs not) 0.85590622378434
+  follower         head lead   -   not  0.11 | push lead   -   not  0.57 | {'success': 77, 'timeout': 6, 'collision': 7, 'detach': 6, 'drop': 0}
+  hesit            head lead   -   not  0.47 | push lead   -   not  0.52 | {'success': 62, 'timeout': 10, 'collision': 20, 'detach': 4, 'drop': 0}
+  leader_strong    head lead  0.65 not  0.26 | push lead  0.65 not  0.57 | {'success': 66, 'timeout': 2, 'collision': 20, 'detach': 8, 'drop': 0}
+  leader_weak      head lead  0.61 not  0.26 | push lead  0.37 not  0.57 | {'success': 29, 'timeout': 58, 'collision': 9, 'detach': 0, 'drop': 0}
+  leader_tap       head lead  0.50 not  0.26 | push lead  0.60 not  0.57 | {'success': 68, 'timeout': 5, 'collision': 18, 'detach': 5, 'drop': 0}
+  leader>follower  head lead  0.60 not  0.27 | push lead  0.62 not  0.29 | head before  0.59 after  0.36 | {'success': 55, 'timeout': 14, 'collision': 23, 'detach': 4, 'drop': 0}
+  follower>leader  head lead  0.42 not  0.12 | push lead  0.12 not  0.65 | head before  0.10 after  0.47 | {'success': 50, 'timeout': 0, 'collision': 5, 'detach': 41, 'drop': 0}
+== S2IB_s66  AUC(head: leading vs not) 0.8490904148207573
+  follower         head lead   -   not  0.13 | push lead   -   not  0.53 | {'success': 69, 'timeout': 17, 'collision': 6, 'detach': 4, 'drop': 0}
+  hesit            head lead   -   not  0.48 | push lead   -   not  0.53 | {'success': 55, 'timeout': 16, 'collision': 18, 'detach': 7, 'drop': 0}
+  leader_strong    head lead  0.64 not  0.29 | push lead  0.65 not  0.60 | {'success': 71, 'timeout': 3, 'collision': 19, 'detach': 3, 'drop': 0}
+  leader_weak      head lead  0.59 not  0.29 | push lead  0.37 not  0.60 | {'success': 33, 'timeout': 53, 'collision': 9, 'detach': 1, 'drop': 0}
+  leader_tap       head lead  0.50 not  0.29 | push lead  0.63 not  0.60 | {'success': 65, 'timeout': 5, 'collision': 20, 'detach': 6, 'drop': 0}
+  leader>follower  head lead  0.58 not  0.25 | push lead  0.62 not  0.23 | head before  0.56 after  0.34 | {'success': 60, 'timeout': 16, 'collision': 15, 'detach': 5, 'drop': 0}
+  follower>leader  head lead  0.42 not  0.14 | push lead  0.14 not  0.63 | head before  0.13 after  0.47 | {'success': 48, 'timeout': 1, 'collision': 5, 'detach': 42, 'drop': 0}
+== S2IB_s67  AUC(head: leading vs not) 0.8683951626911499
+  follower         head lead   -   not  0.11 | push lead   -   not  0.53 | {'success': 65, 'timeout': 17, 'collision': 11, 'detach': 3, 'drop': 0}
+  hesit            head lead   -   not  0.47 | push lead   -   not  0.52 | {'success': 56, 'timeout': 16, 'collision': 15, 'detach': 9, 'drop': 0}
+  leader_strong    head lead  0.67 not  0.28 | push lead  0.63 not  0.44 | {'success': 72, 'timeout': 4, 'collision': 18, 'detach': 2, 'drop': 0}
+  leader_weak      head lead  0.62 not  0.28 | push lead  0.37 not  0.44 | {'success': 32, 'timeout': 59, 'collision': 5, 'detach': 0, 'drop': 0}
+  leader_tap       head lead  0.52 not  0.28 | push lead  0.61 not  0.44 | {'success': 69, 'timeout': 4, 'collision': 19, 'detach': 4, 'drop': 0}
+  leader>follower  head lead  0.61 not  0.27 | push lead  0.62 not  0.24 | head before  0.61 after  0.38 | {'success': 63, 'timeout': 18, 'collision': 12, 'detach': 3, 'drop': 0}
+  follower>leader  head lead  0.49 not  0.12 | push lead  0.17 not  0.63 | head before  0.12 after  0.55 | {'success': 47, 'timeout': 1, 'collision': 11, 'detach': 37, 'drop': 0}

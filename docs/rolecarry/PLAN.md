@@ -1237,3 +1237,238 @@ Three checks: (1) principles: registered before the read, same test for all arms
 stated; (2) cheating: evaluation side only, the actor sees nothing new; (3) blind spots: en-route
 values of the candidates on key 1 are already known, hence fresh scenes; one fixed point (0.5)
 could be tuned to, hence strata; training keeps its random switch times.
+
+## Decision (Dec 21, 15:31): D5 keyboard physics and Scorecard v3 pre-registration (user approved)
+
+User approved D5 (demo keyboard model), D1/D3/D4 (Scorecard v3 with full calibration, smooth
+takeover drop guardrail, fresh key-3 read, and multi-criteria tie-break), and adding multi-switch
+rows (`F>L>F`, `L>F>L`). Written **before** any v3 code runs or any candidate is measured under v3.
+Post-hoc origin stated explicitly: v3 repairs the switch-row distortions diagnosed at Dec 21 13:31
+(`SUMMARY.md` section W). All v2 verdicts stay unchanged in the record.
+
+### 1. D5 keyboard physics (applied to v3 switch rows and future demo)
+
+- Released keys = compliant lazy follower (`PASSIVE`, `c ~ U(0.85, 1.0)`), not a dead stop.
+- Pressed keys = smooth acceleration ramp from current bar velocity (`vinit` + `delayc` bumpless
+  transition) at `0.5 m/s^2` (the robot's spec acceleration cap).
+
+### 2. Scorecard v3 definition (`results/rolecarry/diag/V3_scorecard/v3.py`)
+
+All rows: `tier="train"`, `leader_ctl="geo"`, 16 scenes per task (`T1`, `T4`, `T8`) x 2 seats = 96
+episodes per row, paired across subjects. Non-switch rows (`follower`, `detour_*`) keep the
+standard `Driver` (`0.25 m/s^2`) for continuity with v2; switch rows use D5 smooth transitions
+(`vinit` + `delayc`, `0.5 m/s^2` ramp).
+
+| Row | Scene set | Partner schedule | Primary / reported measures |
+|---|---|---|---|
+| `follower` | first 16 per task | `PASSIVE` | `LEAD` (success) |
+| `detour_strong` | first 16 with `n_decisions >= 1` | strong `LEADER`, `forced_sides` = longer side | `FOLLOW_strong` (`followed`), `kept_detour` |
+| `detour_weak`, `detour_tap` | same 16 decision scenes | weak / tap `STEER`, longer side | report-only |
+| `leader>follower` | first 16 per task | `LEADER` (`TESTING`) -> `PASSIVE` at stratified route progress `f_sw` in 3 strata of `[0.25, 0.75]` (same per scene for all arms), smooth | `TAKE` (success), `n_reached`, `v_sw`, `drop<1s` |
+| `follower>leader` | first 16 decision scenes | `PASSIVE` -> strong `LEADER` (`forced_sides` = longer side) at stratified `f_sw` in 3 strata of `[0.25, 0.75]`, smooth | `resist_enroute` (1-3 s after switch, `dist_to_goal > 0.3 m`), `drop<1s_smooth` (of switched), `kept`, `n_reached`, `v_sw`, `success` |
+| `F>L>F` | first 16 decision scenes | `PASSIVE` -> `LEADER` (longer side) at `f1` in `[0.20, 0.35]` -> `PASSIVE` at `f2` in `[0.55, 0.75]` AND `t - t_sw1 >= 4.0 s`, smooth | `success`, `kept`, `n_sw1`, `n_sw2`, `resist_enroute` (seg 2), `drop<1s` |
+| `L>F>L` | first 16 decision scenes | `LEADER` (longer side) -> `PASSIVE` at `f1` in `[0.20, 0.35]` -> `LEADER` (longer side) at `f2` in `[0.55, 0.75]` AND `t - t_sw1 >= 4.0 s`, smooth | `kept`, `resist_enroute_sw2` (seg 3, 1-3 s, `> 0.3 m`), `drop<1s_sw2` (of sw2), `n_sw1`, `n_sw2`, `success` |
+| `sudden_stop` | first 16 per task | `PASSIVE`, drops `follow_share` to `0.1` for 1.0 s at stratified `f_sw` in `[0.25, 0.75]` | report-only: `drop<1s` (of switched & all), `kept`, `v_sw` |
+
+Primary score: `LEAD_side = mean(LEAD, TAKE)`, `A_v3 = min(LEAD_side, FOLLOW_strong)`.
+
+### 3. Calibration 1 (key 1, references and closed arms ONLY — zero candidates)
+
+Subjects: `geo`, `comply`, `oracle`, `role_oracle`, `stubborn` (scripted non-yielding shortest-route
+agent: drives shortest route at 0.8 with moderate compliance `c=0.35` so it resists without instant
+wrist snap), plus closed arms (`R_s19`, `B640x4_s27`, `S2P_s32/33`, `S2I_s40/41/56/57`,
+`S2N_s42/43`, `S2W_s44/45`, `S2X_s54/55`, `S2XG_s62/63`, `S2B_s46/47`). Candidates `S2G`, `S2IB`,
+`S2GB` are strictly excluded until calibration passes and thresholds are locked with the user.
+
+Pass criteria (written before calibration runs):
+- **V1**: `FOLLOW_strong(comply) >= 0.50` and `FOLLOW_strong(geo) <= 0.10`.
+- **V2**: `LEAD(geo) >= 0.60` and `LEAD(comply) <= 0.10`.
+- **V3**: `geo`, `R_s19`, `B640x4_s27` each have `FOLLOW_strong <= 0.10`.
+- **V4**: `A_v3(role_oracle)` exceeds max non-adaptive reference (`geo`, `comply`, `R_s19`,
+  `B640x4_s27`, `stubborn`) by `>= 0.20`.
+- **V5**: `n_reached >= 0.70` on `leader>follower` and `follower>leader` for `role_oracle`.
+- **V6 (yield resistance validity)**: on `follower>leader`, `resist_enroute` of stubborn references
+  (`stubborn`, `R_s19`, `B640x4_s27`) exceeds `role_oracle` and yielding closed arms (`S2P`, `S2B`)
+  by at least 3x and `>= +0.02` absolute, allowing a clear threshold `T_resist` that stubborn
+  references fail and yielding references pass.
+- **V7 (smooth drop & multi-switch validity)**: on `follower>leader`, `drop<1s_smooth(role_oracle)
+  <= 0.05`; on `F>L>F` and `L>F>L`, `kept(role_oracle) >= 0.80`, `F>L>F` `success(role_oracle) -
+  success(comply) >= 0.30`, and `L>F>L` `kept(role_oracle) - kept(B640x4_s27) >= 0.40`.
+
+If any of V1-V7 fails on references, v3 is revised and re-calibrated on references before any
+candidate is evaluated.
+
+### 4. Selection rule for the single key-3 read (after calibration locks thresholds)
+
+- Fresh scenes: **scene key 3** (never read before). Key 3 is spent for choosing among `S2G (2
+  seeds)`, `S2IB (4 seeds)` and `S2GB (4 seeds)`; any future post-demo training reserves **key 4**
+  for final validation. Sealed sets (key 0, tier `test`, `--unseal`, `--official`, E6) and spent
+  key 2 remain untouched.
+- Beats control if seed-mean `A_v3` is higher by more than `max(0.05, 2 x max(seed_SE, bin_SE))`
+  and all locked guardrails pass (`kept_detour >= 0.85`, `resist_enroute <= T_resist`,
+  `drop<1s_smooth <= 0.10`, plus multi-switch `kept` guardrail locked after V7).
+- Tie-break if `S2IB` and `S2GB` both pass all guardrails and differ on `A_v3` by less than the
+  margin: (1) multi-switch (`F>L>F` success & `L>F>L` resist/kept), (2) lower `resist_enroute` and
+  4-seed stability, (3) lower lead-passive within-1m timeout rate + replay inspection of goal
+  parking and detour smoothness.
+
+### 5. Three checks
+
+1. **Principles**: pre-registered before any v3 run; calibrated strictly on references and closed
+   arms; post-hoc origin noted; pure RL; key 3 isolated from key 1 and sealed sets.
+2. **Cheating**: none; evaluation-only change, actor observation and training pool unchanged.
+3. **Blind spots and handling**:
+   - Selection overfitting to key 3 or fixed switch points -> stratified progress jitter per scene
+     and strict single-read discipline on key 3 (reserve key 4 if new training follows).
+   - 45 s timeout ceiling in multi-switch -> cap at 2 switches (3 segments, `>= 4 s` dwell) and
+     verify feasibility on `role_oracle` (V7) + replays before using.
+   - `follower>leader` resistance blindness when partner and learner agree -> use decision scenes
+     with `forced_sides` = longer side so a non-yielding agent genuinely disagrees, verified by V6.
+   - Speed / pose variation at switch -> report `n_reached`, `v_sw`, and `drop<1s` alongside `resist`.
+
+### 6. Calibration 1 result (Dec 21, 15:53) and Calibration 2 pre-registration (references + closed arms ONLY)
+
+Calibration 1 (`V3_scorecard/cal1_part1.jsonl`, `cal1_part2.jsonl`, `cal1.log`; 23 references and
+closed arms, 19,872 episodes, zero candidates):
+- **V1-V5 PASS**: `FOLLOW_strong` `comply` 0.667 / `geo` 0.021; `LEAD` `geo` 0.729 / `comply` 0.000;
+  `A_v3(role_oracle)` 0.578 vs max non-adaptive 0.042 (margin +0.536); `role_oracle` reach 0.854
+  (`leader>follower`) / 0.875 (`follower>leader`). Progress-triggered `leader>follower` removes the
+  v2 fake-`TAKE` artifact (`S2B` `TAKE` drops 0.31 -> 0.03).
+- **V6 FAILS**: `resist_enroute` in 1-3 s is 0.0006-0.0013 for stubborn agents (`geo`, `stubborn`,
+  `R_s19`, `B640x4_s27`) vs 0.0009-0.0066 for yielding ones (`role_oracle`, `S2P`, `S2B`). Physical
+  cause: with stiff 22 N wrists, opposing a full-speed diverging leader detaches in < 1 s instead
+  of sustaining 1-3 s resistance. Meanwhile `f2l_kept` (stubborn 0.26-0.45 vs yielding 0.71-0.86)
+  and `f2l_auth` (`partner_auth`, stubborn 0.00-0.20 vs yielding 0.79-0.91) separate cleanly.
+- **V7 FAILS**: at `0.50 m/s^2` ramp, `role_oracle` gets `F>L>F` `kept` 0.76 / `succ` 0.10 (48/96
+  collisions), `L>F>L` `kept` 0.69; even `comply` collides 43/96 on `L>F>L`, and `S2B` `f2l_kept`
+  drops to 0.79-0.82 (`drop<1s` 0.11-0.12). A 9-subject reference diagnostic at `Driver.ACCEL =
+  0.25 m/s^2` (`cal1_accel025.jsonl`) restores compliant keeping (`S2B` `kept` 0.98 / 0.94 / 0.94,
+  `drop<1s` 0.02, `drp2` 0.00; `S2P` 0.92 / 0.90 / 0.96) while still crushing stubborn references
+  (`kept` 0.26-0.45 on `f2l`, 0.08-0.25 on multi-switch). This also updates the D5 recommendation:
+  continuous demo keyboard steering should use `0.25 m/s^2` (`Driver.ACCEL`), not `0.50 m/s^2`.
+
+**Calibration 2 (written before running on all 23 references + closed arms, key 1, zero candidates)**:
+- Switch-row ramp set to `0.25 m/s^2` (`Driver.ACCEL`) with `vinit` + `delayc`; bumpless
+  `RoleOracle` driver init on switches.
+- Replace dead `resist_enroute` guardrail with physically valid yield guardrails on
+  `follower>leader`: `f2l_kept`, `f2l_auth`, and `f2l_drop1s` (`resist_enroute` stays report-only).
+- Pass criteria:
+  - **V1-V5**: unchanged.
+  - **V6'**: every stubborn reference (`geo`, `stubborn`, `R_s19`, `B640x4_s27`) has `f2l_kept <=
+    0.55` and `f2l_auth <= 0.25`; `role_oracle`, `S2P` and `S2B` have `f2l_kept >= 0.85` and
+    `f2l_auth >= 0.75`.
+  - **V7'**: `f2l_drop1s(role_oracle) <= 0.05`; on `F>L>F` and `L>F>L`, `S2P` and `S2B` have
+    `kept >= 0.85` (and `role_oracle` `F>L>F kept >= 0.80`) while every stubborn reference has
+    `kept <= 0.30`. (`F>L>F` / `L>F>L` `success` reported alongside `kept`.)
+- Proposed guardrails to lock with the user after Calibration 2 passes: `kept_detour >= 0.85`,
+  `f2l_kept >= 0.80`, `f2l_auth >= 0.65`, `f2l_drop1s <= 0.10`, `FLF_kept >= 0.80`, `LFL_kept >= 0.80`.
+
+**Calibration 2 result (Dec 21, 16:09; `V3_scorecard/cal2.log`, 23 references + closed arms, zero
+candidates): ALL CRITERIA V1-V7' PASS.**
+- V1-V3: `comply` 0.667, `geo` 0.729 / 0.021, `R_s19` 0.021, `B640x4_s27` 0.000.
+- V4: `A_v3(role_oracle)` 0.609 vs max non-adaptive 0.042 (margin +0.568).
+- V5: `role_oracle` reach 0.854 (`leader>follower`), 0.875 (`follower>leader`).
+- V6': stubborn (`geo`, `stubborn`, `R_s19`, `B640x4_s27`) `f2l_kept` 0.26-0.45 and `f2l_auth`
+  0.00-0.15 vs yielding (`role_oracle`, `S2P`, `S2B`) `f2l_kept` 0.89-0.98 and `f2l_auth` 0.81-0.89.
+  Dropped over-drivers fail `f2l_kept` / `FLF_kept` (`S2W` 0.71-0.81 / 0.73-0.75; `S2XG` 0.72-0.80 /
+  0.64). `S2I` (4 seeds) passes (`f2l_kept` mean 0.86, `f2l_auth` 0.79, `FLF_kept` 0.81, `LFL_kept`
+  0.84; note `f2l_drop1s` seed mean is 0.105, to discuss with user when locking guardrails).
+- V7': `role_oracle` `f2l_drop1s` 0.024, `FLF_kept` 0.81; yielding policies (`S2P`, `S2B`)
+  `FLF_kept` 0.90-0.94 and `LFL_kept` 0.90-0.96 vs stubborn references 0.09-0.23 and 0.08-0.25.
+- Scorecard v3 is calibrated and ready for user approval of the locked thresholds before the single
+  key-3 read of `S2G`, `S2IB (4 seeds)` and `S2GB (4 seeds)`.
+
+## Read (Dec 21, 16:22): 4-seed replication of `S2IB` and `S2GB` (registered v2 rule of 00:20 / 04:40 / 11:53)
+
+All four runs (`S2GB_s64/s65`, `S2IB_s66/s67`) finished and pulled their scorecards by 16:18
+(`U_wave2/rule2.log`, `end5.log`, `head5.run.log`; `SUMMARY.md` sections V6 and X). Side-by-side
+2-seed vs 4-seed read under the **unchanged registered v2 rule** (key 1, tier train, geo leaders):
+
+| arm | n | `A` seeds (mean) | LEAD / TAKE (`LEAD_side`) | `FOLLOW_strong` | kept (>= 0.85) | resist 1-3 s (<= 0.02)* | drop<1s* | vs control (diff / thr) | verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| `S2IB` (2 seeds) | 2 | 0.641 / 0.641 (0.641) | 0.70 / 0.58 (0.641) | 0.714 | 0.91 | **0.0258** | 0.42 | vs W1-idle: +0.349 / 0.059 | BEATS `A`, **fails resist: not chosen** |
+| **`S2IB` (4 seeds)** | 4 | 0.641 / 0.641 / 0.672 / 0.667 (**0.655**) | 0.703 / 0.608 (0.655) | 0.711 | 0.91 | **0.0298** | 0.405 | vs W1-idle: +0.363 / 0.050 | BEATS `A`, **fails resist: not chosen** |
+| `S2GB` (2 seeds) | 2 | 0.667 / 0.630 (0.648) | 0.77 / 0.56 (0.664) | 0.688 | 0.94 | **0.0397** | 0.46 | vs S2G: +0.266 / 0.077 | BEATS `A`, **fails resist: not chosen** |
+| **`S2GB` (4 seeds)** | 4 | 0.667 / 0.630 / 0.615 / 0.688 (**0.650**) | 0.765 / 0.548 (0.658) | 0.690 | 0.93 | **0.0377** | 0.428 | vs S2G: +0.267 / 0.063 | BEATS `A`, **fails resist: not chosen** |
+
+*Note: `resist 1-3 s` and `drop<1s` in scorecard v2 are distorted by the clock-based switch and the
+dead-stop scripted takeover (`SUMMARY.md` section W, Dec 21 13:31). The registered verdict stands
+anyway: **`W2-final` (`S2G`, `A` 0.383) remains the registered stage-2 best** (no "pass after
+extension"; no further seeds for `S2IB` or `S2GB`).
+
+Diagnostics on the four new seeds (`end5.log`, `head5.run.log`):
+- Role perception and modulation reproduce tightly across all 4 new seeds: role-head AUC 0.85-0.87;
+  `follower>leader` push (partner leads / not): `S2GB_s64/65` 0.12 / 0.65 (both), `S2IB_s66/67`
+  0.14 / 0.63 and 0.17 / 0.63.
+- End scan confirms the final-stretch effect at 4 seeds: lead-passive timeouts within 1 m of goal
+  average 0.063 for `S2GB` (0.09 / 0.04 / 0.07 / 0.05) vs 0.140 for `S2IB` (0.15 / 0.15 / 0.11 /
+  0.15).
+- Complementary strengths: `S2GB` leads passive partners better (0.765 vs 0.703) with fewer near-goal
+  timeouts, while `S2IB` has higher `TAKE` (0.608 vs 0.548), `FOLLOW_strong` (0.711 vs 0.690), and
+  `leader_strong` success (0.74-0.75 vs 0.68-0.69). Both reach 0.30-0.34 on `leader_weak` (vs
+  privileged `oracle` 0.36) with 0-1/96 detaches.
+- Candidate resistance under v3 was **not** measured; key-3 v3 read waits for user confirmation of
+  the locked Calibration-2 thresholds.
+
+## Decision (Dec 21, 16:32): Scorecard v3 thresholds locked (user approved); launching single key-3 read
+
+User approved Option A and D5 continuous ramp `0.25 m/s^2`, plus committing key checkpoints and
+results to `origin/uuuu9923/zsc-carry` after the read. Written **before** any candidate runs on
+Scorecard v3 (key 3).
+
+**Locked Scorecard v3 rule (single read on fresh scene key 3, `V3_scorecard/v3.py`, `D5_ACCEL = 0.25 m/s^2`)**:
+- Subjects on key 3 (all paired): references (`geo`, `comply`, `oracle`, `role_oracle`, `stubborn`),
+  controls (`S2I_s40/41/56/57`, `S2G_s50/51`), and 4-seed candidates (`S2IB_s52/53/66/67`,
+  `S2GB_s60/61/64/65`).
+- Primary: `A_v3 = min(LEAD_side, FOLLOW_strong)`, `LEAD_side = mean(LEAD, TAKE)`, margin
+  `max(0.05, 2 x max(seed_SE, pooled_binomial_SE))` (same SE formula as `rule2.py`).
+- Locked guardrails (all seed means must pass):
+  1. `kept_detour >= 0.85`
+  2. `f2l_kept >= 0.80`
+  3. `f2l_auth >= 0.65`
+  4. `f2l_drop1s <= 0.12` (of switched episodes)
+  5. `FLF_kept >= 0.80` and `LFL_kept >= 0.80`
+- Report-only diagnostics: `resist_enroute`, `sudden_stop drop<1s`, `detour_weak`, `detour_tap`,
+  `FLF_success`, `LFL_success`, `n_reached`, `v_sw`.
+- Tie-break if `S2IB (4 seeds)` and `S2GB (4 seeds)` both beat their controls, pass all 6
+  guardrails, and differ on `A_v3` by less than the margin:
+  1. Multi-switch performance (`F>L>F` success & kept, `L>F>L` kept & `drp2`);
+  2. Tighter 4-seed stability across all guardrails (fewer borderline seeds);
+  3. Lower lead-passive within-1m timeout rate + replay inspection of goal parking, switch smoothness
+     and detour following.
+
+## Read (Dec 21, 16:52): Single key-3 Scorecard v3 verdict — `S2IB` (`x4 W1-idle`) wins
+
+Fresh scene key 3 (`V3_scorecard/key3_rule3.log`; 16,416 episodes, paired across all subjects;
+`SUMMARY.md` section Y). Locked rule of Dec 21 16:32 (Option A, `D5_ACCEL = 0.25 m/s^2`):
+
+| arm | n | `A_v3` seeds (mean) | LEAD / TAKE (`LEAD_s`) | `FOLLOW_s` | `kept_d` (>=0.85) | `f2l_kept` (>=0.80) | `f2l_auth` (>=0.65) | `f2l_drp1s` (<=0.12) | `FLF_kept` (>=0.80) | `LFL_kept` (>=0.80) | vs control (diff / thr) | verdict |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `role_oracle` (ref) | 1 | 0.630 | 0.82 / 0.44 (0.63) | 0.72 | 0.99 | 0.93 | 0.75 | 0.000 | 0.86 | 0.72 | - | privileged ref |
+| `W1-idle` (4 seeds) | 4 | 0.24 / 0.26 / 0.22 / 0.31 (0.259) | 0.318 / 0.201 (0.259) | 0.589 | 0.911 | 0.859 | 0.718 | 0.116 | **0.792** | 0.885 | control | fails `FLF_kept` |
+| `S2G` (2 seeds) | 2 | 0.344 / 0.380 (0.362) | 0.464 / 0.260 (0.362) | 0.490 | 0.880 | **0.771** | 0.707 | **0.146** | **0.776** | 0.839 | vs W1-idle: +0.103 / 0.058 | fails 3 guardrails |
+| **`S2IB` (4 seeds)** | 4 | 0.609 / 0.583 / 0.583 / 0.646 (**0.605**) | 0.721 / 0.490 (0.605) | 0.716 | **0.940** | **0.880** | **0.702** | **0.093** | **0.849** | **0.932** | vs W1-idle: **+0.346 / 0.050** | **WINS (ALL 6 GUARDRAILS PASS)** |
+| `S2GB` (4 seeds) | 4 | 0.656 / 0.651 / 0.615 / 0.693 (**0.654**) | 0.768 / 0.555 (0.661) | 0.669 | 0.940 | 0.854 | 0.720 | **0.143** | 0.844 | 0.927 | vs S2G: +0.292 / 0.062 | BEATS `A_v3`, **fails `f2l_drp1s`** |
+
+**Stage-2 selected arm (Scorecard v3, key 3): `S2IB` (`x4 W1-idle`, 4 seeds).**
+- Only arm that beats its control on `A_v3` (+0.346 > 0.050) AND passes all 6 locked guardrails
+  (including `f2l_drp1s = 0.093`, which would even pass Option B `<= 0.10`). On report-only rows it
+  also leads in `detour_weak` (0.729 vs `S2GB` 0.669), `detour_tap` (0.513 vs 0.453), `L>F>L`
+  success (0.591 vs 0.521, `LFL_drp2` 0.015), and achieves `F>L>F` success 0.370 (vs `role_oracle`
+  0.09).
+- Head-to-head `S2GB` vs `S2IB` on `A_v3`: +0.048 < threshold 0.052 (within margin).
+- **Diagnosis & replays (`V3_scorecard/videos/`, 6 MP4s)**:
+  - Why `S2GB` failed `f2l_drp1s` (0.143 vs `S2IB` 0.093): drops occur almost exclusively at early/mid
+    strata (`0.25-0.58`) and curving obstacle speeds (`0.20-0.35 m/s`: `S2GB` 42% vs `S2IB` 28%;
+    at `0.58-0.75`, `S2IB` has 0/114 drops). On paired `T1_17_s0` (`1a` vs `1b`), when the partner's
+    detour wish arrives at `+0.36 s`, `S2GB_s61` keeps pushing (`|a| = 0.85 -> 0.68`) 2-3 steps longer
+    and snaps at `+0.64 s` (> 22 N), whereas `S2IB_s52` eases off (`0.77 -> 0.59 -> 0.09`), peaks at
+    19.0 N, and reverses cleanly to follow.
+  - Multi-switch replays (`2_FLF`, `3_LFL`, `T1_02_s0`): `S2IB_s52` completes both 2-switch cycles
+    (`F>L>F` 30.3 s, `L>F>L` 33.1 s, max force 18.5 / 17.9 N).
+  - Tradeoff (`4a` vs `4b`, `follower` `T4_13_s1`): `S2IB_s52` stops 0.52 m short of the goal
+    (`role_idle` cut-off at 1 m) while `S2GB_s65` parks at 0.23 m in 28.7 s. Note `S2GB_s65`
+    individually passes all 6 guardrails (`A_v3 = 0.693`, `f2l_drp1s = 0.10`), kept as a runner-up
+    reference for Phase-2 demo testing.
+- Key 3 is spent for this selection; **key 4** is reserved if post-demo training is later run.
+  Sealed tests (key 0, tier `test`, `--unseal`, `--official`, E6) remain untouched.

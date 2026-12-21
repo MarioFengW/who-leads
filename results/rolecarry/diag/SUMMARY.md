@@ -1210,3 +1210,79 @@ Drops within 1 s, share of switched episodes:
   S2B_s46 and `geo`, 1-18 episodes left in the 1-3 s window. With the smooth takeover 65-82 are left.
 - `leader>follower` has the same clock problem: 13-48 of 96 episodes end before the partner quits.
 - Videos: `W_takeover/videos/1..4_*.mp4`.
+
+### V6. 4-seed replication of `S2IB` and `S2GB` (Dec 21, 16:22; PLAN 11:53 & 16:22)
+
+Scorecard v2 (key 1, tier train, geo leaders; `U_wave2/rule2.log`, `end5.log`, `head5.run.log`):
+
+| subject | LEAD | TAKE | LEAD_side | FOLLOW_strong | `A` | kept | resist 1-3 s* | drop<1s* | push partner leads / not | within-1m timeouts |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `S2GB_s64` | 0.72 | 0.51 | 0.615 | 0.635 | 0.615 | 0.96 | 0.038 | 0.40 | 0.12 / 0.65 (AUC 0.86) | 0.07 |
+| `S2GB_s65` | 0.80 | 0.57 | 0.688 | 0.750 | 0.688 | 0.91 | 0.034 | 0.39 | 0.12 / 0.65 (AUC 0.86) | 0.05 |
+| `S2IB_s66` | 0.72 | 0.62 | 0.672 | 0.688 | 0.672 | 0.92 | 0.046 | 0.41 | 0.14 / 0.63 (AUC 0.85) | 0.11 |
+| `S2IB_s67` | 0.68 | 0.66 | 0.667 | 0.729 | 0.667 | 0.91 | 0.022 | 0.36 | 0.17 / 0.63 (AUC 0.87) | 0.15 |
+| **`S2GB` (4 seeds)** | 0.765 | 0.548 | 0.658 | 0.690 | **0.650** | 0.93 | **0.0377** | 0.428 | 0.09-0.23 / 0.64-0.65 | 0.063 |
+| **`S2IB` (4 seeds)** | 0.703 | 0.608 | 0.655 | 0.711 | **0.655** | 0.91 | **0.0298** | 0.405 | 0.12-0.17 / 0.60-0.63 | 0.140 |
+
+*Distorted in v2 (section W). Registered verdict stands: both arms beat their controls on `A`
+(`S2IB` +0.363 > 0.050; `S2GB` +0.267 > 0.063) and pass `kept`, but fail v2 `resist <= 0.02`;
+`S2G` remains the registered best. On `headprobe.py`, `leader_weak` reaches 0.30-0.34 (0-1/96
+detaches; privileged `oracle` 0.36) and `leader_strong` reaches 0.74-0.75 for `S2IB` vs 0.68-0.69
+for `S2GB` (`comply` 0.72).
+
+## X. Scorecard v3 calibration (Dec 21, 15:31-16:09; `V3_scorecard/`, references + closed arms ONLY)
+
+Key 1, tier train, geo leaders, 23 references and closed arms (19,872 episodes per calibration;
+candidates `S2G`, `S2IB`, `S2GB` excluded). Rows: `follower`, `detour_*`, stratified progress-triggered
+`leader>follower` and `follower>leader` (decision scenes, forced longer side), multi-switch `F>L>F`
+and `L>F>L` (2 switches, `>= 4 s` dwell), report-only `sudden_stop`.
+
+- **Calibration 1 (`cal1.log`, switch ramp `0.50 m/s^2`)**: V1-V5 pass (`A_v3(role_oracle)` 0.578 vs
+  max non-adapt 0.042; `S2B` fake `TAKE` drops 0.31 -> 0.03). **V6 fails**: 1-3 s `resist_enroute`
+  does not separate stubborn from yielding (0.0006-0.0013 vs 0.0009-0.0066) because stiff 22 N wrists
+  detach in < 1 s when opposing a full-speed diverging leader. **V7 fails**: `0.50 m/s^2` ramp is
+  2x `Driver.ACCEL` (`0.25 m/s^2`) and causes high collisions/drops even for `comply`, `role_oracle`
+  and `S2B`.
+- **Calibration 2 (`cal2.log`, switch ramp `0.25 m/s^2`, bumpless `RoleOracle`, yield guardrails =
+  `f2l_kept`, `f2l_auth`, `f2l_drop1s` + multi-switch `kept`)**: **V1-V7' ALL PASS.**
+
+| subject / arm | `A_v3` | `kept_d` | `f2l kept` | `f2l drp1s` | `f2l auth` | `FLF kept` (`succ`) | `LFL kept` (`succ`) | `stop drp1s` |
+|---|---|---|---|---|---|---|---|---|
+| `geo` | 0.021 | 0.09 | 0.41 | 0.17 | 0.03 | 0.20 (0.07) | 0.09 (0.03) | 0.95 |
+| `comply` | 0.000 | 0.98 | 1.00 | - | - | 1.00 (0.00) | 0.98 (0.01) | - |
+| `stubborn` | 0.042 | 0.18 | 0.45 | 0.04 | 0.15 | 0.23 (0.07) | 0.25 (0.08) | 0.89 |
+| `role_oracle` | **0.609** | 0.97 | 0.89 | 0.02 | 0.81 | 0.81 (0.11) | 0.73 (0.18) | 0.95 |
+| `R_s19` / `B640x4_s27` | 0.021 / 0.000 | 0.05 / 0.04 | 0.45 / 0.26 | 0.22 / 0.24 | 0.00 / 0.07 | 0.16 / 0.09 | 0.11 / 0.08 | 1.00 / 0.99 |
+| `S2P` (2 seeds) | 0.010 | 0.92 | 0.92 / 0.95 | 0.03 / 0.00 | 0.86 / 0.89 | 0.90 / 0.90 | 0.96 / 0.90 | 0.57 / 0.45 |
+| `S2B` (2 seeds) | 0.078 | 0.97 | 0.98 / 0.96 | 0.02 / 0.01 | 0.89 / 0.86 | 0.94 / 0.93 | 0.94 / 0.95 | 0.82 / 0.60 |
+| `S2I` (4 seeds) | 0.237 | 0.90 | 0.82-0.95 (0.86) | 0.04-0.16 (0.105) | 0.75-0.82 (0.79) | 0.80-0.82 (0.81) | 0.81-0.86 (0.84) | 0.95-0.99 |
+| `S2W` (2 seeds, dropped) | 0.375 | 0.66 | 0.71 / 0.81 | 0.11 / 0.09 | 0.80 / 0.83 | 0.75 / 0.73 | 0.72 / 0.68 | 0.98 / 0.98 |
+| `S2X` (2 seeds) | 0.432 | 0.91 | 0.92 / 0.83 | 0.05 / 0.11 | 0.89 / 0.85 | 0.91 / 0.78 | 0.91 / 0.92 | 0.91 / 0.98 |
+| `S2XG` (2 seeds, dropped) | 0.531 | 0.72 | 0.72 / 0.80 | 0.14 / 0.12 | 0.81 / 0.77 | 0.64 / 0.64 | 0.80 / 0.68 | 0.97 / 0.99 |
+
+Waiting for user approval of the locked Calibration-2 thresholds before the single key-3 read of
+candidates `S2G`, `S2IB (4 seeds)` and `S2GB (4 seeds)`.
+
+## Y. Fresh key-3 Scorecard v3 read and selection (Dec 21, 16:44-16:52; `V3_scorecard/key3_rule3.log`)
+
+Single read on fresh scene key 3 (16,416 episodes, `tier="train"`, `leader_ctl="geo"`,
+`D5_ACCEL = 0.25 m/s^2`), evaluated with the locked Option-A rule of `PLAN.md` Dec 21 16:32:
+
+| arm (seed mean) | `A_v3` | LEAD / TAKE | `FOLLOW_s` | `kept_d` | `f2l_kept` | `f2l_auth` | `f2l_drp1s` | `FLF_kept` (`succ`) | `LFL_kept` (`succ`, `drp2`) | `weak` / `tap` | verdict |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `role_oracle` (ref) | 0.630 | 0.82 / 0.44 | 0.72 | 0.99 | 0.93 | 0.75 | 0.000 | 0.86 (0.09) | 0.72 (0.17, 0.22) | 0.30 / 0.40 | privileged ref |
+| `W1-idle` (4 seeds) | 0.259 | 0.318 / 0.201 | 0.589 | 0.911 | 0.859 | 0.718 | 0.116 | **0.792** (0.122) | 0.885 (0.427, 0.027) | 0.451 / 0.391 | control |
+| `S2G` (2 seeds) | 0.362 | 0.464 / 0.260 | 0.490 | 0.880 | **0.771** | 0.707 | **0.146** | **0.776** (0.203) | 0.839 (0.385, 0.038) | 0.474 / 0.375 | fails 3 guardrails |
+| **`S2IB` (4 seeds)** | **0.605** | 0.721 / 0.490 | **0.716** | **0.940** | **0.880** | **0.702** | **0.093** | **0.849** (0.370) | **0.932** (0.591, 0.015) | **0.729** / **0.513** | **WINNER (ALL 6 PASS)** |
+| `S2GB` (4 seeds) | **0.654** | 0.768 / 0.555 | 0.669 | 0.940 | 0.854 | 0.720 | **0.143** | 0.844 (0.427) | 0.927 (0.521, 0.021) | 0.669 / 0.453 | fails `f2l_drp1s` |
+
+- **`S2IB` (`x4 W1-idle`, 4 seeds) wins**: beats `W1-idle` by `+0.346 > 0.050` and passes all 6
+  locked guardrails (best seed `S2IB_s67` `A_v3 = 0.646`, most balanced seed `S2IB_s52` `A_v3 = 0.609`,
+  `f2l_kept = 0.92`, `f2l_drp1s = 0.08`, `FLF_kept = 0.94`, `FLF_succ = 0.42`, `LFL_kept = 0.92`).
+- **`S2GB` (4 seeds)** beats `S2G` on `A_v3` (+0.292 > 0.062) and differs from `S2IB` by +0.048
+  (within margin 0.052), but fails `f2l_drp1s <= 0.12` (0.143; seeds `0.153 / 0.205 / 0.116 / 0.100`).
+- **Replays (`V3_scorecard/videos/`, 6 MP4s)**: paired `T1_17_s0` (`1a` vs `1b`) shows `S2GB_s61`
+  holding high push (`|a| = 0.85 -> 0.68`) 2-3 steps longer after a detour takeover and snapping at
+  `+0.64 s`, while `S2IB_s52` yields early (`0.77 -> 0.59 -> 0.09`, peak 19.0 N). `2_FLF` and `3_LFL`
+  confirm `S2IB_s52` succeeds through both switches (`30.3 s` / `33.1 s`). `4a` vs `4b` (`T4_13_s1`)
+  illustrates the remaining tradeoff (`S2IB_s52` parks 0.52 m short; `S2GB_s65` finishes at 28.7 s).

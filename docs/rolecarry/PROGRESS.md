@@ -679,3 +679,36 @@ Newest first. Plan and decision rules: `PLAN.md`.
   rule and replay commands were run from a clean shell; stop, pause and new-host sync were not re-tested.
 - 14:02 Committed and pushed `uuuu9923/zsc-carry` (user's request): stage-2 code, documents, evaluation results
   and logs, the hand-over. Left out: raw scorecard episodes (`*.jsonl`), checkpoints, traces, videos.
+- 14:08–15:31 New session hand-over completed and discussed D1-D7 with the user. User approved D5
+  keyboard physics, D1/D3/D4 Scorecard v3 with full calibration and multi-switch rows (`F>L>F`,
+  `L>F>L`), and authorized starting v3 calibration while the four replication runs finish.
+- 15:31–16:09 Scorecard v3 pre-registered in `PLAN.md` and implemented in
+  `results/rolecarry/diag/V3_scorecard/v3.py` (forbids key 0 / key 2; zero edits to `src/`).
+  Calibration 1 on `ws9`/`ws10` (key 1, 23 references + closed arms, 19,872 episodes, zero
+  candidates): V1-V5 pass (`A_v3(role_oracle)` 0.578 vs 0.042; `S2B` fake `TAKE` drops 0.31 -> 0.03),
+  but V6 fails (1-3 s `resist_enroute` is dead in 3D stiff 22 N wrists: stubborn agents detach in
+  < 1 s instead of resisting at 1-3 s) and V7 fails (`0.50 m/s^2` ramp is 2x `Driver.ACCEL`, raising
+  collisions and drops even for compliant agents). Diagnostic `cal1_accel_check.py` confirmed
+  `0.25 m/s^2` fixes this. Calibration 2 pre-registered in `PLAN.md` (`0.25 m/s^2`, bumpless
+  `RoleOracle`, yield guardrails = `f2l_kept`, `f2l_auth`, `f2l_drop1s` + multi-switch `kept`) and
+  run on `ws9`/`ws10` (19,872 episodes, zero candidates): **V1-V7' ALL PASS** (`SUMMARY.md` X).
+- 15:50–16:22 All four 4-seed replication runs (`S2GB_s64/s65`, `S2IB_s66/s67`) finished and all
+  scorecards pulled by 16:18. Section-7 read completed (`U_wave2/rule2.log`, `end5.log`,
+  `head5.run.log`; `PLAN.md` 16:22, `SUMMARY.md` V6): under the registered v2 rule, `S2IB` (4 seeds,
+  `A` 0.655, kept 0.91, resist 0.0298) and `S2GB` (4 seeds, `A` 0.650, kept 0.93, resist 0.0377)
+  both beat their controls on `A` but fail the distorted v2 resistance guardrail; `S2G` remains
+  registered best. Candidate v3 read on key 3 awaits user approval of the locked Calibration-2
+  thresholds.
+- 16:32–16:52 User approved Option A (`f2l_drop1s <= 0.12`), D5 continuous ramp `0.25 m/s^2`, and
+  committing key checkpoints to `origin/uuuu9923/zsc-carry`. Locked rule written into `PLAN.md`
+  (16:32). Single fresh key-3 Scorecard v3 read run on `ws9`/`ws10` (16,416 episodes, 5 references +
+  controls + 4-seed `S2IB`/`S2GB`; `V3_scorecard/key3_rule3.log`, `SUMMARY.md` Y):
+  **`S2IB` (`x4 W1-idle`, 4 seeds) wins** (`A_v3` 0.605, +0.346 > 0.050 vs `W1-idle`, ALL 6 locked
+  guardrails pass: `kept_d` 0.940, `f2l_kept` 0.880, `f2l_auth` 0.702, `f2l_drp1s` 0.093, `FLF_kept`
+  0.849, `LFL_kept` 0.932; `detour_weak` 0.729, `L>F>L` succ 0.591 / `drp2` 0.015). `S2GB` (4 seeds)
+  reaches `A_v3` 0.654 (+0.048 vs `S2IB`, within margin 0.052) but fails `f2l_drp1s` (0.143 > 0.12).
+  Six diagnostic MP4 replays recorded and rendered on `ws9` (`V3_scorecard/videos/`); trace readout
+  confirms `S2GB_s61` holds push 2-3 steps longer on detour takeovers while `S2IB_s52` yields cleanly
+  (peak 19.0 N) and completes both `F>L>F` and `L>F>L` multi-switch cycles. Staged 12 milestone
+  checkpoints (`B640x4`, `S2G`, 4-seed `S2IB`, 4-seed `S2GB`, 32 MB) in
+  `results/rolecarry/checkpoints/` for commit and push.
