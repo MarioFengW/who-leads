@@ -11,8 +11,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from who_leads.envs.tidycarry.env import TidyCarryEnv
 from who_leads.envs.tidycarry.params import Params
-from who_leads.envs.tidycarry.scene import Scene
+from who_leads.envs.tidycarry.scene import Scene, Shape
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "tidycarry"))
 import reward as rw  # noqa: E402
@@ -49,11 +50,32 @@ def test_v_safe():
 
 
 def test_static_contact_events():
-    assert rw.static_contact("touch:bar/post_3")
-    assert rw.static_contact("collision:robot0/wall_e")
-    assert not rw.static_contact("touch:robot0/robot1")
-    assert not rw.static_contact("collision:bar/robot1")
-    assert not rw.static_contact("drop") and not rw.static_contact("detach:robot0")
+    assert rw.static_contact("touch:bar/post_3") == "bar"
+    assert rw.static_contact("collision:robot0/wall_e") == "robot0"
+    assert rw.static_contact("collision:box_2/robot1") == "robot1"
+    assert rw.static_contact("touch:robot0/robot1") is None
+    assert rw.static_contact("collision:bar/robot1") is None
+    assert rw.static_contact("drop") is None and rw.static_contact("detach:robot0") is None
+
+
+def test_every_contact_label_is_a_mover_or_a_static():
+    """static_contact counts any label that is not a base or the bar as a static: every geom
+    that can touch in the model is a base, the bar, a wall or an obstacle (the floor is the
+    drop event)."""
+    env = TidyCarryEnv("T4", P)
+    env.reset(scene=Scene("T4", 1, ARENA, (Shape("box", (7.0, 8.0), half=(0.1, 1.0)),),
+                          (Shape("cylinder", (9.0, 2.0), radius=0.2),
+                           Shape("box", (4.0, 2.0), half=(0.3, 0.2))), (5.0, 5.0), 0.0,
+                          (11.0, 5.0)))
+    m = env.model
+    labels = set()
+    for g in range(m.ngeom):
+        if m.geom_contype[g] or m.geom_conaffinity[g]:
+            labels.add(env._geom_label[g])
+    statics = labels - set(rw.CLEAR_BODIES) - {""}
+    assert statics and all(rw.static_contact(f"touch:bar/{x}") == "bar" for x in statics)
+    assert len(rw.ShapeSet.of_scene(env.scene).box_h) + len(
+        rw.ShapeSet.of_scene(env.scene).post_r) == 4 + 1 + 2
 
 
 def test_a_base_driving_at_a_wall():
@@ -145,21 +167,28 @@ def rw_post(c, r):
     return Shape("cylinder", tuple(c), radius=r)
 
 
-def test_contact_speed_is_the_one_before_the_first_static_contact():
+def test_contact_speed_is_the_touching_bodys_before_the_contact():
+    """Robot 1 creeps at a wall (0.05 m/s) while the bar swings fast far from everything: the
+    contact speed is robot 1's, not the largest over the bodies."""
     x = 14.0 - 0.1 - 0.27
     env = _env((x - 0.8, 5.0, 0.6), ((x - 1.6, 5.0, 0.0), (x, 5.0, math.pi)),
-               robot_vel=((0, 0, 0), (0.4, 0, 0)))
+               robot_vel=((0, 0, 0), (0.05, 0, 0)), bar_vel=(-0.5, 0, 0, 0, 0, 0))
     b = _brake()
     b.reset(env)
-    assert b.contact_speed is None
+    assert b.measure(env)[1]["bar"] < 0  # the bar moves away from the right wall
     b(env, ["touch:robot0/robot1"])  # not a static
     assert b.contact_speed is None
-    b(env, ["collision:robot1/wall_e"])
-    assert b.contact_speed == pytest.approx(0.4, rel=1e-6)
+    b(env, ["touch:robot0/robot1", "collision:robot1/wall_e"])
+    assert b.contact_speed == pytest.approx(0.05, rel=1e-6)
     b(env, ["touch:bar/wall_n"])  # only the first one
-    assert b.contact_speed == pytest.approx(0.4, rel=1e-6)
+    assert b.contact_speed == pytest.approx(0.05, rel=1e-6)
     b.reset(env)
     assert b.contact_speed is None and b.total == 0.0 and b.excess_max == 0.0
+    env2 = _env((x - 0.8, 5.0, 0.6), ((x - 1.6, 5.0, 0.0), (x, 5.0, math.pi)),
+                robot_vel=((0, 0, 0), (0.05, 0, 0)), angvel=(0, 0, 1.0))
+    b.reset(env2)
+    b(env2, ["touch:bar/post_1"])
+    assert b.contact_speed == pytest.approx(b.measure(env2)[1]["bar"])  # the bar's own
 
 
 # --- train_ppo: flag, lanes, records ----------------------------------------------------------

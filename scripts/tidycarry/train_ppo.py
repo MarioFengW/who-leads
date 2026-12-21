@@ -67,10 +67,11 @@ after every decision -W * sum over the two bases and the bar of max(0, v - v_saf
 body's signed distance to the nearest static (as --r-clear-true), v = its closing speed toward it
 (m/s, -dd/dt with every body moved along its current velocity, the bar's rotation included, so a
 swinging end counts), v_safe(d) = sqrt(2 * 0.5 m/s^2 * max(0, d - 0.05 m)) (reward.Brake). Zero in
-open space, moving away, and creeping through a gap. Independent of --r-clear-true (both may be on).
+open space, moving away or along a wall, and creeping slowly (inside 0.05 m any closing
+speed costs). Independent of --r-clear-true (both may be on).
 Trip records get brake (the trip's cost), brake_excess_max (largest v - v_safe, m/s) and
-contact_speed (the largest closing speed after the decision before the first base or bar contact
-with a static, None without one); outcomes.jsonl rows brake_mean, brake_excess_max_mean and
+contact_speed (the closing speed of the body that first touches a static, after the decision
+before that contact; None without one); outcomes.jsonl rows brake_mean, brake_excess_max_mean and
 contact_speed_mean (over trips with a contact) and contact_trips.
 
 Warm start detail: by default the warm-started robot acts exactly like the source (same weights,

@@ -269,13 +269,17 @@ def v_safe(d: float, accel: float = BRAKE_ACCEL, buffer: float = BRAKE_BUFFER) -
     return math.sqrt(2.0 * accel * max(0.0, d - buffer))
 
 
-def static_contact(event: str) -> bool:
-    """True for an env event "touch:<a>/<b>" or "collision:<a>/<b>" in which a base or the bar
-    touches something that is not a base or the bar (a wall or an obstacle)."""
+def static_contact(event: str) -> str | None:
+    """For an env event "touch:<a>/<b>" or "collision:<a>/<b>" in which a base or the bar touches
+    something that is not a base or the bar (a wall or an obstacle; only these pairs can touch,
+    model.py), the body ("robot0", "robot1" or "bar"); else None."""
     kind, _, pair = event.partition(":")
     if kind not in ("touch", "collision"):
-        return False
-    return any(x not in CLEAR_BODIES for x in pair.split("/"))
+        return None
+    a, _, b = pair.partition("/")
+    if (a in CLEAR_BODIES) == (b in CLEAR_BODIES):
+        return None
+    return a if a in CLEAR_BODIES else b
 
 
 class Brake:
@@ -299,8 +303,9 @@ class Brake:
 
     def reset_trip(self) -> None:
         self.total, self.excess_max = 0.0, 0.0
-        # closing speed (m/s, max over the three bodies) after the decision before the first
-        # contact with a static; None if there was none
+        # the closing speed (m/s) of the body that first touches a static, measured after the
+        # decision before that contact (at the trip's start for a contact in its first
+        # decision); None if no base or bar touched a static
         self.contact_speed = None
         self._last_v = None
 
@@ -308,7 +313,7 @@ class Brake:
         if self._scene is not env.scene:
             self.shapes, self._scene = ShapeSet.of_scene(env.scene), env.scene
         self.reset_trip()
-        self._last_v = max(self.measure(env)[1].values())
+        self._last_v = self.measure(env)[1]
 
     def _distances(self, raw: dict) -> dict:
         f = body_footprints(raw, self.params)
@@ -332,13 +337,16 @@ class Brake:
         return d0, {k: (d0[k] - d1[k]) / e for k in d0}
 
     def __call__(self, env: TidyCarryEnv, events=()) -> float:
-        """The cost of the state after a decision; events: that decision's info["events"] (its
-        first contact of a base or the bar with a static sets contact_speed)."""
+        """The cost of the state after a decision; events: that decision's info["events"] (the
+        trip's first contact of a base or the bar with a static sets contact_speed to that body's
+        closing speed after the decision before)."""
         d, v = self.measure(env)
         excess = [max(0.0, v[k] - v_safe(d[k])) for k in d]
-        if self.contact_speed is None and any(static_contact(e) for e in events):
-            self.contact_speed = self._last_v
-        self._last_v = max(v.values())
+        if self.contact_speed is None:
+            body = next((b for b in map(static_contact, events) if b), None)
+            if body is not None:
+                self.contact_speed = self._last_v[body]
+        self._last_v = v
         self.excess_max = max(self.excess_max, *excess)
         r = -self.w * sum(x * x for x in excess)
         self.total += r
