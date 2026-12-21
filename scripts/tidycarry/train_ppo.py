@@ -103,6 +103,19 @@ docs/unified-env/strangers.json (matched on the seed part, so "s52" covers "s52/
 whose provenance cannot be traced, refuses to start. --allow-heldout (never for stranger-study
 runs) starts it anyway but still records the real lineage, with "checked": false and the test,
 validation or unknown roots met. The trace is written to OUTPUT/lineage.json.
+--heldout-self continues one robot with itself only, allowed for any root (test and validation
+roots included): it needs --init-from, and that model's lineage must have met only its own root
+and its whole warm-start chain must be readable as plain self-play (no pool, scripted or mirror
+setting in any run's cmd.txt; a run whose ancestor is not on this host counts only if its own
+lineage.json is a --heldout-self record); the run may have no other model or partner at all
+(no --pool / --pool-lanes / --pool-mirror, no --scripted / --scripted-lanes, no --self-mirror, no
+--sight-pairs-pool-partner, not with --allow-heldout) and needs a new or empty --output-dir,
+which it reserves (OUTPUT/heldout_self.claim) before writing anything. Every model path of the
+chain must be its run folder's own (no symlinked model, checkpoints folder, run folder, cmd.txt
+or lineage.json, no hard-linked model), so the history read is that of the file loaded. Its lineage.json is the warm start's
+lineage with "checked": true and "heldout_self": true: the same root, met only that root (named
+under test_roots_met / val_roots_met when it is one), so the result is still that test or
+validation root to check_training, val_suite and cross_eval.
 
 Gradual difficulty: --ramp-from SPEC --ramp-steps N starts each trip from the SPEC mix and shifts
 linearly to the --scenes mix over the first N robot steps. "Robot steps" here and in
@@ -137,6 +150,7 @@ import copy  # noqa: F401  (kept importable from train_ppo, as before the split)
 import dataclasses  # noqa: F401
 import json
 import math
+import os
 import multiprocessing as mp  # noqa: F401
 import sys
 import time
@@ -324,6 +338,83 @@ def check_partner_args(a) -> None:
                          f"{a.lanes}")
 
 
+# what --heldout-self refuses: (flag, set?) for every partner setting that brings in another model
+# or a partner of any kind (a scripted partner, a mirrored seat)
+HELDOUT_SELF_REFUSED = (
+    ("--pool", lambda a: bool(a.pool)), ("--pool-lanes", lambda a: a.pool_lanes > 0),
+    ("--pool-mirror", lambda a: a.pool_mirror > 0), ("--scripted", lambda a: bool(a.scripted)),
+    ("--scripted-lanes", lambda a: a.scripted_lanes > 0),
+    ("--self-mirror", lambda a: a.self_mirror > 0),
+    ("--sight-pairs-pool-partner", lambda a: a.sight_pairs_pool_partner),
+    ("--allow-heldout", lambda a: a.allow_heldout))
+
+
+def check_heldout_self_args(a) -> None:
+    """--heldout-self: refuse it without --init-from or with any other partner setting."""
+    if not a.heldout_self:
+        return
+    if not a.init_from:
+        raise SystemExit("--heldout-self needs --init-from MODEL.zip (the robot to continue)")
+    bad = [flag for flag, on in HELDOUT_SELF_REFUSED if on(a)]
+    if bad:
+        raise SystemExit(f"--heldout-self is self-play with the warm start only: refused with "
+                         f"{', '.join(bad)}")
+    # a fresh folder only: writing into an ancestor's folder would rewrite the chain the lineage
+    # is read from (A -> B -> A), and into any other run's would relabel its checkpoints
+    out = Path(a.output_dir)
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+        raise SystemExit(f"--heldout-self needs a new or empty --output-dir; {a.output_dir} "
+                         "already holds files")
+
+
+HELDOUT_CLAIM = "heldout_self.claim"
+
+
+def claim_heldout_output(a) -> None:
+    """--heldout-self: reserve --output-dir before anything is written, so two launches that
+    both passed the new-or-empty check cannot write into one folder: make it (os.mkdir fails if
+    another launch made it first), then create OUTPUT/heldout_self.claim with O_CREAT|O_EXCL
+    (fails if another launch holds it), then make sure the claim is all the folder holds (if not,
+    remove this attempt's claim and refuse). main calls it after every read-only startup check
+    (lineage, warm-start normalizer, norm_init), just before the first output write, so a refused
+    startup leaves no claim; once run output exists the claim stays, and a retry is refused."""
+    out = Path(a.output_dir)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.mkdir(out)
+    except FileExistsError:
+        pass
+    try:
+        fd = os.open(out / HELDOUT_CLAIM, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        raise SystemExit(f"--heldout-self: {a.output_dir} is claimed by another launch") from None
+    with os.fdopen(fd, "w") as f:
+        f.write(json.dumps({"pid": os.getpid(), "init_from": a.init_from}) + "\n")
+    others = sorted(x.name for x in out.iterdir() if x.name != HELDOUT_CLAIM)
+    if others:  # not ours to write into: drop only the marker this attempt made
+        (out / HELDOUT_CLAIM).unlink()
+        raise SystemExit(f"--heldout-self needs a new or empty --output-dir; {a.output_dir} "
+                         f"already holds {others}")
+
+
+def launch_trace(args, reg: dict | None = None) -> dict:
+    """The lineage.json of a new run (lineage.py), or SystemExit if the held-out stranger check
+    refuses it. reg: the stranger registry (default strangers.json)."""
+    from lineage import check_self_only, check_training, seed_root
+
+    if args.heldout_self:
+        check_heldout_self_args(args)
+        trace = check_self_only(args.init_from, reg)
+        trace["root"] = trace["init_from"]["root"]
+        return trace
+    pool = [path for _, path in pool_spec(args)]
+    # --allow-heldout still records the real lineage (and any test, val or unknown roots met)
+    trace = check_training(args.init_from, pool, reg, allow=args.allow_heldout) \
+        if (args.init_from or pool) else {"checked": True, "met": []}
+    trace["root"] = trace["init_from"]["root"] if trace.get("init_from") else seed_root(vars(args))
+    return trace
+
+
 # ------------------------------------------------------------------------------------------------
 # evaluation: one brain in both seats on fixed held-out scenes
 # ------------------------------------------------------------------------------------------------
@@ -423,6 +514,10 @@ def main() -> None:
                     help="--partner-sampling failure: floor of a partner's weight")
     ap.add_argument("--allow-heldout", action="store_true",
                     help="skip the held-out stranger check (never for stranger-study runs)")
+    ap.add_argument("--heldout-self", action="store_true",
+                    help="continue --init-from (any root, test and validation roots too) in plain "
+                         "self-play with no other model or partner; lineage.json keeps its root "
+                         "(lineage.check_self_only)")
     ap.add_argument("--no-norm-reward", action="store_true")
     ap.add_argument("--timeout-terminal", action="store_true")
     ap.add_argument("--ramp-from", default="", help="start mix for gradual difficulty")
@@ -513,14 +608,9 @@ def main() -> None:
     if args.init_from and not Path(args.init_from).exists():
         raise SystemExit(f"--init-from {args.init_from} not found")
     check_partner_args(args)
+    check_heldout_self_args(args)
     check_output_dir(args)
-    from lineage import check_training, seed_root
-
-    pool = [path for _, path in pool_spec(args)]
-    # --allow-heldout still records the real lineage (and any test, val or unknown roots met)
-    trace = check_training(args.init_from, pool, allow=args.allow_heldout) \
-        if (args.init_from or pool) else {"checked": True, "met": []}
-    trace["root"] = trace["init_from"]["root"] if trace.get("init_from") else seed_root(vars(args))
+    trace = launch_trace(args)
 
     import torch
     from stable_baselines3 import PPO
@@ -535,6 +625,8 @@ def main() -> None:
         import norm_init
 
         norm_init.check(args, warm)
+    if args.heldout_self:  # after every read-only check, just before the first write
+        claim_heldout_output(args)
     out = Path(args.output_dir)
     (out / "checkpoints").mkdir(parents=True, exist_ok=True)
     (out / "cmd.txt").write_text(" ".join(sys.argv) + "\n" + json.dumps(vars(args), indent=1))
