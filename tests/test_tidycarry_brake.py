@@ -168,14 +168,14 @@ def rw_post(c, r):
 
 
 def test_contact_speed_is_the_touching_bodys_before_the_contact():
-    """Robot 1 creeps at a wall (0.05 m/s) while the bar swings fast far from everything: the
-    contact speed is robot 1's, not the largest over the bodies."""
+    """Robot 1 creeps at the right wall (0.05 m/s) while the bar closes faster on the top wall
+    (0.3 m/s): the contact speed is robot 1's, not the largest over the bodies."""
     x = 14.0 - 0.1 - 0.27
-    env = _env((x - 0.8, 5.0, 0.6), ((x - 1.6, 5.0, 0.0), (x, 5.0, math.pi)),
-               robot_vel=((0, 0, 0), (0.05, 0, 0)), bar_vel=(-0.5, 0, 0, 0, 0, 0))
+    env = _env((7.0, 9.5, 0.6), ((x - 1.6, 5.0, 0.0), (x, 5.0, math.pi)),
+               robot_vel=((0, 0, 0), (0.05, 0, 0)), bar_vel=(0, 0.3, 0, 0, 0, 0))
     b = _brake()
     b.reset(env)
-    assert b.measure(env)[1]["bar"] < 0  # the bar moves away from the right wall
+    assert b.measure(env)[1]["bar"] == pytest.approx(0.3, rel=1e-6)  # faster than robot 1
     b(env, ["touch:robot0/robot1"])  # not a static
     assert b.contact_speed is None
     b(env, ["touch:robot0/robot1", "collision:robot1/wall_e"])
