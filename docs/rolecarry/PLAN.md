@@ -1516,3 +1516,66 @@ Subjects: `comply`, `geo`, `role_oracle` (measuring sticks), selected winner `S2
    `kept`, `collision`, and `survival_s` vs `comply`; (b) `orienting_leader` turn gain (`0.5`) may
    cause scripted collisions even for `comply`, so always read relative to `comply`; (c) laptop OS
    GUI compatibility for 3D demo (verify headless selftest and clean portable dependencies).
+
+## Decision (Dec 21, 17:31): Phase 3 — Targeted single-variable fixes on `S2IB` (user approved Option A)
+
+Phase-2 Demo-Player Stress Test (`SUMMARY.md` section Z, `Z_demo_suite/suite.log`, 6,048 episodes)
+showed strong zero-shot OOD generalization for `S2IB` on 8-key `v7_long_press` (0.665 vs `comply`
+0.67), `tap_fast` / `tap_slow` (fol 0.45 / 0.55, succ 0.505 / 0.56), `random_walk` (collisions
+0.335 vs `comply` 0.56), and `obstacle_seeker` (`kept` 0.86), while exposing two specific > 22 N
+linear-force detach gaps plus `S2IB`'s within-1m goal parking (0.140 timeouts):
+1. `orienting_leader` detaches (`kept` 0.768 vs `comply` 0.99; `S2GB` 0.625): training leaders never
+   turn the bar (`ALIGN_GAIN = 0`).
+2. `post_reverse` initial detach (`drp1` 0.42, `kept` 0.53): training `RolePartner` still has the
+   dead-stop takeover bug (no `vinit` / `delayc`), only 20% `DRAG` share (so < 1% of episodes ever
+   experience a smooth mid-cruise off-route takeover), and a silent-post-drag bug where `self.silent`
+   keeps leader stiffness `c = 0.05-0.30` instead of becoming passive (`c = 0.90`).
+3. Within-1m goal parking (`S2IB` 0.140 vs `S2GB` 0.063): full `role_idle_final = 1.0` (`S2GB`)
+   fixes parking but pushes `f2l_drp1s` over the locked guardrail (0.143 > 0.12) and hurts
+   `orienting_leader` (`kept` 0.625).
+
+### 1. Four clean single-variable arms (8 runs, 2 seeds each, 640 envs, 120M decisions, ~4 h)
+
+Base recipe = `S2IB` (`x4 W1-idle`, 32 x 20 envs, 120M, `--pool axis --p-dead-end 0.15 --leader-ctl
+geo --r-role-idle-per-s 0.2`, default `role_idle_final = 0`). All new flags default to off / 0 so
+all legacy runs and tests remain bit-for-bit identical.
+
+| Arm | Seeds & Hosts | Control | Single change from control | Target gap |
+|---|---|---|---|---|
+| **P3O** (`P3O_s70/71`) | `s70` (ws3), `s71` (ws9) | `S2IB` (4 seeds) | `--p-orient 0.5`: 50% of leading segments (`LEADER`/`STEER`) turn in open space (`open_f = clip((slow - 0.85)/0.15, 0, 1)`, gain `U(0.3, 0.7)`, cap `ALIGN_MAX = 0.4`; 70% own-end-leads, 30% nearest-lengthwise) | `orienting_leader` `kept` (0.768 -> >= 0.90) |
+| **P3S** (`P3S_s72/73`) | `s72` (ws7), `s73` (ws4) | `S2IB` (4 seeds) | `--smooth-switch`: bumpless D5 mid-episode switches (`vinit` + `delayc`), lazy-passive `c = 0.90` when `self.silent` after drag, and 10% of passive takeovers perform a realistic Space-bar brake (`wish=0, c=0.20` for `0.8-2.0 s`) before leading/releasing | Isolates dead-stop fix; control for `P3D` |
+| **P3D** (`P3D_s74/75`) | `s74` (ws6), `s75` (ws10) | `P3S` (and `S2IB`) | `--smooth-switch --p-drag-takeover 0.4`: on mid-episode non-leading -> leading switches, draw `DRAG` with prob 0.40, `drift_len ~ U(4, 12) s`, continuous random angle uniformly outside forward `+-45 deg` (`|theta| in [45 deg, 180 deg]` relative to shortest route), scaled by `slow_near_obstacles` | `post_reverse` `drp1` (0.42 -> <= 0.15) and `kept` (0.53 -> >= 0.85) |
+| **P3F** (`P3F_s76/77`) | `s76` (ws8), `s77` (ws2) | `S2IB` (and `S2GB`) | `--r-role-idle-final 0.35`: scale the `d_goal < GOAL_SLOW` branch of `role_idle` by `cfg.role_idle_final` (0.0 = exact `S2IB`, 1.0 = exact `S2GB`, 0.35 = mild final-stretch gradient) | Within-1m timeouts (0.140 -> <= 0.08) without breaking `f2l_drp1s <= 0.12` |
+
+### 2. Pre-registered evaluation and promotion rule (written before any Phase-3 run)
+
+1. **Screening (key 1)** once all 8 runs finish:
+   - Standard `evaluate.py` (`val`, `geo`, `v7` via `evalq.txt`), **Scorecard v3 on key 1**, **Demo-Player Stress Suite (`Z_demo_suite/suite.py`, key 1)**, `endscan.py` (within-1m timeouts), `headprobe.py` (role-head AUC & push modulation), and diagnostic MP4 replays for both wins and failures.
+   - **Promotion rule (key 1)** — an arm qualifies for final selection / combination ONLY IF:
+     - Passes **all 6 locked Scorecard v3 guardrails** (`kept_detour >= 0.85`, `f2l_kept >= 0.80`, `f2l_auth >= 0.65`, `f2l_drop1s <= 0.12`, `FLF_kept >= 0.80`, `LFL_kept >= 0.80`);
+     - `A_v3` does not regress below `S2IB` (key 1) by more than `0.05`;
+     - Clearly improves its target metric (`P3O`: `orienting_leader kept` >= +0.10; `P3S`/`P3D`: `post_reverse kept` >= +0.20 and `drp1` <= -0.15; `P3F`: within-1m timeout <= -0.05 or `A_v3` higher while keeping `f2l_drop1s <= 0.12`).
+2. **Combination & Single Fresh Key-4 Validation**:
+   - If 2+ orthogonal arms pass, combine the winning levers (4 seeds) after user review, then run **one paired final validation on fresh scene key 4** (both Scorecard v3 AND Demo-Player Stress Suite on key 4) comparing the final candidate against `S2IB (4 seeds)`.
+   - Key 0, tier `test`, `--unseal`, `--official`, E6 remain strictly sealed; keys 2 and 3 are never reused.
+
+### 3. Three checks
+
+1. **Principles**: Pure RL, role-framework anchored, strictly one variable per arm (`P3O`, `P3S`,
+   `P3F` vs `S2IB`; `P3D` vs `P3S`), pre-registered before launch, key 4 reserved for fresh
+   validation, sealed tests untouched.
+2. **Cheating**: None. Actor observation is completely unchanged (no partner info, route direction,
+   or orient/drag flags). All changes are training-partner realism or training-side reward scaling.
+3. **Blind spots and handling**:
+   - *Overfitting to `Z_demo_suite` (`post_reverse` 180 deg / `orienting_leader` gain 0.5)* -> `P3O`
+     randomizes gain `U(0.3, 0.7)` and mixes 70% own-end-leads / 30% nearest-lengthwise while
+     keeping 50% non-orienting leaders; `P3D` draws continuous angles uniformly across `[45, 180]` deg
+     left/right (not hardcoded 180 deg) and does not tie switches to 45% progress; promotion requires
+     passing all 6 Scorecard v3 guardrails and later fresh key-4 validation.
+   - *Removing dead-stop may weaken braking / `sudden_stop` reactivity* -> `P3S` retains a 10%
+     realistic Space-bar brake (`wish=0, c=0.20, 0.8-2.0 s`), and `P3S` is run separately from `P3D`
+     so any effect on `f2l_drp1s` and `sudden_stop` is cleanly isolated and measured.
+   - *`P3O` open-space turning might still cause scripted collisions near posts* -> verified with a
+     pre-launch `comply` sanity check before syncing to workstations.
+   - *Shared hosts*: 8 runs on 8 distinct low-load hosts (`ws2, ws3, ws4, ws6, ws7, ws8, ws9, ws10`),
+     one run per host, 1 thread per process, `CODE_ONLY=1 ws_sync.sh` before queueing.

@@ -295,10 +295,12 @@ class CarryEpisode:
             ramp = min(max((self._idle_t - cfg.role_idle_delay) / span, 0.0), 1.0)
             g_dir = self.routes.direction(bar, fid)
             target = cfg.role_idle_speed * slow_near_obstacles(self.routes, bar)
+            final_scale = 1.0
             if final and d_goal < GOAL_SLOW:  # as the scripted leader: straight in, slowing down
                 g_dir = np.subtract(self.routes.scene.goal, bar) / d_goal
                 target = cfg.role_idle_speed * d_goal / GOAL_SLOW
-            idle = max(0.0, target - float(a_world @ g_dir)) * ramp
+                final_scale = cfg.role_idle_final
+            idle = max(0.0, target - float(a_world @ g_dir)) * ramp * final_scale
             r -= cfg.role_idle_per_s * dt * idle
 
         #  --- bookkeeping

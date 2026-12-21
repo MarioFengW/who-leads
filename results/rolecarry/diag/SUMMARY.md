@@ -1323,3 +1323,65 @@ Key findings (`Z_demo_suite/videos/`, 4 MP4s for `S2IB_s52`):
   meter, wrist-force bar). Headless `--selftest` passed: `S2IB_s52` smoothly led passive start
   (`role_hat 0.04`), yielded to 4 s human push (`role_hat 0.63`, `f_h 9.8 N`), and took back over
   to finish at `26.3 s` (`d_end 0.09 m`); speed `3.23 ms/step` median (12x real-time on CPU).
+
+## AA. Phase-3 Screening & Mechanistic Diagnosis (Dec 21, 22:10-22:26; `P3_screen/`)
+
+All 8 Phase-3 runs (`P3O_s70/71`, `P3S_s72/73`, `P3D_s74/75`, `P3F_s76/77`; 640 envs, 120M each)
+finished cleanly and were screened paired against `S2IB (4 seeds)` and `S2GB (s60, s65)` on key 1
+across Scorecard v3 (`v3_key1.log`), Demo-Player Stress Suite (`demo_key1.log`), `endscan`
+(`p3_end.log`), `headprobe` (`p3_head.log`), and standard `evaluate.py` (`val`, `geo`, `v7`).
+
+### AA1. Arm Means (Key 1)
+
+| Arm (seeds) | `A_v3` | `LEAD` / `TAKE` / `FOLL` | `keptD` / `f2lK` / `f2lA` / `drp1s` / `FLFk` / `LFLk` | Guardrails | `val_fol` (`col`) | `w1m` | `post_rev` `K / drp1 / succ` | `orient` `fol / K / parA` | `tap_f` / `tap_s` `fol (succ)` |
+|---|---:|---|---|---|---|---:|---|---|---|
+| `S2IB` (4s, ctrl) | 0.598 | 0.701 / 0.495 / 0.711 | 0.911 / 0.891 / 0.825 / 0.086 / 0.872 / 0.875 | ALL PASS | 0.659 (0.086) | 0.140 | 0.529 / 0.418 / 0.276 | 0.682 / 0.768 / 0.685 | 0.45 (0.51) / 0.55 (0.56) |
+| `S2GB` (2s, ref) | 0.677 | 0.797 / 0.578 / 0.708 | 0.932 / 0.875 / 0.832 / 0.090 / 0.828 / 0.880 | ALL PASS* | 0.807 (0.094) | 0.070 | 0.490 / 0.371 / 0.297 | 0.599 / 0.625 / 0.670 | 0.39 (0.50) / 0.47 (0.47) |
+| **`P3S`** (2s, `--smooth-switch`) | **0.661** | **0.797 / 0.526 / 0.724** | 0.922 / **0.896** / 0.824 / **0.073** / 0.812 / 0.839 | **ALL PASS** | **0.771 (0.052)** | **0.095** | 0.578 / 0.370 / 0.354 | **0.766 / 0.781** / 0.588 | **0.48 (0.54) / 0.58 (0.57)** |
+| `P3D` (2s, `+p_drag=0.4`) | 0.607 | 0.703 / 0.510 / 0.688 | 0.917 / 0.854 / 0.833 / 0.093 / **0.870** / 0.875 | ALL PASS | 0.714 (0.068) | 0.145 | **0.615 / 0.320 / 0.380** | 0.667 / 0.677 / 0.631 | 0.43 (0.53) / 0.52 (0.57) |
+| `P3O` (2s, `--p-orient 0.5`) | 0.617 | 0.750 / 0.484 / 0.698 | 0.906 / 0.880 / 0.799 / 0.072 / **0.792** / 0.870 | FAIL `FLFk` | 0.667 (0.047) | 0.080 | 0.453 / 0.489 / 0.245 | 0.698 / 0.781 / **0.793** | 0.44 (0.51) / 0.48 (0.52) |
+| `P3F` (2s, `final=0.35`) | 0.570 | 0.672 / 0.469 / 0.719 | 0.911 / 0.844 / 0.842 / 0.101 / 0.828 / 0.891 | ALL PASS | 0.646 (0.078) | 0.155 | 0.427 / 0.488 / 0.208 | 0.661 / 0.750 / 0.684 | 0.48 (0.53) / 0.55 (0.60) |
+
+*Note: `S2GB` failed `f2l_drp1s` on fresh key 3 (0.143 > 0.12, Section Y). All 8 Phase-3 runs maintain
+strong role-head perception (AUC 0.851-0.869) and clean push modulation (`follower>leader`: 0.05-0.20
+when partner leads vs 0.61-0.68 when passive).
+
+### AA2. Root-Cause Diagnosis (Traces + Per-Task Breakdown)
+
+1. **Why `P3S` (`--smooth-switch`) is a major uniform win**:
+   - Removing the training-partner dead-stop and post-drag brick-wall bugs cut training detaches in
+     half (0.31 -> 0.13) without weakening reactivity (`f2l_drp1s` actually *dropped* 0.086 -> 0.073,
+     `sudden_stop` unchanged at 0.994 vs 0.972).
+   - Because leading fast with a passive partner no longer risked random dead-stop snaps, `P3S`
+     gained `+0.063 A_v3` (both seeds `0.656 / 0.667` beat all 4 `S2IB` seeds), `+0.096 LEAD`
+     (matching `S2GB`'s 0.797 with zero final-stretch reward hack), `+0.112` on held-out `val`
+     follower (`0.771`, collision `0.052`), `+0.15` on `T8` follower (`0.46 -> 0.61`), `-32%` on
+     within-1m timeouts (`0.140 -> 0.095`), and led all arms on `detour_weak` (`0.641`),
+     `detour_tap` (`0.458`), `orienting followed` (`0.766`), `tap_fast` (`0.48 / 0.54`), and
+     `tap_slow` (`0.58 / 0.57`).
+2. **Why `P3O` did not raise `orienting_leader kept` (`0.768 -> 0.781`) despite raising `parAhd`
+   (`0.685 -> 0.793`)**:
+   - Step-by-step traces (`P3O_s70` T1 `i=1,2`) reveal the detaches are **NOT direction fights**
+     (`cos = +0.97..+1.00`, `role_hat = 0.84..0.92`!). When an orienting leader actively turns
+     (`w_p = -0.15`), `Driver.to_action` scales down its linear speed (`|v| + lever |turn| <= 1`)
+     from `1.0` to `0.64-0.75`. Meanwhile, the policy keeps co-pushing at `|ws| = 0.90-1.02` in the
+     same direction, driving horizontal wrist force `0.4 -> 19.8 N` (`F3 = 22.5 N`) in `0.40 s`.
+   - Thus adding turning leaders alone does not eliminate co-pushing over-speed when `strain_per_s`
+     is tiny (`0.05 / s`).
+3. **Why `post_reverse` still drops `32%` for `P3D` (down from `42%` for `S2IB`)**:
+   - Every `post_reverse` drop occurs at `dt_drop` median `0.68-0.74 s` (p90 `0.83-0.90 s`),
+     separated cleanly by `tug01` (`0.64-0.75` on drops vs `0.51-0.59` on survivors), NOT by `v_rev`.
+   - Step-by-step trace (`P3D_s74` T1 `i=5 seat=1`, `rev_t0 = 15.04 s`, detach `15.68 s`) reveals two
+     coupled causes:
+     (a) **Same high-force margin deficit**: cruising at `|ws| = 0.92` (`F3 = 13 N`) leaves only
+         `9 N` of margin; when partner decelerates at `15.32 s`, `F3` hits `21.8 N` in `0.32 s`,
+         and the policy cuts `|ws| 0.73 -> 0.20` (`role_hat 0.06 -> 0.47`) just 2 steps (0.08 s)
+         too late under `action_repeat = 3` and `role_tug_delay = 1.0 s`.
+     (b) **`vinit`-during-delay quirk in `suite.py` & `partners.py`**: resetting `driver.v = bar_frac`
+         at `t_rev` instead of `t_rev + delay` allows `PASSIVE`'s `(0, 0)` wish to decay `driver.v`
+         during the `0.28 s` delay, creating a `0.15` step drop (`|wp| 0.88 -> 0.73`) when `c`
+         switches at `15.32 s`. (Real laptop `demo3d.py` has 0 delay and does not have this jump.)
+4. **Why `P3F` (`role_idle_final = 0.35`) had no benefit (`w1m = 0.155`, `A_v3 = 0.570`)**:
+   - `0.35 x` within 1 m is too small relative to `S2IB`'s legacy dead-stop timidity (`w1m` stayed
+     `0.155` vs `S2IB 0.140`). Ironically, fixing the training dead-stop (`P3S`) already reduced
+     `w1m` to `0.095` and matched `S2GB`'s `LEAD = 0.797` without any final-stretch reward term.

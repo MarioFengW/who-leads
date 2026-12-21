@@ -167,6 +167,9 @@ class RolePartner:
         dead_end_after: tuple[float, float] = (0.0, 20.0),
         leader_ctl: str = "v7",
         p_takeover: float = 0.5,
+        p_orient: float = 0.0,
+        smooth_switch: bool = False,
+        p_drag_takeover: float = 0.0,
     ):
         self.rng = rng
         if leader_ctl not in LEADER_CTLS:
@@ -180,6 +183,11 @@ class RolePartner:
         #  share of passive partners that take the lead after 5-25 s (0.5 = the 2D pool; 0 = no
         # rescue for a learner that waits, PLAN Dec 21 00:20)
         self.p_takeover = p_takeover
+        #  Phase-3 partner realism flags (all off by default so legacy behaviour is bit-for-bit
+        # identical; PLAN Dec 21 17:31)
+        self.p_orient = p_orient
+        self.smooth_switch = smooth_switch
+        self.p_drag_takeover = p_drag_takeover
         if pool not in POOLS:
             raise ValueError(f"pool must be one of {POOLS}")
         self.pool = pool
@@ -258,6 +266,15 @@ class RolePartner:
         )
         self.last_cmd = np.zeros(3)  # last world command (vx, vy as fractions of max speed, turn)
         self._last_bar_xy = np.asarray(routes.scene.start_center, float)
+        self._bar_frac = np.zeros(2)
+        self._bar_turn = 0.0
+        self._cbuf: list[float] = []
+        self.braking = False
+        self.brake_left = 0.0
+        self.orienting = False
+        self.orient_gain = 0.0
+        self.orient_front = False
+        self._drag_switch = False
 
     # ------------------------------------------------------------------ roles
     def _draw_family(self) -> int:
@@ -281,6 +298,8 @@ class RolePartner:
         return LEADER if self.rng.random() < 0.5 else STEER
 
     def _set_role(self, fam: int | None = None) -> None:
+        mid_ep = self.t > 0.0
+        was_nonlead = not self.leading()
         if fam is None:
             fam = self._draw_family()
         lead_f = fam in (LEADER, STEER)
@@ -327,7 +346,25 @@ class RolePartner:
             hi = min(hi, 0.15)
         self.comp = self._u(lo, hi)
         self.fam, self.ra, self.re = fam, ra, re
-        self.route = int(self.rng.choice(3, p=ROUTE_P))
+        if self.p_drag_takeover > 0.0 and mid_ep and was_nonlead and lead_f:
+            if self.rng.random() < self.p_drag_takeover:
+                self.route = DRAG
+            else:
+                self.route = EFFICIENT if self.rng.random() < 0.5 else TESTING
+            self._drag_switch = self.route == DRAG
+        else:
+            self.route = int(self.rng.choice(3, p=ROUTE_P))
+            self._drag_switch = False
+        if self.p_orient > 0.0:
+            self.orienting = lead_f and self.rng.random() < self.p_orient
+            if self.orienting:
+                self.orient_gain = self._u(0.3, 0.7)
+                self.orient_front = self.rng.random() < 0.7
+            else:
+                self.orient_gain, self.orient_front = 0.0, False
+        if self.smooth_switch and mid_ep:
+            self.driver.v = self._bar_frac.copy()
+            self.driver.turn = self._bar_turn
         dw = math.exp(self._u(math.log(self.dwell[0]), math.log(self.dwell[1])))
         self.seg_end = INF if self.single else self.t + dw
         self.counter = self.idle = self.hes_t = self.lead_t = 0.0
@@ -350,8 +387,17 @@ class RolePartner:
         drag = lead and self.mode == LEAD and self.route == DRAG
         if drag:
             self.drift_t0 = self.t
-            self.drift_len = self._u(4.0, 20.0)
-            self.drift_dir = self._trip(DRIFT_DIRS[int(self.rng.integers(len(DRIFT_DIRS)))])
+            if self._drag_switch:
+                self.drift_len = self._u(4.0, 12.0)
+                fwd = _unit(np.asarray(self.routes.direction(self._last_bar_xy, 0), float))
+                if float(np.hypot(*fwd)) < 0.5:
+                    fwd = self.routes.u
+                ang = self._sign() * self._u(math.pi / 4.0, math.pi)
+                ca, sa = math.cos(ang), math.sin(ang)
+                self.drift_dir = np.array((ca * fwd[0] - sa * fwd[1], sa * fwd[0] + ca * fwd[1]))
+            else:
+                self.drift_len = self._u(4.0, 20.0)
+                self.drift_dir = self._trip(DRIFT_DIRS[int(self.rng.integers(len(DRIFT_DIRS)))])
             self.drift_silent = self.rng.random() < 0.5
         else:
             self.drift_t0, self.drift_silent = INF, False
@@ -375,6 +421,16 @@ class RolePartner:
     def _timed_switches(self) -> None:
         if self.dead:
             return
+        if self.braking:
+            self.brake_left -= self.dt
+            if self.brake_left <= 0.0:
+                self.braking = False
+                if self.rng.random() < 0.5:
+                    self._set_role(self._draw_leader())
+                else:
+                    self._set_role(PASSIVE)
+                    self.takeover_t = INF
+            return
         if self.t >= self.t_dead and not self.init_role:
             self.dead = True
             self.single = True
@@ -390,7 +446,15 @@ class RolePartner:
             else:
                 self._set_role()
         if self.t >= self.takeover_t and self.fam == PASSIVE:
-            self._set_role(self._draw_leader())
+            if self.smooth_switch and self.rng.random() < 0.10:
+                self.braking = True
+                self.brake_left = self._u(0.8, 2.0)
+                self.takeover_t = INF
+                self.driver.v = self._bar_frac.copy()
+                self.driver.turn = self._bar_turn
+                self.lead_t = 0.0
+            else:
+                self._set_role(self._draw_leader())
 
     def _geometric_mind(self, bar_xy) -> None:
         j = self.cur_j
@@ -465,11 +529,13 @@ class RolePartner:
         self.shaping_fid = routes.field_id(-1, 1.0) if frozen else fid
 
         u, turn, pressing = np.zeros(2), 0.0, False
+        if self.braking:
+            return np.zeros(2), 0.0, True
         if self.mode == LEAD:
             d = routes.direction(bar_xy, fid)
             geo_ctl = self.leader_ctl == "geo"
             u, pressing = (_unit(np.asarray(d, float)) if geo_ctl else self._quant(d)), True
-            turn = self._align_turn(view, d)
+            turn = self._align_turn(view, d, bar_xy)
             u = u * slow_near_obstacles(routes, bar_xy)
             dist = math.dist(bar_xy, routes.scene.goal)
             # final stretch: slow down into the goal and hold the bar still there ("geo": follow
@@ -491,7 +557,7 @@ class RolePartner:
             if self.hes_press:
                 d = routes.direction(bar_xy, routes.field_id(j if j >= 0 else -1, hs))
                 u, pressing = self._quant(d), True
-                turn = self._align_turn(view, d)
+                turn = self._align_turn(view, d, bar_xy)
         elif self.mode == STALL:
             pressing = True  # passive: wishes to stand still (and follows by its share c)
         # wrong keys
@@ -502,7 +568,15 @@ class RolePartner:
             u, turn, pressing = self.noise_dir.copy(), 0.0, True
             self.noise_left -= self.dt
         if self.drifting:
-            u, turn, pressing = self._quant(self.drift_dir), 0.0, True
+            if self._drag_switch:
+                d_drag = (
+                    _unit(self.drift_dir)
+                    if self.leader_ctl == "geo"
+                    else self._quant(self.drift_dir)
+                )
+                u, turn, pressing = d_drag * slow_near_obstacles(routes, bar_xy), 0.0, True
+            else:
+                u, turn, pressing = self._quant(self.drift_dir), 0.0, True
         if self.silent:
             u, turn, pressing = np.zeros(2), 0.0, True
         if self.tap > 0:
@@ -511,24 +585,48 @@ class RolePartner:
                 u, turn, pressing = np.zeros(2), 0.0, False
         return u * self.gain, turn * max(self.gain, 0.3), pressing
 
-    def _align_turn(self, view: RobotView, d: np.ndarray) -> float:
-        """Turn the bar toward lengthwise along d (the nearer of the two lengthwise yaws)."""
+    def _align_turn(
+        self, view: RobotView, d: np.ndarray, bar_xy: np.ndarray | None = None
+    ) -> float:
+        """Turn the bar toward lengthwise along d (or own-end-in-front when orienting in open
+        space)."""
         if float(np.hypot(*d)) < 1e-9:
             return 0.0
         axis = view.bar_mat[:2, 0]
+        if self.orienting and bar_xy is not None:
+            slow = slow_near_obstacles(self.routes, bar_xy)
+            open_f = float(np.clip((slow - 0.85) / 0.15, 0.0, 1.0))
+            if open_f <= 0.0:
+                return 0.0
+            if self.orient_front:
+                err = _wrap(math.atan2(-d[1], -d[0]) - math.atan2(axis[1], axis[0]))
+            else:
+                err = _wrap(2 * (math.atan2(d[1], d[0]) - math.atan2(axis[1], axis[0]))) / 2
+            return float(np.clip(self.orient_gain * open_f * err, -ALIGN_MAX, ALIGN_MAX))
         err = _wrap(2 * (math.atan2(d[1], d[0]) - math.atan2(axis[1], axis[0]))) / 2
         return float(np.clip(ALIGN_GAIN * err, -ALIGN_MAX, ALIGN_MAX))
 
     def follow_share(self) -> float:
         """c of the Driver: 1 once the partner follows (after a yield), else its family's draw."""
-        if self.mode == FOLLOW and self.fam != ASSIST:
-            return 1.0
-        return self.comp
+        if self.braking:
+            c = 0.20
+        elif self.smooth_switch and self.silent:
+            c = 0.90
+        elif self.mode == FOLLOW and self.fam != ASSIST:
+            c = 1.0
+        else:
+            c = self.comp
+        if self.smooth_switch:
+            self._cbuf = [c] + self._cbuf[: self.delay]
+            return self._cbuf[-1]
+        return c
 
     def act(self, view: RobotView) -> np.ndarray:
         bar_xy = np.asarray(view.bar_pos[:2], float)
         bar_v = np.asarray(view.bar_lin_vel[:2], float)
         self._last_bar_xy = bar_xy
+        self._bar_frac = bar_v / self.params.max_speed
+        self._bar_turn = float(view.bar_ang_vel[2]) / self.params.yaw_rate_cap
         self._timed_switches()
         self._geometric_mind(bar_xy)
         was_lead = self.mode == LEAD
@@ -549,7 +647,12 @@ class RolePartner:
         self.last_cmd = np.array((*(action[0] * x + action[1] * y), action[2]))
         # labels (training only)
         if self.leading():
-            d = self.drift_dir if self.drifting else self.routes.direction(bar_xy, self.shaping_fid)
+            if self.braking:
+                d = -_unit(bar_v) if float(np.hypot(*bar_v)) > 0.05 else np.zeros(2)
+            elif self.drifting:
+                d = self.drift_dir
+            else:
+                d = self.routes.direction(bar_xy, self.shaping_fid)
             self.plan_dir = _unit(np.asarray(d, float))
             self.lead_t += self.dt
         else:
@@ -566,9 +669,11 @@ class RolePartner:
 
     # ------------------------------------------------------------------ labels (training only)
     def leading(self) -> bool:
-        return (self.mode == LEAD or self.drifting) and not self.silent
+        return self.braking or ((self.mode == LEAD or self.drifting) and not self.silent)
 
     def role_target(self) -> np.ndarray:
+        if self.braking:
+            return np.array((0.8, 0.8))
         if self.silent:
             return np.zeros(2)
         return np.array((self.ra, self.re))

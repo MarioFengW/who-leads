@@ -728,3 +728,40 @@ Newest first. Plan and decision rules: `PLAN.md`.
     ramp pressed, Space brake, J/L turn, obstacle editor, 3D MuJoCo camera + 2D minimap, role-head
     gauge, wrist-force bar). Headless `--selftest` passed at 3.23 ms/step median (12x real time);
     `S2IB_s52` led, yielded to human push, and took back over to finish at 26.3 s (`d_end 0.09 m`).
+- 17:28 Committed `c1e1391` (Phase-2 `demo3d.py`, `demo3d_app.py`, `Z_demo_suite/`, `PLAN.md`,
+  `SUMMARY.md`, `PROGRESS.md`) and pushed `uuuu9923/zsc-carry` to origin (user's request).
+- 17:31–17:37 Phase-3 Option A launched (user approved all 4 arms including `P3F`; PLAN 17:31):
+  - Code: `RolePartner` gained `--p-orient` (open-space orienting leaders, gain `U(0.3, 0.7)`, 70%
+    own-end-leads / 30% nearest-lengthwise), `--smooth-switch` (bumpless D5 `vinit + delayc`,
+    lazy-passive `c = 0.90` when `self.silent` after drag, 10% realistic Space-bar brake on
+    passive takeover), `--p-drag-takeover` (mid-episode non-leading -> leading continuous
+    off-forward drag `|theta| in [45, 180]` deg, `4-12 s`, obstacle-scaled); `runner.py` scales
+    the `d_goal < GOAL_SLOW` branch of `role_idle` by `cfg.role_idle_final` (0.0 and 1.0 unchanged).
+  - Verification: `ruff check` clean on all rolecarry files; `test_phase3_partner_flags_and_final_scale`
+    added; full `tests/test_rolecarry.py` suite **34 passed** on `ws3`; pre-launch `comply` sanity
+    check verified no collision/detach blow-up on all new partner modes.
+  - Code synced to all 8 hosts (`CODE_ONLY=1 ws_sync.sh`). Queued 8 x 120M runs (640 envs, ~4 h
+    each, ETA ~21:40 CST) + 24 `evaluate.py` jobs:
+    - `P3O_s70` (ws3), `P3O_s71` (ws9): `S2IB` + `--p-orient 0.5`
+    - `P3S_s72` (ws7), `P3S_s73` (ws4): `S2IB` + `--smooth-switch`
+    - `P3D_s74` (ws6), `P3D_s75` (ws10): `S2IB` + `--smooth-switch --p-drag-takeover 0.4`
+    - `P3F_s76` (ws8), `P3F_s77` (ws2): `S2IB` + `--r-role-idle-final 0.35`
+- 22:10–22:26 All 8 Phase-3 runs finished (640 envs, 120M each) and completed full key-1 screening
+  (`P3_screen/`: Scorecard v3, Demo Suite, `endscan`, `headprobe`, `evaluate.py`, 24,384 episodes;
+  `SUMMARY.md` section AA):
+  - **`P3S` (`--smooth-switch`) is a major uniform win over `S2IB`**: `A_v3 0.661` (+0.063; both
+    seeds `0.656 / 0.667` beat all 4 `S2IB` seeds), `LEAD 0.797` (+0.096), `FOLL 0.724`, all 6
+    guardrails pass with lowest `f2l_drp1s = 0.073`, held-out `val` follower `0.771` (+0.112, col
+    `0.052`), `T8` follower `0.46 -> 0.61`, within-1m timeout `0.140 -> 0.095` without reward
+    changes, plus best `orienting followed` (`0.766`), `tap_fast` (`0.48/0.54`), `tap_slow`
+    (`0.58/0.57`), `detour_weak` (`0.641`).
+  - **`P3D` (`P3S` + `--p-drag-takeover 0.4`)** improved `post_reverse` (`kept 0.615`, `drp1 0.320`,
+    `succ 0.380` vs `S2IB 0.529 / 0.418 / 0.276`) and kept best `FLF_kept` (`0.870`), but traded off
+    `LEAD` vs `P3S` (`0.703` vs `0.797`) and stayed below the strict `+0.20 / -0.15` bar.
+  - **`P3O`** raised `orienting parAhd` (`0.685 -> 0.793`) but `oriK` only `+0.013` (`0.781`) and
+    failed `FLFk` (`0.792 < 0.80`). **`P3F` (`final=0.35`)** did not reduce `w1m` (`0.155`).
+  - **Key mechanistic finding from step-by-step traces**: both `orienting_leader` detaches
+    (co-pushing `|ws|=1.0` while turning leader slows to `0.65` under `to_action` lever scaling) and
+    `post_reverse` 0.7 s detaches (cruising at `13 N` tension, reacting 0.08 s too late) share a
+    common root cause: weak linear `strain_per_s = 0.05` leaves almost no wrist-force margin (plus a
+    `vinit`-during-delay step drop in `suite.py`/`partners.py`). Next-step options prepared for user.

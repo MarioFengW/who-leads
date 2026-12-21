@@ -146,6 +146,23 @@ def parse_args(argv=None):
         help="share of passive partners that take the lead after 5-25 s (0 = no rescue)",
     )
     p.add_argument(
+        "--p-orient",
+        type=float,
+        default=0.0,
+        help="share of leading segments that orient the bar in open space (PLAN Dec 21 17:31)",
+    )
+    p.add_argument(
+        "--smooth-switch",
+        action="store_true",
+        help="bumpless D5 mid-episode role switches + post-drag passive + 10%% brake",
+    )
+    p.add_argument(
+        "--p-drag-takeover",
+        type=float,
+        default=0.0,
+        help="share of mid-episode non-leading->leading switches drawing off-forward drag",
+    )
+    p.add_argument(
         "--stop-at",
         default=None,
         help="'YYYY-MM-DDTHH:MM' local time: finish then (save final.pt) even if steps remain",
@@ -249,6 +266,9 @@ def main(argv=None) -> None:
             p_mind=args.p_mind,
             p_dead_end=args.p_dead_end,
             p_takeover=args.p_takeover,
+            p_orient=args.p_orient,
+            smooth_switch=args.smooth_switch,
+            p_drag_takeover=args.p_drag_takeover,
             pool=args.pool,
             leader_ctl=args.leader_ctl,
         ),

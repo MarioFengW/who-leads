@@ -45,6 +45,8 @@ PRESET_SEEDS: tuple[tuple[str, int], ...] = (
 )
 
 DEFAULT_POLICIES: tuple[tuple[str, str], ...] = (
+    ("P3S_s72 (Phase-3 smooth)", "results/rolecarry/checkpoints/P3S_s72/final.pt"),
+    ("P3S_s73 (Phase-3 smooth)", "results/rolecarry/checkpoints/P3S_s73/final.pt"),
     ("S2IB_s52 (Stage-2 winner)", "results/rolecarry/checkpoints/S2IB_s52/final.pt"),
     ("S2IB_s67 (Stage-2 winner)", "results/rolecarry/checkpoints/S2IB_s67/final.pt"),
     ("S2GB_s65 (runner-up)", "results/rolecarry/checkpoints/S2GB_s65/final.pt"),

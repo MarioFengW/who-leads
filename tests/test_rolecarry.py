@@ -758,3 +758,103 @@ def test_p_takeover(t4):
             finite[pt] += p.fam == PASSIVE and p.takeover_t < INF
     assert fams[0.5] == fams[0.0]
     assert finite[0.0] == 0 and finite[0.5] > 10
+
+
+def test_phase3_partner_flags_and_final_scale(t4):
+    """Phase-3 flags (PLAN Dec 21 17:31): defaults match legacy bit-for-bit; p_orient turns in open
+    space; smooth_switch applies vinit+delayc and post-drag passive; p_drag_takeover draws
+    continuous off-forward drag; role_idle_final scales the final-stretch penalty linearly."""
+    import dataclasses
+
+    from who_leads.rolecarry.partners import DRAG, LEADER, PASSIVE, _unit
+    from who_leads.rolecarry.runner import RewardConfig
+
+    sc, rm = t4
+    # 1. Legacy defaults: bit-for-bit identical trajectories
+    ep_a = CarryEpisode(RolePartner(np.random.default_rng(11), pool="axis", leader_ctl="geo"))
+    ep_b = CarryEpisode(
+        RolePartner(
+            np.random.default_rng(11),
+            pool="axis",
+            leader_ctl="geo",
+            p_orient=0.0,
+            smooth_switch=False,
+            p_drag_takeover=0.0,
+        )
+    )
+    o_a, o_b = ep_a.reset(sc, rm, seat=0), ep_b.reset(sc, rm, seat=0)
+    assert np.array_equal(o_a, o_b)
+    for _ in range(30):
+        ra = ep_a.step(np.zeros(3))
+        rb = ep_b.step(np.zeros(3))
+        assert np.array_equal(ra[0], rb[0]) and ra[1] == rb[1]
+
+    # 2. p_orient = 1.0 produces non-zero turn in open space (and 0 at walls)
+    from who_leads.envs.tidycarry.scene import sample_scene
+    from who_leads.rolecarry.routes import build_routes
+
+    sc_open = sample_scene("T1", np.random.default_rng(1), Params())
+    rm_open = build_routes(sc_open, Params())
+    sc_mid = dataclasses.replace(sc_open, start_center=(7.0, 5.0))
+    turns = []
+    for seat in (0, 1):
+        p_or = RolePartner(
+            np.random.default_rng(7),
+            pool="leaders",
+            leader_ctl="geo",
+            p_orient=1.0,
+            style=dict(delay=(0.0, 0.0), noise_rate=0.0),
+        )
+        ep_or = CarryEpisode(p_or)
+        ep_or.reset(sc_mid, rm_open, seat=seat)
+        for _ in range(20):
+            ep_or.step(np.zeros(3))
+            turns.append(abs(float(p_or.last_cmd[2])))
+    assert max(turns) > 0.05
+
+    # 3. smooth_switch: bumpless vinit on switch + silent post-drag returns c = 0.90
+    p_sw = RolePartner(
+        np.random.default_rng(5), pool="axis", leader_ctl="geo", smooth_switch=True
+    )
+    p_sw.reset(rm, DecisionTracker(rm), 1)
+    p_sw.cur_j = 0
+    p_sw.t = 5.0
+    p_sw._bar_frac = np.array([0.4, -0.2])
+    p_sw._bar_turn = 0.15
+    p_sw._set_role(LEADER)
+    assert np.allclose(p_sw.driver.v, [0.4, -0.2]) and p_sw.driver.turn == pytest.approx(0.15)
+    p_sw.silent = True
+    p_sw.delay = 0
+    p_sw._cbuf.clear()
+    assert p_sw.follow_share() == pytest.approx(0.90)
+
+    # 4. p_drag_takeover = 1.0 on mid-episode PASSIVE -> LEADER draws off-forward drag (>= 45 deg)
+    p_dr = RolePartner(
+        np.random.default_rng(9),
+        pool="axis",
+        leader_ctl="geo",
+        smooth_switch=True,
+        p_drag_takeover=1.0,
+    )
+    p_dr.reset(rm, DecisionTracker(rm), 1)
+    p_dr.cur_j = 0
+    p_dr._set_role(PASSIVE)
+    p_dr.t = 8.0
+    p_dr._set_role(LEADER)
+    assert p_dr.route == DRAG and 4.0 <= p_dr.drift_len <= 12.0
+    fwd = _unit(np.asarray(rm.direction(p_dr._last_bar_xy, 0), float))
+    cos_a = float(np.dot(_unit(p_dr.drift_dir), fwd))
+    assert cos_a <= math.cos(math.pi / 4.0) + 1e-6
+
+    # 5. role_idle_final = 0.35 scales final-stretch penalty by 0.35 relative to 1.0
+    near = dataclasses.replace(sc, start_center=(sc.goal[0] - 0.6, sc.goal[1]))
+    off, _ = _rollout(t4, RewardConfig(), "passive", n=100, scene=near)
+    fin1, _ = _rollout(
+        t4, RewardConfig(role_idle_per_s=1.0, role_idle_final=1.0), "passive", n=100, scene=near
+    )
+    fin35, _ = _rollout(
+        t4, RewardConfig(role_idle_per_s=1.0, role_idle_final=0.35), "passive", n=100, scene=near
+    )
+    d1 = fin1[-1][0] - off[-1][0]
+    d35 = fin35[-1][0] - off[-1][0]
+    assert d1 < 0 and d35 == pytest.approx(0.35 * d1, rel=1e-4)
