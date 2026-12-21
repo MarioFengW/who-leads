@@ -11,6 +11,7 @@ import argparse
 import os
 import subprocess
 import sys
+import threading
 from collections import deque
 from pathlib import Path
 
@@ -534,10 +535,18 @@ def test_pinned_lanes_run_where_they_should(pin):
         for _ in range(a.n_steps - 1):
             venv.step(act)
         # inside a rollout: the main thread is off the workers' cores, other threads are not held
-        assert os.sched_getaffinity(0) == (set(cores[2:]) if pin == "all" else allowed)
+        inside = set(cores[2:]) if pin == "all" else allowed
+        assert os.sched_getaffinity(0) == inside
+        born, stop = threading.Event(), threading.Event()
+        late = threading.Thread(target=lambda: (born.set(), stop.wait(30)), daemon=True)
+        late.start()  # a thread made inside the rollout (a torch pool thread, say) inherits the pin
+        born.wait(5)
+        assert os.sched_getaffinity(late.native_id) == inside
         venv.step(act)  # the rollout's last decision: the PPO update may use every core
+        assert os.sched_getaffinity(late.native_id) == allowed
         for tid in os.listdir("/proc/self/task"):
             assert os.sched_getaffinity(int(tid)) == allowed
+        stop.set()
         venv.step(act)
         assert os.sched_getaffinity(0) == (set(cores[2:]) if pin == "all" else allowed)
     finally:

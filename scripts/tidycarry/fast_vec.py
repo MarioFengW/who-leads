@@ -214,8 +214,12 @@ class FastLanes:
         # stays), and the whole decision waits for the one that is not running.
         self._allowed, self._mine, pins = None, None, [-1] * self.n_workers
         if pin != "off":
-            allowed = sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_setaffinity") else []
-            if self.n_workers < len(allowed):
+            can = hasattr(os, "sched_setaffinity")
+            allowed = sorted(os.sched_getaffinity(0)) if can else []
+            if not can:
+                print("fast lanes: not pinned (this platform cannot pin a process to a core)",
+                      flush=True)
+            elif self.n_workers < len(allowed):
                 pins = allowed[:self.n_workers]
                 if pin == "all":
                     self._allowed, self._mine = set(allowed), set(allowed[self.n_workers:])
@@ -268,9 +272,13 @@ class FastLanes:
         """Between rollouts every thread of the trainer may use every allowed core again (the
         PPO update's threads too, also those created while the main thread was pinned)."""
         self._roaming = True
-        for tid in os.listdir("/proc/self/task"):
+        try:
+            tids = [int(t) for t in os.listdir("/proc/self/task")]
+        except OSError:  # no /proc: the calling thread at least
+            tids = [0]
+        for tid in tids:
             with contextlib.suppress(OSError):  # a thread that has just ended
-                os.sched_setaffinity(int(tid), self._allowed)
+                os.sched_setaffinity(tid, self._allowed)
 
     def _tell(self, cmd: bytes) -> None:
         for fd in self.cmd:
