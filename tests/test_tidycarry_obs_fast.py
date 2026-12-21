@@ -644,3 +644,40 @@ def test_lane_step_is_the_old_lane(monkeypatch, argv, kind):
         assert _same(got_old, got_new), f"step {t}"
         trips += got_new[4] is not None
     assert trips >= 5
+
+
+@pytest.mark.parametrize("native_on", [False, True])
+def test_a_copied_env_steps_on_its_own_data(native_on, tmp_path, monkeypatch):
+    """copy.deepcopy / pickle of an env mid-trip: the copy's cached views are of its own MjData
+    (not copies of the original's arrays), and with the C loop on it gets its own handle. Both
+    then give the same trip, and stepping one leaves the other alone."""
+    import pickle
+
+    from who_leads.envs.tidycarry import native
+
+    monkeypatch.setenv("WHO_LEADS_NATIVE_DIR", str(tmp_path / "native"))
+    env = TidyCarryEnv("T4", Params())
+    if native_on:
+        try:
+            env.use_native()
+        except native.NativeUnavailable as why:
+            pytest.skip(str(why))
+    env.reset(seed=3)
+    rng = np.random.default_rng(0)
+    acts = rng.uniform(-0.6, 0.6, (40, 2, 3))
+    for a in acts[:5]:
+        env.step(a)
+    twin, third = copy.deepcopy(env), pickle.loads(pickle.dumps(env))
+    for e in (twin, third):
+        assert np.shares_memory(e._qpos, e.data.qpos)
+        assert not np.shares_memory(e._qpos, env.data.qpos)
+        assert (e._native is not None) == native_on and e._stepper is None
+    before = env.data.qpos.copy()
+    out_twin = [twin.step(a) for a in acts[5:25]]
+    assert env.data.qpos.tobytes() == before.tobytes()  # the original did not move
+    out_third = [third.step(a) for a in acts[5:25]]
+    out_env = [env.step(a) for a in acts[5:25]]
+    for x, y, z in zip(out_env, out_twin, out_third, strict=True):
+        assert x[0].tobytes() == y[0].tobytes() == z[0].tobytes()
+        assert x[2:4] == y[2:4] == z[2:4]
+    assert env.data.qpos.tobytes() == twin.data.qpos.tobytes() == third.data.qpos.tobytes()

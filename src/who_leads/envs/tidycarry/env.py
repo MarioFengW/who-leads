@@ -90,6 +90,23 @@ class TidyCarryEnv:
         self._native = native.load()
         self._stepper = None
 
+    def __getstate__(self) -> dict:
+        """For copy.deepcopy and pickle: without what belongs to this very object (the C loop's
+        handles hold this env's memory addresses)."""
+        state = self.__dict__.copy()
+        state["_stepper"] = None
+        state["_native"] = self._native is not None  # the copy loads the library itself
+        return state
+
+    def __setstate__(self, state: dict) -> None:
+        native = state.pop("_native", False)
+        self.__dict__.update(state)
+        self._native = None
+        if self.__dict__.get("data") is not None:
+            self._bind_views()  # views of the copy's own data, not copies of the original's
+        if native:
+            self.use_native()
+
     # ------------------------------------------------------------------------------------------
     # model and reset
     # ------------------------------------------------------------------------------------------
@@ -142,7 +159,11 @@ class TidyCarryEnv:
                             for g in range(m.ngeom)]
         for n in ROBOT_NAMES:
             self._geom_label[m.geom(f"{n}_base").id] = n
-        # views into this MjData's arrays (the same memory, shapes and strides each call made)
+        self._bind_views()
+
+    def _bind_views(self) -> None:
+        """Views into this env's MjData arrays (the same memory, shapes and strides as slicing
+        them at each use)."""
         d = self.data
         bq, bv = self._bar_q, self._bar_v
         self._qpos, self._qvel = d.qpos, d.qvel
