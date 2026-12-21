@@ -34,10 +34,36 @@ from who_leads.envs.tidycarry.partners import STYLES, Scripted
 from who_leads.envs.tidycarry.scene import TEST_SEED_BASE, Scene
 
 
+def use_native(env: TidyCarryEnv, mode: str) -> bool:
+    """--native-step: switch `env` to the C substep loop (env.use_native; the same numbers).
+    mode "auto": keep the Python loop when the library cannot be built or fails its checks;
+    "require": raise then. Returns whether the C loop is on."""
+    from who_leads.envs.tidycarry.native import NativeUnavailable
+
+    try:
+        env.use_native()
+        return True
+    except NativeUnavailable:
+        if mode == "require":
+            raise
+        return False
+
+
 def _obs(env: TidyCarryEnv, obs: np.ndarray) -> np.ndarray:
     left = 1.0 - env.time / env.scene.time_limit_s
-    return np.concatenate((obs, np.full((2, 1), left, np.float32)), axis=1)
+    if type(obs) is not np.ndarray or obs.dtype != np.float32 or obs.ndim != 2 \
+            or obs.shape[0] != 2:
+        return np.concatenate((obs, np.full((2, 1), left, np.float32)), axis=1)
+    out = np.empty((2, obs.shape[1] + 1), np.float32)  # the concatenation, in place
+    out[:, :-1] = obs
+    out[:, -1] = left  # rounded to float32 as np.full did
+    return out
 
+
+try:  # the ufunc np.clip calls for float arrays with both bounds (numpy._core._methods._clip)
+    from numpy._core.umath import clip as _clip
+except ImportError:  # pragma: no cover (numpy < 2)
+    _clip = np.clip
 
 PARTNER_FRAME = np.array((-1.0, -1.0, 1.0), np.float32)  # partner's bar frame -> mine (x, y flip)
 
@@ -227,6 +253,8 @@ class Lane:
         self.decisions = 0
         self.rng = np.random.default_rng([a.seed, lane])
         self.env = TidyCarryEnv(kinds[0], self.params)
+        if getattr(a, "native_step", "off") != "off":  # --native-step: the substep loop in C
+            use_native(self.env, a.native_step)
         self.reader = make_reader(a)
         self.reward = Reward(a)
         self.radius = self.params.success_radius
@@ -245,6 +273,12 @@ class Lane:
         self.sampler = make_sampler(a, lane, partners, self.weights)  # --partner-sampling
         self.partner_i = 0
         self.sight = make_sight(a, lane, self.params.obstacle_range)  # --sight-ranges
+        # --route-margin (scenes.make_scene): None when off, so the scenes are those of before
+        self.route_margin = getattr(a, "route_margin", 0.0) or None
+        # --prefetch-models: the MuJoCo models of coming trips, built ahead ((kind, seed) -> the
+        # result of env.prebuild); empty when off, so reset builds its model as before
+        self.prebuild = bool(getattr(a, "prefetch_models", False))
+        self.models: dict = {}
         self.jobs: dict = {}  # (kind, seed) -> the scene of a coming trip, or its unfinished build
         self.misses = 0  # trips whose scene was not ready (built on the spot)
         self._begin()
@@ -276,9 +310,9 @@ class Lane:
         job = self.jobs.get((kind, seed))
         if isinstance(job, Scene):
             return job
-        self.misses += kind in EXAM_LIKE
+        self.misses += kind in EXAM_LIKE or self.route_margin is not None
         if job is None:
-            return make_scene(kind, seed, self.params)
+            return make_scene(kind, seed, self.params, route_margin=self.route_margin)
         while True:  # started but not finished: finish it now
             try:
                 next(job)
@@ -287,23 +321,34 @@ class Lane:
 
     def _plan(self) -> None:
         """Look `ahead` trips ahead on a copy of the scene stream and queue the scenes worth
-        building early (the kinds with a route check)."""
+        building early (the kinds with a route check; every kind with --route-margin or
+        --prefetch-models)."""
         if not self.ahead:
             return
         peek, want = copy.deepcopy(self.rng), {}
+        every = self.route_margin is not None or self.prebuild
         for _ in range(self.ahead):
             key = self._draw(peek)
-            if key[0] in EXAM_LIKE and key not in want:
-                want[key] = self.jobs.get(key) or make_scene_steps(*key, self.params)
+            if (every or key[0] in EXAM_LIKE) and key not in want:
+                want[key] = self.jobs.get(key) or make_scene_steps(*key, self.params,
+                                                                   self.route_margin)
         self.jobs = want
+        if self.models:
+            self.models = {k: v for k, v in self.models.items() if k in want}
 
-    def prefetch(self, depth: int) -> bool:
-        """Do one slice of work on the scene `depth` trips ahead; False if it needs none."""
+    def prefetch(self, depth: int, heavy: bool = False) -> bool:
+        """Do one slice of work on the scene `depth` trips ahead; False if it needs none.
+        `heavy`: a long slice is welcome now (a pause): with --prefetch-models, a scene that is
+        ready gets its MuJoCo model built (about 1 ms, in one piece)."""
         if depth >= len(self.jobs):
             return False
         key = list(self.jobs)[depth]
         job = self.jobs[key]
         if isinstance(job, Scene):
+            if heavy and self.prebuild and key not in self.models and not (
+                    depth == 0 and (job.arena, job.walls, job.obstacles) == self.env._model_key):
+                self.models[key] = self.env.prebuild(job)
+                return True
             return False
         try:
             next(job)
@@ -316,7 +361,9 @@ class Lane:
         env = self.env
         env.task = task_of(kind)
         self._set_noise()
-        obs, info = env.reset(scene=self._scene(kind, seed))
+        scene = self._scene(kind, seed)
+        built = self.models.pop((kind, seed), None) if self.models else None
+        obs, info = env.reset(scene=scene, built=built) if built else env.reset(scene=scene)
         self._plan()
         if self.reader:
             self.reader.reset()
@@ -377,7 +424,11 @@ class Lane:
     def _guess_targets(self, act: np.ndarray) -> np.ndarray:
         if self.partners:
             return partner_in_my_frame(act[1 - self.seat])[None]
-        return np.stack([partner_in_my_frame(act[1 - i], self.flip == i) for i in range(2)])
+        # row i = partner_in_my_frame(act[1 - i], flip == i), both rows at once (act: float32)
+        v = _clip(act[::-1], -1.0, 1.0) * PARTNER_FRAME
+        if self.flip is not None:
+            v[self.flip] *= ACTION_SIGN
+        return v
 
     # -- the two commands -------------------------------------------------------------------------
 
@@ -572,11 +623,11 @@ def make_vec_env(args):
         def reset(self):
             return self.lanes.reset()
 
-        def step_async(self, actions):
-            self._actions = actions
+        def step_async(self, actions):  # the lanes start at once (the actions are copied)
+            self.lanes.send(actions)
 
         def step_wait(self):
-            obs, rews, dones, infos, guess = self.lanes.step(self._actions)
+            obs, rews, dones, infos, guess = self.lanes.finish()
             self.guess_log.append((guess, dones.copy()))
             return obs, rews, dones, infos
 

@@ -94,11 +94,11 @@ def _read(fd: int, n: int) -> bytes:
 
 class Inbox:
     """A worker's end of the command pipe. `get()` waits for the next command byte without
-    sleeping at first. It does spare work (`spare()` runs one slice, False = nothing to do) only
-    in the first half of the shortest gap between two decisions seen lately, so a command hardly
-    ever waits for a slice; then it polls (with `spin` = 0 it blocks instead). After PATIENCE
-    seconds, or at once after `pause()` (the trainer said a PPO update comes), it does the
-    remaining spare work and blocks."""
+    sleeping at first. It does spare work (`spare(heavy)` runs one slice, False = nothing to
+    do) only in the first half of the shortest gap between two decisions seen lately, so a command
+    hardly ever waits for a slice; then it polls (with `spin` = 0 it blocks instead). After
+    PATIENCE seconds, or at once after `pause()` (the trainer said a PPO update comes), it does
+    the remaining spare work, long slices included (`heavy` = True), and blocks."""
 
     PATIENCE = 0.003
 
@@ -125,7 +125,7 @@ class Inbox:
             now = clock()
             long = long or now - t0 > self.patience
             if work and (long or now - t0 < self.safe):
-                work = self.spare()
+                work = self.spare(long)
                 self.spare_s += clock() - now
             elif long:
                 select.select([self.fd], [], [])
@@ -155,10 +155,10 @@ def _serve(lane_ids: list[int], a_dict: dict, bufs: dict, rows: dict, cmd_fd: in
         act, obs, guess, rew, done, busy = (bufs[k] for k in
                                             ("act", "obs", "guess", "rew", "done", "busy"))
 
-        def spare() -> bool:
+        def spare(heavy: bool = False) -> bool:
             for depth in range(ahead):  # every lane's next trip before anyone's second
                 for ln in lanes:
-                    if ln.prefetch(depth):
+                    if ln.prefetch(depth, heavy):
                         return True
             return False
 
@@ -238,7 +238,8 @@ class FastLanes:
             self.procs.append(p)
         self.episodes: list[dict] = []
         self.steps = 0
-        self.wait_s = 0.0  # seconds spent in step(), from the commands to the last answer
+        self.wait_s = 0.0  # seconds spent inside send() and finish(): what the trainer waits
+        self._pending = False  # a decision was sent and finish() has not picked it up yet
 
     def _tell(self, cmd: bytes) -> None:
         for fd in self.cmd:
@@ -269,15 +270,33 @@ class FastLanes:
         return sorted(ended, key=lambda e: e[0])
 
     def reset(self) -> np.ndarray:
+        if self._pending:  # a decision left unfinished (the caller failed in between): its
+            self.finish()  # answers must not be read as the reset's
         self._tell(b"r")
         self._answers()
         return self.bufs["obs"].copy()
 
     def step(self, actions):
+        self.send(actions)
+        return self.finish()
+
+    def send(self, actions) -> None:
+        """Start one decision on every lane (`finish()` waits for it). What the trainer does in
+        between runs while the lanes step, and is not counted as waiting."""
+        if self._pending:
+            raise RuntimeError("send() while a decision is still pending: call finish() first")
         t0 = time.perf_counter()
         self.bufs["act"][:] = np.asarray(actions).reshape(-1, 3)
         self._tell(b"s")
+        self._pending = True
+        self.wait_s += time.perf_counter() - t0
+
+    def finish(self):
+        if not self._pending:
+            raise RuntimeError("finish() without a pending decision: call send() first")
+        t0 = time.perf_counter()
         ended = self._answers()
+        self._pending = False
         self.steps += 1
         if self.pause_every and self.steps % self.pause_every == 0:
             self._tell(b"p")
@@ -298,9 +317,9 @@ class FastLanes:
         return out
 
     def stats(self) -> dict:
-        """Where the time went, summed since the start: seconds in step() (from the commands to
-        the last answer), and per worker the seconds stepping lanes, the seconds building scenes
-        ahead, and the trips whose scene was not ready."""
+        """Where the time went, summed since the start: seconds inside send() and finish() (the
+        trainer's own work between the two is not in it), and per worker the seconds stepping
+        lanes, the seconds building scenes ahead, and the trips whose scene was not ready."""
         busy = self.bufs["busy"].copy()
         return {"steps": self.steps, "step_wait_s": self.wait_s, "worker_step_s": busy[:, 0],
                 "prefetch_s": busy[:, 1], "scenes_not_ready": busy[:, 2]}

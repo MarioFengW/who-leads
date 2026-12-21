@@ -140,7 +140,6 @@ def observe_views(views: list[RobotView], space: ObsSpace, params: Params,
     views[j] (and, when params.obstacle_range is a pair, on seats[j]: which robot it is, to pick
     that robot's range); batching only saves time."""
     p = params
-    k = len(views)
     grasp_z = p.grasp_height
     # one row per view: own pose, then the nine 3-vectors that are turned into the own frame
     rows = np.array([np.concatenate((
@@ -150,11 +149,129 @@ def observe_views(views: list[RobotView], space: ObsSpace, params: Params,
         v.bar_mat[:, 0], v.bar_mat[:, 2], v.bar_lin_vel, v.bar_ang_vel, v.wrench,
         (v.goal[0] - v.pose[0], v.goal[1] - v.pose[1], 0.0),
     )) for v in views])
-    vecs = rows[:, 3:].reshape(k, 9, 3) / _scale(p)[:, None]
+    return _observe_rows(rows, [v.vel[2] / p.max_yaw_rate for v in views], space, p, seats)
+
+
+def observe_raw(raw: dict, space: ObsSpace, params: Params) -> np.ndarray:
+    """`observe_all(raw, space, params)`, the same bits, without building the two RobotViews:
+    the rows of `observe_views` are made in one go from the arrays of `TidyCarryEnv.raw_state()`,
+    each number by the same IEEE double operation as there (Python float arithmetic on the values
+    is numpy float64 scalar arithmetic). For the env's own step; `raw` must hold numpy float64
+    arrays of raw_state's shapes."""
+    (x0, y0, yaw0), (x1, y1, yaw1) = raw["robot_pose"].tolist()
+    (vx0, vy0, w0), (vx1, vy1, w1) = raw["robot_vel"].tolist()
+    bx, by, bz = raw["bar_pos"].tolist()
+    (m00, _, m02), (m10, _, m12), (m20, _, m22) = raw["bar_mat"].tolist()
+    lin = raw["bar_vel"][:3].tolist()
+    ang = raw["bar_angvel_world"].tolist()
+    wr0, wr1 = raw.get("wrench_sensed", raw["wrench"]).tolist()
+    gx, gy = raw["goal"].tolist()
+    gz = params.grasp_height
+    # robot 1's bar frame (robot_view): the bar's long axis times -1.0, its up axis times +1.0
+    # (which leaves every float as it is)
+    rows = np.array((
+        [x0, y0, yaw0, vx0, vy0, 0.0, bx - x0, by - y0, bz - gz, m00, m10, m20, m02, m12, m22,
+         *lin, *ang, *wr0, gx - x0, gy - y0, 0.0],
+        [x1, y1, yaw1, vx1, vy1, 0.0, bx - x1, by - y1, bz - gz, m00 * -1.0, m10 * -1.0,
+         m20 * -1.0, m02, m12, m22, *lin, *ang, *wr1, gx - x1, gy - y1, 0.0]), np.float64)
+    myr = params.max_yaw_rate
+    return _observe_rows(rows, (w0 / myr, w1 / myr), space, params, (0, 1))
+
+
+class _ParamConsts:
+    """Numbers observe_views derives from a Params object, computed once per object."""
+
+    def __init__(self, p: Params):
+        self.p = p  # keeps the object alive, so its id is not reused while cached
+        self.scale = _scale(p)[:, None]
+        self.ranges: dict = {}
+
+    def ranges_of(self, seats, k: int):
+        """(r, blind) exactly as observe_views computed them: r for the range test (None, the
+        scalar range, or a (k, 1) array), blind the (k,) mask of blind rows or None."""
+        try:
+            key = (seats, k)
+            hit = self.ranges.get(key)
+        except TypeError:  # unhashable seats (a list): not cached
+            key, hit = None, None
+        if hit is None:
+            r = self.p.obstacle_range
+            if isinstance(r, tuple):  # one range per robot (--sight-ranges / --sight-pairs)
+                if seats is None or len(seats) != k or any(s not in (0, 1) for s in seats):
+                    raise ValueError(f"obstacle_range {r} is a pair: give each view's robot "
+                                     f"(seats 0 or 1), got {seats}")
+                r = np.array([[float(r[s])] for s in seats])
+            blind = None
+            if r is not None and np.any(np.asarray(r) == 0):  # blind rows (range 0, see the doc)
+                rk = np.broadcast_to(np.asarray(r, float).reshape(-1, 1), (k, 1))
+                blind = rk[:, 0] == 0
+                r = np.where(rk == 0, BLIND_WALL_RANGE, rk)
+            hit = (r, blind)
+            if key is not None:
+                self.ranges[key] = hit
+        return hit
+
+
+_PARAM_CONSTS: dict[int, _ParamConsts] = {}
+
+
+def _param_consts(p: Params) -> _ParamConsts:
+    c = _PARAM_CONSTS.get(id(p))
+    if c is None or c.p is not p:
+        if len(_PARAM_CONSTS) > 64:  # e.g. a new Params every decision (--noise-ramp)
+            _PARAM_CONSTS.clear()
+        c = _PARAM_CONSTS[id(p)] = _ParamConsts(p)
+    return c
+
+
+def _space_consts(space: ObsSpace):
+    """Per-ObsSpace arrays, built once: (template, rot2, inner_t). template (n, 8):
+    each shape's slot with the per-shape numbers in place (present 1, is_box, half x, half y);
+    rot2 (n,): features cos 2yaw + 1j * sin 2yaw, the same complex numbers observe_views formed
+    per call (a product by 1j only multiplies by 0 and 1, exact on every path); inner_t (2, n):
+    the box half sizes x, y as rows (contiguous)."""
+    c = space.__dict__.get("_fast")
+    if c is None:
+        f = space.features
+        template = np.zeros((len(f), SLOT_SIZE))
+        template[:, 0] = 1.0
+        template[:, 1] = f[:, 0]
+        template[:, 4] = f[:, 1]
+        template[:, 5] = f[:, 2]
+        c = (template, f[:, 3] + 1j * f[:, 4], np.ascontiguousarray(space.inner.T))
+        object.__setattr__(space, "_fast", c)
+    return c
+
+
+_ROW_INDEX = {}
+
+
+def _distances(space: ObsSpace, inner_t: np.ndarray, points: np.ndarray) -> np.ndarray:
+    """ObsSpace.distances with the x and y halves of each step done in one call: the same
+    elementwise operations (abs, subtraction, max, min: exact on any path) on the same numbers,
+    and np.hypot on contiguous (k, n) arrays of the same values as there."""
+    local = (points[:, None] - space.center) * space.turn
+    k, n = local.shape
+    q = np.empty((2, k, n))
+    np.abs(local.view(np.float64).reshape(k, n, 2).transpose(2, 0, 1), out=q)  # |real|, |imag|
+    q -= inner_t[:, None, :]  # qx, qy
+    m = np.maximum(q, 0.0)
+    outside = np.hypot(m[0], m[1])
+    return outside + np.minimum(np.maximum(q[0], q[1]), 0.0) - space.rounding
+
+
+def _observe_rows(rows: np.ndarray, yaw_rate, space: ObsSpace, p: Params,
+                  seats: tuple[int, ...] | None) -> np.ndarray:
+    """The body of observe_views from its (k, 30) rows on. yaw_rate: each row's own yaw rate /
+    max_yaw_rate (k numbers)."""
+    k = len(rows)
+    consts = _param_consts(p)
+    vecs = rows[:, 3:].reshape(k, 9, 3) / consts.scale
     turn = np.exp(-1j * rows[:, 2:3])  # (k, 1): world -> own frame
     xy = (vecs[..., 0] + 1j * vecs[..., 1]) * turn  # (k, 9)
-    local = np.stack((xy.real, xy.imag, vecs[..., 2]), axis=-1).reshape(k, 27)
-    local[:, 2] = [v.vel[2] / p.max_yaw_rate for v in views]  # own yaw rate
+    vecs[..., :2] = xy.view(np.float64).reshape(k, 9, 2)  # real, imag (z stays)
+    local = vecs.reshape(k, 27)
+    local[:, 2] = yaw_rate  # own yaw rate
     out = np.zeros((k, OBS_DIM), dtype=np.float32)
     out[:, 0] = turn.real[:, 0]
     out[:, 1] = -turn.imag[:, 0]
@@ -162,27 +279,22 @@ def observe_views(views: list[RobotView], space: ObsSpace, params: Params,
     n = min(N_NEAREST, len(space.center))
     if n:
         own = rows[:, 0] + 1j * rows[:, 1]
-        dist = space.distances(own)
-        r = p.obstacle_range
-        if isinstance(r, tuple):  # one range per robot (train_ppo --sight-ranges / --sight-pairs)
-            if seats is None or len(seats) != k or any(s not in (0, 1) for s in seats):
-                raise ValueError(f"obstacle_range {r} is a pair: give each view's robot "
-                                 f"(seats 0 or 1), got {seats}")
-            r = np.array([[float(r[s])] for s in seats])
-        blind = None
-        if r is not None and np.any(np.asarray(r) == 0):  # blind rows (range 0, see the doc)
-            rk = np.broadcast_to(np.asarray(r, float).reshape(-1, 1), (k, 1))
-            blind = rk[:, 0] == 0
+        template, rot2, inner_t = _space_consts(space)
+        dist = _distances(space, inner_t, own)
+        r, blind = consts.ranges_of(seats, k)
+        if blind is not None:
             dist[np.ix_(blind, np.arange(space.n_walls, len(space.center)))] = np.inf
-            r = np.where(rk == 0, BLIND_WALL_RANGE, rk)
-        nearest = np.argsort(dist, axis=1, kind="stable")[:, :n]  # (k, n)
+        nearest = dist.argsort(axis=1, kind="stable")[:, :n]  # (k, n); what np.argsort calls
         rel = (space.center[nearest] - own[:, None]) * turn / POS_SCALE
-        f = space.features[nearest]  # (k, n, 5)
-        rel2 = (f[..., 3] + 1j * f[..., 4]) * turn**2  # shape's 2 yaw relative to own yaw
-        slots = np.stack((np.ones((k, n)), f[..., 0], rel.real, rel.imag, f[..., 1], f[..., 2],
-                          rel2.real, rel2.imag), axis=-1)
+        rel2 = rot2[nearest] * turn**2  # shape's 2 yaw relative to own yaw
+        slots = template[nearest]  # (k, n, 8)
+        slots[..., 2:4] = rel.view(np.float64).reshape(k, n, 2)
+        slots[..., 6:8] = rel2.view(np.float64).reshape(k, n, 2)
         if r is not None:  # spec v3 4.2: beyond range -> empty slot (all zero)
-            near = np.take_along_axis(dist, nearest, 1)
+            ar = _ROW_INDEX.get(k)
+            if ar is None:
+                ar = _ROW_INDEX[k] = np.arange(k)[:, None]
+            near = dist[ar, nearest]
             slots *= (near <= r)[..., None]
             if blind is not None:  # a hidden obstacle's slot: exact zeros (no -0.0 left from its
                 # numbers), as the empty slot of a scene without obstacles

@@ -44,6 +44,15 @@ Extra T1 kinds (training aids; eval always adds plain T1): T1clear (the post nev
 T1small (post radius halved, 0.2-0.4 m). T1e / T4e / T8e: training seeds in the exam's "eval" layout
 (start and goal zones at the two ends of the arena, >= 6 m, route-checked); they score as T1 / T4 /
 T8.
+--route-margin M (default 0 = off: the scenes of before, none checked except the exam-like kinds):
+every training scene of every kind has a route with room to spare. The pair (both bases and the
+bar as one rectangle), grown by M metres on every side, can go from its start pose to the goal
+without touching a wall or obstacle or leaving the arena (scene.has_roomy_route_steps: a fast
+proof on a fine grid, else the exam's route search with every move checked, at margin M instead
+of the exam's 0.05). The start yaw is drawn until the pair has max(0.10, M) of room at the start
+pose; a scene without such a route is drawn again as a whole, on the same random stream, so a
+seed whose scene already passes keeps that scene. Held-out test and validation scenes never use
+it. The checks run ahead of time in the lanes' spare moments (--prefetch).
 
 Night-1 options (Dec 18): --init-from MODEL.zip warm-starts weights and normalizer stats (a
 checkpoint loads its own vecnormalize_<N>_steps.pkl); --penalty-ramp N scales bump, strain and fail
@@ -145,6 +154,17 @@ scenes built ahead in spare moments (--prefetch). --vec-env pipe: one process an
 before 2026-12-19. Both give the same numbers for the same arguments. --torch-threads is the PPO
 update's thread count, --collect-threads (default 1) the one used while collecting. progress.csv
 gets speed/* columns (seconds collecting, updating, waiting for the lanes, per rollout).
+--prefetch-models (default off): the MuJoCo models of the coming trips (--prefetch of them) are
+compiled ahead too, during the PPO update, so a trip's start no longer stops every lane for the
+model build. The same model: reset takes the one built ahead only if it was compiled from the
+same XML it would compile itself.
+--native-step auto|require (default off): the env's substep loop (the servo, mj_step, the wrist
+load checks; 20 substeps per decision) runs in C (envs/tidycarry/tidystep.c, built with the host's
+C compiler on first use and checked against Python at load: native.py). Every number is the same
+to the last bit; only the lanes get faster. auto falls back to the Python loop (and says so) when
+the library cannot be built or fails a check; require refuses to start then.
+--fast-collect (default off): collect rollouts with fast_collect.py, SB3's loop without its Python
+overhead and with the same numbers (falls back to SB3's loop, with a note, for other layouts).
 
 Writes into --output-dir: cmd.txt (arguments), progress.csv (SB3 logger), outcomes.jsonl (one row
 per --log-every robot steps: episodes and outcome counts since the last row, the run board reads
@@ -323,6 +343,32 @@ def check_clear_true_args(a) -> None:
         raise SystemExit(f"--clear-margin must be finite and > 0 m, got {m}")
 
 
+ROUTE_MARGIN_MAX = 0.5  # m; beyond it most T8 scenes have no route at all
+
+
+def check_route_margin_args(a) -> None:
+    """Refuse a bad --route-margin before any worker starts."""
+    m = getattr(a, "route_margin", 0.0)
+    if not (math.isfinite(m) and 0.0 <= m <= ROUTE_MARGIN_MAX):
+        raise SystemExit(f"--route-margin must be in [0, {ROUTE_MARGIN_MAX}] m (0 = off), got {m}")
+
+
+def check_native_step(a) -> None:
+    """--native-step: build and check the C loop once in the parent (the lanes' workers inherit
+    it), before any run file is written. auto: say which loop runs; require: refuse without it."""
+    mode = getattr(a, "native_step", "off")
+    if mode == "off":
+        return
+    from who_leads.envs.tidycarry import native
+
+    try:
+        print(f"native step: on ({native.load().path})", flush=True)
+    except native.NativeUnavailable as why:
+        if mode == "require":
+            raise SystemExit(f"--native-step require: the C loop is unavailable: {why}") from None
+        print(f"native step: unavailable, using the Python loop ({why})", flush=True)
+
+
 def check_output_dir(a) -> None:
     """Refuse an output folder that is the run folder of the warm start or of a pool partner:
     the new run would overwrite the model, normalizer and cmd.txt it starts from (and its lineage
@@ -344,6 +390,7 @@ def check_partner_args(a) -> None:
     check_speed_args(a)
     check_rest_args(a)
     check_clear_true_args(a)
+    check_route_margin_args(a)
     if a.lanes < 1:
         raise SystemExit("--lanes must be >= 1")
     if a.pool_lanes < 0 or a.scripted_lanes < 0:
@@ -510,6 +557,9 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--output-dir", required=True)
     ap.add_argument("--scenes", default="T1")
+    ap.add_argument("--route-margin", type=float, default=0.0,
+                    help="M (m): every training scene has a route for the pair grown by M on "
+                         "every side (see docstring; 0 = off, the scenes of before)")
     ap.add_argument("--init-from", default="", help="warm start: model zip (+ its vecnormalize)")
     ap.add_argument("--init-layout", default="",
                     help="warm start: SHORT,LONG Reader windows of the source when it has no "
@@ -625,6 +675,12 @@ def main() -> None:
     ap.add_argument("--vec-env", default="fast", choices=("fast", "pipe"),
                     help="fast: fast_vec.py (default); pipe: one process and pipe per lane (the "
                          "old way, same data, slower)")
+    ap.add_argument("--prefetch-models", action="store_true",
+                    help="fast lanes: also compile the coming trips' MuJoCo models ahead "
+                         "(during the PPO update; same models)")
+    ap.add_argument("--native-step", default="off", choices=("off", "auto", "require"),
+                    help="run the env's substep loop in C (same numbers; see docstring). auto: "
+                         "fall back to Python if it cannot be built; require: refuse then")
     ap.add_argument("--workers", type=int, default=0,
                     help="fast lanes: worker processes (0 = allowed cores - 1, at most --lanes)")
     ap.add_argument("--prefetch", type=int, default=4,
@@ -632,6 +688,9 @@ def main() -> None:
     ap.add_argument("--spin-ms", type=float, default=5.0,
                     help="fast lanes: ms a worker polls for its next command before it blocks "
                          "(0 = block at once)")
+    ap.add_argument("--fast-collect", action="store_true",
+                    help="collect rollouts with fast_collect.py: SB3's loop without its Python "
+                         "overhead, the same numbers (default off)")
     ap.add_argument("--checkpoint-every", type=int, default=1_000_000)
     ap.add_argument("--log-every", type=int, default=50_000)
     ap.add_argument("--eval-n", type=int, default=64)
@@ -645,6 +704,7 @@ def main() -> None:
     check_heldout_self_args(args)
     check_output_dir(args)
     trace = launch_trace(args)
+    check_native_step(args)
 
     import torch
     from stable_baselines3 import PPO
@@ -691,6 +751,10 @@ def main() -> None:
     if args.reader_norm_init:
         norm_init.init_added_channels(args, model, venv, warm, out)
     model.set_logger(configure(str(out), ["csv"]))
+    if args.fast_collect:
+        import fast_collect
+
+        fast_collect.install(model)
     start = time.time()
     if args.partner_sampling == "failure":
         from sampling import Board

@@ -54,8 +54,8 @@ import math
 import mujoco
 import numpy as np
 
-from who_leads.envs.tidycarry.model import ROBOT_NAMES, build_model
-from who_leads.envs.tidycarry.obs import ObsSpace, observe_all
+from who_leads.envs.tidycarry.model import ROBOT_NAMES, build_xml
+from who_leads.envs.tidycarry.obs import ObsSpace, observe_all, observe_raw
 from who_leads.envs.tidycarry.params import Params
 from who_leads.envs.tidycarry.scene import TEST_SEED_BASE, Scene, scene_from_seed
 
@@ -77,16 +77,61 @@ class TidyCarryEnv:
         self.frames: list[dict] = []
         self.substep_hook = None  # callable(env) run before every mj_step (used by probe.py)
         self.obs_space: ObsSpace | None = None
+        self._native = None  # native.Library after use_native(): the substep loop runs in C
+        self._stepper = None  # native.Stepper of the current model
+
+    def use_native(self) -> None:
+        """Run the substep loop of `_physics_step` in C from now on (native.py: built on first
+        use; the same numbers to the last bit). Raises native.NativeUnavailable when the library
+        cannot be built or fails its checks; the env then keeps its Python loop. A substep_hook
+        (probe.py) always uses the Python loop."""
+        from who_leads.envs.tidycarry import native
+
+        self._native = native.load()
+        self._stepper = None
+
+    def __getstate__(self) -> dict:
+        """For copy.deepcopy and pickle: without what belongs to this very object (the C loop's
+        handles hold this env's memory addresses)."""
+        state = self.__dict__.copy()
+        state["_stepper"] = None
+        state["_native"] = self._native is not None  # the copy loads the library itself
+        return state
+
+    def __setstate__(self, state: dict) -> None:
+        native = state.pop("_native", False)
+        self.__dict__.update(state)
+        self._native = None
+        if self.__dict__.get("data") is not None:
+            self._bind_views()  # views of the copy's own data, not copies of the original's
+        if native:
+            self.use_native()
 
     # ------------------------------------------------------------------------------------------
     # model and reset
     # ------------------------------------------------------------------------------------------
-    def _load_model(self, scene: Scene) -> None:
+    def prebuild(self, scene: Scene) -> tuple:
+        """The slow part of `reset(scene=scene)`, done ahead of time (train_ppo
+        --prefetch-models): the compiled MuJoCo model of the scene and its data. Pass the result
+        as `reset(scene=scene, built=...)`. reset uses it only if it was compiled from the same
+        model description as it would compile now (the XML of this scene with the env's Params at
+        that moment), so the model is the same either way."""
+        xml = build_xml(scene, self.params)
+        m = mujoco.MjModel.from_xml_string(xml)
+        return xml, m, mujoco.MjData(m)
+
+    def _load_model(self, scene: Scene, built: tuple | None = None) -> None:
         key = (scene.arena, scene.walls, scene.obstacles)
         if key == self._model_key:
             return
-        m = build_model(scene, self.params)
-        self.model, self.data, self._model_key = m, mujoco.MjData(m), key
+        xml = build_xml(scene, self.params)
+        if built is not None and built[0] == xml:
+            m, d = built[1], built[2]
+        else:
+            m = mujoco.MjModel.from_xml_string(xml)
+            d = mujoco.MjData(m)
+        self.model, self.data, self._model_key = m, d, key
+        self._stepper = None  # the C loop's handle belongs to the old model
 
         def qadr(name):
             return int(m.jnt_qposadr[m.joint(name).id])
@@ -114,16 +159,31 @@ class TidyCarryEnv:
                             for g in range(m.ngeom)]
         for n in ROBOT_NAMES:
             self._geom_label[m.geom(f"{n}_base").id] = n
+        self._bind_views()
 
-    def reset(self, seed: int | None = None, scene: Scene | None = None):
+    def _bind_views(self) -> None:
+        """Views into this env's MjData arrays (the same memory, shapes and strides as slicing
+        them at each use)."""
+        d = self.data
+        bq, bv = self._bar_q, self._bar_v
+        self._qpos, self._qvel = d.qpos, d.qvel
+        self._bar_pos_view, self._bar_quat_view = d.qpos[bq:bq + 3], d.qpos[bq + 3:bq + 7]
+        self._bar_vel_view, self._bar_angvel_view = d.qvel[bv:bv + 6], d.qvel[bv + 3:bv + 6]
+        self._wrench_views = [(d.site_xmat[self._wrist_site[i]].reshape(3, 3),
+                               d.sensordata[af:af + 3], d.sensordata[am:am + 3])
+                              for i, (af, am) in enumerate(self._sensor)]
+
+    def reset(self, seed: int | None = None, scene: Scene | None = None,
+              built: tuple | None = None):
         """Start an episode on `scene`, or on the scene drawn from `seed` (same seed -> same scene
-        and, with the same actions, the same trajectory). Returns (obs, info)."""
+        and, with the same actions, the same trajectory). Returns (obs, info). `built`: the
+        result of `prebuild(scene)`, to skip the model build (the same model)."""
         if scene is None:
             if seed is None:
                 seed = int(self._rng.integers(0, TEST_SEED_BASE))
             scene = scene_from_seed(self.task, seed, self.params)
         self.scene = scene
-        self._load_model(scene)
+        self._load_model(scene, built)
         p, m, d = self.params, self.model, self.data
         mujoco.mj_resetData(m, d)
         cx, cy = scene.start_center
@@ -174,9 +234,12 @@ class TidyCarryEnv:
         if self.scene is None or self.outcome is not None:
             raise RuntimeError("call reset() before step() (and after an episode ends)")
         a = np.asarray(actions, dtype=np.float64)
-        if a.shape != (2, 3) or not np.isfinite(a).all():
+        rows = a.tolist() if a.shape == (2, 3) else None
+        isfinite = math.isfinite
+        if rows is None or not all(isfinite(v) for row in rows for v in row):
             raise ValueError("actions must be a finite (2, 3) array")
-        a = np.clip(a, -1.0, 1.0).tolist()
+        # np.clip, element by element (finite values: max then min, -0.0 kept)
+        a = [[min(max(v, -1.0), 1.0) for v in row] for row in rows]
         p = self.params
         events: list[str] = []
         peak = np.zeros((2, 2))
@@ -185,7 +248,10 @@ class TidyCarryEnv:
         for _ in range(p.physics_steps_per_decision):
             self._set_targets(a)
             self._step_events = []
-            step_events = self._physics_step(peak)
+            if self._native is not None and self.substep_hook is None:
+                step_events = self._physics_step_native(peak)
+            else:
+                step_events = self._physics_step(peak)
             self.physics_steps += 1
             events += step_events
             if self.record:
@@ -198,9 +264,10 @@ class TidyCarryEnv:
         self.bump_decisions += bumped
         if self.outcome is None:
             gx, gy = self.scene.goal
-            bx, by = self.data.qpos[self._bar_q], self.data.qpos[self._bar_q + 1]
+            qpos, qvel = self._qpos, self._qvel  # (views of self.data's arrays)
+            bx, by = qpos[self._bar_q], qpos[self._bar_q + 1]
             inside = (bx - gx) ** 2 + (by - gy) ** 2 <= p.success_radius**2
-            vx, vy = self.data.qvel[self._bar_v], self.data.qvel[self._bar_v + 1]
+            vx, vy = qvel[self._bar_v], qvel[self._bar_v + 1]
             stopped = vx * vx + vy * vy <= p.success_speed**2
             self._in_goal_s = self._in_goal_s + p.decision_dt if inside and stopped else 0.0
             if self._in_goal_s >= p.success_hold - 1e-9:
@@ -213,30 +280,37 @@ class TidyCarryEnv:
         terminated = self.outcome in ("success", "detach", "drop", "collision")
         truncated = self.outcome == "timeout"
         raw = self.raw_state()
-        return (self.observe(raw), 0.0, terminated, truncated,
+        # observe(raw) by the faster route to the same bits (obs.observe_raw)
+        return (observe_raw(raw, self.obs_space, self.params), 0.0, terminated, truncated,
                 self._info(events, peak, raw, bumped))
 
     def _set_targets(self, actions) -> None:
         """Turn each robot's (vx, vy, turn) into its grasp velocity and yaw-rate targets."""
-        p, d = self.params, self.data
-        bar_yaw = self.bar_yaw()
-        bx, by = d.qpos[self._bar_q], d.qpos[self._bar_q + 1]
+        p = self.params
+        # qpos as Python floats: the same double arithmetic as on numpy float64 scalars
+        q = self._qpos.tolist()
+        bq = self._bar_q
+        qw, qx_, qy_, qz = q[bq + 3:bq + 7]  # bar_yaw(), inline
+        bar_yaw = math.atan2(2 * (qw * qz + qx_ * qy_), 1 - 2 * (qy_ * qy_ + qz * qz))
+        bx, by = q[bq], q[bq + 1]
+        max_speed, yaw_rate_cap, rigid = p.max_speed, p.yaw_rate_cap, p.rigid_servo
+        f64 = np.float64  # vx, vy stay numpy float64 as before (lx, ly were numpy scalars)
         for i in range(2):
             ax, ay, turn = actions[i]
             th = bar_yaw + (math.pi if i == 1 else 0.0)
             c, s = math.cos(th), math.sin(th)
-            w = turn * p.yaw_rate_cap
+            w = turn * yaw_rate_cap
             qx, qy, _ = self._base_q[i]
-            lx, ly = d.qpos[qx] - bx, d.qpos[qy] - by
-            vx = p.max_speed * (ax * c - ay * s) - w * ly
-            vy = p.max_speed * (ax * s + ay * c) + w * lx
+            lx, ly = q[qx] - bx, q[qy] - by
+            vx = max_speed * (ax * c - ay * s) - w * ly
+            vy = max_speed * (ax * s + ay * c) + w * lx
             speed = math.hypot(vx, vy)
-            if speed > p.max_speed:
-                k = p.max_speed / speed
+            if speed > max_speed:
+                k = max_speed / speed
                 vx, vy = vx * k, vy * k
-                if p.rigid_servo:
+                if rigid:
                     w *= k
-            self._targets[i] = [vx, vy, w]
+            self._targets[i] = [f64(vx), f64(vy), w]
 
     def _physics_step(self, peak: np.ndarray) -> list[str]:
         """Run one 20 ms physics step substep by substep; stop early at an outcome.
@@ -322,6 +396,66 @@ class TidyCarryEnv:
                 self.outcome = "detach"
             if self.outcome is not None:
                 break
+        return _unique(events)
+
+    def _physics_step_native(self, peak: np.ndarray) -> list[str]:
+        """`_physics_step` with the substep loop in C (tidystep.c, the same arithmetic in the same
+        order): C runs substeps until one needs Python (a grip lets go, a contact exists, or a
+        contact is open and must be tracked after every substep), Python does that substep's
+        events and contacts exactly as `_physics_step` does, and C goes on."""
+        p, d = self.params, self.data
+        nat = self._stepper
+        if nat is None:
+            from who_leads.envs.tidycarry.native import Stepper
+
+            nat = self._stepper = Stepper(self._native, self)
+        if nat.params is not p:
+            nat.set_params(p)
+        st, ints = nat.state, nat.ints
+        st[0:3], st[3:6] = self._commands
+        st[6:9], st[9:12] = self._targets
+        st[16:20] = peak.reshape(4)
+        ints[0:2], ints[2:4] = self._above
+        run, args = nat.run, (nat.step, nat.model, nat.data, nat.const_ref, nat.state_ref,
+                              nat.ints_ref, nat.qvel_pre_ref)
+        on_error = nat.lib.error_slot
+        events: list[str] = []
+        left = p.substeps_per_physics_step
+        while left:
+            done = run(*args, left, 1 if self._contacts else 0, on_error)
+            if done < 0:  # what the Python loop raises: a MuJoCo error, a reading too large
+                nat.lib.raise_for(done)
+            left -= done
+            self.substeps += done
+            detach = False
+            if ints[4] or ints[5]:
+                for i in range(2):
+                    reason = ("force", "moment", "arm_limit")[ints[4 + i] - 1] if ints[4 + i] \
+                        else None
+                    if reason:
+                        detach = True
+                        events.append(f"detach:{ROBOT_NAMES[i]}")
+                        self._step_events.append({"type": "detach", "body": ROBOT_NAMES[i],
+                                                  "reason": reason})
+            if d.ncon or self._contacts:
+                contact_events = self._track_contacts()
+                events += contact_events
+                if self.outcome is None:
+                    if "drop" in contact_events:
+                        self.outcome = "drop"
+                    elif p.contact_ends_episode and any(e.startswith("collision")
+                                                        for e in contact_events):
+                        self.outcome = "collision"
+            if detach and self.outcome is None:
+                self.outcome = "detach"
+            if self.outcome is not None:
+                break
+        values = st.tolist()
+        self._commands = [values[0:3], values[3:6]]
+        self._norms = [values[12:14], values[14:16]]
+        peak[0], peak[1] = values[16:18], values[18:20]
+        counts = ints.tolist()
+        self._above = [counts[0:2], counts[2:4]]
         return _unique(events)
 
     def _read_norms(self) -> None:
@@ -426,14 +560,14 @@ class TidyCarryEnv:
 
     def bar_yaw(self) -> float:
         """Direction of the bar's long axis (minus -> plus end), from its current quaternion."""
-        w, x, y, z = self.data.qpos[self._bar_q + 3:self._bar_q + 7]
+        w, x, y, z = self._bar_quat_view.tolist()  # floats: the same arithmetic as float64 scalars
         return math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
 
     def bar_mat(self) -> np.ndarray:
         """Bar axes (columns: long, across, up) in world, from its current quaternion. (MuJoCo's
         xmat after mj_step still holds the state from before the last integration.)"""
         mat = np.empty(9)
-        mujoco.mju_quat2Mat(mat, self.data.qpos[self._bar_q + 3:self._bar_q + 7])
+        mujoco.mju_quat2Mat(mat, self._bar_quat_view)
         return mat.reshape(3, 3)
 
     def wrenches(self) -> np.ndarray:
@@ -442,30 +576,30 @@ class TidyCarryEnv:
         computed inside mj_step before integrating, i.e. it lags the positions by one 2 ms substep
         (the rotation into world axes uses the same instant)."""
         out = np.empty((2, 6))
-        sd = self.data.sensordata
-        for i, (af, am) in enumerate(self._sensor):
-            r = self.data.site_xmat[self._wrist_site[i]].reshape(3, 3)
-            out[i, :3] = r @ sd[af:af + 3]
-            out[i, 3:] = r @ sd[am:am + 3]
+        (r0, f0, m0), (r1, f1, m1) = self._wrench_views
+        out[0, :3] = r0 @ f0
+        out[0, 3:] = r0 @ m0
+        out[1, :3] = r1 @ f1
+        out[1, 3:] = r1 @ m1
         return out
 
     def raw_state(self) -> dict:
         """Everything the simulator knows, world frame, for building your own observation."""
-        d = self.data
-        bq, bv = self._bar_q, self._bar_v
+        # (the views made in _load_model: the same memory, shapes and strides as slicing here)
         bar_mat = self.bar_mat()
+        wrench = self.wrenches()  # once: nothing changes between the two reads it replaces
         return {
             "time": self.time,
             "time_limit": self.scene.time_limit_s,
-            "robot_pose": d.qpos[self._base_q_idx],  # (2, 3): x, y, yaw
-            "robot_vel": d.qvel[self._base_v_idx],  # (2, 3): vx, vy, yaw rate
-            "bar_pos": d.qpos[bq:bq + 3].copy(),
-            "bar_quat": d.qpos[bq + 3:bq + 7].copy(),  # w, x, y, z
+            "robot_pose": self._qpos[self._base_q_idx],  # (2, 3): x, y, yaw
+            "robot_vel": self._qvel[self._base_v_idx],  # (2, 3): vx, vy, yaw rate
+            "bar_pos": self._bar_pos_view.copy(),
+            "bar_quat": self._bar_quat_view.copy(),  # w, x, y, z
             "bar_mat": bar_mat,  # columns: long axis, across axis, up axis
-            "bar_vel": d.qvel[bv:bv + 6].copy(),  # linear (world), angular (bar frame, MuJoCo)
-            "bar_angvel_world": bar_mat @ d.qvel[bv + 3:bv + 6],
-            "wrench": self.wrenches(),  # true wrench (the detach rule uses it)
-            "wrench_sensed": self.wrenches() + self._noise,  # what the robot senses (spec v3 4.1)
+            "bar_vel": self._bar_vel_view.copy(),  # linear (world), angular (bar frame, MuJoCo)
+            "bar_angvel_world": bar_mat @ self._bar_angvel_view,
+            "wrench": wrench,  # true wrench (the detach rule uses it)
+            "wrench_sensed": wrench + self._noise,  # what the robot senses (spec v3 4.1)
             "goal": np.asarray(self.scene.goal, dtype=float),
         }
 
@@ -475,7 +609,7 @@ class TidyCarryEnv:
 
     def _info(self, events: list[str], peak: np.ndarray, raw: dict, bumped: bool) -> dict:
         gx, gy = self.scene.goal
-        bx, by = raw["bar_pos"][:2]
+        bx, by, _ = raw["bar_pos"].tolist()  # floats: the same subtraction and hypot
         return {
             "outcome": self.outcome,
             "events": events,
