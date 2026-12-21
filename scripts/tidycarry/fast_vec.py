@@ -213,7 +213,7 @@ class FastLanes:
         self.rows = {lane: slice(int(cut[lane]), int(cut[lane + 1])) for lane in range(a.lanes)}
         self.n_seats = int(cut[-1])
         self.lane_of = np.repeat(np.arange(a.lanes), self.seats)  # seat -> lane
-        dim = tp.policy_obs_dim(a.reader, a.reader_long)
+        dim = tp.critic_lane.learner_obs_dim(a)  # --critic-lane adds the critic's columns
         self.bufs = {"act": share((self.n_seats, 3), np.float32),
                      "obs": share((self.n_seats, dim), np.float32),
                      "guess": share((self.n_seats, 3), np.float32),

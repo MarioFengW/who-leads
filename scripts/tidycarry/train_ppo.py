@@ -146,6 +146,13 @@ before 2026-12-19. Both give the same numbers for the same arguments. --torch-th
 update's thread count, --collect-threads (default 1) the one used while collecting. progress.csv
 gets speed/* columns (seconds collecting, updating, waiting for the lanes, per rollout).
 
+--critic-lane (team proposal B2, default off): a critic that knows the lane. The value network
+also reads lane kind (self, self-mirror, pool, pool-mirror, scripted), scripted style, the scripted
+partner's compliance and both seats' sight ranges (critic_lane.py), appended after the actor's
+input; the actor reads only its usual input, and every model file written under the usual names is
+the plain policy over that input (loads as a pool partner, in evaluations and as a warm start as
+before); the full training model is kept in critic_lane/. Not with --reader-norm-init.
+
 Writes into --output-dir: cmd.txt (arguments), progress.csv (SB3 logger), outcomes.jsonl (one row
 per --log-every robot steps: episodes and outcome counts since the last row, the run board reads
 it), checkpoints/model_<steps>_steps.zip + vecnormalize_<steps>_steps.pkl, model.zip +
@@ -212,6 +219,7 @@ from reader import (  # noqa: E402, F401
     mirror_policy_obs,
     policy_obs_dim,
 )
+import critic_lane  # noqa: E402
 from reward import (  # noqa: E402, F401
     BASE_REACH,
     CLEAR_MARGIN,
@@ -344,6 +352,8 @@ def check_partner_args(a) -> None:
     check_speed_args(a)
     check_rest_args(a)
     check_clear_true_args(a)
+    if getattr(a, "critic_lane", False) and getattr(a, "reader_norm_init", 0):
+        raise SystemExit("--critic-lane with --reader-norm-init is not supported")
     if a.lanes < 1:
         raise SystemExit("--lanes must be >= 1")
     if a.pool_lanes < 0 or a.scripted_lanes < 0:
@@ -610,6 +620,10 @@ def main() -> None:
                     help="control run: shuffle the guess targets across the rollout's rows")
     ap.add_argument("--guess-feed", action="store_true",
                     help="feed the guess head's output (detached) into the actor's last layer")
+    ap.add_argument("--critic-lane", action="store_true",
+                    help="the value network also reads lane kind, scripted style and compliance "
+                         "and both sight ranges (critic_lane.py); the actor and saved models "
+                         "are unchanged")
     ap.add_argument("--std-set", default="",
                     help="F,L,T: set the action noise (standard deviations, not logs) after any "
                          "warm start")
@@ -670,27 +684,40 @@ def main() -> None:
                         gamma=args.gamma)
     if warm:
         venv.obs_rms, venv.ret_rms = warm["norm"].obs_rms, warm["norm"].ret_rms
+        if args.critic_lane:  # the critic's columns: mean 0 / var 1, the source's count
+            venv.obs_rms = critic_lane.widen_normalizer(venv.obs_rms, critic_lane.PRIV_DIM)
     ppo_kw = dict(n_steps=args.n_steps, batch_size=args.batch_size, n_epochs=args.epochs,
                   learning_rate=args.lr, gamma=args.gamma, gae_lambda=args.gae_lambda,
                   ent_coef=args.ent_coef, seed=args.seed, verbose=0,
                   policy_kwargs={"net_arch": [int(x) for x in args.net.split(",")]})
+    lane_critic = critic_lane.policy_class if args.critic_lane else (lambda p: p)
+    if args.critic_lane:  # the actor reads the first policy_obs_dim inputs
+        ppo_kw["policy_kwargs"]["actor_dim"] = policy_obs_dim(args.reader, args.reader_long)
     if args.guess_coef:
         from who_leads.envs.tidycarry.guess import GuessFeedPolicy, GuessPolicy, GuessPPO
         algo = std_bounded(GuessPPO, args.std_max) if args.std_max is not None else GuessPPO
         policy = GuessFeedPolicy if args.guess_feed else GuessPolicy  # --guess-feed
-        model = algo(policy, venv, guess_coef=args.guess_coef,
+        model = algo(lane_critic(policy), venv, guess_coef=args.guess_coef,
                      guess_clone=args.guess_clone, guess_shuffle=args.guess_shuffle,
                      guess_ahead=args.guess_ahead, guess_log=lambda: venv.venv.guess_log,
                      **ppo_kw)
     else:
         algo = std_bounded(PPO, args.std_max) if args.std_max is not None else PPO
-        model = algo("MlpPolicy", venv, **ppo_kw)
+        model = algo(lane_critic("MlpPolicy"), venv, **ppo_kw)
     if warm:
         warm_start_policy(model, args, warm)
     apply_std_args(model, args)
     if args.reader_norm_init:
         norm_init.init_added_channels(args, model, venv, warm, out)
     model.set_logger(configure(str(out), ["csv"]))
+    export = critic_lane.Export(model, venv, args) if args.critic_lane else None
+
+    def save(model_path: Path, norm_path: Path) -> None:  # --critic-lane: the plain files
+        if export is not None:
+            export.save(model_path, norm_path)
+        else:
+            model.save(model_path)
+            venv.save(str(norm_path))
     start = time.time()
     if args.partner_sampling == "failure":
         from sampling import Board
@@ -764,19 +791,20 @@ def main() -> None:
                     f.write(json.dumps(row) + "\n")
             if n >= self.next_ckpt:
                 self.next_ckpt += args.checkpoint_every
-                model.save(out / "checkpoints" / f"model_{n}_steps.zip")
-                venv.save(str(out / "checkpoints" / f"vecnormalize_{n}_steps.pkl"))
+                save(out / "checkpoints" / f"model_{n}_steps.zip",
+                     out / "checkpoints" / f"vecnormalize_{n}_steps.pkl")
             return True
 
     model.learn(total_timesteps=args.robot_steps, callback=Log())
-    model.save(out / "model.zip")
-    venv.save(str(out / "vecnormalize.pkl"))
+    save(out / "model.zip", out / "vecnormalize.pkl")
     venv.training = False
+    actor, actor_norm = export.sync() if export is not None else (model, venv)
+    actor_norm.training = False
 
     params = run_params(vars(args), "spec")
     report = {"rows": [], "summary": {}}
     for kind in eval_kinds(args.scenes):
-        rows = evaluate(model, venv, kind, args.eval_n, params, make_reader(args))
+        rows = evaluate(actor, actor_norm, kind, args.eval_n, params, make_reader(args))
         report["rows"] += rows
         report["summary"][kind] = summarize(rows)
     (out / "eval.json").write_text(json.dumps(report, indent=1))
