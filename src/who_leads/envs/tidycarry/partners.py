@@ -32,6 +32,16 @@ so firmness = 1 - c: how much of its own wish survives a pull. Styles:
              pulling steadily toward the true goal wins, so insisting pays in proportion to its
              error. It replaces wrong (2-3.5 m off and hardly winnable) in training mixes; it is
              not in val_suite's scripted group.
+    deform   bends its path under a steady pull (who-leads PROPOSAL B5): heads for the true goal
+             ignoring the post (no detour), c in [0.1, 0.3]. With n the perpendicular to the
+             direction bar centre -> goal and f = felt force . n, it keeps a sideways bias
+             b <- clip(exp(-dt / DEFORM_TAU) b + DEFORM_GAIN e dt, -DEFORM_CAP, DEFORM_CAP) m/s,
+             e = sign(f) min(DEFORM_SAT, max(0, |f| - DEFORM_DEAD)) N, and adds b n to its own
+             velocity before the follow mix (own speed capped at its drawn speed, then the usual
+             braking taper and stop radius). A steady 10 N pull gives about 0.2 m/s sideways after
+             0.8 s: every bit of steady, grip-safe pull bends its path a little (dense credit for
+             insisting, where offby's give-up is a cliff). It never gives up. Not in val_suite's
+             scripted group. `bias_replay` (preflight only) replaces b by a recorded trace.
 
 Partners are tools for practice and for probing; the learner never sees which style it has.
 Actions follow TidyCarryEnv.step: (forward, left, turn) in the robot's own bar frame, in [-1, 1].
@@ -44,7 +54,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-STYLES = ("easy", "firm", "wrong", "mild", "changer", "parker", "offby")
+STYLES = ("easy", "firm", "wrong", "mild", "changer", "parker", "offby", "deform")
 FOLLOW_FORCE = 8.0  # N of felt horizontal force that asks for full speed
 CLEARANCE = 1.0  # m: an obstacle within this of the straight path (plus its size) blocks it
 SIDE_OFFSET = 1.2  # m beyond the obstacle's size: where the detour point sits
@@ -61,7 +71,8 @@ GIVE_UP_FORCE = 3.0  # N of felt force against its own wish that counts as being
 # offby: a little softer than firm (0-0.3), a "sub-firm" partner; it leads when nobody pulls, and
 # its give-up (OFF_GIVE_UP) is what lets a steady pull toward the true goal win.
 COMPLIANCE = {"easy": (1.0, 1.0), "firm": (0.0, 0.3), "wrong": (0.2, 0.5), "mild": (0.1, 0.4),
-              "changer": (0.0, 0.3), "parker": (0.05, 0.35), "offby": (0.1, 0.5)}
+              "changer": (0.0, 0.3), "parker": (0.05, 0.35), "offby": (0.1, 0.5),
+              "deform": (0.1, 0.3)}
 # parker: the spot is at most this far from the goal (m); 0.15 = 60% of Params.success_radius
 # (0.25), so a bar centre a few cm off the spot is still inside the success circle
 PARK_SPOT = 0.15
@@ -69,6 +80,11 @@ PARK_BRAKE = (0.3, 1.0)  # m: parker's braking distance is drawn from this range
 OFF_RANGE = (0.3, 2.0)  # m: offby's spot is this far from the goal (drawn uniformly, before clip)
 OFF_GIVE_UP = (0.5, 2.0)  # s of being pulled against its wish before offby gives up
 ARENA_MARGIN = 1.5  # m: wrong's and offby's spots stay this far inside the arena walls
+DEFORM_TAU = 1.5  # s: deform's sideways bias decays with this time constant
+DEFORM_GAIN = 0.045  # m/s of bias per N of effective pull per s
+DEFORM_DEAD = 3.0  # N: sideways pull up to this is ignored (light signals and noise)
+DEFORM_SAT = 11.0  # N of effective pull at most (pulls above 14 N count as 14)
+DEFORM_CAP = 0.35  # m/s: |bias| at most
 
 
 def _blocker(scene, c: np.ndarray, g: np.ndarray):
@@ -103,6 +119,9 @@ class Scripted:
     wrong_spot: np.ndarray | None = None
     park_spot: np.ndarray | None = None  # parker only (drawn per trip)
     off_spot: np.ndarray | None = None  # offby only (drawn per trip)
+    bias: float = 0.0  # deform only: sideways bias b (m/s) along n
+    bias_trace: list | None = None  # deform only: b after each decision of this trip
+    bias_replay: np.ndarray | None = None  # deform only, preflight: use these b, not the felt pull
     brake: float = SLOW_RADIUS
     parked: bool = False
     resisted: float = 0.0
@@ -160,6 +179,8 @@ class Scripted:
                                     (w - ARENA_MARGIN, h - ARENA_MARGIN))
             self.info.update(offset=round(float(np.hypot(*(self.off_spot - g))), 3),
                              offset_drawn=round(r, 3), give_up_after=round(self.give_up_after, 3))
+        # deform draws nothing of its own (its bias starts at 0), so every style draws as before
+        self.bias, self.bias_trace = 0.0, ([] if self.style == "deform" else None)
 
     def target(self, env, c: np.ndarray) -> tuple[np.ndarray, bool]:
         """(point to head for now, whether it is the final target). A blocking obstacle starts a
@@ -170,7 +191,7 @@ class Scripted:
              else self.park_spot if self.park_spot is not None
              else self.off_spot if self.off_spot is not None
              else np.asarray(env.scene.goal, float))
-        if self.detour is None:
+        if self.detour is None and self.style != "deform":  # deform ignores the post
             b = _blocker(env.scene, c, g)
             if b is not None:
                 p, size = b
@@ -191,6 +212,33 @@ class Scripted:
             side = -self.side if self.switched else self.side
         return p + side * n * (size + SIDE_OFFSET) + u * max(0.0, along + 1.0), False
 
+    def _deform(self, felt: np.ndarray, d: np.ndarray, dist: float, speed: float,
+                dt: float) -> np.ndarray:
+        """deform's own velocity: update the bias b from the felt sideways pull (or take it from
+        bias_replay), then head for the goal with b n added, capped at its drawn speed, with the
+        braking taper (speed / self.speed) and stop radius of the other styles."""
+        if dist > 1e-9:
+            u = d / dist
+            n = np.array((-u[1], u[0]))
+            f = float(felt @ n)
+            e = math.copysign(min(DEFORM_SAT, max(0.0, abs(f) - DEFORM_DEAD)), f)
+        else:  # on the goal: no direction, the bias only decays
+            n, e = np.zeros(2), 0.0
+        if self.bias_replay is not None:
+            k = len(self.bias_trace)
+            self.bias = float(self.bias_replay[k]) if k < len(self.bias_replay) else 0.0
+        else:
+            self.bias = float(np.clip(math.exp(-dt / DEFORM_TAU) * self.bias
+                                      + DEFORM_GAIN * e * dt, -DEFORM_CAP, DEFORM_CAP))
+        self.bias_trace.append(self.bias)
+        if dist <= STOP_RADIUS:
+            return np.zeros(2)
+        w = d / dist * self.speed + self.bias * n
+        norm = float(np.hypot(*w))
+        if norm > self.speed:
+            w = w * (self.speed / norm)
+        return w * (speed / self.speed)
+
     def act(self, env) -> np.ndarray:
         raw = env.raw_state()
         p, i = env.params, self.seat
@@ -205,6 +253,8 @@ class Scripted:
             self.parked = True  # parker: from now on its own wish is to stand still
             self.info["parked_at"] = round(env.time, 2)
         own = d / dist * speed if dist > STOP_RADIUS and not self.parked else np.zeros(2)
+        if self.style == "deform":
+            own = self._deform(felt, d, dist, speed, p.decision_dt)
         if self.style in ("mild", "offby") and not self.gave_up and dist > STOP_RADIUS:
             against = float(felt @ (d / dist)) < -GIVE_UP_FORCE
             self.resisted = self.resisted + p.decision_dt if against else 0.0
