@@ -15,6 +15,9 @@ from who_leads.envs.tidycarry.scene import (
     TASKS,
     Scene,
     Shape,
+    _finish,
+    _sample_scene_steps,
+    has_roomy_route_steps,
     sample_scene,
     scene_from_seed,
     scene_from_seed_steps,
@@ -27,8 +30,14 @@ EXAM_LIKE = ("T1e", "T4e", "T8e")  # training seeds, the spec's "eval" layout (e
 SCENE_KINDS = tuple(t for t in TASKS if t != "Maze") + tuple(EMPTY_TRIPS) + T1_AIDS + EXAM_LIKE
 
 
-def empty_scene(kind: str, seed: int, params: Params) -> Scene:
-    """Empty arena, random start pose, goal at a 1-3 m (short) or 3-7 m (long) trip."""
+def empty_scene(kind: str, seed: int, params: Params, route_margin: float | None = None) -> Scene:
+    """Empty arena, random start pose, goal at a 1-3 m (short) or 3-7 m (long) trip.
+    `route_margin` (None or 0 = off): draw again (same stream) until the scene has a roomy route
+    (scene.has_roomy_route_steps: in an empty arena it only fails for a goal in a corner)."""
+    return _finish(_empty_scene_steps(kind, seed, params, route_margin))
+
+
+def _empty_scene_steps(kind: str, seed: int, params: Params, route_margin: float | None):
     rng = np.random.default_rng([99, seed])
     lo, hi = EMPTY_TRIPS[kind]
     w, h = params.arena
@@ -39,6 +48,8 @@ def empty_scene(kind: str, seed: int, params: Params) -> Scene:
         sc = Scene(kind, seed, params.arena, (), (), start, float(rng.uniform(-math.pi, math.pi)),
                    goal, params.time_limit)
         if wall_clear(sc, goal):
+            if route_margin and not (yield from has_roomy_route_steps(sc, params, route_margin)):
+                continue
             return sc
 
 
@@ -75,28 +86,45 @@ def task_of(kind: str) -> str:
     return kind[:-1] if kind in EXAM_LIKE else "T1"
 
 
-def make_scene(kind: str, seed: int, params: Params, layout: str = "train") -> Scene:
+def make_scene(kind: str, seed: int, params: Params, layout: str = "train",
+               route_margin: float | None = None) -> Scene:
+    """The scene of a kind and seed. `route_margin` M (train_ppo --route-margin; None or 0 = off,
+    the scenes of before): every kind's scene has a roomy route with margin M
+    (scene._sample_scene_steps; T1small is the roomy T1 scene with its post halved, which only
+    adds room)."""
+    return _finish(_make_scene_steps(kind, seed, params, layout, route_margin or None, False))
+
+
+def make_scene_steps(kind: str, seed: int, params: Params, route_margin: float | None = None):
+    """`make_scene` (training layout) in slices: a generator that returns the same scene. The
+    route checks are the work worth slicing (scene.route_steps of the exam-like kinds,
+    scene.has_roomy_route_steps of every kind with `route_margin`)."""
+    return (yield from _make_scene_steps(kind, seed, params, "train", route_margin or None, True))
+
+
+def _make_scene_steps(kind: str, seed: int, params: Params, layout: str,
+                      route_margin: float | None, sliced: bool):
+    def seeded(task: str, layout: str):
+        if sliced:
+            return (yield from scene_from_seed_steps(task, seed, params, layout, route_margin))
+        return scene_from_seed(task, seed, params, layout, route_margin)
+
     if kind in EXAM_LIKE:
-        return scene_from_seed(kind[:-1], seed, params, "eval")
+        return (yield from seeded(kind[:-1], "eval"))
     if kind in EMPTY_TRIPS:
-        return empty_scene(kind, seed, params)
+        return (yield from _empty_scene_steps(kind, seed, params, route_margin))
     if kind == "T1clear":
         rng = np.random.default_rng([_TASK_CODE["T1"], 7, int(seed)])
-        return sample_scene("T1", rng, params, seed=int(seed), blocked=False)
+        if not route_margin:
+            return sample_scene("T1", rng, params, seed=int(seed), blocked=False)
+        return (yield from _sample_scene_steps("T1", rng, params, int(seed), 10_000, False,
+                                               "train", sliced, route_margin))
     if kind == "T1small":
-        sc = scene_from_seed("T1", seed, params)
+        sc = yield from seeded("T1", "train")
         obs = tuple(Shape("cylinder", o.center, radius=o.radius / 2) for o in sc.obstacles)
         return Scene(sc.task, sc.seed, sc.arena, sc.walls, obs, sc.start_center, sc.start_yaw,
                      sc.goal, sc.time_limit_s)
-    return scene_from_seed(kind, seed, params, layout)
-
-
-def make_scene_steps(kind: str, seed: int, params: Params):
-    """`make_scene` (training layout) in slices: a generator that returns the same scene. Only
-    the exam-like kinds have work worth slicing (their route check, scene.route_steps)."""
-    if kind in EXAM_LIKE:
-        return (yield from scene_from_seed_steps(kind[:-1], seed, params, "eval"))
-    return make_scene(kind, seed, params)
+    return (yield from seeded(kind, layout))
 
 
 def eval_kinds(spec: str) -> list[str]:

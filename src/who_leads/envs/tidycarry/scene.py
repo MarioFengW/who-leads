@@ -343,9 +343,10 @@ def transition_clear(scene: Scene, a, b, params: Params | None = None,
     return True
 
 
-def route_length(scene: Scene, params: Params | None = None) -> float | None:
+def route_length(scene: Scene, params: Params | None = None,
+                 margin: float = ROUTE_MARGIN) -> float | None:
     """Length (m, bar centre path) of the verified route from `route`, or None."""
-    r = route(scene, params)
+    r = route(scene, params, margin)
     return None if r is None else r[0]
 
 
@@ -365,19 +366,20 @@ def _finish(steps):
 
 
 @functools.lru_cache(maxsize=4096)
-def route(scene: Scene, params: Params | None = None):
+def route(scene: Scene, params: Params | None = None, margin: float = ROUTE_MARGIN):
     """(length, poses) of a route for the pair from its exact start pose to the goal
     (any final yaw), or None if none is found. Search: a grid of ROUTE_CELL m and ROUTE_YAWS bar
-    yaws (moves: 8 neighbours in xy, or one yaw step in place) whose nodes keep ROUTE_MARGIN from
-    every wall and obstacle (a raster estimate). Proof: every move of the returned route, from the
-    exact start pose to the first node and from the last node to the exact goal, is checked with
-    `transition_clear` (exact rectangles along the swept move); a move that fails is removed and
-    the search runs again. So a returned length is a verified route for a rigid pair; it does not
-    show that robots will find it, and None can mean the grid is too coarse for a tight route."""
-    return _finish(route_steps(scene, params))
+    yaws (moves: 8 neighbours in xy, or one yaw step in place) whose nodes keep `margin` (default
+    ROUTE_MARGIN) from every wall and obstacle (a raster estimate). Proof: every move of the
+    returned route, from the exact start pose to the first node and from the last node to the
+    exact goal, is checked with `transition_clear` (exact rectangles along the swept move, the
+    pair grown by `margin` on every side); a move that fails is removed and the search runs
+    again. So a returned length is a verified route for a rigid pair; it does not show that
+    robots will find it, and None can mean the grid is too coarse for a tight route."""
+    return _finish(route_steps(scene, params, margin))
 
 
-def route_steps(scene: Scene, params: Params | None = None):
+def route_steps(scene: Scene, params: Params | None = None, margin: float = ROUTE_MARGIN):
     """`route` in slices: a generator that yields between slices of work (about 0.1 ms each, a
     few of 1 ms) and returns `route`'s result, so a caller can do the check in spare moments
     (train_ppo builds the next trip's scene while a lane waits). Not cached.
@@ -407,7 +409,7 @@ def route_steps(scene: Scene, params: Params | None = None):
             rows = slice(a, a + _SLICE_ROWS)
             field[rows] = np.minimum(field[rows], _one_shape_distance(raster[rows], s))
             yield
-    clear = (field >= ROUTE_MARGIN + FIELD_CELL / math.sqrt(2)).ravel()
+    clear = (field >= margin + FIELD_CELL / math.sqrt(2)).ravel()
     free = np.zeros((ROUTE_YAWS, nx, ny), dtype=bool)
     for k in range(ROUTE_YAWS):
         # the pair's points at node (k, x, y) are (gx[x] + off.real, gy[y] + off.imag): x and y
@@ -455,7 +457,7 @@ def route_steps(scene: Scene, params: Params | None = None):
             for k in {math.floor(syaw) % ROUTE_YAWS, math.ceil(syaw) % ROUTE_YAWS}:
                 if 0 <= x < nx and 0 <= y < ny and free[k, x, y]:
                     node = ident(k, x, y)
-                    if transition_clear(scene, start, pose(node), p):
+                    if transition_clear(scene, start, pose(node), p, margin):
                         entries[node] = math.dist(scene.start_center, pose(node)[:2])
                     yield
     tx, ty = (v / ROUTE_CELL for v in scene.goal)
@@ -490,7 +492,7 @@ def route_steps(scene: Scene, params: Params | None = None):
                 if i in shut_exits:
                     pass
                 elif i in open_exits or transition_clear(
-                        scene, pose(i), (*scene.goal, pose(i)[2]), p):
+                        scene, pose(i), (*scene.goal, pose(i)[2]), p, margin):
                     open_exits.add(i)
                     end = i
                     break
@@ -560,7 +562,7 @@ def route_steps(scene: Scene, params: Params | None = None):
         for u, v in zip(path, path[1:], strict=False):
             if (u, v) in checked:
                 continue
-            ok = transition_clear(scene, pose(u), pose(v), p)
+            ok = transition_clear(scene, pose(u), pose(v), p, margin)
             yield
             if ok:
                 checked.add((u, v))
@@ -574,6 +576,214 @@ def route_steps(scene: Scene, params: Params | None = None):
         banned.setdefault(bad[0], set()).add(bad[1])
         banned.setdefault(bad[1], set()).add(bad[0])
     return None
+
+
+# ---------------------------------------------------------------------------------------------
+# roomy routes: a route with clearance to spare, proven fast (training scenes, --route-margin)
+# ---------------------------------------------------------------------------------------------
+
+ROOMY_CELL = 0.1  # m, grid of the fast proof
+ROOMY_YAWS = 36  # bar yaw steps over pi of the fast proof
+ROOMY_MAX_NODES = 20_000  # nodes the fast proof may expand before it gives up
+_ROOMY_EPS = 1e-6  # m, slack for rounding in the fast proof
+_ROOMY_BLOCK = 12_000  # grid nodes per slice of the fast proof's table
+
+
+def _grown_gap(center, yaw: float, half, shapes, arena) -> float:
+    """A lower bound (m) on the gap between the rectangle (center, half sizes, yaw) and the
+    nearest of `shapes` and of the arena's edges; never above the true gap. Discs: exact. Boxes:
+    the largest gap along the four edge directions of the two boxes (a separating axis)."""
+    cx, cy = center
+    hx, hy = half
+    c, s = math.cos(yaw), math.sin(yaw)
+    ex, ey = hx * abs(c) + hy * abs(s), hx * abs(s) + hy * abs(c)
+    w, h = arena
+    best = min(cx - ex, w - cx - ex, cy - ey, h - cy - ey)
+    for sh in shapes:
+        dx, dy = sh.center[0] - cx, sh.center[1] - cy
+        du, dv = dx * c + dy * s, -dx * s + dy * c  # the shape's centre in the rectangle's frame
+        if sh.type == "cylinder":
+            gap = math.hypot(max(abs(du) - hx, 0.0), max(abs(dv) - hy, 0.0)) - sh.radius
+        else:
+            bx, by = sh.half
+            rc, rs = math.cos(sh.yaw - yaw), math.sin(sh.yaw - yaw)  # the box's axes in that frame
+            gap = max(abs(du) - hx - (bx * abs(rc) + by * abs(rs)),
+                      abs(dv) - hy - (bx * abs(rs) + by * abs(rc)),
+                      abs(du * rc + dv * rs) - bx - (hx * abs(rc) + hy * abs(rs)),
+                      abs(-du * rs + dv * rc) - by - (hx * abs(rs) + hy * abs(rc)))
+        best = min(best, gap)
+    return best
+
+
+def roomy_route_steps(scene: Scene, params: Params | None = None, margin: float = ROUTE_MARGIN,
+                      cell: float = ROOMY_CELL, yaws: int = ROOMY_YAWS,
+                      max_nodes: int = ROOMY_MAX_NODES):
+    """A fast proof that the pair, grown by `margin` on every side, can go from its exact start
+    pose to the goal (any final yaw) without touching anything: a generator (slices of about
+    0.1 ms) that returns the poses (x, y, yaw) of such a route, or None when it finds none (None
+    proves nothing: `route_steps` may still find a tight route).
+
+    No move is checked on its own. Instead every grid node (`cell` m, `yaws` yaws over pi) on the
+    route keeps the grown pair at least `slack` away from everything (`_grown_gap`, a lower
+    bound from the true shapes), and two neighbouring nodes differ by one cell along x or y
+    (every point of the pair moves cell / 2 at most from the nearer node) or by one yaw step in
+    place (at most reach * step / 2, reach = the grown pair's half diagonal); slack is the
+    larger of the two. So the grown pair touches nothing anywhere along a move between two such
+    nodes. The start pose joins the grid by a turn in place to a grid yaw and then a straight
+    move to a grid node, the goal by a straight move from a grid node, each end pose of these
+    moves with the gap its move needs. Every move is one `transition_clear(..., margin)` passes
+    (tests check it on the returned poses)."""
+    p = params or Params()
+    w, h = scene.arena
+    a, b = p.pair_half_extent
+    half = (a + margin, b + margin)
+    hx, hy = half
+    reach = math.hypot(hx, hy)
+    step = math.pi / yaws
+    slack = max(cell / 2, reach * step / 2) + _ROOMY_EPS
+    shapes = scene.walls + scene.obstacles
+    nx, ny = int(round(w / cell)) + 1, int(round(h / cell)) + 1
+    theta = np.arange(yaws) * step
+    cos, sin = np.cos(theta), np.sin(theta)
+    gx, gy = np.arange(nx) * cell, np.arange(ny) * cell
+    # the arena: the grown pair's extent along x and y at each yaw
+    ex, ey = hx * np.abs(cos) + hy * np.abs(sin), hx * np.abs(sin) + hy * np.abs(cos)
+    safe = (((gx - ex[:, None] >= slack) & (gx + ex[:, None] <= w - slack))[:, :, None]
+            & ((gy - ey[:, None] >= slack) & (gy + ey[:, None] <= h - slack))[:, None, :])
+    yield
+    for sh in shapes:
+        box = sh.type == "box"
+        size = math.hypot(*sh.half) if box else sh.radius
+        far = reach + size + slack  # nodes farther than this from the shape's centre are safe
+        i0, i1 = max(0, math.ceil((sh.center[0] - far) / cell)), min(nx - 1, math.floor(
+            (sh.center[0] + far) / cell))
+        j0, j1 = max(0, math.ceil((sh.center[1] - far) / cell)), min(ny - 1, math.floor(
+            (sh.center[1] + far) / cell))
+        if i1 < i0 or j1 < j0:
+            continue
+        dx = (sh.center[0] - gx[i0:i1 + 1])[None, :, None]
+        dy = (sh.center[1] - gy[j0:j1 + 1])[None, None, :]
+        per = max(1, _ROOMY_BLOCK // ((i1 - i0 + 1) * (j1 - j0 + 1)))  # yaws per slice
+        for k0 in range(0, yaws, per):
+            ks = slice(k0, k0 + per)
+            c, s = cos[ks, None, None], sin[ks, None, None]
+            du, dv = dx * c + dy * s, dy * c - dx * s
+            if box:
+                rel = sh.yaw - theta[ks]
+                rc, rs = np.abs(np.cos(rel))[:, None, None], np.abs(np.sin(rel))[:, None, None]
+                bx, by = sh.half
+                cb, sb = math.cos(sh.yaw), math.sin(sh.yaw)
+                gap = np.maximum(
+                    np.maximum(np.abs(du) - (hx + bx * rc + by * rs),
+                               np.abs(dv) - (hy + bx * rs + by * rc)),
+                    np.maximum(np.abs(dx * cb + dy * sb) - (bx + hx * rc + hy * rs),
+                               np.abs(dy * cb - dx * sb) - (by + hx * rs + hy * rc)))
+            else:
+                gap = np.hypot(np.maximum(np.abs(du) - hx, 0.0),
+                               np.maximum(np.abs(dv) - hy, 0.0)) - sh.radius
+            safe[ks, i0:i1 + 1, j0:j1 + 1] &= gap >= slack
+            yield
+    table = safe.tobytes()  # node (k, i, j) at (k * nx + i) * ny + j
+    layer = nx * ny
+    total = yaws * layer
+    yield
+
+    def pose(node: int):
+        k, rest = divmod(node, layer)
+        i, j = divmod(rest, ny)
+        return (i * cell, j * cell, k * step)
+
+    def near(v: float, n: int):
+        return {q for q in (math.floor(v / cell), math.ceil(v / cell)) if 0 <= q < n}
+
+    # start: turn in place to a grid yaw, then straight to a grid node
+    sx, sy = scene.start_center
+    start = (sx, sy, scene.start_yaw)
+    room = _grown_gap(scene.start_center, scene.start_yaw, half, shapes, scene.arena)
+    at = (scene.start_yaw % math.pi) / step
+    parent: dict = {}
+    for k in {math.floor(at) % yaws, math.ceil(at) % yaws}:
+        turn = abs((k * step - scene.start_yaw + math.pi / 2) % math.pi - math.pi / 2)
+        need = reach * turn / 2 + _ROOMY_EPS
+        if room < need:
+            continue
+        turned = _grown_gap(scene.start_center, k * step, half, shapes, scene.arena)
+        for i in near(sx, nx):
+            for j in near(sy, ny):
+                node = (k * nx + i) * ny + j
+                move = math.dist((sx, sy), (i * cell, j * cell)) / 2 + _ROOMY_EPS
+                if table[node] and turned >= max(need, move):
+                    parent[node] = (sx, sy, k * step)
+    yield
+    # goal: straight from a grid node, at that node's yaw
+    tx, ty = scene.goal
+    exits = set()
+    for k in range(yaws):
+        there = _grown_gap(scene.goal, k * step, half, shapes, scene.arena)
+        for i in near(tx, nx):
+            for j in near(ty, ny):
+                node = (k * nx + i) * ny + j
+                if table[node] and there >= math.dist((tx, ty), (i * cell, j * cell)) / 2 + \
+                        _ROOMY_EPS:
+                    exits.add(node)
+    yield
+    if not parent or not exits:
+        return None
+    # best-first search toward the goal over the safe nodes (edge nodes of the grid are never
+    # safe, so a safe node's neighbours are all inside the table)
+    gi, gj = tx / cell, ty / cell
+    heap = [(math.hypot(node % layer // ny - gi, node % ny - gj), node) for node in parent]
+    heapq.heapify(heap)
+    seen = bytearray(total)
+    for _, node in heap:
+        seen[node] = 1
+    end = None
+    for count in range(1, max_nodes + 1):
+        if not heap:
+            return None
+        _, node = heapq.heappop(heap)
+        if node in exits:
+            end = node
+            break
+        if not count % 64:
+            yield
+        for nxt in (node - 1, node + 1, node - ny, node + ny, (node - layer) % total,
+                    (node + layer) % total):
+            if table[nxt] and not seen[nxt]:
+                seen[nxt] = 1
+                parent[nxt] = node
+                rest = nxt % layer
+                heapq.heappush(heap, (math.hypot(rest // ny - gi, rest % ny - gj), nxt))
+    if end is None:
+        return None
+    path = [end]
+    while not isinstance(parent[path[-1]], tuple):
+        path.append(parent[path[-1]])
+    turned = parent[path[-1]]
+    poses = [start, turned] + [pose(n) for n in reversed(path)] + [(tx, ty, pose(end)[2])]
+    return tuple(poses)
+
+
+def has_roomy_route_steps(scene: Scene, params: Params | None = None,
+                          margin: float = ROUTE_MARGIN):
+    """True if a route exists on which the pair, grown by `margin` on every side, touches
+    nothing from its exact start pose to the goal: a generator in slices that returns a bool.
+    The fast proof (`roomy_route_steps`) first; when it finds none, the full search with every
+    move checked (`route_steps` with this margin). False without a search when the grown pair
+    already touches something at the start pose."""
+    p = params or Params()
+    if pair_hits(scene, scene.start_center, scene.start_yaw, scene.walls + scene.obstacles,
+                 margin=margin, params=p):
+        return False
+    if (yield from roomy_route_steps(scene, p, margin)) is not None:
+        return True
+    return (yield from route_steps(scene, p, margin)) is not None
+
+
+def has_roomy_route(scene: Scene, params: Params | None = None,
+                    margin: float = ROUTE_MARGIN) -> bool:
+    """`has_roomy_route_steps` run to the end."""
+    return _finish(has_roomy_route_steps(scene, params, margin))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -636,19 +846,31 @@ def _draw_start_goal(rng, arena, layout: str):
 
 def sample_scene(task: str, rng: np.random.Generator, params: Params | None = None,
                  seed: int | None = None, max_tries: int = 10_000,
-                 blocked: bool | None = None, layout: str = "train") -> Scene:
+                 blocked: bool | None = None, layout: str = "train",
+                 route_margin: float | None = None) -> Scene:
     """Draw one valid scene. Deterministic given the rng state. `blocked`: whether it must be in
     the way (None: drawn, True with probability IN_THE_WAY_SHARE). `layout`: "train" or "eval"
-    (module docstring)."""
-    return _finish(_sample_scene_steps(task, rng, params, seed, max_tries, blocked, layout, False))
+    (module docstring). `route_margin` (m; None or 0 = off, the default): the scene must also
+    have a roomy route (`_sample_scene_steps`)."""
+    return _finish(_sample_scene_steps(task, rng, params, seed, max_tries, blocked, layout, False,
+                                       route_margin))
 
 
 def _sample_scene_steps(task: str, rng: np.random.Generator, params: Params | None,
                         seed: int | None, max_tries: int, blocked: bool | None, layout: str,
-                        sliced: bool):
+                        sliced: bool, route_margin: float | None = None):
     """`sample_scene` as a generator that returns the scene. `sliced`: the route check of an
     "eval" scene runs in slices (`route_steps`, yielding between them; not cached) instead of in
-    one go (`route`, cached). Same draws and the same scene either way."""
+    one go (`route`, cached). Same draws and the same scene either way.
+
+    `route_margin` M (train_ppo --route-margin; None or 0 = off: the draws, checks and scene of
+    before): every scene, in either layout, has a route on which the pair, grown by M on every
+    side, touches nothing from the start pose to the goal (`has_roomy_route_steps`). Two changes
+    to the drawing, both on the same random stream, so a seed whose scene already passes gets
+    that same scene: the start yaw is drawn until the pair has max(PAIR_MARGIN, M) of room at the
+    start pose (not just PAIR_MARGIN), and a scene without such a route is drawn again as a
+    whole. meta gets "route_margin": M. An "eval" scene still gets its route search with
+    ROUTE_MARGIN first (meta "geodesic_len_m")."""
     if task not in TASKS:
         raise ValueError(f"task must be one of {TASKS}, got {task!r}")
     if layout not in LAYOUTS:
@@ -679,9 +901,10 @@ def _sample_scene_steps(task: str, rng: np.random.Generator, params: Params | No
         if in_the_way(draft, p) != blocked or not goal_fits(draft, p):
             continue
         shapes = walls + tuple(obstacles)
+        start_room = max(PAIR_MARGIN, route_margin) if route_margin else PAIR_MARGIN
         for _ in range(50):  # start yaw by rejection
             yaw = float(rng.uniform(-math.pi, math.pi))
-            if not pair_hits(draft, start, yaw, shapes, params=p):
+            if not pair_hits(draft, start, yaw, shapes, margin=start_room, params=p):
                 scene = Scene(task, seed, arena, walls, tuple(obstacles), start, yaw, goal,
                               p.time_limit)
                 meta = {"layout": layout, "line_blocked": blocked}
@@ -694,26 +917,32 @@ def _sample_scene_steps(task: str, rng: np.random.Generator, params: Params | No
                     if length is None:
                         break  # no route: draw the whole scene again
                     meta["geodesic_len_m"] = length
+                if route_margin:
+                    if not (yield from has_roomy_route_steps(scene, p, route_margin)):
+                        break  # no roomy route: draw the whole scene again
+                    meta["route_margin"] = route_margin
                 return Scene(task, seed, arena, walls, tuple(obstacles), start, yaw, goal,
                              p.time_limit, meta)
     raise RuntimeError(f"no valid {task} scene in {max_tries} tries")
 
 
 @functools.lru_cache(maxsize=8192)
-def scene_from_seed(task: str, seed: int, params: Params | None = None, layout: str = "train"
-                    ) -> Scene:
+def scene_from_seed(task: str, seed: int, params: Params | None = None, layout: str = "train",
+                    route_margin: float | None = None) -> Scene:
     """The scene an env reset with this seed uses (the task is mixed into the rng; "eval" scenes
-    use their own rng stream). In the way unless seed % CLEAR_EVERY == 0. Cached."""
+    use their own rng stream). In the way unless seed % CLEAR_EVERY == 0. Cached. `route_margin`:
+    see `sample_scene` (off by default)."""
     return sample_scene(task, _seed_rng(task, seed, layout), params, seed=int(seed),
-                        blocked=blocked_by_seed(seed), layout=layout)
+                        blocked=blocked_by_seed(seed), layout=layout, route_margin=route_margin)
 
 
 def scene_from_seed_steps(task: str, seed: int, params: Params | None = None,
-                          layout: str = "train"):
-    """`scene_from_seed` in slices: a generator that yields between slices of the route check
-    (`route_steps`) and returns the same scene. Not cached."""
+                          layout: str = "train", route_margin: float | None = None):
+    """`scene_from_seed` in slices: a generator that yields between slices of the route checks
+    (`route_steps`, `has_roomy_route_steps`) and returns the same scene. Not cached."""
     return (yield from _sample_scene_steps(task, _seed_rng(task, seed, layout), params, int(seed),
-                                           10_000, blocked_by_seed(seed), layout, True))
+                                           10_000, blocked_by_seed(seed), layout, True,
+                                           route_margin))
 
 
 def _seed_rng(task: str, seed: int, layout: str) -> np.random.Generator:

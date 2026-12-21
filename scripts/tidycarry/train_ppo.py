@@ -44,6 +44,15 @@ Extra T1 kinds (training aids; eval always adds plain T1): T1clear (the post nev
 T1small (post radius halved, 0.2-0.4 m). T1e / T4e / T8e: training seeds in the exam's "eval" layout
 (start and goal zones at the two ends of the arena, >= 6 m, route-checked); they score as T1 / T4 /
 T8.
+--route-margin M (default 0 = off: the scenes of before, none checked except the exam-like kinds):
+every training scene of every kind has a route with room to spare. The pair (both bases and the
+bar as one rectangle), grown by M metres on every side, can go from its start pose to the goal
+without touching a wall or obstacle or leaving the arena (scene.has_roomy_route_steps: a fast
+proof on a fine grid, else the exam's route search with every move checked, at margin M instead
+of the exam's 0.05). The start yaw is drawn until the pair has max(0.10, M) of room at the start
+pose; a scene without such a route is drawn again as a whole, on the same random stream, so a
+seed whose scene already passes keeps that scene. Held-out test and validation scenes never use
+it. The checks run ahead of time in the lanes' spare moments (--prefetch).
 
 Night-1 options (Dec 18): --init-from MODEL.zip warm-starts weights and normalizer stats (a
 checkpoint loads its own vecnormalize_<N>_steps.pkl); --penalty-ramp N scales bump, strain and fail
@@ -323,6 +332,16 @@ def check_clear_true_args(a) -> None:
         raise SystemExit(f"--clear-margin must be finite and > 0 m, got {m}")
 
 
+ROUTE_MARGIN_MAX = 0.5  # m; beyond it most T8 scenes have no route at all
+
+
+def check_route_margin_args(a) -> None:
+    """Refuse a bad --route-margin before any worker starts."""
+    m = getattr(a, "route_margin", 0.0)
+    if not (math.isfinite(m) and 0.0 <= m <= ROUTE_MARGIN_MAX):
+        raise SystemExit(f"--route-margin must be in [0, {ROUTE_MARGIN_MAX}] m (0 = off), got {m}")
+
+
 def check_output_dir(a) -> None:
     """Refuse an output folder that is the run folder of the warm start or of a pool partner:
     the new run would overwrite the model, normalizer and cmd.txt it starts from (and its lineage
@@ -344,6 +363,7 @@ def check_partner_args(a) -> None:
     check_speed_args(a)
     check_rest_args(a)
     check_clear_true_args(a)
+    check_route_margin_args(a)
     if a.lanes < 1:
         raise SystemExit("--lanes must be >= 1")
     if a.pool_lanes < 0 or a.scripted_lanes < 0:
@@ -510,6 +530,9 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--output-dir", required=True)
     ap.add_argument("--scenes", default="T1")
+    ap.add_argument("--route-margin", type=float, default=0.0,
+                    help="M (m): every training scene has a route for the pair grown by M on "
+                         "every side (see docstring; 0 = off, the scenes of before)")
     ap.add_argument("--init-from", default="", help="warm start: model zip (+ its vecnormalize)")
     ap.add_argument("--init-layout", default="",
                     help="warm start: SHORT,LONG Reader windows of the source when it has no "

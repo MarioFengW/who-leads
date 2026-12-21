@@ -245,6 +245,8 @@ class Lane:
         self.sampler = make_sampler(a, lane, partners, self.weights)  # --partner-sampling
         self.partner_i = 0
         self.sight = make_sight(a, lane, self.params.obstacle_range)  # --sight-ranges
+        # --route-margin (scenes.make_scene): None when off, so the scenes are those of before
+        self.route_margin = getattr(a, "route_margin", 0.0) or None
         self.jobs: dict = {}  # (kind, seed) -> the scene of a coming trip, or its unfinished build
         self.misses = 0  # trips whose scene was not ready (built on the spot)
         self._begin()
@@ -276,9 +278,9 @@ class Lane:
         job = self.jobs.get((kind, seed))
         if isinstance(job, Scene):
             return job
-        self.misses += kind in EXAM_LIKE
+        self.misses += kind in EXAM_LIKE or self.route_margin is not None
         if job is None:
-            return make_scene(kind, seed, self.params)
+            return make_scene(kind, seed, self.params, route_margin=self.route_margin)
         while True:  # started but not finished: finish it now
             try:
                 next(job)
@@ -287,14 +289,16 @@ class Lane:
 
     def _plan(self) -> None:
         """Look `ahead` trips ahead on a copy of the scene stream and queue the scenes worth
-        building early (the kinds with a route check)."""
+        building early (the kinds with a route check; every kind with --route-margin)."""
         if not self.ahead:
             return
         peek, want = copy.deepcopy(self.rng), {}
+        every = self.route_margin is not None
         for _ in range(self.ahead):
             key = self._draw(peek)
-            if key[0] in EXAM_LIKE and key not in want:
-                want[key] = self.jobs.get(key) or make_scene_steps(*key, self.params)
+            if (every or key[0] in EXAM_LIKE) and key not in want:
+                want[key] = self.jobs.get(key) or make_scene_steps(*key, self.params,
+                                                                   self.route_margin)
         self.jobs = want
 
     def prefetch(self, depth: int) -> bool:
