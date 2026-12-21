@@ -145,7 +145,7 @@ def test_eval_scene_with_margin_zero_is_the_eval_scene():
 # -------------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("kind", kinds.SCENE_KINDS)
+@pytest.mark.parametrize("kind", [k for k in kinds.SCENE_KINDS if k != kinds.GOAL_APPROACH])
 def test_flag_off_training_scenes_are_those_of_the_base_commit(kind):
     p, n = Params(), _n_train(kind)
     want = TRAIN_DIGESTS[kind]
@@ -155,6 +155,17 @@ def test_flag_off_training_scenes_are_those_of_the_base_commit(kind):
         assert _digest(sc._finish(kinds.make_scene_steps(kind, s, p, m))
                        for s in range(n)) == want
     assert _digest(sc._finish(kinds.make_scene_steps(kind, s, p)) for s in range(n)) == want
+
+
+def test_goal_approach_ignores_route_margin():
+    """v3a17: goal-approach (B4, not in ddcbba1) keeps its own clearance check; --route-margin
+    leaves its scenes as they are, sliced or not."""
+    p = Params()
+    for s in range(3):
+        want = kinds.make_scene(kinds.GOAL_APPROACH, s, p).to_json()
+        assert kinds.make_scene(kinds.GOAL_APPROACH, s, p, route_margin=0.2).to_json() == want
+        assert sc._finish(kinds.make_scene_steps(kinds.GOAL_APPROACH, s, p, 0.2)).to_json() \
+            == want
 
 
 # -------------------------------------------------------------------------------------------------

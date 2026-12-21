@@ -61,6 +61,10 @@ of the exam's 0.05). The start yaw is drawn until the pair has max(0.10, M) of r
 pose; a scene without such a route is drawn again as a whole, on the same random stream, so a
 seed whose scene already passes keeps that scene. Held-out test and validation scenes never use
 it. The checks run ahead of time in the lanes' spare moments (--prefetch).
+goal-approach (PROPOSAL B4, plays as T1): a T1e scene with the start 0.8-1.6 m from the goal on its
+line, the bar yawed up to 20 deg, the pair already moving toward the goal at 0.15-0.40 m/s
+(env.reset starts bar, bases and servos at that velocity), a 15 s trip whose time input is
+(15 - t) / 45; a start closer than 0.2 m to a post or wall is redrawn (scenes.goal_approach_scene).
 
 Night-1 options (Dec 18): --init-from MODEL.zip warm-starts weights and normalizer stats (a
 checkpoint loads its own vecnormalize_<N>_steps.pkl); --penalty-ramp N scales bump, strain and fail

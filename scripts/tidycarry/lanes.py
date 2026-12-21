@@ -51,7 +51,11 @@ def use_native(env: TidyCarryEnv, mode: str) -> bool:
 
 
 def _obs(env: TidyCarryEnv, obs: np.ndarray) -> np.ndarray:
-    left = 1.0 - env.time / env.scene.time_limit_s
+    meta = env.scene.meta
+    if meta and "time_scale_s" in meta:  # goal-approach (scenes.py): a long trip's last seconds
+        left = (env.scene.time_limit_s - env.time) / meta["time_scale_s"]
+    else:
+        left = 1.0 - env.time / env.scene.time_limit_s
     if type(obs) is not np.ndarray or obs.dtype != np.float32 or obs.ndim != 2 \
             or obs.shape[0] != 2:
         return np.concatenate((obs, np.full((2, 1), left, np.float32)), axis=1)
