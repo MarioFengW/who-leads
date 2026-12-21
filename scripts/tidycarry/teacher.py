@@ -45,6 +45,7 @@ import numpy as np
 from reader import policy_obs_dim
 
 TEACH_DIM = 8
+WARMUP_MAX = 8.0  # s: below the normalizer's clip (10) of a warm-started time column (var 1)
 RANGE_CAP, RANGE_SCALE = 8.0, 4.0
 
 
@@ -116,6 +117,9 @@ def check(a) -> None:
         v = getattr(a, name, 0.0)
         if not (math.isfinite(v) and v >= 0.0):
             raise SystemExit(f"--{name.replace('_', '-')} must be finite and >= 0, got {v}")
+    if getattr(a, "teacher_warmup", 0.0) >= WARMUP_MAX:
+        raise SystemExit(f"--teacher-warmup must be below {WARMUP_MAX} s: the trip time is read "
+                         "back through the normalizer, which clips at 10 (warm-started: var 1)")
     if getattr(a, "teacher_epochs", 1) < 1:
         raise SystemExit("--teacher-epochs must be >= 1")
     if s == "student" and not getattr(a, "teacher_coef", 0.0):

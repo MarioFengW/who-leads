@@ -244,6 +244,41 @@ def test_advisor_weight():
     assert (out["kl"] >= 0).all()
 
 
+def test_the_phase_moves_the_student_toward_the_teacher():
+    """A few phase steps with a real learning rate lower KL(teacher || student) on the rows, and
+    leave the critic untouched (the phase reaches only the actor, std and advisor)."""
+    import gymnasium as gym
+
+    from who_leads.envs.tidycarry.critic import CriticLanePolicy
+
+    th.manual_seed(0)
+    a = argparse.Namespace(teacher_coef=1.0, teacher_alpha=0.0, teacher_warmup=0.0,
+                           teacher_epochs=1, std_max=None, std_set="")
+    pol = CriticLanePolicy(gym.spaces.Box(-np.inf, np.inf, (6,), np.float32),
+                           gym.spaces.Box(-1, 1, (3,), np.float32), lambda _: 1e-2,
+                           actor_dim=4, critic_dim=4, advisor=True)
+    holder = SimpleModel(pol)
+    cls = teach.with_advisor(object, a, (None, None), None, 4)
+    obs = th.randn(64, 6)
+    t_mean, t_std = th.full((64, 3), 0.5), th.full((64, 3), 0.3)
+    critic = {k: v.clone() for k, v in pol.state_dict().items() if "value" in k}
+    before = float(cls._teacher_loss(holder, obs, t_mean, t_std)["kl"].mean())
+    for _ in range(30):
+        out = cls._teacher_loss(holder, obs, t_mean, t_std)
+        pol.optimizer.zero_grad()
+        out["loss"].backward()
+        pol.optimizer.step()
+    after = float(cls._teacher_loss(holder, obs, t_mean, t_std)["kl"].mean())
+    assert after < 0.75 * before
+    assert all(th.equal(v, pol.state_dict()[k]) for k, v in critic.items())
+
+
+def test_warmup_must_stay_below_the_clip():
+    with pytest.raises(SystemExit, match="warmup"):
+        teach.check(_parse(["--teacher", "x.zip", "--teacher-coef", "1",
+                            "--teacher-warmup", "9"]))
+
+
 class SimpleModel:
     def __init__(self, pol):
         self.policy = pol
@@ -287,4 +322,9 @@ def test_gate_reads_easy_trips(tmp_path):
     (run / "outcomes.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
     out = subprocess.run([sys.executable, str(TRAIN.with_name("teacher_gate.py")), str(run),
                           "--last", "1"], check=True, capture_output=True, text=True)
-    assert json.loads(out.stdout)["pass"] is True
+    doc = json.loads(out.stdout)
+    assert doc["pass"] is True and doc["teacher"]["run"] == str(run)
+    out = subprocess.run([sys.executable, str(TRAIN.with_name("teacher_gate.py")), str(run),
+                          "--last", "1", "--control", str(run)], check=True, capture_output=True,
+                         text=True)
+    assert json.loads(out.stdout)["pass"] is False  # not 0.2 above itself
