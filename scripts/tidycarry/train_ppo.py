@@ -78,6 +78,10 @@ random seat; those lanes give the learner one seat only. Other lanes stay self-p
 counts pool trips under "<kind>@<partner>" ("<kind>@<partner>~m" when mirrored).
 --pool-mirror P: each pool trip, with probability P the partner runs through the left-right mirror
 (mirror.py: it keeps its skill but flips every left/right habit).
+--pool-goal-shift LO,HI and --pool-post-shift LO,HI (PROPOSAL B1, default off): on half the pool
+trips (own stream) the partner sees an edited world: its goal moved by LO-HI m, or the first blocker
+moved LO-HI m toward the side it would pass alone and grown as much (pool_edit.py).
+Trip records gain goal_shift / post_shift (+ post_seen) when on.
 
 Scripted partners (--scripted STYLE[:WEIGHT],... --scripted-lanes K): the K lanes after the pool
 lanes pair the learner with a scripted partner (partners.py: easy, firm, wrong, mild, changer,
@@ -201,6 +205,7 @@ from noise import (  # noqa: E402, F401
     std_args,
     std_bounded,
 )
+from pool_edit import parse_range  # noqa: E402
 from reader import (  # noqa: E402, F401
     LONG_WIDTH,
     READER_WIDTH,
@@ -358,6 +363,10 @@ def check_partner_args(a) -> None:
     parse_sight_pairs(a)
     if a.scripted and a.scripted_lanes < 1:
         raise SystemExit("--scripted needs --scripted-lanes K >= 1")
+    for flag in ("--pool-goal-shift", "--pool-post-shift"):  # pool_edit.py
+        if parse_range(getattr(a, flag[2:].replace("-", "_"), ""), flag) is not None and \
+                a.pool_lanes < 1:
+            raise SystemExit(f"{flag} needs pool lanes (--pool, --pool-lanes K >= 1)")
     if a.scripted_lanes and not a.scripted:
         raise SystemExit("--scripted-lanes needs --scripted STYLE,...")
     k_pool = min(a.pool_lanes, a.lanes) if a.pool else 0
@@ -535,6 +544,14 @@ def main() -> None:
                     help="M (m) of --r-clear-true: no cost at or beyond it (default 0.3)")
     ap.add_argument("--pool", default="", help="NAME=MODEL.zip,... frozen practice partners")
     ap.add_argument("--pool-lanes", type=int, default=0)
+    ap.add_argument("--pool-goal-shift", default="",
+                    help="LO,HI m: on half the pool trips (own stream) the partner sees its goal "
+                         "moved by a radius in [LO, HI], angle uniform, fixed for the trip "
+                         "(pool_edit.py; PROPOSAL B1, e.g. 0.10,0.30; default off)")
+    ap.add_argument("--pool-post-shift", default="",
+                    help="LO,HI m: on half the blocked pool trips the partner sees the first "
+                         "blocker moved by d in [LO, HI] toward the side it would pass alone and "
+                         "grown by d (pool_edit.py; B1's second arm, e.g. 0.2,0.4; default off)")
     ap.add_argument("--pool-mirror", type=float, default=0.0,
                     help="probability a pool trip's partner runs through the mirror")
     ap.add_argument("--self-mirror", type=float, default=0.0,

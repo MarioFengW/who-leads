@@ -14,6 +14,7 @@ from collections import deque
 from pathlib import Path
 
 import numpy as np
+from pool_edit import PoolEdit
 from reader import make_reader, mirror_policy_obs, policy_obs_dim
 from reward import ClearTrue, Rest, Reward, clearance_potential
 from sampling import make_sampler
@@ -245,6 +246,11 @@ class Lane:
         self.sampler = make_sampler(a, lane, partners, self.weights)  # --partner-sampling
         self.partner_i = 0
         self.sight = make_sight(a, lane, self.params.obstacle_range)  # --sight-ranges
+        # --pool-goal-shift / --pool-post-shift (pool_edit.py): pool lanes only, None when off
+        self.edit = (PoolEdit(a, lane, self.params)
+                     if partners and not self.scripted and (getattr(a, "pool_goal_shift", "")
+                                                            or getattr(a, "pool_post_shift", ""))
+                     else None)
         self.jobs: dict = {}  # (kind, seed) -> the scene of a coming trip, or its unfinished build
         self.misses = 0  # trips whose scene was not ready (built on the spot)
         self._begin()
@@ -345,6 +351,8 @@ class Lane:
                 self.partner_i = self.sampler.draw()
             self.partner = partners[self.partner_i]
             self.mirrored = bool(self.a.pool_mirror) and bool(prng.random() < self.a.pool_mirror)
+            if self.edit is not None:  # its own stream: every other draw is as without it
+                self.edit.draw(self.env.scene)
 
     def _begin(self) -> np.ndarray:
         obs, self.dist, self.kind = self._new_episode()
@@ -393,7 +401,8 @@ class Lane:
                 pa = self.partner[1].act(env)[None]
             else:
                 _, actor, memory = self.partner
-                po = mirror_obs(self.pobs) if self.mirrored else self.pobs  # the partner's view
+                po = self.pobs if self.edit is None else self.edit.edit(self.pobs, 1 - seat)
+                po = mirror_obs(po) if self.mirrored else po  # the partner's view
                 po = memory.obs(po) if memory else po
                 pa = actor.act(po[1 - seat:2 - seat])
                 pa = mirror_action(pa) if self.mirrored else pa
@@ -436,6 +445,8 @@ class Lane:
                 ep["sampling"] = self.sampler.state()
             if self.sight:
                 ep["sight"] = self.sight.record(self)
+            if self.edit is not None:
+                ep.update(self.edit.record())
             if self.rest is not None:
                 ep["rest"] = self.rest.total  # this trip's --r-rest pay (outcomes rows sum it)
             if self.clear is not None:  # --r-clear-true: its cost, the closest pass, all reward
