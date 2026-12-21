@@ -329,6 +329,14 @@ def transition_clear(scene: Scene, a, b, params: Params | None = None,
     touching a wall or obstacle or leaving the arena. Exact rectangle tests (`pair_hits`) every
     <= 2 cm and <= 1 degree along the move. The pair is the same turned by pi, so the shorter
     turn mod pi is used."""
+    return _finish(_transition_clear_steps(scene, a, b, params, margin))
+
+
+def _transition_clear_steps(scene: Scene, a, b, params: Params | None = None,
+                            margin: float = ROUTE_MARGIN):
+    """`transition_clear` in slices: a generator that yields after every rectangle test (each
+    about 0.05 ms) and returns the result. A whole move in one piece (up to 2 ms in a T8 scene)
+    made a lane late for its next decision when it was checked in a spare moment."""
     p = params or Params()
     shapes = scene.walls + scene.obstacles
     (x0, y0, t0), (x1, y1, t1) = a, b
@@ -340,6 +348,7 @@ def transition_clear(scene: Scene, a, b, params: Params | None = None,
         if pair_hits(scene, (x0 + f * (x1 - x0), y0 + f * (y1 - y0)), t0 + f * turn, shapes,
                      margin=margin, params=p):
             return False
+        yield
     return True
 
 
@@ -457,7 +466,7 @@ def route_steps(scene: Scene, params: Params | None = None, margin: float = ROUT
             for k in {math.floor(syaw) % ROUTE_YAWS, math.ceil(syaw) % ROUTE_YAWS}:
                 if 0 <= x < nx and 0 <= y < ny and free[k, x, y]:
                     node = ident(k, x, y)
-                    if transition_clear(scene, start, pose(node), p, margin):
+                    if (yield from _transition_clear_steps(scene, start, pose(node), p, margin)):
                         entries[node] = math.dist(scene.start_center, pose(node)[:2])
                     yield
     tx, ty = (v / ROUTE_CELL for v in scene.goal)
@@ -491,8 +500,8 @@ def route_steps(scene: Scene, params: Params | None = None, margin: float = ROUT
             if i in exits:
                 if i in shut_exits:
                     pass
-                elif i in open_exits or transition_clear(
-                        scene, pose(i), (*scene.goal, pose(i)[2]), p, margin):
+                elif i in open_exits or (yield from _transition_clear_steps(
+                        scene, pose(i), (*scene.goal, pose(i)[2]), p, margin)):
                     open_exits.add(i)
                     end = i
                     break
@@ -562,7 +571,7 @@ def route_steps(scene: Scene, params: Params | None = None, margin: float = ROUT
         for u, v in zip(path, path[1:], strict=False):
             if (u, v) in checked:
                 continue
-            ok = transition_clear(scene, pose(u), pose(v), p, margin)
+            ok = yield from _transition_clear_steps(scene, pose(u), pose(v), p, margin)
             yield
             if ok:
                 checked.add((u, v))
