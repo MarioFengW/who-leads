@@ -630,9 +630,11 @@ def roomy_route_steps(scene: Scene, params: Params | None = None, margin: float 
     place (at most reach * step / 2, reach = the grown pair's half diagonal); slack is the
     larger of the two. So the grown pair touches nothing anywhere along a move between two such
     nodes. The start pose joins the grid by a turn in place to a grid yaw and then a straight
-    move to a grid node, the goal by a straight move from a grid node, each end pose of these
-    moves with the gap its move needs. Every move is one `transition_clear(..., margin)` passes
-    (tests check it on the returned poses)."""
+    move to a grid node, the goal by a straight move from a grid node: the turn needs
+    reach * turn / 2 of room at both of its yaws, a straight move of length D needs the rooms at
+    its two ends to add up to D (the node's is at least slack, so the off-grid end needs
+    D - slack). Every move is one `transition_clear(..., margin)` passes (tests check it on the
+    returned poses)."""
     p = params or Params()
     w, h = scene.arena
     a, b = p.pair_half_extent
@@ -711,7 +713,9 @@ def roomy_route_steps(scene: Scene, params: Params | None = None, margin: float 
         for i in near(sx, nx):
             for j in near(sy, ny):
                 node = (k * nx + i) * ny + j
-                move = math.dist((sx, sy), (i * cell, j * cell)) / 2 + _ROOMY_EPS
+                # the straight move: the node has at least `slack` of room (the table), so the
+                # two ends' rooms add up to more than the move's length
+                move = math.dist((sx, sy), (i * cell, j * cell)) - slack + 2 * _ROOMY_EPS
                 if table[node] and turned >= max(need, move):
                     parent[node] = (sx, sy, k * step)
     yield
@@ -723,8 +727,8 @@ def roomy_route_steps(scene: Scene, params: Params | None = None, margin: float 
         for i in near(tx, nx):
             for j in near(ty, ny):
                 node = (k * nx + i) * ny + j
-                if table[node] and there >= math.dist((tx, ty), (i * cell, j * cell)) / 2 + \
-                        _ROOMY_EPS:
+                if table[node] and there >= math.dist((tx, ty), (i * cell, j * cell)) - slack \
+                        + 2 * _ROOMY_EPS:
                     exits.add(node)
     yield
     if not parent or not exits:
@@ -882,6 +886,8 @@ def _sample_scene_steps(task: str, rng: np.random.Generator, params: Params | No
     if blocked is None:
         blocked = bool(rng.random() < IN_THE_WAY_SHARE)
     for _ in range(max_tries):
+        if sliced and route_margin:
+            yield  # a draw that fails is thrown away here: every try is its own slice
         start, goal, heading = _draw_start_goal(rng, arena, layout)
         if layout == "eval" and math.dist(start, goal) < EVAL_MIN_TRIP:
             continue
@@ -902,6 +908,8 @@ def _sample_scene_steps(task: str, rng: np.random.Generator, params: Params | No
             continue
         shapes = walls + tuple(obstacles)
         start_room = max(PAIR_MARGIN, route_margin) if route_margin else PAIR_MARGIN
+        if sliced and route_margin:
+            yield
         for _ in range(50):  # start yaw by rejection
             yaw = float(rng.uniform(-math.pi, math.pi))
             if not pair_hits(draft, start, yaw, shapes, margin=start_room, params=p):
