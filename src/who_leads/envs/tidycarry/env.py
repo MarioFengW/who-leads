@@ -77,6 +77,18 @@ class TidyCarryEnv:
         self.frames: list[dict] = []
         self.substep_hook = None  # callable(env) run before every mj_step (used by probe.py)
         self.obs_space: ObsSpace | None = None
+        self._native = None  # native.Library after use_native(): the substep loop runs in C
+        self._stepper = None  # native.Stepper of the current model
+
+    def use_native(self) -> None:
+        """Run the substep loop of `_physics_step` in C from now on (native.py: built on first
+        use; the same numbers to the last bit). Raises native.NativeUnavailable when the library
+        cannot be built or fails its checks; the env then keeps its Python loop. A substep_hook
+        (probe.py) always uses the Python loop."""
+        from who_leads.envs.tidycarry import native
+
+        self._native = native.load()
+        self._stepper = None
 
     # ------------------------------------------------------------------------------------------
     # model and reset
@@ -87,6 +99,7 @@ class TidyCarryEnv:
             return
         m = build_model(scene, self.params)
         self.model, self.data, self._model_key = m, mujoco.MjData(m), key
+        self._stepper = None  # the C loop's handle belongs to the old model
 
         def qadr(name):
             return int(m.jnt_qposadr[m.joint(name).id])
@@ -185,7 +198,10 @@ class TidyCarryEnv:
         for _ in range(p.physics_steps_per_decision):
             self._set_targets(a)
             self._step_events = []
-            step_events = self._physics_step(peak)
+            if self._native is not None and self.substep_hook is None:
+                step_events = self._physics_step_native(peak)
+            else:
+                step_events = self._physics_step(peak)
             self.physics_steps += 1
             events += step_events
             if self.record:
@@ -322,6 +338,63 @@ class TidyCarryEnv:
                 self.outcome = "detach"
             if self.outcome is not None:
                 break
+        return _unique(events)
+
+    def _physics_step_native(self, peak: np.ndarray) -> list[str]:
+        """`_physics_step` with the substep loop in C (tidystep.c, the same arithmetic in the same
+        order): C runs substeps until one needs Python (a grip lets go, a contact exists, or a
+        contact is open and must be tracked after every substep), Python does that substep's
+        events and contacts exactly as `_physics_step` does, and C goes on."""
+        p, d = self.params, self.data
+        nat = self._stepper
+        if nat is None:
+            from who_leads.envs.tidycarry.native import Stepper
+
+            nat = self._stepper = Stepper(self._native, self)
+        if nat.params is not p:
+            nat.set_params(p)
+        st, ints = nat.state, nat.ints
+        st[0:3], st[3:6] = self._commands
+        st[6:9], st[9:12] = self._targets
+        st[16:20] = peak.reshape(4)
+        ints[0:2], ints[2:4] = self._above
+        run, args = nat.run, (nat.step, nat.model, nat.data, nat.const_ref, nat.state_ref,
+                              nat.ints_ref, nat.qvel_pre_ref)
+        events: list[str] = []
+        left = p.substeps_per_physics_step
+        while left:
+            done = run(*args, left, 1 if self._contacts else 0)
+            left -= done
+            self.substeps += done
+            detach = False
+            if ints[4] or ints[5]:
+                for i in range(2):
+                    reason = ("force", "moment", "arm_limit")[ints[4 + i] - 1] if ints[4 + i] \
+                        else None
+                    if reason:
+                        detach = True
+                        events.append(f"detach:{ROBOT_NAMES[i]}")
+                        self._step_events.append({"type": "detach", "body": ROBOT_NAMES[i],
+                                                  "reason": reason})
+            if d.ncon or self._contacts:
+                contact_events = self._track_contacts()
+                events += contact_events
+                if self.outcome is None:
+                    if "drop" in contact_events:
+                        self.outcome = "drop"
+                    elif p.contact_ends_episode and any(e.startswith("collision")
+                                                        for e in contact_events):
+                        self.outcome = "collision"
+            if detach and self.outcome is None:
+                self.outcome = "detach"
+            if self.outcome is not None:
+                break
+        values = st.tolist()
+        self._commands = [values[0:3], values[3:6]]
+        self._norms = [values[12:14], values[14:16]]
+        peak[0], peak[1] = values[16:18], values[18:20]
+        counts = ints.tolist()
+        self._above = [counts[0:2], counts[2:4]]
         return _unique(events)
 
     def _read_norms(self) -> None:

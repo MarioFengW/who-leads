@@ -154,6 +154,11 @@ scenes built ahead in spare moments (--prefetch). --vec-env pipe: one process an
 before 2026-12-19. Both give the same numbers for the same arguments. --torch-threads is the PPO
 update's thread count, --collect-threads (default 1) the one used while collecting. progress.csv
 gets speed/* columns (seconds collecting, updating, waiting for the lanes, per rollout).
+--native-step auto|require (default off): the env's substep loop (the servo, mj_step, the wrist
+load checks; 20 substeps per decision) runs in C (envs/tidycarry/tidystep.c, built with the host's
+C compiler on first use and checked against Python at load: native.py). Every number is the same
+to the last bit; only the lanes get faster. auto falls back to the Python loop (and says so) when
+the library cannot be built or fails a check; require refuses to start then.
 
 Writes into --output-dir: cmd.txt (arguments), progress.csv (SB3 logger), outcomes.jsonl (one row
 per --log-every robot steps: episodes and outcome counts since the last row, the run board reads
@@ -340,6 +345,22 @@ def check_route_margin_args(a) -> None:
     m = getattr(a, "route_margin", 0.0)
     if not (math.isfinite(m) and 0.0 <= m <= ROUTE_MARGIN_MAX):
         raise SystemExit(f"--route-margin must be in [0, {ROUTE_MARGIN_MAX}] m (0 = off), got {m}")
+
+
+def check_native_step(a) -> None:
+    """--native-step: build and check the C loop once in the parent (the lanes' workers inherit
+    it), before any run file is written. auto: say which loop runs; require: refuse without it."""
+    mode = getattr(a, "native_step", "off")
+    if mode == "off":
+        return
+    from who_leads.envs.tidycarry import native
+
+    try:
+        print(f"native step: on ({native.load().path})", flush=True)
+    except native.NativeUnavailable as why:
+        if mode == "require":
+            raise SystemExit(f"--native-step require: the C loop is unavailable: {why}") from None
+        print(f"native step: unavailable, using the Python loop ({why})", flush=True)
 
 
 def check_output_dir(a) -> None:
@@ -648,6 +669,9 @@ def main() -> None:
     ap.add_argument("--vec-env", default="fast", choices=("fast", "pipe"),
                     help="fast: fast_vec.py (default); pipe: one process and pipe per lane (the "
                          "old way, same data, slower)")
+    ap.add_argument("--native-step", default="off", choices=("off", "auto", "require"),
+                    help="run the env's substep loop in C (same numbers; see docstring). auto: "
+                         "fall back to Python if it cannot be built; require: refuse then")
     ap.add_argument("--workers", type=int, default=0,
                     help="fast lanes: worker processes (0 = allowed cores - 1, at most --lanes)")
     ap.add_argument("--prefetch", type=int, default=4,
@@ -668,6 +692,7 @@ def main() -> None:
     check_heldout_self_args(args)
     check_output_dir(args)
     trace = launch_trace(args)
+    check_native_step(args)
 
     import torch
     from stable_baselines3 import PPO

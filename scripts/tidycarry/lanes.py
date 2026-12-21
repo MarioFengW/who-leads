@@ -34,6 +34,21 @@ from who_leads.envs.tidycarry.partners import STYLES, Scripted
 from who_leads.envs.tidycarry.scene import TEST_SEED_BASE, Scene
 
 
+def use_native(env: TidyCarryEnv, mode: str) -> bool:
+    """--native-step: switch `env` to the C substep loop (env.use_native; the same numbers).
+    mode "auto": keep the Python loop when the library cannot be built or fails its checks;
+    "require": raise then. Returns whether the C loop is on."""
+    from who_leads.envs.tidycarry.native import NativeUnavailable
+
+    try:
+        env.use_native()
+        return True
+    except NativeUnavailable:
+        if mode == "require":
+            raise
+        return False
+
+
 def _obs(env: TidyCarryEnv, obs: np.ndarray) -> np.ndarray:
     left = 1.0 - env.time / env.scene.time_limit_s
     return np.concatenate((obs, np.full((2, 1), left, np.float32)), axis=1)
@@ -227,6 +242,8 @@ class Lane:
         self.decisions = 0
         self.rng = np.random.default_rng([a.seed, lane])
         self.env = TidyCarryEnv(kinds[0], self.params)
+        if getattr(a, "native_step", "off") != "off":  # --native-step: the substep loop in C
+            use_native(self.env, a.native_step)
         self.reader = make_reader(a)
         self.reward = Reward(a)
         self.radius = self.params.success_radius
