@@ -1,5 +1,6 @@
 """The team reward of train_ppo.py (see its docstring), the clearance shaping (--r-clear) and the
-true-geometry clearance cost (--r-clear-true, ClearTrue)."""
+true-geometry clearance cost (--r-clear-true, ClearTrue), the axial tug-of-war cost (--r-axial,
+Axial) and the goal damping cost (--r-goal-damp, GoalDamp)."""
 
 from __future__ import annotations
 
@@ -11,6 +12,8 @@ from who_leads.envs.tidycarry.env import TidyCarryEnv
 
 STOP_SPEED = 0.05  # m/s, same as Params.success_speed
 BASE_REACH = 0.37  # m, base centre to corner (0.54 x 0.50 base)
+AXIAL_DEAD = 16.0  # N^2: --r-axial's dead zone on -(f0 f1) (4 N in line from each wrist)
+GOAL_DAMP_RADIUS = 0.35  # m: --r-goal-damp acts with the bar centre this close to the goal
 
 
 def clearance_potential(env: TidyCarryEnv, k: float, dist: float) -> float:
@@ -275,6 +278,63 @@ class Reward:
             r += self.success
         elif info["outcome"] in ("detach", "drop", "collision"):  # collision: --contact-ends
             r -= self.fail * scale
+        return r
+
+
+def axial_load(wrench: np.ndarray, bar_yaw: float, dead: float = AXIAL_DEAD) -> float:
+    """max(0, -(f0 f1) - dead), f_i = the force wrist i puts on the bar (true, world axes; rows of
+    `wrench`, (2, >= 2)) along the bar's horizontal axis u = (cos yaw, sin yaw). Positive only when
+    the two in-line forces point apart (pulling the bar apart) or together (pushing it together)
+    and their product is beyond the dead zone; a force across the bar, or two in-line forces the
+    same way (both carry it along), never counts. The sign of u does not matter."""
+    c, s = math.cos(bar_yaw), math.sin(bar_yaw)
+    f0 = float(wrench[0][0]) * c + float(wrench[0][1]) * s
+    f1 = float(wrench[1][0]) * c + float(wrench[1][1]) * s
+    return max(0.0, -(f0 * f1) - dead)
+
+
+class Axial:
+    """--r-axial W (who-leads PROPOSAL B6, in place of the strain cost): after every decision,
+    cost W * axial_load / detach_force^2 (22^2 N^2) from both true wrist forces (privileged,
+    training reward only) at the decision's end, with the bar's horizontal axis at that moment.
+    Pays only for a tug of war along the bar (pulling it apart or pushing it together beyond a 4 N
+    dead zone each); the steady pull that leads and the sideways pair that turns the bar are free.
+    Scaled by --penalty-ramp like the other punishments. Never positive."""
+
+    def __init__(self, a, params):
+        self.w = float(getattr(a, "r_axial", 0.0) or 0.0)
+        self.lim2 = float(params.detach_force) ** 2
+        self.reset()
+
+    def reset(self) -> None:
+        self.total = 0.0
+
+    def __call__(self, env: TidyCarryEnv, info: dict, scale: float = 1.0) -> float:
+        r = -scale * self.w * axial_load(info["wrench"], env.bar_yaw()) / self.lim2
+        self.total += r
+        return r
+
+
+class GoalDamp:
+    """--r-goal-damp K (PROPOSAL B6's second change, neon; run only if --r-axial alone is not
+    "worse"): after every decision with the bar centre within --goal-damp-radius R (default 0.35 m)
+    of the goal, cost K x the bar's xy speed (m/s) at the decision's end. Scaled by --penalty-ramp.
+    Never positive."""
+
+    def __init__(self, a):
+        self.k = float(getattr(a, "r_goal_damp", 0.0) or 0.0)
+        self.radius = float(getattr(a, "goal_damp_radius", GOAL_DAMP_RADIUS))
+        self.reset()
+
+    def reset(self) -> None:
+        self.total = 0.0
+
+    def __call__(self, info: dict, scale: float = 1.0) -> float:
+        if info["goal_distance"] >= self.radius:
+            return 0.0
+        vx, vy = info["bar_lin_vel"][:2]
+        r = -scale * self.k * math.hypot(float(vx), float(vy))
+        self.total += r
         return r
 
 

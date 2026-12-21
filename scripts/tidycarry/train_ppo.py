@@ -25,6 +25,14 @@ Team reward, the same number for both robots, per decision:
               never pays), so it cannot be farmed; --r-hold already pays (uncapped) at the
               success condition;
               outcomes.jsonl rows get rest_sum and rest_mean (per trip)
+  - axial     optional (--r-axial W, default 0 = off; PROPOSAL B6): W x max(0, -(f0 f1) - 16) /
+              22^2 after every decision, f0, f1 = the true forces the two wrists put on the bar
+              along its horizontal axis: only a tug of war along the bar (pulled apart or pushed
+              together beyond 4 N each) costs; leading pulls and sideways forces are free
+              (reward.Axial); outcomes.jsonl rows get axial_mean (per trip)
+  - goal damp optional (--r-goal-damp K, default 0 = off; B6's separate second change): K x bar
+              xy speed after every decision with the bar centre within --goal-damp-radius
+              (default 0.35 m) of the goal (reward.GoalDamp); rows get goal_damp_mean
   + success   once, when the trip succeeds (stopped at the goal for 2 s)
   - fail      once, when a grip lets go (detach), the bar hits the floor (drop) or, with
               --contact-ends, at a collision
@@ -235,6 +243,7 @@ from reader import (  # noqa: E402, F401
 from reward import (  # noqa: E402, F401
     BASE_REACH,
     CLEAR_MARGIN,
+    GOAL_DAMP_RADIUS,
     STOP_SPEED,
     Reward,
     clearance_potential,
@@ -367,6 +376,16 @@ def check_native_step(a) -> None:
         if mode == "require":
             raise SystemExit(f"--native-step require: the C loop is unavailable: {why}") from None
         print(f"native step: unavailable, using the Python loop ({why})", flush=True)
+def check_axial_args(a) -> None:
+    """Refuse bad --r-axial / --r-goal-damp / --goal-damp-radius before any worker starts."""
+    w, k = getattr(a, "r_axial", 0.0), getattr(a, "r_goal_damp", 0.0)
+    rad = getattr(a, "goal_damp_radius", GOAL_DAMP_RADIUS)
+    if not (math.isfinite(w) and w >= 0.0):
+        raise SystemExit(f"--r-axial must be finite and >= 0, got {w}")
+    if not (math.isfinite(k) and k >= 0.0):
+        raise SystemExit(f"--r-goal-damp must be finite and >= 0, got {k}")
+    if not (math.isfinite(rad) and rad > 0.0):
+        raise SystemExit(f"--goal-damp-radius must be finite and > 0 m, got {rad}")
 
 
 def check_output_dir(a) -> None:
@@ -391,6 +410,7 @@ def check_partner_args(a) -> None:
     check_rest_args(a)
     check_clear_true_args(a)
     check_route_margin_args(a)
+    check_axial_args(a)
     if a.lanes < 1:
         raise SystemExit("--lanes must be >= 1")
     if a.pool_lanes < 0 or a.scripted_lanes < 0:
@@ -644,6 +664,15 @@ def main() -> None:
                     help="pay per rest decision at the goal, as a record per trip, capped at "
                          "50 C and at 49 C without success (reward.Rest; 0 = off). Note: --r-hold "
                          "already pays every decision at the success condition (uncapped)")
+    ap.add_argument("--r-axial", type=float, default=0.0,
+                    help="W: per-decision cost W * max(0, -(f0 f1) - 16) / 22^2, f0, f1 = true "
+                         "wrist forces along the bar: a tug of war along it (reward.Axial; "
+                         "0 = off; PROPOSAL B6)")
+    ap.add_argument("--r-goal-damp", type=float, default=0.0,
+                    help="K: per-decision cost K * bar xy speed within --goal-damp-radius of "
+                         "the goal (reward.GoalDamp; 0 = off; B6's second change)")
+    ap.add_argument("--goal-damp-radius", type=float, default=GOAL_DAMP_RADIUS,
+                    help="m, near the goal for --r-goal-damp (default 0.35)")
     ap.add_argument("--rest-speed", type=float, default=STOP_SPEED,
                     help="m/s, 'at rest' for --r-rest (default: the success rule's 0.05)")
     ap.add_argument("--reader", type=int, default=0,
@@ -811,6 +840,10 @@ def main() -> None:
                 if args.r_rest:  # --r-rest: its pay summed over the trips of this row
                     row["rest_sum"] = round(sum(e["rest"] for e in eps), 6)
                     row["rest_mean"] = round(row["rest_sum"] / len(eps), 6) if eps else None
+                for k, on in (("axial", args.r_axial), ("goal_damp", args.r_goal_damp)):
+                    if on:  # --r-axial / --r-goal-damp: its cost, per-trip mean of this row
+                        row[f"{k}_mean"] = (round(sum(e[k] for e in eps) / len(eps), 6)
+                                            if eps else None)
                 if args.r_clear_true:  # --r-clear-true: per-trip means over the trips of this row
                     for k in ("clear_true", "clear_min", "trip_reward"):
                         row[f"{k}_mean"] = (round(sum(e[k] for e in eps) / len(eps), 6)
