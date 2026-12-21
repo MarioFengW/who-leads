@@ -24,7 +24,16 @@ from who_leads.envs.tidycarry.scene import (
 EMPTY_TRIPS = {"empty-short": (1.0, 3.0), "empty-long": (3.0, 7.0)}
 T1_AIDS = ("T1clear", "T1small")
 EXAM_LIKE = ("T1e", "T4e", "T8e")  # training seeds, the spec's "eval" layout (exam-style trips)
-SCENE_KINDS = tuple(t for t in TASKS if t != "Maze") + tuple(EMPTY_TRIPS) + T1_AIDS + EXAM_LIKE
+GOAL_APPROACH = "goal-approach"  # endgame drill (who-leads PROPOSAL B4), plays as T1
+SCENE_KINDS = (tuple(t for t in TASKS if t != "Maze") + tuple(EMPTY_TRIPS) + T1_AIDS + EXAM_LIKE
+               + (GOAL_APPROACH,))
+GA_DIST = (0.8, 1.6)  # m from the goal, on the start -> goal line of the T1e scene
+GA_YAW = math.radians(20.0)  # bar yaw offset from the line, uniform in +-
+GA_SPEED = (0.15, 0.40)  # m/s toward the goal, the bar and both bases
+GA_LIMIT = 15.0  # s, trip limit
+GA_TIME_SCALE = 45.0  # s: time input = (limit - t) / 45, as for a 45 s trip's last 15 s
+GA_CLEAR = 0.2  # m: bar and both bases at least this far from posts and walls at the start
+GA_TRIES = 32  # start draws per T1e scene before the next one
 
 
 def empty_scene(kind: str, seed: int, params: Params) -> Scene:
@@ -72,10 +81,52 @@ def task_of(kind: str) -> str:
     """The env task a scene kind runs as."""
     if kind in TASKS:
         return kind
-    return kind[:-1] if kind in EXAM_LIKE else "T1"
+    return kind[:-1] if kind in EXAM_LIKE else "T1"  # goal-approach too
+
+
+def goal_approach_scene(seed: int, params: Params) -> Scene:
+    """Endgame drill (PROPOSAL B4): the T1e scene of `seed` with the start moved onto its
+    start -> goal line, GA_DIST m from the goal, the bar yawed by +-GA_YAW from the line (either
+    robot in front, drawn), bar and both bases moving toward the goal at GA_SPEED (meta
+    "start_velocity": env.reset sets it, servos included), a GA_LIMIT s trip whose time input is
+    scaled by GA_TIME_SCALE (meta "time_scale_s", lanes._obs). A start where the bar or a base is
+    closer than GA_CLEAR m to a post or wall is redrawn (GA_TRIES times, then the T1e scene of the
+    next derived seed)."""
+    from reward import ShapeSet  # the true shapes (oriented boxes, discs) and signed distances
+
+    bar_half = (params.bar_length / 2, params.bar_width / 2)
+    base_half = (params.base_length / 2, params.base_width / 2)
+    for k in range(1000):
+        sub = seed if k == 0 else int(np.random.default_rng([seed, 31, k]).integers(0, 10**9))
+        sc = scene_from_seed("T1", sub, params, "eval")
+        shapes = ShapeSet.of_scene(sc)
+        rng = np.random.default_rng([_TASK_CODE["T1"], 31, int(seed), k])
+        g, s = np.asarray(sc.goal, float), np.asarray(sc.start_center, float)
+        u = (s - g) / float(np.hypot(*(s - g)))  # goal -> original start
+        heading = math.atan2(-u[1], -u[0])  # toward the goal
+        for _ in range(GA_TRIES):
+            dist, off = rng.uniform(*GA_DIST), rng.uniform(-GA_YAW, GA_YAW)
+            flip, speed = bool(rng.random() < 0.5), rng.uniform(*GA_SPEED)
+            c = g + dist * u
+            yaw = (heading + off + (math.pi if flip else 0.0) + math.pi) % (2 * math.pi) - math.pi
+            ends = [c + side * params.grasp_offset * np.array((math.cos(yaw), math.sin(yaw)))
+                    for side in (-1, 1)]
+            d = min(shapes.distance(c, bar_half, yaw),
+                    *(shapes.distance(e, base_half, yaw) for e in ends))
+            if d >= GA_CLEAR:
+                v = speed * np.array((math.cos(heading), math.sin(heading)))
+                meta = dict(sc.meta or {}, kind=GOAL_APPROACH, base_seed=sub,
+                            start_velocity=(float(v[0]), float(v[1])),
+                            time_scale_s=GA_TIME_SCALE, start_dist=round(float(dist), 4),
+                            start_clear=round(float(d), 4))
+                return Scene("T1", seed, sc.arena, sc.walls, sc.obstacles,
+                             (float(c[0]), float(c[1])), float(yaw), sc.goal, GA_LIMIT, meta)
+    raise RuntimeError(f"goal-approach: no clear start near seed {seed}")
 
 
 def make_scene(kind: str, seed: int, params: Params, layout: str = "train") -> Scene:
+    if kind == GOAL_APPROACH:
+        return goal_approach_scene(seed, params)
     if kind in EXAM_LIKE:
         return scene_from_seed(kind[:-1], seed, params, "eval")
     if kind in EMPTY_TRIPS:
@@ -100,7 +151,8 @@ def make_scene_steps(kind: str, seed: int, params: Params):
 
 
 def eval_kinds(spec: str) -> list[str]:
-    kinds = list(dict.fromkeys(k[:-1] if k in EXAM_LIKE else k for k in parse_scenes(spec)[0]))
+    kinds = list(dict.fromkeys(k[:-1] if k in EXAM_LIKE else "T1" if k == GOAL_APPROACH else k
+                               for k in parse_scenes(spec)[0]))
     if any(k.startswith("T1") for k in kinds) and "T1" not in kinds:
         kinds.insert(0, "T1")
     return kinds

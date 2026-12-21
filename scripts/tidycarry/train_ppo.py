@@ -44,6 +44,10 @@ Extra T1 kinds (training aids; eval always adds plain T1): T1clear (the post nev
 T1small (post radius halved, 0.2-0.4 m). T1e / T4e / T8e: training seeds in the exam's "eval" layout
 (start and goal zones at the two ends of the arena, >= 6 m, route-checked); they score as T1 / T4 /
 T8.
+goal-approach (PROPOSAL B4, plays as T1): a T1e scene with the start 0.8-1.6 m from the goal on its
+line, the bar yawed up to 20 deg, the pair already moving toward the goal at 0.15-0.40 m/s
+(env.reset starts bar, bases and servos at that velocity), a 15 s trip whose time input is
+(15 - t) / 45; a start closer than 0.2 m to a post or wall is redrawn (scenes.goal_approach_scene).
 
 Night-1 options (Dec 18): --init-from MODEL.zip warm-starts weights and normalizer stats (a
 checkpoint loads its own vecnormalize_<N>_steps.pkl); --penalty-ramp N scales bump, strain and fail

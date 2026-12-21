@@ -139,10 +139,20 @@ class TidyCarryEnv:
             d.qpos[qyaw] = yaw + (math.pi if i == 1 else 0.0)  # both robots face the partner
             for a in self._wrist_z[i]:
                 d.qpos[a] = -sag / 2
+        # a scene may start the pair already moving (scripts/tidycarry/scenes.py goal-approach):
+        # the bar and both bases get the same horizontal velocity, and the servos command it
+        v0 = scene.meta.get("start_velocity") if scene.meta else None
+        if v0 is not None:
+            d.qvel[self._bar_v:self._bar_v + 2] = v0
+            for i in range(2):
+                d.qvel[self._base_v[i][0]], d.qvel[self._base_v[i][1]] = v0
         mujoco.mj_forward(m, d)
         self.obs_space = ObsSpace.from_scene(scene)
         self._commands = [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
         self._targets = [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+        if v0 is not None:  # else the servos would brake from the start velocity at once
+            self._commands = [[float(v0[0]), float(v0[1]), 0.0] for _ in range(2)]
+            self._targets = [[float(v0[0]), float(v0[1]), 0.0] for _ in range(2)]
         self._above = [[0, 0], [0, 0]]  # consecutive substeps above the force / moment limit
         self._norms = [[0.0, 0.0], [0.0, 0.0]]
         self._read_norms()
