@@ -219,6 +219,9 @@ class FastLanes:
                 pins = allowed[:self.n_workers]
                 if pin == "all":
                     self._allowed, self._mine = set(allowed), set(allowed[self.n_workers:])
+                print(f"fast lanes: pinned, workers on cores {pins[0]}..{pins[-1]} (one each)"
+                      + (f", the trainer's main thread on {sorted(self._mine)} while collecting"
+                         if self._mine else ""), flush=True)
             else:
                 print(f"fast lanes: not pinned ({self.n_workers} workers and the trainer need "
                       f"{self.n_workers + 1} cores, {len(allowed)} allowed)", flush=True)
