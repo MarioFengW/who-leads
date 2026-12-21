@@ -1,0 +1,12 @@
+[2026-12-21 01:42:07] === OVERNIGHT QUEUE STARTED ===
+[2026-12-21 01:42:07] START 1_state_cov_yz250: D:\takatakata\outputs\courses\rpl\final-project\.venv\Scripts\python.exe -u D:\takatakata\outputs\courses\rpl\who-leads\experiments\rigidity\run_late_yielding_p3.py state_cov_yz --device cuda
+[2026-12-21 03:53:07] END   1_state_cov_yz250: rc=0 (131.0 min)
+[2026-12-21 03:53:07] START 2_obs_yield_p3a: D:\takatakata\outputs\courses\rpl\final-project\.venv\Scripts\python.exe -u D:\takatakata\outputs\courses\rpl\who-leads\experiments\rigidity\run_late_yielding_p3.py obs_yield --device cuda
+[2026-12-21 06:54:27] END   2_obs_yield_p3a: rc=0 (181.3 min)
+[2026-12-21 06:54:27] START 3_clamp_p3b: D:\takatakata\outputs\courses\rpl\final-project\.venv\Scripts\python.exe -u D:\takatakata\outputs\courses\rpl\who-leads\experiments\rigidity\run_late_yielding_p3.py clamp --device cuda
+[2026-12-21 08:56:11] END   3_clamp_p3b: rc=0 (121.7 min)
+[2026-12-21 08:56:11] START 4_summary: D:\takatakata\outputs\courses\rpl\final-project\.venv\Scripts\python.exe -u D:\takatakata\outputs\courses\rpl\who-leads\experiments\rigidity\run_late_yielding_p3.py summary
+[2026-12-21 08:56:40] END   4_summary: rc=0 (0.5 min)
+[2026-12-21 08:56:40] START 5_plots: D:\takatakata\outputs\courses\rpl\final-project\.venv\Scripts\python.exe -u D:\takatakata\outputs\courses\rpl\who-leads\experiments\rigidity\plot_overnight_p3.py
+[2026-12-21 08:56:41] END   5_plots: rc=0 (0.0 min)
+[2026-12-21 08:56:41] === OVERNIGHT QUEUE COMPLETED CLEANLY ===
