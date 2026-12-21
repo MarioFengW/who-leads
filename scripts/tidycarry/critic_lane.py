@@ -58,6 +58,26 @@ def learner_obs_dim(a) -> int:
     return policy_obs_dim(a.reader, a.reader_long) + (PRIV_DIM if on(a) else 0)
 
 
+def ev_by_lane_kind(a, values: np.ndarray, returns: np.ndarray) -> dict:
+    """Health check of B2 (every run, with the flag or not): explained variance of the value per
+    lane kind of train_ppo.lane_kind (self, pool, scripted), over one rollout's (T, seats) values
+    and returns; seats in the vec env's order (each lane's learner seats in turn). 1 - var(returns
+    - values) / var(returns); None for a kind with no seats or no variance."""
+    from lanes import lane_kind
+
+    kinds = np.array([k for lane in range(a.lanes)
+                      for k in [lane_kind(a, lane)] * (1 if lane_kind(a, lane) != "self" else 2)])
+    out = {}
+    for k in ("self", "pool", "scripted"):
+        cols = kinds == k
+        if not cols.any():
+            continue
+        y, v = returns[:, cols].ravel(), values[:, cols].ravel()
+        var = float(np.var(y))
+        out[k] = None if var == 0 else 1.0 - float(np.var(y - v)) / var
+    return out
+
+
 def _range(r) -> float:
     r = math.inf if r is None else float(r)
     return min(r, RANGE_CAP) / RANGE_SCALE

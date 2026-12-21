@@ -151,7 +151,9 @@ also reads lane kind (self, self-mirror, pool, pool-mirror, scripted), scripted 
 partner's compliance and both seats' sight ranges (critic_lane.py), appended after the actor's
 input; the actor reads only its usual input, and every model file written under the usual names is
 the plain policy over that input (loads as a pool partner, in evaluations and as a warm start as
-before); the full training model is kept in critic_lane/. Not with --reader-norm-init.
+before); the full training model is kept in critic_lane/. Not with --reader-norm-init. Every run
+(with the flag or not) logs critic/ev_self, critic/ev_pool, critic/ev_scripted in progress.csv: the
+explained variance of the value per lane kind over each rollout (the B2 health check).
 
 Writes into --output-dir: cmd.txt (arguments), progress.csv (SB3 logger), outcomes.jsonl (one row
 per --log-every robot steps: episodes and outcome counts since the last row, the run board reads
@@ -758,6 +760,10 @@ def main() -> None:
                 log.record("speed/scenes_not_ready", int(d["scenes_not_ready"].sum()))
             if args.partner_sampling == "failure":
                 board.record(log, venv.venv.episodes)
+            buf = model.rollout_buffer  # B2 health check: value fit per lane kind
+            for k, ev in critic_lane.ev_by_lane_kind(args, buf.values, buf.returns).items():
+                if ev is not None:
+                    log.record(f"critic/ev_{k}", ev)
 
         def _on_step(self) -> bool:
             n = self.num_timesteps

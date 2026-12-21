@@ -250,6 +250,26 @@ def test_warm_start_of_a_plain_run_is_unchanged(run, tmp_path):
     assert not (out / "critic_lane").exists()
 
 
+def test_ev_by_lane_kind():
+    a = _parse(["--lanes", "3", "--scripted", "easy", "--scripted-lanes", "1"])
+    # seats: lane 0 scripted (1 seat), lanes 1 and 2 self (2 seats each)
+    rng = np.random.default_rng(0)
+    ret = rng.normal(size=(50, 5))
+    val = ret.copy()
+    val[:, 0] = 0.0  # the scripted seat: no fit
+    ev = cl.ev_by_lane_kind(a, val, ret)
+    assert ev["self"] == pytest.approx(1.0) and ev["scripted"] == pytest.approx(0.0, abs=1e-12)
+    assert "pool" not in ev
+
+
+def test_runs_log_ev_per_lane_kind(run):
+    import csv
+
+    rows = list(csv.DictReader(open(run / "progress.csv")))
+    assert any(r.get("critic/ev_self") for r in rows)
+    assert any(r.get("critic/ev_scripted") for r in rows)
+
+
 def test_refused_with_reader_norm_init():
     with pytest.raises(SystemExit, match="critic-lane"):
         tp.check_partner_args(_parse(["--critic-lane", "--reader-norm-init", "100"]))
