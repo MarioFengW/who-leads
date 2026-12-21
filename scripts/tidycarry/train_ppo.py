@@ -163,6 +163,8 @@ load checks; 20 substeps per decision) runs in C (envs/tidycarry/tidystep.c, bui
 C compiler on first use and checked against Python at load: native.py). Every number is the same
 to the last bit; only the lanes get faster. auto falls back to the Python loop (and says so) when
 the library cannot be built or fails a check; require refuses to start then.
+--fast-collect (default off): collect rollouts with fast_collect.py, SB3's loop without its Python
+overhead and with the same numbers (falls back to SB3's loop, with a note, for other layouts).
 
 Writes into --output-dir: cmd.txt (arguments), progress.csv (SB3 logger), outcomes.jsonl (one row
 per --log-every robot steps: episodes and outcome counts since the last row, the run board reads
@@ -686,6 +688,9 @@ def main() -> None:
     ap.add_argument("--spin-ms", type=float, default=5.0,
                     help="fast lanes: ms a worker polls for its next command before it blocks "
                          "(0 = block at once)")
+    ap.add_argument("--fast-collect", action="store_true",
+                    help="collect rollouts with fast_collect.py: SB3's loop without its Python "
+                         "overhead, the same numbers (default off)")
     ap.add_argument("--checkpoint-every", type=int, default=1_000_000)
     ap.add_argument("--log-every", type=int, default=50_000)
     ap.add_argument("--eval-n", type=int, default=64)
@@ -746,6 +751,10 @@ def main() -> None:
     if args.reader_norm_init:
         norm_init.init_added_channels(args, model, venv, warm, out)
     model.set_logger(configure(str(out), ["csv"]))
+    if args.fast_collect:
+        import fast_collect
+
+        fast_collect.install(model)
     start = time.time()
     if args.partner_sampling == "failure":
         from sampling import Board
