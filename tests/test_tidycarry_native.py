@@ -17,6 +17,7 @@ check that the tests catch seeded bugs)."""
 
 import argparse
 import collections
+import ctypes
 import dataclasses
 import math
 import os
@@ -29,6 +30,7 @@ import textwrap
 import time
 from pathlib import Path
 
+import mujoco
 import numpy as np
 import pytest
 import test_tidycarry_speed as sp
@@ -533,6 +535,78 @@ def _script(path: Path, body: str) -> Path:
     path.write_text("#!/bin/sh\n" + body + "\n")
     path.chmod(path.stat().st_mode | stat.S_IXUSR)
     return path
+
+
+# -------------------------------------------------------------------------------------------------
+# what the Python loop raises, the C loop hands back
+# -------------------------------------------------------------------------------------------------
+
+
+def _raw_run(lib, model, data, n: int = 5) -> int:
+    """`tidy_run` on any model with 6 dofs and 6 sensor values (no servo force, no limits)."""
+    const = native.Const()
+    const.limit_f = const.limit_m = 1e300
+    const.need = 10**6
+    for i in range(6):
+        const.base_v[i] = i
+    const.sensor[0], const.sensor[1], const.sensor[2], const.sensor[3] = 0, 3, 0, 3
+    state, ints = np.zeros(20), np.zeros(6, np.dtype(ctypes.c_long))
+    qvel_pre = np.zeros(model.nv)
+    return lib.run(lib.step, model._address, data._address, ctypes.addressof(const),
+                   state.ctypes.data, ints.ctypes.data, qvel_pre.ctypes.data, n, 0, lib.error_slot)
+
+
+CLOCKS = "<sensor>" + "<clock/>" * 6 + "</sensor>"
+
+
+def test_a_mujoco_error_comes_back_as_fatal_error(lib, tmp_path, monkeypatch):
+    """A MuJoCo error inside mj_step (here: the data's memory runs out) must not end the process:
+    Python's mj_step raises mujoco.FatalError, the C loop returns a code that raises the same."""
+    monkeypatch.chdir(tmp_path)
+    boxes = "".join(f'<body pos="{i * 0.05} 0 {0.1 + i * 0.01}"><freejoint/>'
+                    '<geom type="box" size=".1 .1 .1"/></body>' for i in range(20))
+    xml = ('<mujoco><size memory="40K"/><worldbody><geom type="plane" size="5 5 .1"/>'
+           f"{boxes}</worldbody>{CLOCKS}</mujoco>")
+    model = mujoco.MjModel.from_xml_string(xml)
+    with pytest.raises(mujoco.FatalError) as python_error:
+        data = mujoco.MjData(model)
+        for _ in range(5):
+            mujoco.mj_step(model, data)
+    slot = ctypes.c_void_p.from_address(lib.error_slot)
+    before = slot.value
+    code = _raw_run(lib, model, mujoco.MjData(model))
+    assert code == native.MJ_ERROR and slot.value == before  # MuJoCo's handler is put back
+    with pytest.raises(mujoco.FatalError) as c_error:
+        lib.raise_for(code)
+    assert str(c_error.value) == str(python_error.value) != ""
+    # and a healthy model still steps afterwards, with the handler put back again
+    ok = mujoco.MjModel.from_xml_string(
+        f'<mujoco><worldbody><body><freejoint/><geom size=".1"/></body></worldbody>{CLOCKS}'
+        "</mujoco>")
+    assert _raw_run(lib, ok, mujoco.MjData(ok)) == 5 and slot.value == before
+
+
+def test_a_reading_too_large_to_square_comes_back_as_overflow(lib):
+    """`x ** 2` of a wrist reading raises OverflowError in the Python loop when the square of a
+    finite x is not finite; the C loop returns a code that raises the same. Huge readings whose
+    squares are still finite, infinite ones and NaN raise nothing in either."""
+    model = mujoco.MjModel.from_xml_string(
+        f'<mujoco><worldbody><body><freejoint/><geom size=".1"/></body></worldbody>{CLOCKS}'
+        "</mujoco>")
+    for reading, raises in ((1e200, True), (1.4e154, True), (1.3e154, False), (1e152, False),
+                            (math.inf, False), (math.nan, False)):
+        data = mujoco.MjData(model)
+        data.time = reading  # the clock sensors read it
+        code = _raw_run(lib, model, data, 1)
+        try:
+            math.sqrt(reading ** 2 + reading ** 2 + reading ** 2)  # the Python loop's line
+            python_raises = False
+        except OverflowError:
+            python_raises = True
+        assert python_raises == raises and (code == native.OVERFLOW) == raises, reading
+        assert raises or code == 1, reading
+    with pytest.raises(OverflowError):
+        lib.raise_for(native.OVERFLOW)
 
 
 @pytest.fixture

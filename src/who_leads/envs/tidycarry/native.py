@@ -34,7 +34,8 @@ import mujoco
 import numpy as np
 
 SOURCE = Path(__file__).with_name("tidystep.c")
-ABI = 1
+ABI = 2
+MJ_ERROR, OVERFLOW = -1, -2  # tidy_run: what the Python loop would have raised
 FLAGS = ("-O2", "-ffp-contract=off", "-fno-fast-math", "-fno-builtin-pow", "-shared", "-fPIC")
 N_STATE, N_INT = 20, 6  # doubles (commands, targets, norms, peak), longs (above, reason)
 REASONS = (None, "force", "moment", "arm_limit")
@@ -143,7 +144,9 @@ class Library:
         lib.py_norm3.argtypes = [ctypes.c_double] * 3
         _check_arithmetic(lib)
         lib.tidy_run.restype = ctypes.c_int
-        lib.tidy_run.argtypes = [ctypes.c_void_p] * 7 + [ctypes.c_int, ctypes.c_int]
+        lib.tidy_run.argtypes = [ctypes.c_void_p] * 7 + [ctypes.c_int, ctypes.c_int,
+                                                         ctypes.c_void_p]
+        lib.tidy_error.restype = ctypes.c_char_p
         self.path, self.lib, self.run = path, lib, lib.tidy_run
         # mj_step of the MuJoCo library Python has loaded (the same handle, not a second copy)
         home = Path(mujoco.__file__).parent
@@ -152,6 +155,19 @@ class Library:
             raise NativeUnavailable(f"libmujoco not found in {home}")
         self.mujoco = ctypes.CDLL(str(found[0]))
         self.step = ctypes.cast(self.mujoco.mj_step, ctypes.c_void_p).value
+        # where MuJoCo keeps its error handler: the loop puts its own there while it runs, so a
+        # MuJoCo error comes back as a return value instead of ending the process
+        try:
+            slot = ctypes.c_void_p.in_dll(self.mujoco, "mju_user_error")
+        except ValueError:
+            raise NativeUnavailable("this MuJoCo has no mju_user_error") from None
+        self.error_slot = ctypes.addressof(slot)
+
+    def raise_for(self, code: int):
+        """Raise what the Python loop raises where `tidy_run` returned this error code."""
+        if code == MJ_ERROR:
+            raise mujoco.FatalError(self.lib.tidy_error().decode(errors="replace"))
+        raise OverflowError(34, "Numerical result out of range")
 
 
 def load() -> Library:

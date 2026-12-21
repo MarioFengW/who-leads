@@ -377,10 +377,13 @@ class TidyCarryEnv:
         ints[0:2], ints[2:4] = self._above
         run, args = nat.run, (nat.step, nat.model, nat.data, nat.const_ref, nat.state_ref,
                               nat.ints_ref, nat.qvel_pre_ref)
+        on_error = nat.lib.error_slot
         events: list[str] = []
         left = p.substeps_per_physics_step
         while left:
-            done = run(*args, left, 1 if self._contacts else 0)
+            done = run(*args, left, 1 if self._contacts else 0, on_error)
+            if done < 0:  # what the Python loop raises: a MuJoCo error, a reading too large
+                nat.lib.raise_for(done)
             left -= done
             self.substeps += done
             detach = False

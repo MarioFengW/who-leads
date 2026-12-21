@@ -11,15 +11,22 @@
    the squares against Python at load and refuses the library if one bit differs.
 
    The loop runs substeps until one needs Python: a grip that lets go, a contact (d->ncon > 0), or
-   `stop_each` (a contact is open, so Python tracks contacts after every substep). */
+   `stop_each` (a contact is open, so Python tracks contacts after every substep).
+
+   Two things the Python loop raises are handed back the same way instead of happening in C: a
+   MuJoCo error inside mj_step (Python: mujoco.FatalError; without a handler MuJoCo would print it
+   and exit the process) and a wrist reading whose square overflows (Python: OverflowError). */
 
 #include <float.h>
 #include <math.h>
+#include <setjmp.h>
 #include <string.h>
 
 #include <mujoco/mujoco.h>
 
-#define TIDY_ABI 1
+#define TIDY_ABI 2
+#define TIDY_MJ_ERROR (-1) /* tidy_run: mj_step raised a MuJoCo error (tidy_error() has it) */
+#define TIDY_OVERFLOW (-2) /* tidy_run: a wrist reading too large to square */
 
 typedef void (*tidy_step_fn)(const mjModel *, mjData *);
 
@@ -91,19 +98,43 @@ static inline double py_clamp(double lo, double hi, double v)
     return t > lo ? t : lo;
 }
 
+static jmp_buf tidy_jump;
+static char tidy_message[1024];
+
+static void tidy_on_error(const char *msg)
+{
+    strncpy(tidy_message, msg ? msg : "", sizeof tidy_message - 1);
+    tidy_message[sizeof tidy_message - 1] = 0;
+    longjmp(tidy_jump, 1);
+}
+
+const char *tidy_error(void) { return tidy_message; }
+
+/* x ** 2 raises OverflowError in Python: x is finite and its square is not */
+static int square_overflows(double x) { return isfinite(x) && isinf(pow(x, 2.0)); }
+
 /* st: commands[2][3], targets[2][3], norms[2][2], peak[2][2] (20 doubles).
    ist: above[2][2], reason[2] (6 longs); reason: 0 none, 1 force, 2 moment, 3 arm limit, of the
    last substep run. qvel_pre: m->nv doubles, the velocity before the last substep.
-   Returns the number of substeps run (1..n). */
+   error_slot: the address of MuJoCo's mju_user_error; it points at tidy_on_error while the loop
+   runs and gets its old value back before returning.
+   Returns the number of substeps run (1..n), or TIDY_MJ_ERROR / TIDY_OVERFLOW. */
 int tidy_run(tidy_step_fn step, const mjModel *m, mjData *d, const TidyConst *k, double *st,
-             long *ist, double *qvel_pre, int n, int stop_each)
+             long *ist, double *qvel_pre, int n, int stop_each,
+             void (**error_slot)(const char *))
 {
+    void (*volatile old_handler)(const char *) = *error_slot;
     double *commands = st, *targets = st + 6, *norms = st + 12, *peak = st + 16;
     long *above = ist, *reason = ist + 4;
     double *qvel = d->qvel, *qfrc = d->qfrc_applied, *sd = d->sensordata, *qpos = d->qpos;
     size_t nv_bytes = (size_t)m->nv * sizeof(double);
     int done = 0, i, stop;
 
+    if (setjmp(tidy_jump)) {
+        *error_slot = old_handler;
+        return TIDY_MJ_ERROR;
+    }
+    *error_slot = tidy_on_error;
     while (done < n) {
         for (i = 0; i < 2; i++) {
             double *cmd = commands + 3 * i, *tgt = targets + 3 * i;
@@ -141,6 +172,15 @@ int tidy_run(tidy_step_fn step, const mjModel *m, mjData *d, const TidyConst *k,
             long af = k->sensor[2 * i], am = k->sensor[2 * i + 1];
             double nf = py_norm3(sd[af], sd[af + 1], sd[af + 2]);
             double nm = py_norm3(sd[am], sd[am + 1], sd[am + 2]);
+            if (!(nf < 1e150 && nm < 1e150)) { /* never in a sane step: look closer */
+                int j, bad = 0;
+                for (j = 0; j < 3; j++)
+                    bad |= square_overflows(sd[af + j]) | square_overflows(sd[am + j]);
+                if (bad) {
+                    *error_slot = old_handler;
+                    return TIDY_OVERFLOW;
+                }
+            }
             norms[2 * i] = nf;
             norms[2 * i + 1] = nm;
             above[2 * i] = nf > k->limit_f ? above[2 * i] + 1 : 0;
@@ -154,5 +194,6 @@ int tidy_run(tidy_step_fn step, const mjModel *m, mjData *d, const TidyConst *k,
         }
         if (stop) break;
     }
+    *error_slot = old_handler;
     return done;
 }
