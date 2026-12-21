@@ -74,7 +74,8 @@ def test_firm_partners_on_opposite_sides_fight():
 def test_unknown_style_is_refused():
     with pytest.raises(ValueError):
         Scripted("bossy")
-    assert set(STYLES) == {"easy", "firm", "wrong", "mild", "changer", "parker", "offby"}
+    assert set(STYLES) == {"easy", "firm", "wrong", "mild", "changer", "parker", "offby",
+                           "deform"}
 
 
 # --- lineage and the held-out rule ---------------------------------------------------------
