@@ -87,18 +87,21 @@ def test_probe_smoke(tmp_path):
     m = _partner(tmp_path / "m", (5, 5), 1)
     p1, p2 = _partner(tmp_path / "p1", (0, 0), 2), _partner(tmp_path / "p2", (5, 5), 3)
     out = tmp_path / "bp.json"
-    bp.main([str(out), "--model", f"m={m}", "--pool", f"a={p1},b={p2}", "--per-root", "4",
+    bp.main([str(out), "--model", f"m={m}", "--pool", f"a={p1},b={p2}", "--per-root", "8",
              "--arrive", "50", "--branches", "axes", "--kind", "empty-short", "--hold", "3"])
     j = json.loads(out.read_text())
-    assert j["arrivals"] == 8 and j["replay_exact"] == 8 and j["read"] in (
+    assert j["arrivals"] == 16 and j["replay_exact"] == 16 and j["read"] in (
         "brake_missing", "oracle_only", "no_gain")
     rows = j["rows"]
     assert all(len(r["success"]) == 7 and r["arrival_decision"] == 1 for r in rows)
-    assert [r["split"] for r in rows if r["root"] == 0] == ["fit", "fit", "test", "test"]
-    assert [(r["robot_seat"], r["mirrored"]) for r in rows if r["root"] == 1] == [
-        (0, False), (1, False), (0, True), (1, True)]
+    for k in (0, 1):  # every (seat, mirror) cell: 2 arrivals, one fit, one test
+        cells = {}
+        for r in rows:
+            if r["root"] == k:
+                cells.setdefault((r["robot_seat"], r["mirrored"]), []).append(r["split"])
+        assert len(cells) == 4 and all(sorted(v) == ["fit", "test"] for v in cells.values())
     assert np.all([r["outcomes"][0] == r["original"]["outcome"] for r in rows])
     with pytest.raises(SystemExit):
-        bp.main([str(out), "--model", f"m={m}", "--pool", f"a={p1}", "--per-root", "3"])
+        bp.main([str(out), "--model", f"m={m}", "--pool", f"a={p1}", "--per-root", "12"])
     with pytest.raises(SystemExit):
         bp.main([str(out), "--model", f"m={m}", "--pool", f"a={p1}", "--kind", "goal-approach"])

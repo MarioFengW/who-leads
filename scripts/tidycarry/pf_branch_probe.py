@@ -4,9 +4,9 @@ Question: is a brake missing? A frozen robot (--model: the LG_A control's 48M ch
 second from the bottom by late-3 learned rate, ties by seed id, chosen before the run) carries with
 its training partners (--pool, one root each). An arrival is the first decision after which the bar
 centre is within --arrive (0.5 m) of the goal; trips that end before or at it are skipped. For each
-root, the first --per-root (64) arrivals over a fixed list of training scenes are kept, balanced
-over the robot's seat and the partner's mirror (trip j: seat j % 2, mirrored j // 2 % 2), and split
-by order into a fit half and a test half (32 + 32 per root: 256 arrivals for 4 roots).
+root, --per-root (64) arrivals are kept from a fixed list of training scenes (trip j: robot seat
+j % 2, partner mirrored j // 2 % 2): the first per-root / 4 of each (seat, mirror) cell, each cell
+split by order into a fit half and a test half (32 + 32 per root: 256 arrivals for 4 roots).
 
 From the state at each arrival (a deep copy of the env and both Reader memories) the trip is
 continued once per branch: the offset b (each coordinate in {-o, 0, +o}, o = --offset 0.12; all 27
@@ -72,7 +72,7 @@ def branches(kind: str, o: float) -> list[tuple[float, float, float]]:
 def candidates(n_root: int, per_root: int, seed: int) -> list[list[int]]:
     """Per root a fixed list of training scene seeds (more than needed: some trips never arrive)."""
     rng = np.random.default_rng([seed, 41])
-    return [[int(x) for x in rng.integers(0, TEST_SEED_BASE, 3 * per_root)] for _ in range(n_root)]
+    return [[int(x) for x in rng.integers(0, TEST_SEED_BASE, 6 * per_root)] for _ in range(n_root)]
 
 
 def _init(model, pool, rules, kind):
@@ -136,6 +136,7 @@ def _finish(env, obs, seats, rseat, offset, hold) -> dict:
         n += 1
         if done:
             return {"outcome": info["outcome"], "time": round(float(info["time"]), 6),
+                    "state": hash(env.data.qpos.tobytes() + env.data.qvel.tobytes()),
                     "bar": [float(x) for x in info["bar_pos"][:2]]}
 
 
@@ -156,7 +157,8 @@ def run_branches(job) -> dict:
     return {"root": root, "j": j, "scene_seed": s, "robot_seat": rseat,
             "mirrored": bool(j // 2 % 2), "arrival_decision": k,
             "arrival_time": round(float(info["time"]), 6), "speed": round(speed, 4),
-            "original": original, "replay_exact": out[0] == original,
+            "original": {k: v for k, v in original.items() if k != "state"},
+            "replay_exact": out[0] == original,  # full final qpos and qvel included
             "success": [int(x["outcome"] == "success") for x in out],
             "outcomes": [x["outcome"] for x in out]}
 
@@ -262,8 +264,9 @@ def main(argv=None) -> dict:
     ap.add_argument("--rules", default="spec", choices=("spec", "train"))
     ap.add_argument("--workers", type=int, default=1)
     a = ap.parse_args(argv)
-    if a.per_root < 2 or a.per_root % 2 or a.workers < 1 or a.hold < 1 or not a.offset > 0:
-        raise SystemExit("--per-root must be even and >= 2; --workers, --hold >= 1; --offset > 0")
+    if a.per_root < 8 or a.per_root % 8 or a.workers < 1 or a.hold < 1 or not a.offset > 0:
+        raise SystemExit("--per-root must be a multiple of 8 (4 seat/mirror cells, each split "
+                         "in half); --workers, --hold >= 1; --offset > 0")
     if a.kind == "goal-approach":
         raise SystemExit("--kind: real arrivals only (not the goal-approach drill)")
     model = parse_named(a.model, "--model")
@@ -275,20 +278,23 @@ def main(argv=None) -> dict:
     cands = candidates(len(pool), a.per_root, a.seed)
     found = _pool(a, model[0][1], pool, find_arrival,
                   [(k, j, s, a.arrive) for k in range(len(pool)) for j, s in enumerate(cands[k])])
-    chosen = []
+    chosen, split = [], {}
+    q = a.per_root // 4
     for k in range(len(pool)):
-        got = [f for f in found if f["root"] == k and f["arrived"]][:a.per_root]
-        if len(got) < a.per_root:
-            raise SystemExit(f"root {pool[k][0]}: only {len(got)} arrivals in "
-                             f"{len(cands[k])} trips (need {a.per_root})")
-        chosen += got
+        for cell in ((0, 0), (1, 0), (0, 1), (1, 1)):  # (robot seat, partner mirrored)
+            got = [f for f in found if f["root"] == k and f["arrived"]
+                   and (f["j"] % 2, f["j"] // 2 % 2) == cell][:q]
+            if len(got) < q:
+                raise SystemExit(f"root {pool[k][0]}, seat/mirror {cell}: only {len(got)} "
+                                 f"arrivals in {len(cands[k]) // 4} trips (need {q})")
+            for i, f in enumerate(got):
+                split[(k, f["j"])] = "fit" if i < q // 2 else "test"
+            chosen += got
+    chosen.sort(key=lambda f: (f["root"], f["j"]))
     rows = _pool(a, model[0][1], pool, run_branches,
                  [(f["root"], f["j"], f["scene_seed"], a.arrive, offs, a.hold) for f in chosen])
-    for k in range(len(pool)):
-        mine = [r for r in rows if r["root"] == k]
-        for i, r in enumerate(mine):
-            r["split"] = "fit" if i < a.per_root // 2 else "test"
-            r["root_name"] = pool[k][0]
+    for r in rows:
+        r["split"], r["root_name"] = split[(r["root"], r["j"])], pool[r["root"]][0]
     exact = sum(r["replay_exact"] for r in rows)
     res = fit_and_test(rows, offs, a.speed_bins, [n for n, _ in pool])
     if exact < len(rows):
