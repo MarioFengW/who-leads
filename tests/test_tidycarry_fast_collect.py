@@ -402,3 +402,91 @@ def test_fast_collect_through_train_ppo(tmp_path):
     a = GuessPPO.load(runs["sb3"] / "model.zip", device="cpu").policy.state_dict()
     b = GuessPPO.load(runs["fast"] / "model.zip", device="cpu").policy.state_dict()
     assert a.keys() == b.keys() and all(th.equal(a[k], b[k]) for k in a)
+
+
+# ---- a decision that was sent is always picked up (review r3) ----
+SMALL = ["--lanes", "3", "--n-steps", "40", "--scenes", "T1:1,empty-short:1", "--workers", "2",
+         "--prefetch", "1", "--seed", "4", "--vec-env", "fast"]
+
+
+def test_fast_lanes_refuse_calls_out_of_order():
+    a = _parse(SMALL)
+    venv = tp.make_vec_env(a)
+    try:
+        venv.reset()
+        act = np.zeros((venv.num_envs, 3), np.float32)
+        with pytest.raises(RuntimeError, match="without a pending"):
+            venv.step_wait()
+        venv.step_async(act)
+        with pytest.raises(RuntimeError, match="still pending"):
+            venv.step_async(act)
+        venv.step_wait()
+        with pytest.raises(RuntimeError, match="without a pending"):
+            venv.step_wait()
+    finally:
+        venv.close()
+
+
+def test_reset_after_an_unfinished_step_reads_its_own_answers():
+    a = _parse(SMALL)
+    rng = np.random.default_rng(0)
+    venv = tp.make_vec_env(a)
+    acts = [rng.uniform(-1, 1, (venv.num_envs, 3)).astype(np.float32) for _ in range(2)]
+    venv.reset()
+    venv.step(acts[0])
+    want = [venv.reset(), venv.step(acts[1])[0]]
+    venv.close()
+    venv = tp.make_vec_env(a)
+    try:
+        venv.reset()
+        venv.step_async(acts[0])  # sent, never waited for
+        got = [venv.reset(), venv.step(acts[1])[0]]
+        assert venv.lanes.steps == 2
+    finally:
+        venv.close()
+    for w, g in zip(want, got, strict=True):
+        np.testing.assert_array_equal(w, g)
+
+
+def test_the_wait_counter_leaves_out_the_trainers_own_work():
+    import time
+
+    a = _parse(SMALL)
+    venv = tp.make_vec_env(a)
+    try:
+        venv.reset()
+        venv.step_async(np.zeros((venv.num_envs, 3), np.float32))
+        time.sleep(0.4)  # the trainer's critic pass would run here
+        venv.step_wait()
+        assert venv.lanes.stats()["step_wait_s"] < 0.2
+    finally:
+        venv.close()
+
+
+def test_a_failing_critic_pass_leaves_no_step_half_done(monkeypatch):
+    th.set_num_threads(1)
+    a = _parse(REAL + ["--vec-env", "fast"])
+    venv = VecNormalize(tp.make_vec_env(a), norm_obs=True, norm_reward=True, gamma=0.99)
+    try:
+        model = _build("mlp", venv, a.n_steps)
+        assert fc.install(model)
+        real_act, calls = fc._Forward.act, [0]
+
+        def act(self, obs):
+            actions, rest = real_act(self, obs)
+            calls[0] += 1
+            if calls[0] == 5:
+                def rest():
+                    raise RuntimeError("injected: the critic failed")
+            return actions, rest
+
+        monkeypatch.setattr(fc._Forward, "act", act)
+        with pytest.raises(RuntimeError, match="injected"):
+            model.learn(total_timesteps=a.n_steps * venv.num_envs)
+        lanes = venv.venv.lanes
+        assert lanes.steps == 5 and not lanes._pending  # the fifth decision was picked up
+        venv.venv.step_async(np.zeros((venv.num_envs, 3), np.float32))  # and the lanes go on
+        venv.venv.step_wait()
+        assert lanes.steps == 6
+    finally:
+        venv.close()

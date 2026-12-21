@@ -39,6 +39,7 @@ repeated at every rollout. tests/test_tidycarry_fast_collect.py compares both lo
 
 from __future__ import annotations
 
+import contextlib
 import math
 
 import numpy as np
@@ -284,8 +285,13 @@ def collect(self, env, callback, rollout_buffer: RolloutBuffer, n_rollout_steps:
         # the lanes start now; the critic and the log-probabilities (nothing the actions depend
         # on, no random draw) are computed while they step: the same numbers, off the lanes' wait
         env.venv.step_async(clipped_actions)  # VecNormalize.step_async only passes them on
-        with th.no_grad():
-            values, log_probs = rest()
+        try:
+            with th.no_grad():
+                values, log_probs = rest()
+        except BaseException:  # no decision is left half done: a later reset or step would
+            with contextlib.suppress(Exception):  # read its answers as its own
+                env.venv.step_wait()
+            raise
         new_obs, rewards, dones, infos = _step_wait(env)
 
         self.num_timesteps += env.num_envs
