@@ -95,9 +95,11 @@ def warm_start_policy(model, args, warm: dict) -> None:
     mine = model.policy.state_dict()
     moved = n_old != n_new or not np.array_equal(imap, np.arange(n_new))
     for key, w in mine.items():
-        if key in state and key.endswith("0.weight") and moved:  # first layers: same inputs
-            assert state[key].shape == (w.shape[0], n_old), key  # where they now sit, new = 0
-            grown = torch.zeros(w.shape[0], n_new, dtype=state[key].dtype)
+        # first layers: same inputs where they now sit, new = 0; a --critic-lane critic's first
+        # layer is wider than n_new (its privileged columns, after the actor's input: zero too)
+        if key in state and key.endswith("0.weight") and (moved or w.shape[1] != n_new):
+            assert state[key].shape == (w.shape[0], n_old), key
+            grown = torch.zeros(w.shape[0], w.shape[1], dtype=state[key].dtype)
             grown[:, torch.as_tensor(imap)] = state[key]
             state[key] = grown
             widened.append(key)
@@ -109,7 +111,8 @@ def warm_start_policy(model, args, warm: dict) -> None:
         raise SystemExit(f"warm start: {args.init_from} feeds its guess into its actions "
                          "(--guess-feed); dropping the feed would change how it acts, so continue "
                          "it with --guess-feed")
-    assert all(k.startswith(("guess_net.", "guess_feed_net.")) for k in new_head + dropped), \
+    assert all(k.startswith(("guess_net.", "guess_feed_net.", "advisor_net."))
+               for k in new_head + dropped), \
         new_head + dropped
     state = {k: v for k, v in state.items() if k in mine}
     if widened or new_head or dropped:

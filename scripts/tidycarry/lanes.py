@@ -13,9 +13,11 @@ import multiprocessing as mp
 from collections import deque
 from pathlib import Path
 
+import critic_lane
 import numpy as np
+import teacher
 from pool_edit import PoolEdit
-from reader import make_reader, mirror_policy_obs, policy_obs_dim
+from reader import make_reader, mirror_policy_obs
 from reward import Axial, Brake, ClearTrue, GoalDamp, Rest, Reward, clearance_potential
 from sampling import make_sampler
 from scenes import (
@@ -294,6 +296,8 @@ class Lane:
                      if partners and not self.scripted and (getattr(a, "pool_goal_shift", "")
                                                             or getattr(a, "pool_post_shift", ""))
                      else None)
+        self.critic = critic_lane.on(a)  # --critic-lane: privileged columns after each row
+        self.teach = teacher.stage(a) is not None
         self.jobs: dict = {}  # (kind, seed) -> the scene of a coming trip, or its unfinished build
         self.misses = 0  # trips whose scene was not ready (built on the spot)
         self._begin()
@@ -439,10 +443,15 @@ class Lane:
     def _mine(self, o: np.ndarray) -> np.ndarray:
         o = np.array(self.reader.obs(o) if self.reader else o, np.float32)
         if self.partners:
-            return o[self.seat:self.seat + 1]
+            return self._priv(o[self.seat:self.seat + 1])
         if self.flip is not None:
             o[self.flip] = mirror_policy_obs(o[self.flip])
-        return o
+        return self._priv(o)
+
+    def _priv(self, o: np.ndarray) -> np.ndarray:  # --critic-lane: the critic's extra columns
+        if self.teach:  # --teacher-input / --teacher (C2): partner state (and trip time)
+            o = np.concatenate((o, teacher.lane_columns(self)), 1)
+        return np.concatenate((o, critic_lane.privileged(self)), 1) if self.critic else o
 
     def _guess_targets(self, act: np.ndarray) -> np.ndarray:
         if self.partners:
@@ -582,7 +591,7 @@ def make_vec_env(args):
             self.n_lanes = n_lanes
             self.seats = [1 if lane_kind(args, lane) != "self" else 2 for lane in range(n_lanes)]
             obs_space = gym.spaces.Box(-np.inf, np.inf,
-                                       (policy_obs_dim(args.reader, args.reader_long),), np.float32)
+                                       (critic_lane.learner_obs_dim(args),), np.float32)
             act_space = gym.spaces.Box(-1.0, 1.0, (3,), np.float32)
             super().__init__(sum(self.seats), obs_space, act_space)
             self._actions = None
@@ -653,7 +662,7 @@ def make_vec_env(args):
             self.lanes = FastLanes(args, workers=args.workers, ahead=args.prefetch,
                                    spin_ms=args.spin_ms, pause_every=args.n_steps)
             obs_space = gym.spaces.Box(-np.inf, np.inf,
-                                       (policy_obs_dim(args.reader, args.reader_long),), np.float32)
+                                       (critic_lane.learner_obs_dim(args),), np.float32)
             super().__init__(self.lanes.n_seats, obs_space,
                              gym.spaces.Box(-1.0, 1.0, (3,), np.float32))
             self._actions = None
