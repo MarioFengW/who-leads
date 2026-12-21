@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 from reader import make_reader, mirror_policy_obs, policy_obs_dim
-from reward import ClearTrue, Rest, Reward, clearance_potential
+from reward import Axial, ClearTrue, GoalDamp, Rest, Reward, clearance_potential
 from sampling import make_sampler
 from scenes import (
     EXAM_LIKE,
@@ -234,6 +234,9 @@ class Lane:
         self.rest = Rest(a, self.params) if getattr(a, "r_rest", 0.0) else None
         # --r-clear-true (reward.ClearTrue): None when off, likewise
         self.clear = ClearTrue(a, self.params) if getattr(a, "r_clear_true", 0.0) else None
+        # --r-axial (reward.Axial) and --r-goal-damp (reward.GoalDamp): None when off, likewise
+        self.axial = Axial(a, self.params) if getattr(a, "r_axial", 0.0) else None
+        self.damp = GoalDamp(a) if getattr(a, "r_goal_damp", 0.0) else None
         self.seats_total = transitions_per_step(a)
         self.prng = np.random.default_rng([a.seed, lane, 77])
         self.seat, self.partner, self.mirrored = 0, None, False
@@ -357,6 +360,10 @@ class Lane:
             self.rest.reset()
         if self.clear is not None:
             self.clear.reset(self.env)
+        if self.axial is not None:
+            self.axial.reset()
+        if self.damp is not None:
+            self.damp.reset()
         self.pobs = obs
         self.phi = clearance_potential(self.env, self.a.r_clear, self.a.clear_dist)
         return obs
@@ -422,6 +429,10 @@ class Lane:
             self.phi = phi2
         if self.rest is not None:
             r += self.rest(info, self.radius)
+        if self.axial is not None:
+            r += self.axial(env, info, scale)
+        if self.damp is not None:
+            r += self.damp(info, scale)
         if self.clear is not None:
             r += self.clear(env)
             self.clear.trip_reward += r
@@ -438,6 +449,10 @@ class Lane:
                 ep["sight"] = self.sight.record(self)
             if self.rest is not None:
                 ep["rest"] = self.rest.total  # this trip's --r-rest pay (outcomes rows sum it)
+            if self.axial is not None:
+                ep["axial"] = self.axial.total  # this trip's --r-axial cost (<= 0)
+            if self.damp is not None:
+                ep["goal_damp"] = self.damp.total  # this trip's --r-goal-damp cost (<= 0)
             if self.clear is not None:  # --r-clear-true: its cost, the closest pass, all reward
                 ep["clear_true"] = self.clear.total
                 ep["clear_min"] = self.clear.min
