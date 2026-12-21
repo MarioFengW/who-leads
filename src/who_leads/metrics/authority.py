@@ -25,7 +25,7 @@ import numpy as np
 from who_leads.metrics.effort import conflict_ratio, effort_share, work_split
 from who_leads.metrics.heading import heading_authority
 from who_leads.metrics.yielding import YieldCriterion, is_conflict_trial, yield_latency
-from who_leads.probes.partner import ProbePartner
+from who_leads.probes.partner import ProbePartner, SwitchProbePartner
 from who_leads.types import FOCAL, Episode
 
 
@@ -88,4 +88,38 @@ def evaluate_probe_pair(
         share_passive=effort_share(split_p, FOCAL),
         share_assertive=effort_share(split_a, FOCAL),
         conflict_ratio_assertive=conflict_ratio(split_a),
+    )
+
+
+@dataclass(frozen=True)
+class SwitchProbeResult:
+    yield_latency_first: int | None
+    yield_latency_second: int | None
+    conflict_first: bool
+    conflict_second: bool
+    authority_first: float
+    authority_second: float
+
+
+def evaluate_switch_probe(
+    switch_ep: Episode,
+    probe: SwitchProbePartner,
+    criterion: YieldCriterion,
+    axes: Sequence[int] | None = None,
+) -> SwitchProbeResult:
+    """Score both phases of a mid-episode ``SwitchProbePartner`` trial."""
+    f1, v1, d1 = _project(switch_ep, probe.direction_first, axes)
+    f2, v2, d2 = _project(switch_ep, probe.direction_second, axes)
+    if not np.any(d1) or not np.any(d2):
+        raise ValueError(f"switch probe directions must have components on axes {axes}")
+    sw = min(probe.switch_step, len(f1))
+    focal_f1 = f1[:sw, FOCAL]
+    focal_f2 = f2[:, FOCAL]
+    return SwitchProbeResult(
+        yield_latency_first=yield_latency(focal_f1, d1, probe.onset, criterion),
+        yield_latency_second=yield_latency(focal_f2, d2, probe.switch_step, criterion),
+        conflict_first=is_conflict_trial(focal_f1, d1, probe.onset, criterion),
+        conflict_second=is_conflict_trial(focal_f2, d2, probe.switch_step, criterion),
+        authority_first=heading_authority(focal_f1, v1[:sw], d1, probe.onset),
+        authority_second=heading_authority(focal_f2, v2, d2, probe.switch_step),
     )

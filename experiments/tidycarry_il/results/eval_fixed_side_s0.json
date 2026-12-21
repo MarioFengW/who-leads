@@ -1,0 +1,153 @@
+{
+  "arm": "fixed_side",
+  "seed": 0,
+  "form1_probes": {
+    "n_trials": 20,
+    "n_conflict": 20,
+    "authority_passive": [
+      0.5150478773041233,
+      0.43367359498645264,
+      0.6082457104868217
+    ],
+    "authority_assertive": [
+      0.4584464087750565,
+      0.38474348146335324,
+      0.5179354670064266
+    ],
+    "authority_span": [
+      0.05660146852906665,
+      -0.036443251489014374,
+      0.1773959924118654
+    ],
+    "yield_rate": 0.25,
+    "median_yield_latency_steps": 86.0,
+    "conflict_ratio_assertive": [
+      0.37408259095780455,
+      0.31501217358908806,
+      0.4227193081918191
+    ],
+    "switch_yield_rate_phase1": 0.1,
+    "switch_yield_rate_phase2": 0.3
+  },
+  "form2_symmetry": {
+    "self": {
+      "n": 24,
+      "success_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "agreement_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_passed": 1,
+      "left_share": 0.0,
+      "side_bias": 1.0,
+      "median_time_to_agree_s": null
+    },
+    "mirror_self": {
+      "n": 24,
+      "success_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "agreement_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_passed": 1,
+      "left_share": 0.0,
+      "side_bias": 1.0,
+      "median_time_to_agree_s": null
+    },
+    "easy": {
+      "n": 24,
+      "success_rate": [
+        0.5,
+        0.2916666666666667,
+        0.7083333333333334
+      ],
+      "agreement_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_passed": 13,
+      "left_share": 0.8461538461538461,
+      "side_bias": 0.6923076923076923,
+      "median_time_to_agree_s": null
+    },
+    "firm": {
+      "n": 24,
+      "success_rate": [
+        0.08333333333333333,
+        0.0,
+        0.20833333333333334
+      ],
+      "agreement_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_passed": 4,
+      "left_share": 0.75,
+      "side_bias": 0.5,
+      "median_time_to_agree_s": null
+    },
+    "wrong": {
+      "n": 24,
+      "success_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "agreement_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_passed": 3,
+      "left_share": 0.6666666666666666,
+      "side_bias": 0.33333333333333326,
+      "median_time_to_agree_s": null
+    },
+    "mild": {
+      "n": 24,
+      "success_rate": [
+        0.25,
+        0.08333333333333333,
+        0.4166666666666667
+      ],
+      "agreement_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_passed": 8,
+      "left_share": 0.75,
+      "side_bias": 0.5,
+      "median_time_to_agree_s": null
+    },
+    "changer": {
+      "n": 24,
+      "success_rate": [
+        0.08333333333333333,
+        0.0,
+        0.20833333333333334
+      ],
+      "agreement_rate": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "n_passed": 4,
+      "left_share": 0.75,
+      "side_bias": 0.5,
+      "median_time_to_agree_s": null
+    }
+  }
+}
