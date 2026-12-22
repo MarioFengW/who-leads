@@ -1,0 +1,16 @@
+P3S_s78      follower         n 96 success 0.72 timeout 0.20 = reached-not-held 0.06 + within-1m 0.14 + far 0.00 | d_end of reached-not-held 0.29
+P3S_s78      leader>follower  n 96 success 0.65 timeout 0.18 = reached-not-held 0.07 + within-1m 0.09 + far 0.01 | d_end of reached-not-held 0.27
+P3S_s79      follower         n 96 success 0.69 timeout 0.18 = reached-not-held 0.08 + within-1m 0.07 + far 0.02 | d_end of reached-not-held 0.34
+P3S_s79      leader>follower  n 96 success 0.66 timeout 0.17 = reached-not-held 0.04 + within-1m 0.12 + far 0.00 | d_end of reached-not-held 0.21
+P4M_s80      follower         n 96 success 0.72 timeout 0.19 = reached-not-held 0.07 + within-1m 0.10 + far 0.01 | d_end of reached-not-held 0.32
+P4M_s80      leader>follower  n 96 success 0.59 timeout 0.18 = reached-not-held 0.04 + within-1m 0.10 + far 0.03 | d_end of reached-not-held 0.16
+P4M_s81      follower         n 96 success 0.66 timeout 0.25 = reached-not-held 0.08 + within-1m 0.16 + far 0.01 | d_end of reached-not-held 0.32
+P4M_s81      leader>follower  n 96 success 0.56 timeout 0.20 = reached-not-held 0.01 + within-1m 0.17 + far 0.02 | d_end of reached-not-held 0.48
+P4MD_s82     follower         n 96 success 0.69 timeout 0.24 = reached-not-held 0.06 + within-1m 0.18 + far 0.00 | d_end of reached-not-held 0.46
+P4MD_s82     leader>follower  n 96 success 0.52 timeout 0.21 = reached-not-held 0.01 + within-1m 0.18 + far 0.02 | d_end of reached-not-held 0.24
+P4MD_s83     follower         n 96 success 0.72 timeout 0.17 = reached-not-held 0.04 + within-1m 0.12 + far 0.00 | d_end of reached-not-held 0.31
+P4MD_s83     leader>follower  n 96 success 0.60 timeout 0.20 = reached-not-held 0.03 + within-1m 0.16 + far 0.01 | d_end of reached-not-held 0.34
+P4MG_s84     follower         n 96 success 0.75 timeout 0.14 = reached-not-held 0.01 + within-1m 0.12 + far 0.00 | d_end of reached-not-held 0.56
+P4MG_s84     leader>follower  n 96 success 0.66 timeout 0.15 = reached-not-held 0.04 + within-1m 0.09 + far 0.01 | d_end of reached-not-held 0.30
+P4MG_s85     follower         n 96 success 0.71 timeout 0.14 = reached-not-held 0.05 + within-1m 0.07 + far 0.01 | d_end of reached-not-held 0.29
+P4MG_s85     leader>follower  n 96 success 0.61 timeout 0.17 = reached-not-held 0.07 + within-1m 0.08 + far 0.01 | d_end of reached-not-held 0.27

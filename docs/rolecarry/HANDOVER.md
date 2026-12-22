@@ -1,22 +1,23 @@
-# rolecarry — hand-over (2026-12-21, 14:00)
+# rolecarry — hand-over (2026-12-22, 18:30)
 
 For an agent that knows nothing about this project. This page says what the project is, the rules,
-where it stands, what is running, and what to discuss next. `OPERATIONS.md` says how to run things.
-Read both completely before you do anything. The older hand-over (Dec 20) is in git history and is
-out of date.
+where it stands, what is running (currently **nothing**), and what to discuss next. `OPERATIONS.md`
+says how to run things. Read both completely before you do anything. Older hand-overs (Dec 20,
+Dec 21) are in git history and are superseded by this page.
 
-**Your first task is not to start new work.** Catch up, check the running jobs, report to the user,
-and discuss section 8 with them.
+**Your first task is not to start new work.** Catch up, verify that the workspace and workstations
+are idle, report to the user, and discuss section 7 with them.
 
 | Without asking | Only after the user says yes |
 |---|---|
 | read files, look at logs and `ws-status` | start or stop training, add queue lines |
-| the steps of section 7 (reading the four runs) | register or run scorecard v3 (D1), change any rule |
-| diagnosis and replays of existing checkpoints | change code, `crontab` or the keeper scripts |
-| keep `PROGRESS.md`, `PLAN.md`, `SUMMARY.md` up to date | commit, push, delete files, use a GPU |
+| diagnosis and replays of existing checkpoints | run fresh key-4 validation or change any rule |
+| keep `PROGRESS.md`, `PLAN.md`, `SUMMARY.md` up to date | change code, `crontab` or the keeper scripts |
+| | commit, push, delete files, use a GPU |
 
-Older entries in `PLAN.md` and `PROGRESS.md` say "decided by me" or "user approved". "Me" is the previous
-agent (Claude), and those approvals were for those nights and those runs. They do not carry over to you.
+Older entries in `PLAN.md` and `PROGRESS.md` say "decided by me" or "user approved". "Me" is a
+previous agent (earlier Claude or Antigravity), and those approvals were for those sessions/nights
+and those runs. They do not carry over to you.
 
 ## 1. The project in one page
 
@@ -30,13 +31,19 @@ agent (Claude), and those approvals were for those nights and those runs. They d
 - **The user's aim, in their words**: 「讓 policy 學會透過 partner behavior 改變，然後調整自己的 role」. It should
   - follow a partner who insists on a direction, even a longer way;
   - lead to the goal when the partner is passive, hesitates or quits;
+  - switch roles repeatedly within one episode (e.g. `F>L>F`, `L>F>L`);
   - with an adversarial player: tug briefly to show it knows the goal, never drop the bar, then yield
     and still avoid obstacles;
-  - cope with long presses, taps at any frequency, random walking and steering into obstacles, so that
-    people *feel* it cooperates.
-- **Demo** (planned, not built in 3D): on a laptop, a person places obstacles, picks one end of the bar,
-  and steers with the keyboard (8 directions). The policy holds the other end. A 2D version of an older
-  policy exists in `/tmp2/b13902044/rpl/zsc-carry` (`docs/17_demo_app.md`).
+  - cope with long presses, taps at any frequency, random walking, reverse pulls and steering into
+    obstacles, so that people *feel* it cooperates.
+- **3D Interactive Demo (built and tested on laptop)**: `src/who_leads/rolecarry/demo3d.py` +
+  `scripts/rolecarry/demo3d_app.py`. On a laptop (tested by the user on WSL2; requires `python3-tk`),
+  a person places obstacles, picks one end of the bar, and steers with the keyboard (WASD / arrows,
+  J/L turn, Space brake) using the locked D5 physics (`c=0.90` released, `c=0.15` + `0.25 m/s²`
+  bumpless ramp pressed). Includes 3D MuJoCo camera + 2D minimap, role-head gauge, wrist-force bar,
+  and policy selector (`P3S_s72/73`, `S2IB_s52/67`, `S2GB_s60/65`, `S2G_s50`, `B640x4_s27`). Runs at
+  3.23 ms/step median (~12x real-time on CPU). The user tested it ("自己覺得還可以") and is awaiting
+  teammates' feedback.
 
 ### The simulator (TidyCarry, MuJoCo, team spec v3)
 
@@ -55,13 +62,13 @@ Tasks are layouts: `T1`, `T4`, `T8` (used here), `Maze` (never used by this line
 
 ## 2. Rules
 
-They come from the user and hold until the user changes them. `/tmp2/b13902044/rpl/AGENTS.md` has them in
-Chinese together with the user's way of working.
+They come from the user and hold until the user changes them. `/tmp2/b13902044/rpl/AGENTS.md` (and
+repo-root `AGENTS.md`, untracked) has them in Chinese together with the user's way of working.
 
 1. **Language.** Talk to the user in Traditional Chinese, technical terms in English. Everything in the
    repo is in English (a teammate does not read Chinese).
 2. **Git.** No commit and no push unless the user asks. Then: only branch `uuuu9923/zsc-carry` to
-   `origin`, never force, never another branch, never merge into `main`.
+   `origin`, never force, never another branch, never merge into `main`, never `git stash`.
 3. **Independence from Lucas.** Never read `scripts/tidycarry/` or `docs/unified-env/*`, except
    `docs/unified-env/IMPLEMENTATION.md`. Reading the simulator in `src/who_leads/envs/tidycarry/` is fine,
    changing it is not. Do not touch `/tmp2/b13902044/rpl/rpl-bimanual-chunk-commitment/` or `crasni-zsc/`.
@@ -74,21 +81,22 @@ Chinese together with the user's way of working.
    | Key | Status |
    |---|---|
    | 0 | the team's official test set: **sealed, never run it** |
-   | 1 | validation: used for all stage-2 reading so far |
-   | 2 | used once for the final stage-1 number: **spent, do not use again** |
-   | 3 and up | never used; one is proposed for the final stage-2 reading (section 8) |
+   | 1 | validation / screening: used for Phases 1–4 screening and Scorecard v3 calibration |
+   | 2 | **spent** (Stage-1 final gate: `B640x4` 0.848 vs base 0.728) — **do not use again** |
+   | 3 | **spent** (Stage-2 Scorecard v3 selection: `S2IB` 4 seeds won, `A_v3=0.605`, all 6 guardrails pass) — **do not use again** |
+   | 4 | **untouched & reserved** for the single fresh final validation of the Phase 3/4/5 winner vs `S2IB` (4 seeds) |
 
    Also never run: partner tier `test`, the flags `--unseal` and `--official`, and E6 (the detour test
    of the 2D line).
 6. **Pre-registration.** Write the rule for choosing into `PLAN.md` **before** looking at results. Never
    change a rule after reading results; propose a new version for the *next* read and say that it is post hoc.
-7. **Experiments.** One variable at a time against a named control, at least 2 seeds per arm. Pure
-   reinforcement learning: no behaviour cloning, no DAgger. No patch for each single failure: ask which
-   role situation a change serves.
+7. **Experiments.** One variable at a time against a named control, at least 2 seeds per arm (4 seeds
+   for final selection). Pure reinforcement learning: no behaviour cloning, no DAgger. No patch for each
+   single failure: ask which role situation a change serves.
 8. **Important decisions** get three written checks in `PLAN.md`: (1) does it follow the principles?
    (2) is there cheating? (3) which blind spots remain, and how are they handled?
-9. **A failed or disappointing arm** is diagnosed (replays, tools in `OPERATIONS.md` section 5) before it is
-   adjusted or dropped.
+9. **A failed or disappointing arm** is diagnosed (frame-by-frame traces and replays, tools in
+   `OPERATIONS.md` section 5) before it is adjusted or dropped.
 10. **Running jobs** are not changed or stopped, except to fix a crash.
 11. **Documents.** Log each step in `PROGRESS.md`, decisions in `PLAN.md`, results in
     `results/rolecarry/diag/SUMMARY.md`. Run `date` before writing a time. Rewrite this page only when the
@@ -96,7 +104,7 @@ Chinese together with the user's way of working.
 12. **Honesty.** Say what was not checked. Correct earlier mistakes openly.
 13. **Privacy.** Never send the user's name, e-mail or project details to outside services.
 
-## 3. Words that are easy to misread
+## 3. Words that are easy to misread & current evaluation suites
 
 | Word | Meaning |
 |---|---|
@@ -106,200 +114,209 @@ Chinese together with the user's way of working.
 | row `leader_strong` / `_weak` / `_tap` | the partner leads at full speed / slowly / in short taps; ours must follow |
 | row `leader>follower` | the partner leads first, then quits; ours must take over |
 | row `follower>leader` | the partner is passive first, then takes the lead; ours must yield |
+| row `F>L>F` / `L>F>L` | multi-switch rows (2 switches per episode, >= 4 s dwell) |
 | row `detour_strong` | a strong leader insists on the longer side of every obstacle |
-| tier `train` / `val` | how the scripted partner behaves (reaction delay and so on). **Not** a scene set. The scorecard uses tier `train` on key-1 scenes |
-| leader_ctl `geo` / `v7` | how a scripted leader steers: smoothly / with 8 keys. Stage 2 uses `geo` |
-| arm, seed | a training setting, one repetition of it. `S2GB_s60` = arm S2GB, seed 60 |
-| x4 | 640 environments and 120M steps instead of 160 and 30M |
-| `geo`, `comply`, `oracle`, `role_oracle` | scripted reference agents: always leads / always follows / follows while knowing the partner's route / switches role while knowing the partner's role |
-| W1-idle, W2-final, ... | names of arms in `PLAN.md`; section 5 maps them |
+| tier `train` / `val` | how the scripted partner behaves (reaction delay, direction offset, etc.). **Not** a scene set. Scorecard v3 uses tier `train` |
+| leader_ctl `geo` / `v7` | how a scripted leader steers: smoothly / with 8 keys. Training & Scorecard use `geo`; `v7` is held-out |
+| arm, seed | a training setting, one repetition of it. `P3S_s72` = arm `P3S`, seed 72 |
+| x4 | 640 environments (32 workers x 20 envs) and 120M steps instead of 160 and 30M |
+| `geo`, `comply`, `oracle`, `role_oracle` | scripted reference agents: always leads / always follows / follows knowing route / switches knowing partner's role |
+| D5 keyboard physics | released keys = lazy compliant (`c = 0.90`, `wish = 0`); pressed keys = firm (`c = 0.15`), bumpless ramp from current bar velocity at **`0.25 m/s²`** (`Driver.ACCEL`); Space = brake (`c = 0.20`) |
 
-### The stage-2 measure: scorecard v2
+### Scorecard v3 (locked `PLAN.md` Dec 21 16:32; `results/rolecarry/diag/V3_scorecard/v3.py`)
 
-96 episodes per row (16 scenes x 3 tasks x 2 seats), key 1:
-- `LEAD` = success in row `follower`; `TAKE` = success in `leader>follower`; `LEAD_side` = their mean.
-- `FOLLOW_strong` = share of `detour_strong` episodes in which the bar passes every obstacle on the partner's
-  side (success is not required).
-- **`A` = min(`LEAD_side`, `FOLLOW_strong`)**: high only if the policy can do both. References:
-  `role_oracle` 0.56, `oracle` 0.32, `comply` 0.05, `geo` 0.02. The user approved it because plain success can
-  be won by a policy that never adapts.
+Repaired all Scorecard v2 flaws (random switch times, dead-stop takeover artifact, near-goal resistance
+distortion) and calibrated twice on references + closed arms only (zero candidate peeking; **V1–V7' all
+pass** in Calibration 2, `SUMMARY.md` X). 96 episodes per row (16 scenes x 3 tasks x 2 seats), tier
+`train`, `geo` leaders, `0.25 m/s²` smooth takeover ramp:
+- `LEAD` = success in `follower`; `TAKE` = success in progress-triggered `leader>follower`;
+  `LEAD_side = mean(LEAD, TAKE)`.
+- `FOLLOW_strong` = share of `detour_strong` episodes passing every decision on the partner's longer side.
+- **`A_v3 = min(LEAD_side, FOLLOW_strong)`** (reference: privileged `role_oracle` 0.609 on key 1 / 0.630 on key 3; max non-adaptive `stubborn` 0.042).
+- **6 locked guardrails** (seed means must ALL pass):
+  1. `kept_d >= 0.85` (bar kept in `detour_strong`)
+  2. `f2l_kept >= 0.80` (bar kept in progress-triggered `follower>leader` detour)
+  3. `f2l_auth >= 0.65` (partner authority 1–6 s after takeover, > 0.3 m from goal)
+  4. `f2l_drp1s <= 0.12` (detach within 1 s of smooth takeover)
+  5. `FLF_kept >= 0.80` (bar kept across 2-switch `F>L>F`)
+  6. `LFL_kept >= 0.80` (bar kept across 2-switch `L>F>L`)
+- Report-only rows: `detour_weak`, `detour_tap`, `FLF_succ`, `LFL_succ`, `sudden_stop`.
 
-**The registered rule** (`PLAN.md`, Dec 21 00:20): an arm beats its control if the seed mean of `A` is higher by
-more than max(0.05, 2 x SE), **and** both guardrails hold (seed means):
-- `kept` >= 0.85: the bar is not torn out in `detour_strong`;
-- `resist` <= 0.02: mean push against the partner's plan, 1-3 s after the partner began to lead, in
-  `follower>leader`.
+### Phase-2 Demo-Player Stress Test Suite (`results/rolecarry/diag/Z_demo_suite/suite.py`) + Zero-Delay `post_reverse` (`P4_screen/nodelay_rev.py`)
 
-`drop<1s` is report-only: bar torn out within 1 s of the partner taking the lead.
+7 out-of-distribution human-like rows on key 1 (96 eps/row): `post_reverse` (180° backward pull mid-route),
+`random_walk`, `obstacle_seeker`, `orienting_leader` (leader actively turns its end to front),
+`v7_long_press` (8-key continuous), `tap_fast` (0.8–1.2 s), `tap_slow` (1.6–2.4 s).
+- **Important diagnostic discovery (Phase 4, `P4_screen/nodelay_rev.py`)**: 85% of the apparent 36–42%
+  first-second drops on `suite.py`'s `post_reverse` were an evaluation artifact (`vinit`-during-delay:
+  resetting `driver.v = bar_frac` at `t_rev` lets `PASSIVE`'s `(0, 0)` wish decay `driver.v` during the
+  0.28 s reaction delay, creating a 0.15 single-step speed drop when `c` switches). Real laptop
+  `demo3d.py` has 0 delay and does not have this jump. Under zero-delay laptop physics (`nodelay_rev.py`),
+  `post_reverse drp1` is **4.4%** for `P3S`, **2.3%** for `P4M`, and **1.7%** for `P4MD`. Keep
+  `suite.py` unchanged for historical comparability and always pair it with `nodelay_rev.py`.
 
 ## 4. How it works (code in `src/who_leads/rolecarry/`)
 
-- **Policy** (`policy.py`, `features.py`): an MLP (256-256) with about 1.2 s of its own force history, slower
-  force traces and 16 distance rays computed from its own obstacle list. A small *role head* predicts
-  the partner's role; it is trained with labels but used only for display. No recurrent memory.
-- **Training** (`scripts/rolecarry/train.py`, `runner.py`): own PPO on CPU. The critic may see partner and
-  route information; the actor may not. Each action is held for 3 steps (0.12 s).
-- **Partners** (`partners.py`): `RolePartner` for training. The pool `axis` has leaders 50 %, passive partners
-  35 % (half take over after 5-25 s) and hesitant ones 15 %; roles also change during an episode.
-  `EvalRolePartner` plays the fixed evaluation rows. `driver.py` turns their wish into smooth commands.
-- **Reward**: progress, success +2, detach / collision -1, small costs for time, strain, contact and proximity;
-  *role tug* (a cost for pushing against a partner who has led for more than 1 s); and the important new one,
-  **role idle** (a cost for not leading when the partner has not led for more than 1 s).
-  `--r-role-idle-final 1` keeps the idle term active up to the goal, as a slowing-down target.
-- **Evaluation** (`evaluation.py`, `scripts/rolecarry/evaluate.py`, `results/rolecarry/diag/Q_scorecard/calib.py`).
+- **Policy** (`policy.py`, `features.py`): MLP (256-256, tanh) with 176 actor inputs = 93 reference obs +
+  10-step own-wrench history (60) + force/torque traces (7) + 16 obstacle distance rays from own robot's
+  8 obstacle slots (no route, no partner info). Auxiliary *role head* predicts partner `(a, e)` for
+  display only. No recurrent memory.
+- **Training** (`scripts/rolecarry/train.py`, `runner.py`): custom PPO on CPU. Privileged critic sees
+  partner/route state; actor never does. Action repeat = 3 (0.12 s).
+- **Partners** (`partners.py`, `driver.py`): `RolePartner` (`--pool axis`) has leaders 50%, passive 35%
+  (half take over after 5–25 s), hesitant 15%, plus mid-episode switches. Phase-3 partner realism flags:
+  - **`--smooth-switch`** (the key Phase-3 winner): fixes two legacy `RolePartner` training bugs —
+    (a) dead-stop takeover -> D5 bumpless `vinit + delayc` + 10% realistic Space-bar brake;
+    (b) post-drag `self.silent` rigid brick wall (`c=0.05–0.30`) -> lazy-passive `c=0.90`.
+  - `--p-orient` (open-space orienting leaders; tested in `P3O`, not kept).
+  - `--p-drag-takeover` (mid-episode off-forward continuous drag takeover; tested in `P3D`/`P4MD`).
+- **Reward** (`runner.py`, `RewardConfig`): progress, success +2, detach/collision -1, time/strain/contact/proximity,
+  *role tug* (pushing against a partner leading > 1 s), *role idle* (`--r-role-idle-per-s 0.2`, not leading
+  when partner has not led > 1 s), optional `--r-role-idle-final` (scales `d_goal < 1 m` idle branch;
+  closed at 0.0), and Phase-4 **quadratic wrist-force safety margin** (`--r-strain-margin-per-s`, default
+  0.0; `--r-strain-margin-start`, default 0.65 of 22 N 3D peak wrist wrench `peak_wrench_norm[seat, 0]`).
+- **3D Demo** (`demo3d.py`, `scripts/rolecarry/demo3d_app.py`): interactive laptop app + headless `--selftest`.
+- **Tests**: `tests/test_rolecarry.py` — **35 tests pass**, `ruff` clean on rolecarry files (always scope
+  `ruff check src/who_leads/rolecarry scripts/rolecarry tests/test_rolecarry.py`; do not touch Lucas's
+  `scripts/tidycarry/`).
 
-All flags of the current candidates (S2GB; S2IB is the same without the last flag):
+Full flags of the current best arm (**`P3S`**, 4 seeds: `s72, s73, s78, s79`; `S2IB` is identical without
+`--smooth-switch`):
 
 ```text
 --workers 32 --envs-per-worker 20 --total-steps 120e6 --pool axis --p-dead-end 0.15 --leader-ctl geo
 --ent-coef 0.005 --std-anneal 0.6,0.15 --action-repeat 3 --seg 128 --ckpt-every 50 --threads 4
 --start-curriculum {"skip0":0.8,"p_normal":0.25,"step":0.1,"up":0.3,"window":20} --critic-goal
 --r-hold-potential 1 --feat-rays 16 --r-proximity-per-s 0.2 --r-proximity-margin 0.2
---r-role-idle-per-s 0.2 --r-role-idle-final 1
+--r-role-idle-per-s 0.2 --smooth-switch
 ```
 
-## 5. Where it stands (all scorecard numbers: key 1, seed means)
+## 5. Where it stands (all milestones up to Dec 22, 18:30)
 
-**Stage 1 (lead a passive partner): closed.** Recipe `B640x4` (x4, `--pool passive`): success 0.848 on fresh
-scenes (key 2), collisions 0.065; the smaller recipe had 0.728.
+- **Stage 1 (lead a passive partner): CLOSED.** `B640x4` passed fresh **key-2** gate (`0.848` vs base
+  `0.728`, collision `0.065`; `SUMMARY.md` T2).
+- **Stage 2 (role switching, Scorecard v3 selection on fresh key 3): `S2IB` (4 seeds) WON.**
+  - On fresh **key 3** (`SUMMARY.md` Y): **`S2IB` (4s)** reached `A_v3 = 0.605` (+0.346 vs `W1-idle`),
+    **passing all 6 locked guardrails** (`kept_d=0.940`, `f2l_kept=0.880`, `f2l_auth=0.702`,
+    `f2l_drp1s=0.093`, `FLF_kept=0.849`, `LFL_kept=0.932`, `LFL_succ=0.591`).
+  - `S2GB` (4s, `--r-role-idle-final 1.0`) reached `A_v3 = 0.654` (+0.048, within 0.052 margin) but
+    **failed** `f2l_drp1s` (`0.143 > 0.12`).
+- **Phase 2 (Demo-Player Stress Test & 3D Demo Prototype, `SUMMARY.md` Z)**:
+  - `S2IB` generalized zero-shot to 8-key `v7_long_press` (`fol=0.665` vs `comply 0.67`, `kept=0.935`),
+    `tap_fast` / `tap_slow` (`fol=0.45/0.55`, `succ=0.505/0.56` vs `role_oracle 0.24/0.27`), halved
+    `random_walk` collisions vs `comply` (`0.335` vs `0.56`), and held `kept=0.86` on `obstacle_seeker`.
+  - Exposed two gaps (both > 22 N linear detaches): `post_reverse` initial drop and `orienting_leader`
+    co-pushing detaches. Built `demo3d.py` / `demo3d_app.py`.
+- **Phases 3 & 4 (Partner Realism + Wrist-Force Safety Margin; key-1 screening, `SUMMARY.md` AA & AB)**:
 
-**Stage 2 (change role with the partner): in progress.** Every arm trains from scratch on pool `axis`, except
-the warm starts:
+| Arm (seeds) | Change vs `S2IB` | `A_v3` | `LEAD / TAKE / FOLL` | 6 Guardrails (`f2l_drp1s`) | `val_fol` (`col`) | `spec` (`jit`) | `val_hes` | `w1m` | 0-delay `post_rev` `K / drp1 / S` | Status |
+|---|---|---:|---|---|---|---|---:|---:|---|---|
+| `S2IB` (4s) | Stage-2 key-3 winner | 0.598 | 0.701 / 0.495 / 0.711 | ALL PASS (`0.086`) | 0.659 (0.086) | 0.667 (0.139) | 0.169 | 0.140 | 0.812 / 0.058 / 0.417 | locked baseline |
+| **`P3S` (4s)** | **`--smooth-switch`** | **0.635** | **0.750 / 0.521** / 0.698 | **ALL PASS every seed (`0.070`)** | **0.753 (0.047)** | **0.740 (0.128)** | **0.271** | 0.100 | 0.841 / 0.044 / **0.477** | **current best** |
+| `P4M` (2s) | `P3S` + `stm 1.0 @0.65` | 0.573 | 0.688 / 0.458 / 0.688 | ALL PASS (`0.080`) | 0.688 (0.052) | 0.625 (0.151) | 0.141 | 0.130 | **0.906 / 0.023** / 0.427 | Pareto: too tight |
+| `P4MD` (2s) | `P4M` + `p_drag 0.3` | 0.568 | 0.703 / 0.432 / 0.688 | ALL PASS (**`0.045`**) | 0.677 (**0.031**) | 0.708 (0.147) | 0.083 | 0.150 | **0.906 / 0.017** / 0.406 | Pareto: too tight |
+| `P4MG` (2s) | `P4M` + `final 1.0` (`S2GB`) | 0.607 | 0.729 / 0.484 / 0.651 | ALL PASS (`0.071`) | 0.708 (**0.099**) | **0.583** (0.157) | 0.161 | 0.095 | 0.849 / 0.011 / **0.271** | **CLOSED** |
+| `P3O` (2s) | `--p-orient 0.5` | 0.617 | 0.750 / 0.484 / 0.698 | FAIL `FLF_kept` (`0.792`) | 0.667 (0.047) | — | — | 0.080 | — (`oriK +0.013`) | **CLOSED** |
+| `P3D` (2s) | `P3S` + `p_drag 0.4` | 0.607 | 0.703 / 0.510 / 0.688 | ALL PASS (`0.093`) | 0.714 (0.068) | — | — | 0.145 | — (`unchg drp1 0.32`) | superseded |
+| `P3F` (2s) | `final 0.35` | 0.570 | 0.672 / 0.469 / 0.719 | ALL PASS (`0.101`) | 0.646 (0.078) | — | — | 0.155 | — | **CLOSED** |
 
-| Arm (name in PLAN) | Change | Runs | `A` | `LEAD_side` | `FOLLOW_strong` | kept | resist | Verdict by the registered rule |
-|---|---|---|---|---|---|---|---|---|
-| pilot | base for stage 2 | S2P_s32, s33 | 0.06 | 0.06 | 0.67 | 0.92 | 0.004 | follows, never leads |
-| W1-idle | + role idle 0.2 | S2I_s40, s41, s56, s57 | 0.29 | 0.29 | 0.53 | 0.90 | 0.019 | beats the pilot |
-| W1-notake | passive partners never take over | S2N_s42, s43 | 0.10 | 0.10 | 0.68 | 0.94 | 0.008 | no effect |
-| W1-warm | start from the stage-1 policy | S2W_s44, s45 | 0.38 | 0.48 | 0.38 | **0.66** | **0.029** | fails both guardrails |
-| **W2-final** | idle + final | S2G_s50, s51 | **0.38** | 0.38 | 0.48 | 0.88 | 0.019 | **registered best** |
-| W2-explore | warm + fresh exploration (`--init-std 0.6`) | S2X_s54, s55 | 0.52 | 0.52 | 0.67 | 0.91 | **0.030** | fails resist |
-| x4 pilot | pilot at x4 | S2B_s46, s47 | 0.21 | 0.21 | 0.75 | 0.97 | 0.005 | beats the pilot; best follower, hardly leads |
-| x4 W1-idle | idle at x4 | S2IB_s52, s53 | **0.64** | 0.64 | 0.71 | 0.91 | **0.026** | fails resist |
-| W3-explore-final | S2X + idle + final | S2XG_s62, s63 | 0.53 | 0.60 | 0.53 | **0.72** | **0.076** | dropped: overdrives strong leaders |
-| W3-final-x4 | idle + final at x4 | S2GB_s60, s61 | **0.65** | 0.66 | 0.69 | 0.94 | **0.040** | fails resist |
+Key takeaways from Phases 3 & 4 (with paired MP4 replays in `results/rolecarry/diag/P4_screen/videos/`):
+1. **`P3S` (4 full seeds: `s72, s73, s78, s79`) is the clear best all-around policy**:
+   - Fixes the training partner bugs with zero reward changes, cutting training detaches in half
+     (`0.31 -> 0.13`).
+   - Statistically significant gain on held-out `val_fol` (`0.753` vs `S2IB 0.659`, `+0.094 > 2 SE = 0.065`,
+     zero seed overlap across 4 seeds, collisions halved `0.086 -> 0.047`).
+   - Best `A_v3` (`0.635`: `[0.656, 0.667, 0.609, 0.609]`), ALL 4 seeds pass ALL 6 guardrails with tight
+     `f2l_drp1s = 0.056–0.090` (mean `0.070`, no outlier seed unlike `S2IB_s67 = 0.165`).
+   - Best `spec` self-play (`0.740`, `P3S_s72 = 0.833`, lowest jitter `0.128`), best `val_hesit` (`0.271`),
+     best multi-decision `T8` (`follower 0.55`, `detour_strong n_dec>=2: 0.57`, `FLF_T8 0.28`), reduced
+     within-1m timeouts (`0.140 -> 0.100`), and #1 zero-delay `post_reverse` recovery (`succ 0.477`,
+     `drp1 0.044`; `P3S_s72` has `1/96 = 1%` drop, `kept 0.94`, `succ 0.47`).
+2. **Exact diagnosis of `P4M`/`P4MD`'s Pareto tradeoff (`strain_margin = 1.0 @ start = 0.65 = 14.3 N`)**:
+   - Achieved record bar-keeping (`keptD=0.964`, `f2lK=0.948`, `f2l_drp1s=0.045`, `FLF_kept=0.922`,
+     `LFL_kept=0.891`, zero-delay `post_reverse kept=0.906, drp1=0.017`, `val col=0.031`, `tap 0.52/0.57`).
+   - **Why `A_v3` and `val_hesit` dropped**: a cruising-force probe showed `P3S_s72` spends **14%** of
+     normal cruising above `14.3 N` (`0.65 x 22 N`) vs only **2%** above `16.5 N` (`0.75 x 22 N`). So
+     `start=0.65, per_s=1.0` penalized normal cruising, raising jitter (`0.128 -> 0.15`), slowing
+     recovery (`post_reverse` timeouts `22 -> 35/96`), and hurting `val_hesit` (`0.271 -> 0.083–0.141`)
+     and `spec` (`0.625`).
+3. **Closed lines (do NOT reopen without a genuinely new hypothesis)**:
+   - `S2GB` / `P4MG` (`--r-role-idle-final 1.0`): even after `--smooth-switch + strain_margin` fixed
+     `f2l_drp1s` (`0.071`), `P4MG` still doubled `val` collisions (`0.099`), degraded `FOLLOW_strong`
+     (`0.651`), `spec` (`0.583`), role-head AUC (`0.830–0.841`), and collapsed `post_reverse` recovery
+     (`ndS=0.271`, `ndC=0.198`).
+   - `P3F` (`final=0.35`): too weak (`w1m=0.155`, `A_v3=0.570`).
+   - `P3O` (`--p-orient 0.5`): traces proved `orienting_leader` detaches are co-pushing over-speed
+     (`|ws|=1.0` vs lever-scaled `|wp|=0.65`), not direction fights; failed `FLF_kept` (`0.792`).
 
-What we learned:
-- The two strong levers are **x4** and the **role-idle reward**. S2IB and S2GB combine them, exceed the
-  privileged `role_oracle` (0.56) and clearly change their push with the partner: S2GB pushes 0.09-0.23 when
-  the partner leads and about 0.65 when it does not.
-- All arms *perceive* the partner's role (AUC 0.79-0.85). They differ in whether they act on it.
-- S2IB and S2GB differ only in the final-stretch term. S2GB stops short of the goal less often (0.09 / 0.04 of
-  the episodes against 0.15) and leads slightly better (0.77 against 0.71); on `A` they are equal.
+## 6. Running now & backed-up artifacts (verified 2026-12-22, 18:30)
 
-**The latest finding (Dec 21, 13:31) changes how to read `resist` and `drop<1s`** (`PLAN.md`, "Correction and
-proposal (Dec 21, 13:31)"; `SUMMARY.md` section W; code and tables in `results/rolecarry/diag/W_takeover/`):
-1. In `follower>leader` the partner switches at a random *time* (15-35 s). Fast policies are already close to
-   the goal by then, or finished.
-2. The scripted partner does not take over smoothly. It **stops dead** for a moment and then accelerates from
-   zero. That tears the bar out in 43-69 % of the switched episodes of S2G, S2IB and S2GB. With a smooth takeover
-   the *same policies* lose it in 0-5 %, and 82-93 % of those episodes succeed.
-3. `resist` therefore only sees the few survivors, mostly near the goal (S2GB: 26 and 18 of 96 episodes).
-4. A real sudden stop remains a weakness (43-73 % lose the bar). An ideal reaction
-   would lose 3-11 %, so it is not physically impossible. Bar speed decides: below 0.2 m/s none is lost, above
-   0.4 m/s nearly all.
-5. Two earlier statements were wrong and are corrected in `PLAN.md`: the partner in that row is not a "weak or
-   tapping" one, and the policy's reverse braking is not a cause of the drops.
+- **Active training or evaluation jobs**: **NONE.** All 10 workstations (`ws1`–`ws10`) and `meow2` are
+  idle (only the normal idle `keeper.sh` cron daemon is running on `meow2` / `ws*`).
+- **Committed & pushed milestone checkpoints** in `results/rolecarry/checkpoints/` (16 checkpoints,
+  both `final.pt` and `config.json` each):
+  - Stage 1: `B640x4_s26`, `B640x4_s27`
+  - Stage 2: `S2G_s50`, `S2G_s51`, `S2IB_s52`, `S2IB_s53`, `S2IB_s66`, `S2IB_s67`,
+    `S2GB_s60`, `S2GB_s61`, `S2GB_s64`, `S2GB_s65`
+  - Phase 3/4 best arm (**all 4 seeds**): `P3S_s72`, `P3S_s73`, `P3S_s78`, `P3S_s79`
+- **All raw Phase-4 runs & replays on `/tmp2`** (not in git):
+  - `runs/rolecarry/{P3S_s78,P3S_s79,P4M_s80,P4M_s81,P4MD_s82,P4MD_s83,P4MG_s84,P4MG_s85}/`
+  - 6 paired MP4 replays in `results/rolecarry/diag/P4_screen/videos/` (`1a/1b` zero-delay `post_reverse`,
+    `2a/2b` `leader>follower`, `3a/3b` `orienting_leader`, `4` `P4MG` collision).
+  - Earlier MP4 replays in `V3_scorecard/videos/`, `Z_demo_suite/videos/`, `W_takeover/videos/`.
 
-Four short videos show the state (1-3 show two runs, the worse one on top), in `results/rolecarry/diag/W_takeover/videos/`:
-`1_partner_quits.mp4`, `2_follow_strong_leader.mp4`, `3_takeover_switch.mp4` (point 2 above),
-`4_near_goal_resistance.mp4`. The user has seen them.
+## 7. Open decisions to discuss with the user
 
-## 6. Running now (written Dec 21, 14:00: check `date` first; after about 16:20 go to section 7)
+Nothing below is decided yet. Present these clearly and wait for the user's decision.
 
-Started 11:54 on Dec 21, one run per host, same settings as the first two seeds. Purpose: 4 seeds for each
-of the two candidates (`PLAN.md`, decision of 11:53).
+**D1. One final light-rail polish (`P5M`) vs move straight to fresh key-4 validation of `P3S` (4s)?**
+- **Option A — Run one final 4-seed arm `P5M` (~4 h across 4 idle ws hosts, zero code edits):**
+  - Config: `P3S` + `--r-strain-margin-start 0.75 --r-strain-margin-per-s 0.4` (last-25%-only safety rail
+    starting at `16.5 N`, clipping only 2% of normal cruising instead of 14%, with 2.5x lighter weight).
+  - Goal: test whether we can capture `P4M`'s bar-keeping (`kept_d ~ 0.95`, zero-delay `post_reverse
+    drp1 ~ 0.02`, `orienting_leader kept ~ 0.85+`) *without* losing `P3S`'s speed, `A_v3`, `val_hesit`,
+    `spec`, or low jitter.
+  - Pre-register strict key-1 promotion bar before launching: must pass all 6 guardrails, preserve
+    `A_v3`, `val_hesit`, `spec`, and `jitter`, and beat `P3S` on bar-keeping. Then take the single winner
+    (`P5M` or `P3S`, 4 seeds) vs `S2IB (4s)` to fresh **key 4**.
+  - Recommended if the user wants one last principled shot at the upper-right of the Pareto frontier
+    (already implemented, tested, and zero code changes needed).
+- **Option B — Stop training now and run fresh key-4 final validation (~10 min on `ws9`/`ws10`):**
+  - Pre-register the key-4 comparison (`P3S` 4 seeds vs `S2IB` 4 seeds on Scorecard v3 + unchanged Demo
+    Suite + zero-delay `post_reverse`), run ONCE on untouched **key 4**, and lock the final policy.
+  - Recommended if the user is satisfied with `P3S`'s already strong balance (`A_v3 0.635`, `val_fol
+    0.753`, `drp1 4.4%` zero-delay, `P3S_s72` 1% drop & 0.833 self-play) and wants to focus on
+    teammates' demo feedback / cross-play / final evaluation.
+- *(Note on blind spots)*: `P3S`'s remaining `~10%` near-goal parking (`w1m = 0.100`, e.g., `d_end = 0.30 m`)
+  and `~17%` `orienting_leader` co-pushing detaches are known. Do NOT try fixing `w1m` with
+  `role_idle_final = 1.0` (closed by `S2GB` & `P4MG`); if teammates care about `w1m`, inspect why
+  `P3S` stops at `0.30 m` (e.g., `role_idle` turning off inside `1 m` vs hold-potential) before proposing
+  anything new.
 
-| Run | Host | Expected end |
-|---|---|---|
-| S2GB_s64 | ws4 | about 16:00 |
-| S2GB_s65 | ws6 | about 16:00 |
-| S2IB_s66 | ws2 | about 16:00 |
-| S2IB_s67 | ws3 | about 16:00 |
+**D2. Teammates' feedback on the 3D Demo App (`demo3d_app.py`).**
+- The user already ran `demo3d_app.py` locally with `P3S_s72 / s73` and is collecting teammates'
+  impressions. Wait for their feedback before changing demo UI, keyboard feel, or adding `P3S_s78/79`
+  to the default dropdown.
 
-- The cron loop pulls the runs back and runs three `evaluate.py` jobs for each.
-- A detached waiter on meow2 (`scorecard.sh auto`, log `runs/rolecarry/scorecard.log`) runs the four scorecards
-  and pulls them back, about 10 minutes after each run ends. If it is gone, start it again:
+**D3. Sealed tests & poster/demo timing (Dec 28 deadline).**
+- **Key 0**, tier `test`, `--unseal`, `--official`, and E6 stay strictly sealed until ONE final policy
+  is locked on key 4 and the user explicitly authorizes unsealing.
+- The user decides when to start poster writing or cross-play with teammates; do not rush them.
 
-  ```bash
-  setsid nohup scripts/rolecarry/scorecard.sh auto S2GB_s64:ws4 S2GB_s65:ws6 S2IB_s66:ws2 S2IB_s67:ws3 \
-      >> runs/rolecarry/scorecard.log 2>&1 < /dev/null &
-  ```
-
-- No other run is active. Every ws host has an idle keeper; that is normal.
-
-## 7. When the four runs have landed
-
-1. All four pulled? `ls results/rolecarry/diag/Q_scorecard/eps2_S2{GB_s64,GB_s65,IB_s66,IB_s67}.jsonl`
-2. `.venv/bin/python results/rolecarry/diag/U_wave2/rule2.py | tee results/rolecarry/diag/U_wave2/rule2.log`; read the
-   arms `S2IB (4 seeds)` and `S2GB (4 seeds)` at the end. Both must show `n=4`; before that they print `n=2`
-   without a verdict. The arms without "(4 seeds)" in their name are the old 2-seed read.
-3. Apply the **registered** rule as it is (S2GB against S2G, S2IB against W1-idle). Report the 2-seed and the 4-seed
-   verdicts side by side. If an arm passes only with 4 seeds, call it "pass after extension" and let the user
-   decide. No further seeds for these arms.
-4. Say next to the verdict that `resist` is distorted (section 5). The verdict stands anyway.
-5. Run `endscan.py` and `headprobe.py` on the new runs (`OPERATIONS.md` section 5). Do **not** measure the candidates'
-   resistance under any new switch setting before scorecard v3 is registered. The raw files
-   `W_takeover/A1.jsonl` and `A2.jsonl` contain such numbers; `read.py` hides them on purpose. Do not look them up.
-6. Log it in `PLAN.md`, `SUMMARY.md` and `PROGRESS.md`, then report.
-
-## 8. To discuss with the user
-
-Nothing here is decided. The user has seen the analysis below and asked to keep the points open for the
-discussion with you. Each has the recommendation of the previous agent (Claude).
-
-**D1. Scorecard v3: repair the switch rows first?** Recommended: yes, before choosing an arm; it needs no training.
-Proposal (`PLAN.md`, 13:31, *not registered*):
-- switch when a share of the route is done, drawn per scene from three strata in 25-75 %, the same for all arms;
-- smooth takeover; the same position rule for `leader>follower`, because there 13-48 of 96 episodes end before the
-  partner quits, which distorts `TAKE` and so `A`;
-- resistance counted only more than 0.3 m from the goal;
-- threshold set on scripted references and dropped arms only, including a stubborn script that it must fail;
-- a separate sudden-stop row, report-only at first;
-- then **one** read of S2G, S2IB and S2GB on fresh scenes (a new key).
-
-The user asked whether a fixed switch point is legitimate or overfits. Answer given: it is legitimate (evaluation
-only, the actor sees nothing new, training keeps random times). One single point could be tuned to, hence the
-strata. Fixing only the position makes it worse (78-99 % drops for S2X, S2XG, `geo` and one S2B seed), so the smooth
-takeover has to come with it.
-
-**D2. Count `resist` only en route (more than 0.3 m from the goal) in the present scorecard?**
-Applying it to the present results would break rule 6: it was proposed after reading and it would change the winner (S2GB would pass). Recommended: only as part of v3, with the origin stated.
-
-**D3. `drop<1s`: a guardrail, a training change, or neither?** Recommended: split it. Normal takeovers need no
-training. Sudden stops get their own report-only row until D5 is answered. The training partners contain the same
-dead stop today, and the policies did not learn to survive it.
-
-**D4. S2IB or S2GB?** Recommended: keep both until v3; if still equal, take S2IB, the simpler reward. Arguments
-for S2GB: leads slightly better and stops short of the goal less often.
-
-**D5. How does the demo keyboard move the player's robot?** Does a released key mean "go with the bar" or "stop"?
-Does a press ramp up smoothly? This decides whether sudden stops happen in the demo, and also how tapping
-partners should look.
-
-**D6. After an arm is chosen**: a "demo player" test set (reverse pull after an obstacle, random walker, obstacle
-seeker, tap frequencies, long press); the fixed-role against switching-role training experiment (`PLAN.md`,
-Dec 20 22:30, pre-registered and postponed); the 3D demo; then the sealed tests.
-
-**D7. Backup.** Code, documents, evaluation results and logs up to Dec 21, 14:00 are committed and pushed to
-`origin/uuuu9923/zsc-carry` (user's request). **Not in git**, and `/tmp2` has no backup: checkpoints (`runs/`), raw
-scorecard episodes (`*.jsonl`, which `rule2.py` reads), traces and videos. Checkpoints and most scorecard files have a
-second copy on the host of their run. Later work is uncommitted until the user asks again.
-
-## 9. Documents and how far to trust them
+## 8. Documents and how far to trust them
 
 | File | Content | State |
 |---|---|---|
-| `HANDOVER.md` | this page | current |
+| `HANDOVER.md` | this page | **current (Dec 22, 18:30)** |
 | `OPERATIONS.md` | machines, ssh, cron, queues, evaluation, diagnosis, trouble | current |
-| `PLAN.md` | decisions and rules in time order, long | read from "Decision (Dec 21, 00:20)" to the end; earlier parts are history |
-| `PROGRESS.md` | log | read the entries from "23:35-00:05" to the end |
-| `results/rolecarry/diag/SUMMARY.md` | all results, sections A-W | read Q, R, U, V, W for stage 2 |
-| `EVAL.md` | evaluation rows and measures | current from "Current use" on; the "Selection rules" list above it is 2D history |
-| `RECIPE.md` | training defaults | "Working recipe" is stage 1; the current stage-2 flags are in section 4 of this page |
-| `README.md` | overview and code map | current |
-| `docs/unified-env-spec.md` | the simulator's specification (allowed to read) | team document |
+| `PLAN.md` | decisions and pre-registered rules in time order | read from Dec 21 15:31 (`Scorecard v3`) to end; earlier parts are history |
+| `PROGRESS.md` | chronological log | read from Dec 21 16:53 (`bc4db87`) to end |
+| `results/rolecarry/diag/SUMMARY.md` | all results, sections A–AB | read **X, Y, Z, AA, AB** for v3 + Phases 2–4 |
+| `EVAL.md` | evaluation sets, tiers, metrics, Scorecard v2/v3, Demo Suite | current |
+| `RECIPE.md` | training defaults & working recipe evolution | current |
+| `README.md` | overview, code map, fairness | current |
+| `docs/unified-env-spec.md` | simulator specification (allowed to read) | team document |
 | `PORTING.md`, `MIGRATION.md`, `legacy-2d/` | how the 2D line became this one | background |
 
-If two documents disagree: this page, then the **later** entry in `PLAN.md`, then the rest. Numbers come from
-the result files.
+If two documents disagree: this page, then the **later** entry in `PLAN.md`, then the rest. Numbers come
+from the result files.

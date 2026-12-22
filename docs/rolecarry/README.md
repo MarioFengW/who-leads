@@ -8,24 +8,23 @@ This is the 3D continuation of the zsc-carry research line (VMAS 2D, Dec 9–17)
 shared TidyCarry env under the unified spec v3: two TidyBots, a 1.8 m bar, velocity actions at 25 Hz,
 the spec's observation rules and evaluation rules.
 
-**Status (Dec 21, 13:31; the `follower>leader` row turned out to test a dead stop, see PLAN 13:31):** stage 1 (lead a passive partner, `--pool passive`) is closed with
-the 640-env `B640x4` recipe: 0.848 lead-passive success on fresh scenes (key 2) vs the base's
-0.728 (SUMMARY P, T). Stage 2 (partners that lead, switch, quit) is measured with a calibrated
-role scorecard, `A` = min(lead side, follow side) (SUMMARY Q; `EVAL.md`): a privileged scripted
-switcher reaches 0.56. The stage-2 pilot learned to follow and stopped leading (`A` 0.06, SUMMARY
-R); in wave 1 a role-idle reward (the mirror of the role tug: lead when the partner does not)
-raised `A` to 0.26 with both guardrails passing, while a warm start from the stage-1 leader
-reached 0.38 but drops the bar with leaders (SUMMARY U). In wave 2 (SUMMARY V)
-the scripted leader's final stretch added to that term raised `A` to 0.38 (guardrails pass; the stage-2 best);
-the warm start with a fresh std reached 0.52 but fails the resistance guardrail, which turned
-out to be measured mostly at the goal. Every arm drops the bar in 0.28-0.52 of takeovers within
-1 s (a report-only measure, PLAN 06:50). Scaling to 640 envs / 120M (x4) is the biggest lever:
-the role-idle term at x4 (`S2IB`) reaches `A` 0.64 and with the final stretch (`S2GB`) 0.65, both above
-the privileged switcher and with the clearest role modulation, but both fail the registered resistance
-guardrail, which at that level mostly measures station keeping at the goal (PLAN 11:53). Both are being
-replicated to 4 seeds; whether the guardrail should count en route only is the user's decision.
-See `HANDOVER.md` (state for a new session; rewritten Dec 21, 14:00), `OPERATIONS.md` (how to run
-things), `PLAN.md` (decisions) and `PROGRESS.md` (log).
+**Status (Dec 22, 18:30):** stage 1 (lead a passive partner, `--pool passive`) is closed with the
+640-env `B640x4` recipe: 0.848 lead-passive success on fresh scenes (key 2) vs the base's 0.728
+(SUMMARY P, T2). Stage 2 (partners that lead, switch, quit) was evaluated on the calibrated
+Scorecard v3 (`V3_scorecard/v3.py`, 6 locked guardrails including `F>L>F` and `L>F>L` multi-switch,
+SUMMARY X) on fresh scenes (key 3, SUMMARY Y): **`S2IB`** (`x4 W1-idle`, 4 seeds) won (`A_v3` 0.605,
+all 6 guardrails passing; `S2GB` failed `f2l_drp1s` 0.143 > 0.12). In Phase 2 (SUMMARY Z) we built
+the 7-row Demo-Player Stress Test Suite (`Z_demo_suite/suite.py`) and the 3D interactive keyboard
+demo prototype (`demo3d.py` / `demo3d_app.py`, D5 physics, 3.23 ms/step CPU). In Phases 3–4
+(SUMMARY AA, AB), fixing two legacy `RolePartner` training bugs (`--smooth-switch`, arm **`P3S`**,
+4 seeds) produced a uniform win over `S2IB` on key 1 (`A_v3` 0.635 vs 0.598, all 4 seeds pass all 6
+guardrails with `f2l_drp1s` 0.070, held-out `val_fol` 0.753 vs 0.659 `+0.094 > 2 SE`, collisions
+halved to 0.047, `spec` 0.740, `val_hesit` 0.271, zero-delay laptop-physics `post_reverse` `drp1`
+0.044 / `succ` 0.477). Quadratic wrist-force safety margin at 14.3 N (`P4M`/`P4MD`) achieved record
+bar-keeping (`kept_d` 0.964, zero-delay `post_reverse drp1` 0.017) but clipped 14% of normal cruising
+and lowered `A_v3` (0.57); `role_idle_final = 1.0` (`S2GB`/`P4MG`) is conclusively closed. Key 4 is
+untouched and reserved for final validation. See `HANDOVER.md` (rewritten Dec 22, 18:30),
+`OPERATIONS.md`, `PLAN.md`, and `PROGRESS.md`.
 
 ## Reading order
 
@@ -55,6 +54,7 @@ things), `PLAN.md` (decisions) and `PROGRESS.md` (log).
 | `src/who_leads/rolecarry/policy.py` | Actor (with role head), Critic, checkpoints, `RoleCarryAgent` (the exchange format) |
 | `src/who_leads/rolecarry/agents.py` | baselines: `RouteAgent` (geo), `ComplianceAgent` (comply), `AssistAgent` (assist; measuring stick only, failed its check, SUMMARY M) |
 | `src/who_leads/rolecarry/evaluation.py` | evaluation episodes and metrics |
+| `src/who_leads/rolecarry/demo3d.py`, `scripts/rolecarry/demo3d_app.py` | 3D interactive keyboard demo prototype (D5 physics, MuJoCo camera + 2D minimap, obstacle editor, role-head & wrench HUD) |
 | `scripts/rolecarry/build_banks.py` | build training banks |
 | `scripts/rolecarry/train.py` | PPO trainer |
 | `scripts/rolecarry/evaluate.py` | evaluation CLI |
@@ -63,7 +63,10 @@ things), `PLAN.md` (decisions) and `PROGRESS.md` (log).
 | `scripts/rolecarry/scorecard.sh` | stage-2 role scorecard of finished runs, on their own host |
 | `scripts/rolecarry/ws_sync.sh`, `ws_dispatch.sh`, `ws_bench.sh` | CPU workstations: copy the environment, dispatch `NAME\|wsN\|args` runs and pull results back, measure throughput |
 | `results/rolecarry/diag/H/` | Dec 20 diagnosis scripts: who hit, approach, obstacle probe, hidden-layer readout, block summaries (`agg.py`) |
-| `tests/test_rolecarry.py` | tests of the package, including a trainer smoke test that also covers `--init` widening, rays and the proximity cost |
+| `results/rolecarry/diag/V3_scorecard/` | Scorecard v3 (`v3.py`, calibrations 1–2, fresh key-3 selection) |
+| `results/rolecarry/diag/Z_demo_suite/`, `P4_screen/` | Phase-2 7-row demo-player stress suite (`suite.py`), zero-delay `post_reverse` (`nodelay_rev.py`), Phase-4 screening & replay diagnostics |
+| `results/rolecarry/checkpoints/` | backed-up milestone checkpoints (`B640x4`, `S2G`, 4-seed `S2IB`, 4-seed `S2GB`, 4-seed `P3S`) |
+| `tests/test_rolecarry.py` | 35 unit & smoke tests of the package (including `--init` widening, rays, proximity, Phase-3 partner flags, and quadratic strain margin) |
 
 ## Commands
 
@@ -100,4 +103,4 @@ action = agent.act(robot_view(env.raw_state(), seat))
 
 ## Next steps
 
-See `HANDOVER.md`, section 8.
+See `HANDOVER.md`, section 7.

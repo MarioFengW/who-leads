@@ -1385,3 +1385,62 @@ when partner leads vs 0.61-0.68 when passive).
    - `0.35 x` within 1 m is too small relative to `S2IB`'s legacy dead-stop timidity (`w1m` stayed
      `0.155` vs `S2IB 0.140`). Ironically, fixing the training dead-stop (`P3S`) already reduced
      `w1m` to `0.095` and matched `S2GB`'s `LEAD = 0.797` without any final-stretch reward term.
+
+## AB. Phase-4 Overnight Screening, Frame-by-Frame Traces & Replays (Dec 22, 04:45-04:53; `P4_screen/`)
+
+All 8 Phase-4 runs (`P3S_s78/79`, `P4M_s80/81`, `P4MD_s82/83`, `P4MG_s84/85`; 640 envs, 120M each)
+finished cleanly by 04:30 CST and completed paired key-1 screening across 5 suites: Scorecard v3
+(`v3_key1.log`), unchanged Demo Suite (`demo_key1.log`), zero-delay laptop-physics `post_reverse`
+(`ws2_nodelay.log`, 14 subjects x 96 eps), `endscan` (`p4_end.log`), `headprobe` (`p4_head.log`),
+and standard `evaluate.py` (`val`, `geo`, `v7`), plus 6 paired diagnostic MP4 replays and
+frame-by-frame traces (`P4_screen/traces_p4.log`, `P4_screen/videos/`).
+
+### AB1. Arm Means (Key 1)
+
+| Arm (seeds) | `A_v3` | `LEAD / TAKE / FOLL` | 6 Guardrails (`keptD / f2lK / f2lA / drp1s / FLFk / LFLk`) | `val_fol` (`col`) | `spec` (`jit`) | `val_hes` | `w1m` | `post_rev` (unchanged) `K / drp1 / S` | `post_rev` (**0-delay**) `K / drp1 / S` | `tap_f / tap_s` `fol (S)` |
+|---|---:|---|---|---|---|---:|---:|---|---|---|
+| `S2IB` (4s, ctrl) | 0.598 | 0.701 / 0.495 / 0.711 | ALL PASS (`0.91 / 0.89 / 0.83 / 0.086 / 0.87 / 0.88`) | 0.659 (0.086) | 0.667 (0.139) | 0.169 | 0.140 | 0.529 / 0.418 / 0.276 | 0.812 / 0.058 / 0.417 | 0.45 (0.51) / 0.55 (0.56) |
+| **`P3S`** (4s, `--smooth-switch`) | **0.635** | **0.750 / 0.521** / 0.698 | **ALL PASS** (`0.90 / 0.90 / 0.83 / 0.070 / 0.85 / 0.84`) | **0.753 (0.047)** | **0.740 (0.128)** | **0.271** | 0.100 | 0.560 / 0.365 / **0.331** | 0.841 / 0.044 / **0.477** | 0.47 (0.52) / 0.56 (0.57) |
+| `P4M` (2s, `+stm 1.0 @0.65`) | 0.573 | 0.688 / 0.458 / 0.688 | ALL PASS (`0.96 / 0.90 / 0.82 / 0.080 / 0.87 / 0.89`) | 0.688 (0.052) | 0.625 (0.151) | 0.141 | 0.130 | 0.568 / 0.380 / 0.302 | **0.906 / 0.023** / 0.427 | 0.47 (0.53) / 0.55 (0.56) |
+| `P4MD` (2s, `+p_drag 0.3`) | 0.568 | 0.703 / 0.432 / 0.688 | ALL PASS (`0.91 / 0.95 / 0.83 / 0.045 / 0.92 / 0.89`) | 0.677 (**0.031**) | 0.708 (0.147) | **0.083** | 0.150 | **0.630** / 0.380 / 0.307 | **0.906 / 0.017** / 0.406 | **0.52 (0.57) / 0.57 (0.60)** |
+| `P4MG` (2s, `+final 1.0`, `S2GB` line) | 0.607 | 0.729 / 0.484 / **0.651** | ALL PASS (`0.95 / 0.89 / 0.83 / 0.071 / 0.84 / 0.89`) | 0.708 (**0.099**) | **0.583** (0.157) | 0.161 | **0.095** | 0.521 / 0.412 / **0.172** | 0.849 / 0.011 / **0.271** | 0.43 (0.53) / 0.54 (0.55) |
+
+### AB2. Key Scientific & Diagnostic Findings
+
+1. **Zero-delay laptop-physics `post_reverse` reveals the `suite.py` artifact**:
+   - Eliminating `suite.py`'s `vinit`-during-delay 0.15 step jump drops `post_reverse drp1` from
+     `0.36-0.42` down to **`0.044` for `P3S` (4s)** (`P3S_s72`: `1/96 = 1%` drop, `kept = 0.94`,
+     `succ = 0.47`), **`0.023` for `P4M`**, and **`0.017` for `P4MD`** (`kept = 0.906`!). Roughly
+     85% of the apparent `post_reverse` drops in `suite.py` were the `vinit`-during-delay artifact.
+2. **`P3S` (4 full seeds) reproduces cleanly as the best all-around policy**:
+   - Statistically significant gain over `S2IB (4s)` on held-out `val_fol` (`0.753` vs `0.659`,
+     `+0.094 > 2 SE = 0.065`, zero seed overlap, collisions halved `0.086 -> 0.047`), best `A_v3`
+     (`0.635` vs `0.598`, all 4 seeds pass all 6 guardrails with `f2l_drp1s = 0.056-0.090`), best
+     `spec` self-play (`0.740`, `P3S_s72 = 0.833`), best `val_hesit` (`0.271`), best `T8`
+     (`follower 0.55`, `detour_strong n_dec>=2: 0.57`, `FLF_T8 0.28`), and highest zero-delay
+     `post_reverse` recovery success (`0.477`).
+3. **`P4M` / `P4MD` (`strain_margin = 1.0` at `start = 0.65 = 14.3 N`) — exact Pareto tradeoff**:
+   - **Worked as predicted on bar-keeping**: cut training detaches (`0.133 -> 0.095`), pushed
+     `kept_detour` to `0.964`, `f2l_kept` to `0.948`, `f2l_drp1s` to `0.045`, `FLF_kept` to `0.922`,
+     `LFL_kept` to `0.891`, zero-delay `post_reverse kept` to `0.906` (`drp1 = 0.017`), `tap` to
+     `0.52 / 0.57`, and `val` collision to `0.031`.
+   - **Too aggressive a threshold (`0.65 = 14.3 N`)**: cruising force check shows `P3S_s72` spends
+     `14%` of normal cruising above `14.3 N`, vs only **`2%` above `16.5 N` (`0.75 * 22 N`)**. As a
+     result, `1.0` at `14.3 N` increased action jitter (`0.128 -> 0.147-0.151`), slowed recovery
+     (post-reverse timeouts `22 -> 35/96`, `l2f` timeouts `0.21 -> 0.26-0.30`), and crashed
+     `val_hesit` (`0.271 -> 0.083-0.141`) and `A_v3` (`0.635 -> 0.568-0.573`).
+4. **Upgraded `S2GB` line (`P4MG`, `final = 1.0`) conclusively closed**:
+   - Although `P4MG` fixed `f2l_drp1s` (`0.071`), it still doubled `val` collisions (`0.099` vs
+     `0.047`), degraded `FOLLOW_strong` (`0.651`), `spec` self-play (`0.583`), role-head AUC
+     (`0.830-0.841`), and collapsed `post_reverse` recovery (`revS 0.172`, `ndS 0.271`, `ndC 0.198`).
+5. **Paired Frame-by-Frame Traces & MP4 Replays (`P4_screen/traces_p4.log`, `P4_screen/videos/`)**:
+   - `1a` vs `1b` (`nodelay_rev`, `T4 i=2 s=0`): `P3S_s73` holds `|ws|=0.99` for `0.36 s` -> snaps
+     at `22.1 N`; `P4MD_s83` cuts `|ws| 0.97 -> 0.52` as `F3d` touches `16 N` (`maxF 18.4 N`,
+     `rhat 0.04 -> 0.61`) and finishes `success @ 42.4 s` (slower cruising `0.32` vs `0.38 m/s`).
+   - `3a` vs `3b` (`orienting_leader`, `T1 i=2 s=0`): `S2IB_s52` over-pushes `|ws|=1.00` vs turning
+     partner `|wp|=0.84` (`cos=+1.00`, `22.3 N` snap at `7.0 s`); `P4M_s80` caps `maxF = 16.5 N`
+     and finishes `success @ 25.3 s` (`d_end = 0.04 m`).
+   - `4` (`nodelay_rev`, `T1 i=7 s=1`): `P4MG_s84` rushes back at `|ws|=0.82` after release and
+     collides with the post at `20.2 s` (`P3S_s72` finishes `success @ 35.9 s`).
+   - `2a` vs `2b` (`v3 leader>follower`, `T4 i=7 s=1`): illustrates `P3S_s72`'s remaining `0.10`
+     near-goal parking (`timeout @ d_end = 0.30 m`) vs `P4MD_s82` `success @ 35.5 s`.

@@ -78,6 +78,8 @@ class RewardConfig:
     contact_per_s: float = 0.1
     fail: float = 1.0
     strain_per_s: float = 0.05
+    strain_margin_per_s: float = 0.0
+    strain_margin_start: float = 0.65
     yield_penalty: float = 1.0
     against_penalty: float = 1.0
     role_tug_per_s: float = 0.2
@@ -182,6 +184,7 @@ class CarryEpisode:
             progress=0.0,
             tug=0.0,
             strain=0.0,
+            strain_margin=0.0,
             yields=0,
             against=0,
             flips=0,
@@ -267,6 +270,18 @@ class CarryEpisode:
         f_h = float(np.hypot(*info["wrench"][self.seat, :2]))
         strain = f_h / p.detach_force
         r -= cfg.strain_per_s * dt * strain
+        strain_margin = 0.0
+        if cfg.strain_margin_per_s > 0.0:
+            peak_w = info.get("peak_wrench_norm")
+            f3 = (
+                float(peak_w[self.seat, 0])
+                if peak_w is not None
+                else float(np.linalg.norm(info["wrench"][self.seat, :3]))
+            )
+            span_m = max(1.0 - cfg.strain_margin_start, 1e-6)
+            excess = max(0.0, (f3 / p.detach_force - cfg.strain_margin_start) / span_m)
+            strain_margin = excess * excess
+            r -= cfg.strain_margin_per_s * dt * strain_margin
         forced = self.partner.n_yield - self.prev_partner_yields
         self.prev_partner_yields = self.partner.n_yield
         r -= cfg.yield_penalty * forced
@@ -310,6 +325,7 @@ class CarryEpisode:
         s["progress"] += dphi
         s["tug"] += max(0.0, -float(a_world @ self.partner.last_cmd[:2]))
         s["strain"] += strain
+        s["strain_margin"] += strain_margin
         s["yields"] += forced
         s["against"] += against
         s["flips"] = self.partner.n_flip
@@ -348,6 +364,7 @@ class CarryEpisode:
             "contact_time": info["contact_time"],
             "tug": s["tug"] / n,
             "strain": s["strain"] / n,
+            "strain_margin": s["strain_margin"] / n,
             "yields": s["yields"],
             "against": s["against"],
             "flips": s["flips"],

@@ -765,3 +765,46 @@ Newest first. Plan and decision rules: `PLAN.md`.
     `post_reverse` 0.7 s detaches (cruising at `13 N` tension, reacting 0.08 s too late) share a
     common root cause: weak linear `strain_per_s = 0.05` leaves almost no wrist-force margin (plus a
     `vinit`-during-delay step drop in `suite.py`/`partners.py`). Next-step options prepared for user.
+- 22:50 Committed `731de3d` (Phase-3 flags, screening logs, `P3S_s72/73` checkpoints added to
+  `results/rolecarry/checkpoints/` and `demo3d.py` default menu) and pushed `uuuu9923/zsc-carry`
+  to origin (user's request).
+- 23:05–23:08 Phase-4 overnight run launched (user approved 4-arm plan + overnight automated
+  evaluation & replay diagnosis; PLAN Dec 21 23:05):
+  - Code: `RewardConfig.strain_margin_per_s` (default 0.0) and `strain_margin_start` (default 0.65
+    = 14.3 N of 22 N 3D peak wrist force, quadratic excess penalty); `test_strain_margin_reward`
+    added; `ruff` clean; full suite **35 passed** on `ws9`; code synced to all 8 hosts.
+  - Queued 8 x 120M runs (640 envs, ~4 h each, ETA ~03:00 CST) + 24 `evaluate.py` jobs:
+    - `P3S_s78` (ws9), `P3S_s79` (ws3): `--smooth-switch` (seeds 3-4 completing 4-seed `P3S`)
+    - `P4M_s80` (ws2), `P4M_s81` (ws6): `P3S` + `--r-strain-margin-per-s 1.0`
+    - `P4MD_s82` (ws4), `P4MD_s83` (ws7): `P4M` + `--p-drag-takeover 0.3`
+    - `P4MG_s84` (ws10), `P4MG_s85` (ws1): `P4M` + `--r-role-idle-final 1.0` (upgraded `S2GB` line)
+  - Automated post-run key-1 screening (`results/rolecarry/diag/P4_screen/auto_eval_p4.sh`:
+    Scorecard v3, unchanged Demo Suite, zero-delay `nodelay_rev.py`, `endscan`, `headprobe`)
+    armed to run automatically upon completion of all 8 runs.
+- 04:30–04:53 (Dec 22) All 8 Phase-4 runs finished (640 envs, 120M) and completed full automated
+  key-1 screening (Scorecard v3, unchanged Demo Suite, zero-delay `nodelay_rev.py`, `endscan`,
+  `headprobe`, `evaluate.py`), frame-by-frame traces (`P4_screen/traces_p4.log`), and 6 paired
+  MP4 replays (`P4_screen/videos/`; `SUMMARY.md` section AB):
+  - **Major discovery**: zero-delay laptop-physics `post_reverse` cuts `drp1` from `0.36-0.42` down
+    to `0.044` (`P3S` 4s), `0.023` (`P4M`), `0.017` (`P4MD`) — 85% of the apparent drops in
+    `suite.py` came from the `vinit`-during-delay step artifact.
+  - **`P3S` (4 full seeds)** reproduces as the best balanced policy (`A_v3 0.635`, all 6 guardrails
+    pass on every seed with `f2l_drp1s = 0.070`, `val_fol 0.753` `+0.094 > 2 SE` vs `S2IB`, `val`
+    col `0.047`, `spec` self-play `0.740`, `val_hesit 0.271`, `T8 fol 0.55`, zero-delay
+    `post_reverse succ 0.477`).
+  - **`P4M` / `P4MD`** (`strain_margin = 1.0 @ 0.65 = 14.3 N`) achieved best bar-keeping (`keptD
+    0.964`, `f2lK 0.948`, `f2l_drp1s 0.045`, `ndK 0.906`, `ndD1 0.017`, `val` col `0.031`, `tap`
+    `0.52/0.57`) but `14.3 N` clipped `14%` of normal cruising (vs `2%` above `16.5 N`), raising
+    jitter (`0.128 -> 0.15`) and lowering `A_v3` (`0.57`), `val_hesit` (`0.08-0.14`), and recovery
+    speed.
+  - **`P4MG` (`S2GB` line upgraded)** fixed `f2l_drp1s` (`0.071`) but still doubled `val`
+    collisions (`0.099`), degraded `FOLLOW_strong` (`0.651`), `spec` (`0.583`), and collapsed
+    `post_reverse` recovery (`ndS 0.271`) — `role_idle_final = 1.0` line conclusively closed.
+  - Waiting for user review before choosing between (a) one light-rail `P5M` (`start=0.75`,
+    `per_s=0.4`) polish vs (b) moving `P3S (4s)` straight to fresh key-4 validation.
+- 18:30 (Dec 22) Hand-over preparation & checkpoint backup (user's request, handing over to a fresh
+  Claude session): rewrote `HANDOVER.md` (Dec 22, 18:30) and synced `README.md`, `RECIPE.md`, and
+  `EVAL.md` with zero contradictions across Phases 1–4 and open decisions D1–D3; copied remaining
+  `P3S_s78` / `P3S_s79` checkpoints into `results/rolecarry/checkpoints/` (all 4 seeds of `P3S`,
+  `S2IB`, `S2GB`, plus `S2G` and `B640x4` now backed up in git); committing and pushing all Phase-4
+  code, tests, screening logs, checkpoints, and updated docs to `origin/uuuu9923/zsc-carry`.

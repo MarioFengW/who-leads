@@ -11,8 +11,11 @@ rules. Code: `src/who_leads/rolecarry/evaluation.py`, `scripts/rolecarry/evaluat
 
   | key | Use |
   |---|---|
-  | 1 | **our validation set**: choosing checkpoints, comparing recipes |
-  | 0 | **the team's official test set**: final numbers only; `--official` is required |
+  | 0 | **the team's official test set**: sealed, final numbers only; `--official` is required |
+  | 1 | **validation / screening**: choosing checkpoints, comparing recipes, Scorecard v3 calibration |
+  | 2 | **spent** (Stage-1 final gate: `B640x4` 0.848 vs base 0.728) — do not reuse |
+  | 3 | **spent** (Stage-2 Scorecard v3 selection: `S2IB` 4 seeds won) — do not reuse |
+  | 4 | **untouched & reserved** for the single fresh final validation of the Phase 3/4/5 winner vs `S2IB` |
 
   Training scenes come from banks with seeds from 0, far below the test seeds (10⁹).
 - **Seats.** Both seats are always run.
@@ -148,7 +151,27 @@ leaders, both seats):
   >= 0.85, yield resistance 1-3 s <= 0.02).
 - **Known flaw (PLAN Dec 21 13:31, SUMMARY W):** in the switch rows the partner switches at a random time,
   and in `follower>leader` its takeover is a dead stop. The yield resistance is read on survivors only.
-  Scorecard v3 is proposed, not registered.
+  Superseded by Scorecard v3 below.
+
+### Scorecard v3 & Demo-Player Stress Suite (PLAN Dec 21 15:31–17:10; SUMMARY X, Y, Z, AB)
+
+- **Scorecard v3** (`results/rolecarry/diag/V3_scorecard/v3.py`, locked `PLAN.md` Dec 21 16:32):
+  repairs v2 using progress-triggered stratified switches (25–75% of route), smooth D5 takeovers
+  (`0.25 m/s²` ramp, `c=0.90` released -> `0.15` pressed), forced longer-side detour in `follower>leader`,
+  and two multi-switch rows (`F>L>F` and `L>F>L`, 2 switches, >= 4 s dwell). Calibrated twice on
+  references and closed arms only (V1–V7' all pass in Calibration 2).
+  - Primary metric: **`A_v3 = min(mean(LEAD, TAKE), FOLLOW_strong)`**.
+  - **6 locked guardrails** (seed means): `kept_d >= 0.85`, `f2l_kept >= 0.80`, `f2l_auth >= 0.65`,
+    `f2l_drp1s <= 0.12`, `FLF_kept >= 0.80`, `LFL_kept >= 0.80`.
+  - Report-only: `detour_weak`, `detour_tap`, `FLF_succ`, `LFL_succ`, `sudden_stop`.
+  - Used once on fresh **key 3** (`S2IB` 4 seeds won, `A_v3 0.605`, all 6 pass; `S2GB` failed `f2l_drp1s`).
+- **Demo-Player Stress Test Suite** (`results/rolecarry/diag/Z_demo_suite/suite.py`, 7 rows x 96 eps):
+  `post_reverse`, `random_walk`, `obstacle_seeker`, `orienting_leader`, `v7_long_press`, `tap_fast`,
+  `tap_slow`.
+- **Zero-delay laptop-physics `post_reverse`** (`results/rolecarry/diag/P4_screen/nodelay_rev.py`):
+  removes `suite.py`'s `vinit`-during-delay 0.15 speed-drop artifact (which accounted for ~85% of
+  apparent `post_reverse drp1` drops) to match real laptop `demo3d.py` physics (0 delay). Always
+  reported alongside unchanged `suite.py`.
 - Calibrated on known answers before any learner was read with it: `role_oracle` (privileged
   switcher) 0.56, `oracle` 0.32, `comply` 0.05, `geo` 0.02; stage-1 learners 0.00-0.02; pilot
   0.04-0.08.

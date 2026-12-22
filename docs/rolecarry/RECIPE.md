@@ -41,8 +41,15 @@ Wave 1 (SUMMARY U): `--r-role-idle-per-s 0.2` is the current stage-2 best (`A` 0
 pilot's 0.06, guardrails pass); wave 2 (PLAN Dec 21 04:40) adds `--r-role-idle-final 1` (the
 idle term follows the scripted leader into the goal) and `--init-std` (a warm start with a fresh
 run's exploration). Not a recipe yet: stage 2 has no final read.
-Since then (SUMMARY V, W): the same terms at 640 envs / 120M are the candidates (`S2IB`, `S2GB`); their
-full flags are in `HANDOVER.md`, section 4.
+Since then (SUMMARY V, W, X, Y, AA, AB):
+- **Stage-2 key-3 winner (`S2IB`, 4 seeds)**: `B640x4` + `--pool axis --p-dead-end 0.15 --leader-ctl geo --r-role-idle-per-s 0.2`. Won Scorecard v3 on fresh key 3 (`A_v3` 0.605, all 6 guardrails passing; `S2GB` with `--r-role-idle-final 1.0` failed `f2l_drp1s` 0.143 > 0.12).
+- **Phase-3/4 leading arm (`P3S`, 4 seeds)**: `S2IB` + **`--smooth-switch`** (fixes `RolePartner`'s dead-stop takeover via D5 bumpless `vinit + delayc` + 10% Space-bar brake, and sets post-drag `self.silent` compliance to lazy-passive `0.90`). Uniformly improves `A_v3` (0.635), held-out `val_fol` (0.753, `+0.094 > 2 SE`), collisions (0.047), `spec` (0.740), `val_hesit` (0.271), and zero-delay `post_reverse` (`drp1` 0.044, `succ` 0.477) on key 1. Full flags are in `HANDOVER.md`, section 4.
+- **Additional optional CLI flags added in Phases 3–4** (all off/0 by default unless enabled):
+  - `--smooth-switch` (partner realism fix; used by `P3S`)
+  - `--p-orient` (open-space orienting leaders; tested in `P3O`, not kept)
+  - `--p-drag-takeover` (mid-episode continuous off-forward drag takeover; tested in `P3D`/`P4MD`)
+  - `--r-role-idle-final` (continuous scale on `d_goal < 1 m` branch of `role_idle`; `1.0` closed by `S2GB`/`P4MG`, `0.35` too weak in `P3F`)
+  - `--r-strain-margin-per-s` (default 0.0) & `--r-strain-margin-start` (default 0.65 of 22 N 3D peak wrist force): quadratic safety-margin penalty above threshold. `1.0 @ 0.65 (14.3 N)` improved bar-keeping (`kept_d` 0.964, zero-delay `drp1` 0.017) at the cost of cruising speed (`P4M`/`P4MD`); a lighter `0.4 @ 0.75 (16.5 N)` polish (`P5M`) is an open option in `HANDOVER.md`, section 7.
 
 ## Goal behaviour
 

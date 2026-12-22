@@ -858,3 +858,45 @@ def test_phase3_partner_flags_and_final_scale(t4):
     d1 = fin1[-1][0] - off[-1][0]
     d35 = fin35[-1][0] - off[-1][0]
     assert d1 < 0 and d35 == pytest.approx(0.35 * d1, rel=1e-4)
+
+
+def test_strain_margin_reward(t4):
+    """High-force wrist margin (PLAN Dec 21 23:05): 0 below start * detach_force, quadratic above,
+    off by default (bit-for-bit identical when strain_margin_per_s = 0)."""
+    from who_leads.rolecarry.runner import RewardConfig
+
+    sc, rm = t4
+    # At rest (both still), |F_3d| ~ 9.4 N < 0.65 * 22 = 14.3 N -> zero penalty
+    ep0 = CarryEpisode(RolePartner(np.random.default_rng(4), pool="passive"), reward=RewardConfig())
+    ep1 = CarryEpisode(
+        RolePartner(np.random.default_rng(4), pool="passive"),
+        reward=RewardConfig(strain_margin_per_s=1.0, strain_margin_start=0.65),
+    )
+    ep0.reset(sc, rm, seat=0)
+    ep1.reset(sc, rm, seat=0)
+    for _ in range(10):
+        _, r0, _, _, _ = ep0.step(np.zeros(3))
+        _, r1, _, _, _ = ep1.step(np.zeros(3))
+        assert r1 == pytest.approx(r0, abs=1e-9)
+
+    # With aggressive pull against passive partner, |F_3d| crosses 0.65 * 22 N -> negative diff
+    ep_a = CarryEpisode(
+        RolePartner(np.random.default_rng(4), pool="passive"), reward=RewardConfig()
+    )
+    ep_b = CarryEpisode(
+        RolePartner(np.random.default_rng(4), pool="passive"),
+        reward=RewardConfig(strain_margin_per_s=1.0, strain_margin_start=0.65),
+    )
+    ep_a.reset(sc, rm, seat=0)
+    ep_b.reset(sc, rm, seat=0)
+    diffs = []
+    for _ in range(40):
+        _, ra, ta, _, info_a = ep_a.step(np.array([-1.0, 0.0, 0.0]))
+        _, rb, tb, _, info_b = ep_b.step(np.array([-1.0, 0.0, 0.0]))
+        f3 = float(info_b["peak_wrench_norm"][0, 0])
+        u = max(0.0, (f3 / ep_b.params.detach_force - 0.65) / 0.35)
+        assert (rb - ra) == pytest.approx(-1.0 * 0.04 * u * u, abs=1e-7)
+        diffs.append(rb - ra)
+        if ta or tb:
+            break
+    assert min(diffs) < -1e-4

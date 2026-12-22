@@ -1579,3 +1579,70 @@ all legacy runs and tests remain bit-for-bit identical.
      pre-launch `comply` sanity check before syncing to workstations.
    - *Shared hosts*: 8 runs on 8 distinct low-load hosts (`ws2, ws3, ws4, ws6, ws7, ws8, ws9, ws10`),
      one run per host, 1 thread per process, `CODE_ONLY=1 ws_sync.sh` before queueing.
+
+## Decision (Dec 21, 23:05): Phase 4 — `P3S` 4-seed replication, nonlinear wrist-margin (`P4M`), `post_reverse` (`P4MD`), and upgraded `S2GB` branch (`P4MG`) (user approved overnight run)
+
+User approved running all 4 arms in parallel overnight with automated post-run evaluation,
+frame-by-frame replay diagnostics, and blind-spot analysis, noting from hands-on `demo3d_app.py`
+testing that `post_reverse` matters more than `orienting_leader`, and asking to evaluate the
+`S2GB` final-stretch lever (`--r-role-idle-final 1.0`) in parallel once protected by `--smooth-switch`
+and high-force wrist margin. Written **before** any Phase-4 run launches.
+
+### 1. Four clean single-variable arms (8 runs, 640 envs, 120M decisions, ~4 h wall clock)
+
+Base recipe = `P3S` (`S2IB` + `--smooth-switch`, 32 x 20 envs, 120M). Note: `--smooth-switch`
+behaviour is kept bit-for-bit identical to `P3S_s72/73` so `P3S_s78/79` is a pure 4-seed
+replication and every Phase-4 arm tests strictly one variable.
+
+New training-side reward term in `RewardConfig` (`runner.py`, default `0.0` = unchanged):
+- `strain_margin_per_s` (default `0.0`), `strain_margin_start` (default `0.65`, i.e., `14.3 N` of
+  the `22.0 N` 3D wrist detach limit; normal passive cruising is `11-13.5 N`).
+- Per decision (`dt = 0.04 s`): using own robot's 3D peak wrist force
+  `f3 = info["peak_wrench_norm"][self.seat, 0]`, compute normalized excess
+  `u = max(0.0, (f3 / detach_force - start) / (1.0 - start))`, and subtract
+  `strain_margin_per_s * dt * u^2`. At `<= 14.3 N`: `0.0 / s`; at `16.5 N`: `-0.08 / s`;
+  at `18.7 N`: `-0.33 / s`; at `22.0 N`: `-1.0 / s`.
+
+| Arm | Runs & Hosts | Control | Single variable changed | Target |
+|---|---|---|---|---|
+| **P3S** (seeds 3-4) | `P3S_s78` (ws9), `P3S_s79` (ws3) | `S2IB` (4s) | None (pure replication of `P3S_s72/73`) | Full 4-seed `P3S` baseline |
+| **P4M** | `P4M_s80` (ws2), `P4M_s81` (ws6) | `P3S` (4s) | `--r-strain-margin-per-s 1.0` (`start=0.65`) | Preserve wrist margin -> cut `post_reverse` 0.7 s snaps & `orienting` over-speed snaps |
+| **P4MD** | `P4MD_s82` (ws4), `P4MD_s83` (ws7) | `P4M` | `P4M` + `--p-drag-takeover 0.30` | Prioritize `post_reverse` robustness without `P3O`'s `FLF_kept` drop |
+| **P4MG** (`S2GB` line) | `P4MG_s84` (ws10), `P4MG_s85` (ws1) | `P4M` | `P4M` + `--r-role-idle-final 1.0` | Test whether `S2GB`'s final-stretch gains (`TAKE`, `w1m`) survive without `f2l_drp1s` / `tap` / `post_reverse` regressions |
+
+### 2. Pre-registered screening & promotion rule (key 1)
+
+Once all 8 runs finish, run paired key-1 screening across:
+1. Scorecard v3 (key 1, all 9 rows, locked 6 guardrails);
+2. Exact unchanged `Z_demo_suite/suite.py` (key 1, 7 rows) PLUS a report-only zero-delay
+   `post_reverse_nodelay` diagnostic matching real laptop `demo3d.py` (without the `vinit`-during-delay
+   step jump);
+3. `endscan.py` (within-1m timeouts), `headprobe.py` (role-head AUC & push modulation), standard
+   `evaluate.py` (`val`, `geo`, `v7`), and frame-by-frame traces + MP4 diagnostic replays.
+
+Promotion criteria on key 1 (for replication to 4 seeds & final fresh **key-4** validation):
+- Must pass **all 6 locked Scorecard v3 guardrails** (`kept_detour >= 0.85`, `f2l_kept >= 0.80`,
+  `f2l_auth >= 0.65`, `f2l_drop1s <= 0.12`, `FLF_kept >= 0.80`, `LFL_kept >= 0.80`);
+- Must not regress `A_v3` below `P3S` (4 seeds) by more than `0.04` (or must beat `P3S` on `A_v3`
+  while keeping Demo Suite `post_reverse`, `tap_fast/slow`, and `val` collision healthy);
+- Specifically for `P4M` / `P4MD`: clear improvement on `post_reverse` (`kept` up, `drp1` down)
+  and/or `orienting_leader kept` without hurting `LEAD`;
+- Specifically for `P4MG`: must keep `f2l_drp1s <= 0.12`, `val` collision `<= 0.08`, and not regress
+  `post_reverse` or `tap_fast/slow` below `P3S` by more than `0.05`.
+- Any final claim moves to **fresh untouched scene key 4** (4 seeds vs `S2IB` 4 seeds). Sealed key 0,
+  tier `test`, `--unseal`, `--official`, E6 remain strictly untouched.
+
+### 3. Three checks
+
+1. **Principles**: Pure RL, strictly one variable per arm (`P4M` vs `P3S`, `P4MD` vs `P4M`, `P4MG`
+   vs `P4M`), pre-registered before launch, key 4 reserved for fresh validation, sealed tests untouched.
+2. **Cheating**: None. `strain_margin` reads only own wrist force (`info["peak_wrench_norm"][seat, 0]`),
+   already part of the robot's own proprioception/physics; actor observation is unchanged.
+3. **Blind spots and handling**:
+   - *Excessive caution from `strain_margin` hurting `LEAD` / timeouts*: `start = 0.65` (14.3 N) is
+     strictly above normal 11-13.5 N cruising; verified via `LEAD`, `val_fol`, and `endscan`.
+   - *Key-1 multi-arm selection bias*: key 1 is screening only; final selection requires 4 seeds on
+     untouched fresh key 4.
+   - *Evaluating `P4MG` narrowly on `A_v3` only*: promotion rule explicitly checks Demo Suite
+     (`post_reverse`, `tap_fast/slow`, `orienting`) and `val` collision alongside Scorecard v3.
+   - *Unchanged `suite.py` vs zero-delay `post_reverse`*: both reported side by side; never mix.
