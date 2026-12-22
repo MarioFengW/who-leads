@@ -1,5 +1,8 @@
 # Evaluation protocol (rolecarry)
 
+**Since Dec 22, 2026 the current rule for comparing adaptive policies is `EVAL_V4.md`.** This page describes the
+sets, tiers and earlier scorecards it builds on.
+
 Ported from the 2D protocol (zsc-carry `docs/19` §3, `g5b_role_eval.py`, `g5b_adapt_eval.py`), on the spec's
 rules. Code: `src/who_leads/rolecarry/evaluation.py`, `scripts/rolecarry/evaluate.py`.
 

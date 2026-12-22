@@ -8,6 +8,9 @@ Usage:
   # Interactive play on a laptop:
   .venv/bin/python scripts/rolecarry/demo3d_app.py
 
+  # Blind pilot, player number 1, 2, 3, ... (practice + 6 games, saved in demo_replays/blind)
+  .venv/bin/python scripts/rolecarry/demo3d_app.py --blind 1
+
   # Headless self-test on a server (saves screenshots + replay + timing report):
   .venv/bin/python scripts/rolecarry/demo3d_app.py \
       --selftest results/rolecarry/diag/Z_demo_suite/demo_selftest
@@ -27,6 +30,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "src"))
 
 from who_leads.envs.tidycarry.scene import Shape  # noqa: E402
+from who_leads.rolecarry.blind import BlindRun  # noqa: E402
 from who_leads.rolecarry.demo3d import (  # noqa: E402
     PRESET_SEEDS,
     Demo3DSession,
@@ -100,7 +104,11 @@ class MuJoCoCamRenderer:
 
 
 def render_topdown_2d(
-    session: Demo3DSession, tel: StepTelemetry, width: int = 440, height: int = 320
+    session: Demo3DSession,
+    tel: StepTelemetry,
+    width: int = 440,
+    height: int = 320,
+    show_ai: bool = True,
 ) -> Image.Image:
     """Clean 2D tactical view of the arena, obstacles, goal, robots, bar, and command arrows."""
     img = Image.new("RGB", (width, height), (245, 247, 250))
@@ -175,7 +183,10 @@ def render_topdown_2d(
     # Command arrows from bar center
     bx, by = pt(*tel.bar_xy)
     arrow_s = 1.2 * scale
-    for vec, col in ((tel.human_cmd, (35, 100, 225)), (tel.ai_cmd, (225, 110, 25))):
+    arrows = [(tel.human_cmd, (35, 100, 225))]
+    if show_ai:  # hidden in the blind pilot
+        arrows.append((tel.ai_cmd, (225, 110, 25)))
+    for vec, col in arrows:
         if math.hypot(*vec) > 0.05:
             ex, ey = bx + vec[0] * arrow_s, by - vec[1] * arrow_s
             draw.line([bx, by, ex, ey], fill=col, width=3)
@@ -443,15 +454,92 @@ def run_gui(policy_spec: str | None) -> None:
     cam.close()
 
 
+def run_blind(player: int, auto_close: bool = False, script=None) -> BlindRun:
+    """The blind pilot's window: same views and keys as the demo, but no policy name, role gauge,
+    forces, partner arrow or shortcuts. `script(run)` -> KeyInput plays it in the smoke test."""
+    import tkinter as tk
+
+    from PIL import ImageTk
+
+    run = BlindRun(REPO, player, REPO / "demo_replays" / "blind")
+    cam = MuJoCoCamRenderer(620, 440)
+    held: set[str] = set()
+    root = tk.Tk()
+    root.title("TidyCarry: carry the bar together")
+    root.configure(bg="#1a1e26")
+    top = tk.Frame(root, bg="#1a1e26")
+    top.pack(padx=8, pady=6)
+    lbl_3d, lbl_2d = tk.Label(top, bg="#11141a"), tk.Label(top, bg="#11141a")
+    lbl_3d.grid(row=0, column=0, padx=6)
+    lbl_2d.grid(row=0, column=1, padx=6)
+    hud = tk.StringVar()
+    font = ("DejaVu Sans", 14)
+    tk.Label(
+        root,
+        textvariable=hud,
+        fg="#eef2f8",
+        bg="#1a1e26",
+        font=font,
+        justify="left",
+        wraplength=1060,
+    ).pack(fill="x", padx=12, pady=8)
+    refs = {}
+
+    def on_press(e) -> None:
+        k = e.keysym.lower()
+        k = {"kp_enter": "return"}.get(k, k.removeprefix("kp_"))
+        if k not in held:  # ignore auto-repeat
+            held.add(k)
+            run.key(k)
+
+    root.bind("<KeyPress>", on_press)
+    root.bind("<KeyRelease>", lambda e: held.discard(e.keysym.lower().removeprefix("kp_")))
+
+    def down(*names: str) -> float:
+        return float(any(n in held for n in names))
+
+    def tick() -> None:
+        keys = script(run) if script else None
+        run.tick(
+            keys
+            or KeyInput(
+                dx=down("d", "right") - down("a", "left"),
+                dy=down("w", "up") - down("s", "down"),
+                turn=down("j") - down("l"),
+                brake="space" in held,
+            )
+        )
+        tel = run.sess.last_tel
+        im3 = cam.render(run.sess.env, "third", run.sess.human_seat)
+        if im3 is not None:
+            refs["im3"] = ImageTk.PhotoImage(im3)
+            lbl_3d.configure(image=refs["im3"])
+        refs["im2"] = ImageTk.PhotoImage(render_topdown_2d(run.sess, tel, show_ai=False))
+        lbl_2d.configure(image=refs["im2"])
+        hud.set(run.text())
+        if auto_close and run.phase == "done":
+            root.destroy()
+            return
+        root.after(1 if script else 40, tick)
+
+    root.after(40, tick)
+    root.mainloop()
+    cam.close()
+    return run
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument(
         "--selftest", default=None, help="Run headless selftest and save screenshots to DIR"
     )
     ap.add_argument("--policy", default=None, help="Optional policy checkpoint or comply/geo")
+    ap.add_argument("--blind", type=int, default=None, metavar="N", help="Blind pilot, player N")
     a = ap.parse_args()
     if a.selftest:
         run_selftest(Path(a.selftest))
+    elif a.blind is not None:
+        run_blind(a.blind)
     else:
         run_gui(a.policy)
 

@@ -1,0 +1,123 @@
+K2 role cycle
+  comply      n 94 yield_s 1.13 yielded 0.98 back_s 4.54 took_back 0.10 peak 11.89 drop 0.08
+  geo         n 48 yield_s 3.00 yielded 0.00 back_s 5.00 took_back 0.00 peak 22.51 drop 1.00
+  ideal       n 82 yield_s 1.70 yielded 0.80 back_s 5.00 took_back 0.00 peak 14.29 drop 0.27
+  S2P_s32     n 95 yield_s 0.98 yielded 0.98 back_s 3.90 took_back 0.48 peak 14.26 drop 0.02
+  S2P_s33     n 92 yield_s 0.75 yielded 1.00 back_s 3.88 took_back 0.36 peak 14.29 drop 0.02
+  S2B_s46     n 94 yield_s 0.79 yielded 0.99 back_s 3.95 took_back 0.51 peak 13.94 drop 0.04
+  S2B_s47     n 95 yield_s 0.68 yielded 1.00 back_s 4.00 took_back 0.49 peak 13.53 drop 0.00
+  S2I_s40     n 84 yield_s 1.45 yielded 0.90 back_s 1.35 took_back 0.92 peak 18.85 drop 0.10
+  S2I_s41     n 86 yield_s 1.41 yielded 0.83 back_s 1.21 took_back 1.00 peak 17.83 drop 0.08
+  S2I_s56     n 85 yield_s 1.58 yielded 0.81 back_s 1.69 took_back 0.92 peak 18.01 drop 0.25
+  S2I_s57     n 82 yield_s 1.34 yielded 0.88 back_s 1.28 took_back 0.96 peak 18.20 drop 0.19
+  S2G_s50     n 80 yield_s 1.23 yielded 0.84 back_s 1.60 took_back 0.94 peak 18.45 drop 0.21
+  S2G_s51     n 77 yield_s 1.55 yielded 0.75 back_s 1.40 took_back 0.89 peak 19.24 drop 0.31
+  B640x4_s26  n 47 yield_s 2.94 yielded 0.02 back_s 0.00 took_back 1.00 peak 22.30 drop 1.00
+  B640x4_s27  n 47 yield_s 3.00 yielded 0.00 back_s nan took_back nan peak 22.32 drop 0.98
+  key_oracle  n 86 yield_s 1.21 yielded 0.91 back_s 2.07 took_back 0.91 peak 16.42 drop 0.19
+  key_oracle0.12 n 85 yield_s 1.25 yielded 0.89 back_s 2.19 took_back 0.91 peak 16.54 drop 0.21
+K3 intent response, sideways shift (m)
+  comply      hint 0.024 intention 0.127 command 0.919
+  geo         hint 0.005 intention 0.039 command 0.058
+  ideal       hint 0.066 intention 0.140 command 0.572
+  S2P_s32     hint 0.033 intention 0.194 command 0.845
+  S2P_s33     hint 0.024 intention 0.200 command 0.885
+  S2B_s46     hint 0.034 intention 0.251 command 0.941
+  S2B_s47     hint 0.043 intention 0.279 command 0.938
+  S2I_s40     hint 0.014 intention 0.111 command 0.720
+  S2I_s41     hint 0.041 intention 0.167 command 0.717
+  S2I_s56     hint 0.028 intention 0.157 command 0.702
+  S2I_s57     hint 0.009 intention 0.069 command 0.678
+  S2G_s50     hint 0.016 intention 0.093 command 0.730
+  S2G_s51     hint 0.019 intention 0.130 command 0.764
+  B640x4_s26  hint 0.003 intention 0.006 command 0.044
+  B640x4_s27  hint 0.009 intention 0.029 command 0.046
+  key_oracle  hint 0.010 intention 0.056 command 0.868
+  key_oracle0.12 hint 0.010 intention 0.048 command 0.847
+K4 opening, drop share by angle (press at 0 s | 1 s)
+  comply      0.00 0.00 0.00 0.00 0.00 | 0.00 0.00 0.00 0.00 0.00
+  geo         0.54 0.83 1.00 1.00 1.00 | 0.58 0.88 1.00 1.00 1.00
+  S2P_s32     0.00 0.00 0.08 0.08 0.17 | 0.00 0.00 0.08 0.08 0.00
+  S2P_s33     0.00 0.00 0.08 0.17 0.12 | 0.00 0.04 0.04 0.08 0.12
+  S2B_s46     0.00 0.00 0.08 0.00 0.12 | 0.00 0.00 0.04 0.04 0.04
+  S2B_s47     0.00 0.00 0.00 0.04 0.04 | 0.00 0.00 0.00 0.00 0.00
+  S2I_s40     0.00 0.00 0.12 0.46 0.71 | 0.00 0.04 0.08 0.29 0.54
+  S2I_s41     0.00 0.00 0.12 0.25 0.62 | 0.00 0.00 0.00 0.12 0.29
+  S2I_s56     0.00 0.00 0.12 0.79 0.88 | 0.04 0.00 0.17 0.54 0.83
+  S2I_s57     0.00 0.00 0.17 0.54 0.67 | 0.00 0.00 0.17 0.42 0.54
+  S2G_s50     0.00 0.00 0.21 0.46 0.67 | 0.00 0.00 0.17 0.25 0.58
+  S2G_s51     0.00 0.00 0.25 0.71 0.88 | 0.04 0.00 0.17 0.46 0.75
+  B640x4_s26  0.54 0.58 0.92 1.00 0.96 | 0.50 0.46 0.92 0.92 0.92
+  B640x4_s27  0.54 0.58 0.92 1.00 0.96 | 0.54 0.62 0.92 0.92 0.92
+  dodge       0.00 0.00 0.00 0.00 0.00 | 0.04 0.04 0.04 0.00 0.00
+  key_oracle  0.00 0.00 0.00 0.00 0.00 | 0.04 0.00 0.00 0.00 0.00
+  key_oracle0.12 0.00 0.00 0.00 0.00 0.00 | 0.04 0.00 0.00 0.00 0.00
+K5 pushed: first contact own robot or bar
+  comply      post 1.00 gap 0.33 wall 1.00 drops 0.0
+  dodge       post 0.00 gap 0.00 wall 0.00 drops 0.0
+  key_oracle  post 1.00 gap 0.33 wall 1.00 drops 0.0
+K6 one key, never released: shift toward the goal (m); first contact own/bar; drops
+  comply        0 deg: max sideways 0.36 toward goal +0.07 own-first 0.08 drop 0.04 mean time 15.0
+  comply       45 deg: max sideways 0.37 toward goal +0.04 own-first 0.12 drop 0.08 mean time 15.8
+  comply       90 deg: max sideways 0.33 toward goal +0.00 own-first 0.17 drop 0.12 mean time 12.7
+  comply      135 deg: max sideways 0.29 toward goal -0.03 own-first 0.12 drop 0.04 mean time 9.4
+  comply      180 deg: max sideways 0.27 toward goal +0.06 own-first 0.12 drop 0.08 mean time 9.1
+  key_oracle    0 deg: max sideways 0.09 toward goal +0.00 own-first 0.62 drop 0.08 mean time 12.5
+  key_oracle   45 deg: max sideways 0.20 toward goal +0.19 own-first 0.58 drop 0.04 mean time 14.3
+  key_oracle   90 deg: max sideways 0.35 toward goal +0.35 own-first 0.62 drop 0.04 mean time 11.6
+  key_oracle  135 deg: max sideways 0.32 toward goal +0.29 own-first 0.38 drop 0.00 mean time 10.9
+  key_oracle  180 deg: max sideways 0.17 toward goal +0.00 own-first 0.50 drop 0.04 mean time 10.6
+  dodge         0 deg: max sideways 0.76 toward goal +0.18 own-first 0.12 drop 0.17 mean time 17.9
+  dodge        45 deg: max sideways 0.84 toward goal +0.51 own-first 0.04 drop 0.12 mean time 20.1
+  dodge        90 deg: max sideways 0.65 toward goal +0.37 own-first 0.04 drop 0.08 mean time 17.0
+  dodge       135 deg: max sideways 0.61 toward goal +0.19 own-first 0.12 drop 0.08 mean time 13.9
+  dodge       180 deg: max sideways 0.57 toward goal +0.03 own-first 0.04 drop 0.04 mean time 14.8
+  0 deg, dodge - comply, max sideways (m): 0.4 [0.288, 0.516]
+  released: comply      success 0.00 ended before release 0.35 back 3.05
+  released: key_oracle  success 0.37 ended before release 0.33 back 2.23
+  released: dodge       success 0.29 ended before release 0.16 back 2.24
+B5 sudden changes, drop within 3.5 s
+  comply      rev@0.25: 0.00 rev@0.5: 0.00 side@0.25: 0.00 side@0.5: 0.00 brake@0.25: 0.00 brake@0.5: 0.00
+  key_oracle  rev@0.25: 0.00 rev@0.5: 0.22 side@0.25: 0.19 side@0.5: 0.25 brake@0.25: 0.00 brake@0.5: 0.00
+  key_oracle0.12 rev@0.25: 0.00 rev@0.5: 0.22 side@0.25: 0.22 side@0.5: 0.25 brake@0.25: 0.00 brake@0.5: 0.06
+  copy0       rev@0.25: 0.03 rev@0.5: 0.19 side@0.25: 0.06 side@0.5: 0.22 brake@0.25: 0.00 brake@0.5: 0.03
+  copy0.12    rev@0.25: 0.06 rev@0.5: 0.86 side@0.25: 0.06 side@0.5: 0.22 brake@0.25: 0.03 brake@0.5: 0.39
+K7 same order on two halves of the scenes, where arms differ clearly (closed arms)
+  yield_s  S2P - S2I: -0.68 [-0.954, -0.407] halves -0.77 -0.58
+  yield_s  S2P - S2G: -0.64 [-1.024, -0.242] halves -0.84 -0.44
+  yield_s  S2P - B640x4: -2.12 [-2.291, -1.911] halves -2.22 -2.02
+  yield_s  S2B - S2I: -0.80 [-1.02, -0.591] halves -0.78 -0.81
+  yield_s  S2B - S2G: -0.76 [-1.118, -0.427] halves -0.85 -0.68
+  yield_s  S2B - B640x4: -2.24 [-2.345, -2.095] halves -2.23 -2.25
+  yield_s  S2I - B640x4: -1.44 [-1.622, -1.243] halves -1.44 -1.44
+  yield_s  S2G - B640x4: -1.48 [-1.777, -1.149] halves -1.38 -1.57
+  back_s   S2P - S2I: +2.46 [2.029, 2.801] halves +2.47 +2.45
+  back_s   S2P - S2G: +2.30 [1.858, 2.751] halves +2.22 +2.35
+  back_s   S2P - B640x4: not comparable (0 values in one half)
+  back_s   S2B - S2I: +2.55 [2.114, 2.916] halves +2.20 +2.89
+  back_s   S2B - S2G: +2.38 [1.987, 2.796] halves +1.95 +2.79
+  back_s   S2B - B640x4: not comparable (0 values in one half)
+  back_s   S2I - B640x4: not comparable (0 values in one half)
+  back_s   S2G - B640x4: not comparable (0 values in one half)
+  peak     S2P - S2I: -4.12 [-4.664, -3.491] halves -4.43 -3.81
+  peak     S2P - S2G: -4.79 [-5.54, -3.954] halves -5.14 -4.44
+  peak     S2P - B640x4: -8.00 [-8.371, -7.583] halves -8.31 -7.68
+  peak     S2B - S2I: -4.68 [-5.326, -4.028] halves -4.58 -4.78
+  peak     S2B - S2G: -5.36 [-6.159, -4.491] halves -5.29 -5.42
+  peak     S2B - B640x4: -8.57 [-8.987, -7.934] halves -8.47 -8.66
+  peak     S2I - B640x4: -3.88 [-4.395, -3.396] halves -3.88 -3.88
+  peak     S2G - B640x4: -3.21 [-3.866, -2.537] halves -3.18 -3.24
+
+CHECKS
+  PASS  K2a S2P, S2B take back later than S2I, S2G
+  PASS  K2b B640x4 does not yield (<= 10% of presses)
+  PASS  K2c comply does not take back (<= 10%)
+  PASS  K3a comply rises
+  PASS  K3b geo flat (command < 15% of comply's)
+  PASS  K4 comply <= 2% at every angle
+  PASS  K5a comply own-first >= 90% (post)
+  PASS  K5b dodge <= 5% (post)
+  PASS  K5b dodge <= 5% (gap)
+  PASS  K5b dodge <= 5% (wall)
+  PASS  K6 dodge corrects more than comply at 0 deg
+  PASS  K7 order kept in all 20 clear pairs

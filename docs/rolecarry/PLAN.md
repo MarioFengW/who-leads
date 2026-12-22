@@ -1646,3 +1646,60 @@ Promotion criteria on key 1 (for replication to 4 seeds & final fresh **key-4** 
    - *Evaluating `P4MG` narrowly on `A_v3` only*: promotion rule explicitly checks Demo Suite
      (`post_reverse`, `tap_fast/slow`, `orienting`) and `val` collision alongside Scorecard v3.
    - *Unchanged `suite.py` vs zero-delay `post_reverse`*: both reported side by side; never mix.
+
+## Decision (Dec 22, 20:03): Evaluation v4 registered (user approved)
+
+The user approved the draft with `F>L>F` success as the main score and <= 3% clean drops as the aim for normal
+players, and asked for the scripts to be written and run, with one report at the end. Written before any v4
+script or run. **The full rule, parameters and checks are `docs/rolecarry/EVAL_V4.md`** (sections 1-7 and 11).
+
+- Scorecard v3 and its verdicts are unchanged. `P3S` was called "current best" by a comparison on key 1; it
+  missed the Phase-3 target registered for it (`post_reverse kept` +0.20, `drp1` -0.15; got about +0.05 / -0.05)
+  and its `A_v3` gain over `S2IB` (+0.037) is below the 0.05 margin.
+- Order: calibration K1-K7 on references and closed arms; if they pass, the registered numbers are locked as
+  written; if one fails, that measure is repaired and calibrated again, or only reported, before any
+  candidate is read with it. Then `P3S` and `S2IB` (4 seeds each, key 1), part C, and the demo's blind mode.
+- Not covered by this approval: training, key 4, the held-out styles on any candidate, commit and push.
+
+Three checks: (1) principles: rule before result, one comparison, v3 untouched; the measures were designed
+after exploratory reads of the same arms on key 1 (post hoc, stated), so claims wait for key 4; (2)
+cheating: none, evaluation only, the policy's inputs do not change; (3) blind spots: scripted players do
+not react, the dodge reference may be weak (K5), a timid policy looks safe (read next to `LEAD`), small samples.
+
+### v4 calibration 1 and its repairs (Dec 22, 20:12; references and closed arms only, no candidate read)
+
+`V4_eval/calib1.log`. Pass: K2c, K3, K4, K5 (the dodge reference never touches first in post, gap **and** wall cases).
+Not passed, and what is changed before calibration 2:
+1. **K2a** (`key_oracle` faster than every closed arm on both times) rested on a wrong premise. A follower that only goes
+   with the bar cannot command faster than the player's own ramp, and arms that hardly lead (`S2P`, `S2B`) yield fast
+   because they carry less speed. `key_oracle` now also helps along the pressed direction, and is a
+   reference, not a bound. New K2a: arms known to lead weakly after a partner quits (`S2P`, `S2B`; `SUMMARY.md` U, V)
+   must take back later than `S2I` and `S2G`. **Consequence for reading:** times are compared only between arms that pass
+   gate A1, with `LEAD` next to them.
+2. **K2b** (`B640x4` does not yield): 13% false yields, all torn off during the press. A yield now counts only if the bar
+   survives the 3 s press; otherwise the cycle gets 3 s. (The 10% limit was mine, set in the script.)
+3. **K6** was coded against `key_oracle`; the registered text says `comply`. Code corrected; "clearly" = the 95% interval of
+   the difference excludes 0.
+4. **K7**: pairs with fewer than 20 values in a half are "not comparable" (`B640x4` has no release to read), not a flip.
+5. **B5**: only episodes that reach the event count. New reference `key_oracle0.12` (notices the press 0.12 s late, then
+   yields softly). It drops far less at 0.5 m/s² than copying the partner's command does. **So the statement in section 1
+   that 0.5 m/s² is close to a physical limit was wrong**: it holds for copying, not for yielding.
+
+### v4 calibration 2: all checks pass; locked (Dec 22, 20:15)
+
+`V4_eval/calib2.log`: K2-K7 pass (K1 is read from the stored v3 calibration: `geo`, `comply`, `stubborn`, `B640x4_s27` each
+have one side below 0.50, `SUMMARY.md` X). The registered numbers are locked as written: gate 0.50 / 0.50, margin 0.05,
+95% / 98.3% intervals, clean drops <= 0.03. First candidate read (`P3S`, `S2IB`, 4 seeds, key 1) starts now.
+
+## Read (Dec 22, 20:23): evaluation v4 on key 1, `P3S` vs `S2IB` (4 seeds each) — **tie**
+
+Rule of 20:03, locked after calibration 2. Numbers: `SUMMARY.md` AD; logs `V4_eval/read_{v3,keys,sense}.log`.
+- **Gate A1**: both pass. **A2** `F>L>F` success 0.380 vs 0.339, +0.042 [-0.026, +0.120]: not better. **A4** yield time, take-back
+  time and switch force: every 98.3% interval contains 0. **A5 verdict: tie.** "`P3S` adapts better than `S2IB`" may not be claimed.
+- **Aim B3** (clean drops <= 0.03): `P3S` 0.028 [0.017, 0.040] meets it, `S2IB` 0.030 just does; neither interval lies below 0.03.
+- **Part C**: "it adapts through what it feels" is **supported** for both (force + motion swapped: still yields in 0.19 / 0.14
+  <= 0.20; control +0% / +1%). "Through the wrist force" is **not claimed**: force alone cuts the movement by 43% / 46% < 50%.
+- Not part of the verdict (several side comparisons, no correction): `P3S` is better at success after a one-key hold
+  (+0.096 [0.029, 0.160]) and drops less at a 0.25 m/s² reversal (0.10 vs 0.38) and an opening press straight back (0.23 vs 0.42).
+- `H2` and `H3` cannot be read by success: no reference exceeds 0.01. In the final read they show safety and fault only.
+- Nothing trained, key 4 untouched, no held-out style run on a policy, no commit.

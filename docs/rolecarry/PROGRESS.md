@@ -808,3 +808,14 @@ Newest first. Plan and decision rules: `PLAN.md`.
   `P3S_s78` / `P3S_s79` checkpoints into `results/rolecarry/checkpoints/` (all 4 seeds of `P3S`,
   `S2IB`, `S2GB`, plus `S2G` and `B640x4` now backed up in git); committing and pushing all Phase-4
   code, tests, screening logs, checkpoints, and updated docs to `origin/uuuu9923/zsc-carry`.
+- 18:37–19:55 (Dec 22) New Claude session took over: verified repo, checkpoints and hosts; reviewed all
+  metrics against the user's goal and ran exploratory probes on key 1 with existing checkpoints
+  (`SUMMARY.md` AC, `results/rolecarry/diag/AC_explore/`). No training, no code change, no sealed or reserved key.
+  Wrote `EVAL_V4_DRAFT.md` at the user's request: **not registered**, waits for the user.
+- Dec 22, evening: at the user's request added the one-key player to `EVAL_V4_DRAFT.md` (B6, two tests) after an
+  exploratory probe (`AC_explore/hold.py`, key 1, 180 episodes). The draft is still **not registered**.
+- 20:03–20:23 (Dec 22) Registered evaluation v4 (user approved), wrote `V4_eval/` (`v4.py`, `score4.py`, `sense.py`), calibrated twice on
+  references and closed arms, then read `P3S` and `S2IB` on key 1 (14,464 episodes on ws9 / ws10) and ran the sensing test (2,112).
+  Verdict tie; `SUMMARY.md` AD. Added the blind pilot: `src/who_leads/rolecarry/blind.py`, `demo3d_app.py --blind N`,
+  `tests/test_rolecarry_blind.py`; 37 tests pass on ws10; window played through under Xvfb, not yet on a laptop.
+  No training, key 4 untouched, nothing committed.

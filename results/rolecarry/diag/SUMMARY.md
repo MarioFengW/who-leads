@@ -1444,3 +1444,74 @@ frame-by-frame traces (`P4_screen/traces_p4.log`, `P4_screen/videos/`).
      collides with the post at `20.2 s` (`P3S_s72` finishes `success @ 35.9 s`).
    - `2a` vs `2b` (`v3 leader>follower`, `T4 i=7 s=1`): illustrates `P3S_s72`'s remaining `0.10`
      near-goal parking (`timeout @ d_end = 0.30 m`) vs `P4MD_s82` `success @ 35.5 s`.
+
+## AC. Review of the metrics and exploratory probes (Dec 22, 18:45-19:50; `AC_explore/`)
+
+Exploratory: key 1, existing checkpoints, no rule registered before the runs, 12-96 episodes per cell. Not a
+selection. Scripts and episodes in `AC_explore/` (untracked). Partner = the demo's `KeyboardDriver`, 0.25 m/s²,
+unless noted.
+
+- **`A_v3` measures leading in Phases 3-4.** `LEAD_side` is the lower side for all 16 seeds; `FOLLOW_strong` is at
+  its ceiling (`P3S` 0.70, `comply` 0.67, `role_oracle` 0.69). `P3S` - `S2IB` = +0.034, 95% interval [-0.03, +0.09]
+  (bootstrap over scenes and seeds). `val_fol` also measures leading a passive partner (stage 1 `B640x4` 0.86).
+- **`F>L>F` success separates adaptive from non-adaptive** (`comply` 0.00, `geo` / `stubborn` 0.07, `S2B` 0.03 vs `S2IB`
+  0.34, `P3S` 0.38, `S2GB` 0.42 with 2 seeds); the `kept` guardrails do not (`comply` 0.96-1.00).
+- **Recorded `latency` is not usable**: its median is about 0 s for every subject, `geo` included.
+- **Sudden changes while moving at about 0.42 m/s** (`P3S`, drop within 3.5 s): reversal 0.09 at 0.25 m/s², 0.35 at
+  0.30, 0.80 at 0.35, 1.00 at 0.5; brake 0.03 / 0.25 / 0.55 / 0.94; side press 0.00 at 0.25, 0.44 at 0.5. A privileged
+  agent copying the partner's command 0.12 s late: 0/13 at 0.25, 13/13 at 0.5 (reversal). (Corrected in AD: copying is not
+  the best reaction; this is not a physical limit.)
+- **Opening conflict** (press at 0 s): `P3S` 0.31 at 135 degrees and 0.44 at 180 degrees from the route; `S2IB` 0.29 /
+  0.54, `S2GB` 0.25 / 0.71, `comply` 0.00. Avoidable, and not covered by any earlier row.
+- **Taps**: sideways shift in 6 s, `P3S` vs an ideal follower: 0.12 s of every 0.4 s 0.09 / 0.32 m; 0.4 of 1.0 s 0.28 /
+  0.81 m; 0.8 of 1.5 s 0.75 / 1.46 m; held 1.49 / 2.19 m. Role head 0.47 / 0.47 / 0.72 / 0.75 (no press 0.08).
+- **`random_walk` drops of `P3S`** (20 replayed): 14 had touched an obstacle, 4 were in the first 5 s, 2 mid-route
+  over-pushing. They do not cluster after direction changes.
+- **Contacts**: over the 8 non-stop v3 rows `P3S` drops 9.3%; 2.7% without any touch in the episode. `obstacle_seeker`:
+  71 of 83 fatal collisions are the partner's own robot, 5 the policy's, 7 the bar. The HANDOVER phrase "held
+  kept 0.86 on `obstacle_seeker`" hides that 85% of those episodes end in a collision.
+- **Pushed from behind toward one obstacle**: own robot first in 4/96 (`P3S`), 8/96 (`S2IB`), 24/24 (`comply`).
+- **Role cycle (press 3 s, release 5 s, twice)**: yield / take-back time `S2IB` 1.03 / 1.70 s, `P3S` 1.19 / 1.79, `S2GB` 1.21 /
+  1.87 (not separable), `S2G` 1.09 / 1.18 with 13% drops, `B640x4` does not yield.
+- **One-key player** (holds one direction from 3 s to the end; `hold.py`; `P3S_s72` / `s78`, 24 episodes per direction): all
+  120 fail, 104 collision / 16 detach; first contact is the partner's robot in 105, the bar in 6, own robot 0, none 9.
+  After 3 s it no longer resists (<= 0.004). Shift toward the goal at 0 / 45 / 90 / 135 / 180 degrees: 0.05 / 0.77 / 0.66 /
+  0.36 / -0.06 m; `comply` 0.05 / 0.10 / -0.02 / -0.06 / 0.10 m.
+
+Consequence: draft of an evaluation v4, `docs/rolecarry/EVAL_V4.md` (registered Dec 22, 20:03).
+
+## AD. Evaluation v4: calibration and first read (Dec 22, 20:03-20:23; `V4_eval/`, key 1)
+
+Rule and parameters: `docs/rolecarry/EVAL_V4.md`. Scripts `v4.py` (episodes), `score4.py`, `sense.py`. Calibration 1 failed K2a, K2b, K6,
+K7; repaired on references and closed arms; calibration 2 passes all (`calib1.log`, `calib2.log`). The v3 rows reproduce all
+9,216 stored outcomes. 95% intervals over scenes and seeds (98.3% for the three profile times).
+
+| Measure | `P3S` (4 seeds) | `S2IB` (4 seeds) | difference |
+|---|---|---|---|
+| gate: `LEAD_side` / `FOLLOW_strong` | 0.635 / 0.698 | 0.598 / 0.711 | both pass |
+| **`F>L>F` success (main)** | **0.380** [0.294, 0.474] | **0.339** [0.260, 0.419] | +0.042 [-0.026, 0.120] |
+| leads and follows in the same scene | 0.500 | 0.495 | +0.005 [-0.081, 0.083] |
+| yield / take-back time (s) | 1.12 / 2.07 | 1.14 / 1.98 | -0.02 [-0.23, 0.18] / +0.09 [-0.49, 0.68] |
+| peak force in a cycle (N) | 17.1 | 17.6 | -0.5 [-1.6, 0.7] |
+| clean drops, 8 v3 rows (aim 0.03) | 0.028 [0.017, 0.040] | 0.030 [0.016, 0.048] | -0.002 [-0.017, 0.012] |
+| contact drops, same rows | 0.066 | 0.051 | +0.014 [-0.006, 0.038] |
+| avoidable own fault (pushed, one-key rows) | 0.068 | 0.069 | -0.002 [-0.026, 0.024] |
+| opening conflict, all angles | 0.120 | 0.150 | -0.030 [-0.082, 0.014] |
+| one key released after 5-8 s: success | 0.427 | 0.331 | +0.096 [0.029, 0.160] |
+
+- **Verdict: tie.** Hint < intention < command holds in 8 of 8 seeds (`P3S` 0.04 / 0.15 / 0.86 m in 4 s).
+- **`F>L>F` losses of `P3S`**: 0.29 time out after the second switch, 0.12 drop and 0.08 collide before it, 0.10 collide after it.
+  The largest part is slow leading at the end, not a failed switch.
+- **Clean drops sit in the switch rows**: `F>L>F` 0.078, `follower>leader` 0.062, `L>F>L` 0.039, `detour_strong` 0.029, others <= 0.013.
+- **Opening conflict** (press at 0 s; 0 / 45 / 90 / 135 / 180 degrees): `P3S` 0.00 / 0.03 / 0.12 / 0.30 / 0.34, `S2IB` 0.00 / 0.00 / 0.10 / 0.27 / 0.51,
+  `comply` and `key_oracle` 0.00.
+- **Sudden changes at 0.5 m/s²**: reversal `P3S` 0.95, `S2IB` 0.94, soft-yield reference with 0.12 s delay 0.22, copy 0.86; brake 0.83 / 0.80 /
+  0.06 / 0.39. There is room to improve; the reference sees the keys, so 0.22 is not a fair target.
+- **Pushed from behind**: avoidable own fault at one post 0.22 for both, in a gap 0.05 / 0.06, at a wall 0.00. (AC, with fewer and
+  easier posts, had about 0.08 for own robot or bar.) The dodge reference: 0.00 in all three.
+- **Sensing test** (96 episodes per condition and arm; inputs identical up to the press in 192 of 192): with a real press the
+  policy yields in 0.98 / 0.95; feeling a passive partner instead, in 0.19 / 0.14, its role head stays at 0.07 / 0.06 and the bar
+  is torn in 0.99 / 0.98. Fed a press that is not there, it yields in 0.88 / 0.91. Swapping force only: still yields in 0.63 / 0.60 of
+  them, movement cut by 43% / 46%; motion only: 0.36 / 0.34, cut by 52% / 52%. The policy uses both, motion at least as much.
+  Baseline: the yield criterion is also met in 0.26 / 0.20 of episodes without any press, so 0.19 / 0.14 is the noise floor.
+- **Held-out styles, reference scripts only**: H1 success `key_oracle` 0.39, `dodge` 0.44; H2 and H3 <= 0.01 for every reference.
