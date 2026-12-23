@@ -68,7 +68,7 @@ def teacher_actions(env, tw, c: float = TEACH_C) -> np.ndarray:
 
 def gen(a) -> None:
     import next_ref
-    from lanes import _obs
+    from lanes import _obs, set_route_hint
     from scenes import make_scene, parse_scenes, task_of
 
     from who_leads.envs.tidycarry.env import TidyCarryEnv
@@ -99,6 +99,7 @@ def gen(a) -> None:
         sc = make_scene(kind, seed, params)
         env.task = task_of(kind)
         obs, info = env.reset(scene=sc)
+        set_route_hint(env, sc, a.route_hint)  # > 0: the learner's goal channels show its route
         learner = driver is not None and rng.random() < a.driver_share
         known = a.known_range if a.known_range > 0 else None
         pilot = next_ref.Pilot(sc, params, margins, known, v_max=a.v_max, wait=a.wait,
@@ -249,6 +250,8 @@ def main() -> None:
     g.add_argument("--margins", default="0.25,0.15,0.10,0.05")
     g.add_argument("--follow", default="0.5,5",
                    help="LOOK,DV of next_ref.Follower; empty = the clocked Tracker")
+    g.add_argument("--route-hint", type=float, default=0.0,
+                   help="D > 0: the inputs carry each robot's own route hint (train_ppo --route-hint)")
     g.add_argument("--driver", default="", help="model.zip of a learner that drives some trips")
     g.add_argument("--driver-share", type=float, default=1.0)
     g.add_argument("--driver-noise", type=float, default=0.05)
