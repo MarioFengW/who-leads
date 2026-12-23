@@ -800,6 +800,13 @@ def main() -> None:
                          "warm start")
     ap.add_argument("--std-max", type=float, default=None,
                     help="hold every action's noise (standard deviation) at or below S")
+    ap.add_argument("--head-scale", default="",
+                    help="t148-next: F,L,T = multiply the action head's outputs once after the "
+                         "warm start (noise.scale_head)")
+    ap.add_argument("--noise-rho", type=float, default=0.0,
+                    help="t148-next: R in (0, 1) = action noise correlated in time (noise.correlate; "
+                         "0.96 holds a push about 1 s). 0 = off, fresh noise every decision. Not "
+                         "with --fast-collect")
     ap.add_argument("--route-hint", type=float, default=0.0,
                     help="t148-next: D > 0 = each robot's goal channels show the point D metres "
                          "ahead on a route it plans itself from the obstacles it has had in view "
@@ -904,7 +911,17 @@ def main() -> None:
         model = algo(lane_critic("MlpPolicy"), venv, **ppo_kw)
     if warm:
         warm_start_policy(model, args, warm)
+    if args.head_scale:
+        from noise import scale_head
+
+        scale_head(model, args.head_scale.split(","))
     apply_std_args(model, args)
+    if args.noise_rho > 0:
+        if args.fast_collect:
+            raise SystemExit("--noise-rho needs SB3's own collection loop (no --fast-collect)")
+        from noise import correlate
+
+        correlate(model, args.noise_rho)
     if args.reader_norm_init:
         norm_init.init_added_channels(args, model, venv, warm, out)
     model.set_logger(configure(str(out), ["csv"]))

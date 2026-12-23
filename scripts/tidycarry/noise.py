@@ -70,3 +70,44 @@ def std_bounded(cls, cap: float):
             return super().train_guess()
 
     return StdBounded
+
+
+def correlate(model, rho: float) -> None:
+    """--noise-rho R (t148-next): the lanes' action noise becomes correlated in time. Each lane
+    row keeps a unit-variance noise e that moves as e <- R e + sqrt(1 - R^2) z (z fresh normal
+    draws), and the sampled action is mean + std * e. One decision is 0.04 s, so R = 0.96 holds a
+    push for about a second. Each single action is still drawn from the same normal distribution
+    the update assumes; only successive draws are related (Hollenstein et al., "Colored Noise in
+    PPO", AAAI 2024, do this with another noise colour). Training loop only: saved models are
+    plain, and mean-action evaluation is unchanged."""
+    import math
+
+    import torch
+
+    dist = model.policy.action_dist
+    state = {"e": None}
+    keep = math.sqrt(1.0 - rho * rho)
+
+    def sample():
+        d = dist.distribution
+        z = torch.randn_like(d.mean)
+        e = state["e"]
+        e = z if e is None or e.shape != z.shape else rho * e + keep * z
+        state["e"] = e
+        return d.mean + d.stddev * e
+
+    dist.sample = sample
+
+
+def scale_head(model, factors) -> None:
+    """--head-scale F,L,T (t148-next): multiply the action head's output (forward, left, turn) by
+    these factors once, after a warm start. The trained robots' mean outputs sit far outside the
+    +-1 the env clips to (forward 3-6, left 14-21 in the three-task runs), so noise of any usable
+    size never changes the executed action; scaling them back (0.25,0.07,1 keeps most of the
+    driving) puts the means where noise explores again."""
+    import torch
+
+    f = torch.as_tensor([float(x) for x in factors], dtype=model.policy.action_net.weight.dtype)
+    with torch.no_grad():
+        model.policy.action_net.weight.mul_(f[:, None])
+        model.policy.action_net.bias.mul_(f)
