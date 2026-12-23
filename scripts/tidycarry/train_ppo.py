@@ -333,8 +333,8 @@ from who_leads.envs.tidycarry.scene import (  # noqa: E402, F401
     Shape,
     sample_scene,
     scene_from_seed,
-    task_count,
     scene_from_seed_steps,
+    task_count,
     wall_clear,
 )
 

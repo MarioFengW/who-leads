@@ -1,4 +1,4 @@
-"""next_ref.py OUT.json --kind T8 [--key 8] [--n 64] [--known-range R] [--margins 0.25,0.15,0.1,0.05]
+"""next_ref.py OUT.json --kind T8 [--key 8] [--n 64] [--known-range R] [--margins 0.25,0.15,..]
 
 A planner-driven reference pair (t148-next research tool; evaluation only): is a scene solvable
 by two robots under the spec's servo, speed, grip and time limits at all?

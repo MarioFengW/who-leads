@@ -19,14 +19,14 @@
       Fits the template's policy network (the same 256,256 network a robot uses, same inputs) to
       the stored actions by regression, and saves it as an ordinary model folder (model.zip,
       vecnormalize.pkl, cmd.txt) that cross_eval, next_diag and train_ppo --init-from can load.
-      --init fresh: new weights and an input normalizer from the data; --init template: start
-      from the template's weights and keep its normalizer.
+      --init fresh: new weights and an input normalizer from the data (--norm template keeps
+      the template's normalizer); --init template: start from the template's weights and keep
+      its normalizer.
 """
 
 from __future__ import annotations
 
 import argparse
-import dataclasses
 import json
 import math
 import pickle
@@ -69,7 +69,7 @@ def teacher_actions(env, tw, c: float = TEACH_C) -> np.ndarray:
 def gen(a) -> None:
     import next_ref
     from lanes import _obs
-    from scenes import make_scene, normalized, parse_scenes, task_of, train_params
+    from scenes import make_scene, parse_scenes, task_of
 
     from who_leads.envs.tidycarry.env import TidyCarryEnv
     from who_leads.envs.tidycarry.params import Params
@@ -100,7 +100,8 @@ def gen(a) -> None:
         env.task = task_of(kind)
         obs, info = env.reset(scene=sc)
         learner = driver is not None and rng.random() < a.driver_share
-        pilot = next_ref.Pilot(sc, params, margins, a.known_range if a.known_range > 0 else None, v_max=a.v_max, wait=a.wait,
+        known = a.known_range if a.known_range > 0 else None
+        pilot = next_ref.Pilot(sc, params, margins, known, v_max=a.v_max, wait=a.wait,
                                replan_lag=0.35 if learner else None, follow=follow)
         drift, own, p = np.zeros(3), np.zeros((2, 3)), params
         xs, ys = [], []
@@ -169,11 +170,13 @@ def fit(a) -> None:
         norm = pickle.load(fh)
     pol = model.policy
     if x.shape[1] != pol.observation_space.shape[0]:
-        raise SystemExit(f"data has {x.shape[1]} inputs, the template {pol.observation_space.shape}")
+        raise SystemExit(f"data has {x.shape[1]} inputs, the template "
+                         f"{pol.observation_space.shape}")
     if a.init == "fresh":
-        norm.obs_rms.mean = x.mean(0).astype(np.float64)
-        norm.obs_rms.var = x.var(0).astype(np.float64) + 1e-6
-        norm.obs_rms.count = float(len(x))
+        if a.norm == "data":
+            norm.obs_rms.mean = x.mean(0).astype(np.float64)
+            norm.obs_rms.var = x.var(0).astype(np.float64) + 1e-6
+            norm.obs_rms.count = float(len(x))
         for m in list(pol.mlp_extractor.policy_net) + [pol.action_net]:
             if hasattr(m, "reset_parameters"):
                 m.reset_parameters()
@@ -186,7 +189,8 @@ def fit(a) -> None:
     X, Y = torch.from_numpy(xn), torch.from_numpy(y)
     params = list(pol.mlp_extractor.policy_net.parameters()) + list(pol.action_net.parameters())
     opt = torch.optim.Adam(params, lr=a.lr)
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, a.epochs * math.ceil(len(train) / a.batch))
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(
+        opt, a.epochs * math.ceil(len(train) / a.batch))
 
     def mean_action(obs):
         return pol.action_net(pol.mlp_extractor.forward_actor(pol.extract_features(obs)))
@@ -254,6 +258,9 @@ def main() -> None:
     f.add_argument("--template", required=True)
     f.add_argument("--data", nargs="+", required=True)
     f.add_argument("--init", default="fresh", choices=("fresh", "template"))
+    f.add_argument("--norm", default="data", choices=("data", "template"),
+                   help="with --init fresh: input normalizer from the data, or the template's "
+                        "(then the template's value network still reads inputs it knows)")
     f.add_argument("--epochs", type=int, default=8)
     f.add_argument("--batch", type=int, default=4096)
     f.add_argument("--lr", type=float, default=1e-3)
