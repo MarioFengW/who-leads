@@ -101,6 +101,7 @@ PRESS_EVERY = 0.1  # s, a hesitant partner redraws press / no press at this peri
 #  follows, a one-sided turn lags and swings the follower's end into posts (tuning notes in
 # PORTING.md)
 ALIGN_GAIN, ALIGN_MAX = 0.0, 0.4
+DRAG_STOP_AHEAD = 0.10  # m along the drag at which drag_stop tests "is it leading closer?"
 CLEAR_FULL = 0.6  # m of clearance from which a scripted driver goes full speed
 GOAL_SLOW, GOAL_HOLD = (
     1.0,
@@ -170,6 +171,7 @@ class RolePartner:
         p_orient: float = 0.0,
         smooth_switch: bool = False,
         p_drag_takeover: float = 0.0,
+        drag_stop: float = 0.0,
     ):
         self.rng = rng
         if leader_ctl not in LEADER_CTLS:
@@ -188,6 +190,9 @@ class RolePartner:
         self.p_orient = p_orient
         self.smooth_switch = smooth_switch
         self.p_drag_takeover = p_drag_takeover
+        #  P5G (PLAN Dec 23 12:16): a drag ends once the bar's clearance is below drag_stop (m) and
+        # the drag leads closer to the obstacle, as a person who sees it would stop (0 = off)
+        self.drag_stop = drag_stop
         if pool not in POOLS:
             raise ValueError(f"pool must be one of {POOLS}")
         self.pool = pool
@@ -485,6 +490,16 @@ class RolePartner:
             return _unit(d)
         return KEY_DIRS[int(np.argmax(KEY_DIRS @ d))]
 
+    def _stop_drag(self, bar_xy: np.ndarray) -> None:
+        """End a running drag that is leading the bar into an obstacle; what follows is what follows
+        any drag (passive or leading the route)."""
+        rel = self.t - self.drift_t0
+        if 0 <= rel < self.drift_len:
+            c = self.routes.clearance(bar_xy)
+            ahead = self.routes.clearance(bar_xy + DRAG_STOP_AHEAD * self.drift_dir)
+            if c < self.drag_stop and ahead < c:
+                self.drift_len = rel
+
     def intent(
         self, view: RobotView, bar_xy: np.ndarray, bar_v: np.ndarray
     ) -> tuple[np.ndarray, float, bool]:
@@ -492,6 +507,8 @@ class RolePartner:
         pressing). Not pressing = no key held: the robot goes with the bar. Updates the mode machine
         (patience, yields, takeovers)."""
         routes, tr = self.routes, self.tracker
+        if self.drag_stop > 0.0:
+            self._stop_drag(bar_xy)
         j = tr.current
         if j != self.cur_j:
             self._new_decision(j)

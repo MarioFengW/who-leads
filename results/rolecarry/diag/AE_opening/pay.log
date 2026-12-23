@@ -1,0 +1,9 @@
+360 episodes 18 s
+tears the bar within 4 s: n 36, discounted return -0.98 (median -0.99), of it progress pay during the drag +0.01, carried back -0.0 m, success 0.00
+follows the drag: n 108, discounted return -1.07 (median -1.25), of it progress pay during the drag -0.28, carried back 1.2 m, success 0.06
+   follows, drag of 4-9 s: n 34 return -0.67, progress pay -0.21, success 0.21, collision 0.50
+   follows, drag of 9-14 s: n 28 return -1.25, progress pay -0.29, success 0.00, collision 0.71
+   follows, drag of 14-20 s: n 46 return -1.26, progress pay -0.33, success 0.00, collision 0.59
+opening straight back with keys, P3D: drop 0.65 (n 72; P3S 0.51 on the same episodes)
+opening straight back with keys, P4M: drop 0.33 (n 72; P3S 0.51 on the same episodes)
+opening straight back with keys, P4MD: drop 0.26 (n 72; P3S 0.51 on the same episodes)

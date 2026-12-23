@@ -1,0 +1,19 @@
+reproduces the first run: True
+as trained P3S free  n192 success 0.08 coll 0.49 (in drag 0.46) detach 0.39 timeout 0.03 drag 7.1s return old -1.03 new -0.52
+as trained P3S along n192 success 0.05 coll 0.54 (in drag 0.53) detach 0.39 timeout 0.03 drag 6.2s return old -1.17 new -0.50
+as trained P3S push  n192 success 0.00 coll 0.02 (in drag 0.02) detach 0.98 timeout 0.00 drag 0.9s return old -0.97 new -1.00
+as trained P5F free  n192 success 0.07 coll 0.57 (in drag 0.56) detach 0.34 timeout 0.02 drag 7.0s return old -1.05 new -0.51
+as trained P5F along n192 success 0.09 coll 0.60 (in drag 0.59) detach 0.28 timeout 0.04 drag 6.5s return old -1.10 new -0.39
+as trained P5F push  n192 success 0.00 coll 0.02 (in drag 0.02) detach 0.98 timeout 0.00 drag 0.9s return old -0.97 new -1.00
+slow       P3S free  n192 success 0.11 coll 0.34 (in drag 0.31) detach 0.44 timeout 0.10 drag 8.0s return old -0.96 new -0.48
+slow       P3S along n192 success 0.08 coll 0.38 (in drag 0.34) detach 0.47 timeout 0.07 drag 7.8s return old -1.21 new -0.54
+slow       P3S push  n192 success 0.00 coll 0.00 (in drag 0.00) detach 1.00 timeout 0.00 drag 1.0s return old -0.98 new -1.01
+slow       P5F free  n192 success 0.10 coll 0.36 (in drag 0.30) detach 0.46 timeout 0.08 drag 8.0s return old -1.02 new -0.49
+slow       P5F along n192 success 0.11 coll 0.41 (in drag 0.39) detach 0.43 timeout 0.05 drag 8.1s return old -1.16 new -0.45
+slow       P5F push  n192 success 0.00 coll 0.00 (in drag 0.00) detach 1.00 timeout 0.00 drag 1.0s return old -0.98 new -1.01
+stop       P3S free  n192 success 0.32 coll 0.11 (in drag 0.07) detach 0.31 timeout 0.26 drag 6.1s return old -0.30 new +0.10
+stop       P3S along n192 success 0.28 coll 0.08 (in drag 0.05) detach 0.39 timeout 0.24 drag 5.4s return old -0.39 new +0.18
+stop       P3S push  n192 success 0.01 coll 0.01 (in drag 0.00) detach 0.97 timeout 0.02 drag 0.9s return old -0.92 new -0.95
+stop       P5F free  n192 success 0.30 coll 0.09 (in drag 0.05) detach 0.38 timeout 0.23 drag 6.2s return old -0.33 new +0.11
+stop       P5F along n192 success 0.33 coll 0.15 (in drag 0.07) detach 0.29 timeout 0.22 drag 5.7s return old -0.34 new +0.27
+stop       P5F push  n192 success 0.01 coll 0.01 (in drag 0.00) detach 0.96 timeout 0.02 drag 0.9s return old -0.93 new -0.96

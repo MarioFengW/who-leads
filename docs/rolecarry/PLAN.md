@@ -1703,3 +1703,105 @@ Rule of 20:03, locked after calibration 2. Numbers: `SUMMARY.md` AD; logs `V4_ev
   (+0.096 [0.029, 0.160]) and drops less at a 0.25 m/s² reversal (0.10 vs 0.38) and an opening press straight back (0.23 vs 0.42).
 - `H2` and `H3` cannot be read by success: no reference exceeds 0.01. In the final read they show safety and fault only.
 - Nothing trained, key 4 untouched, no held-out style run on a policy, no commit.
+
+## Decision (Dec 22, 20:37): `P5F`, pay for following a partner who leads away — REGISTERED (user approved: "同意開始")
+
+Registered as proposed at 20:30, text unchanged, before the flag existed and before any run.
+
+**Problem**: a player who presses away from the goal at the start tears the bar (v4 row B4, 135 and 180 degrees, both onsets: `P3S` 0.229
+[0.182, 0.276], `comply` and `key_oracle` 0.00). **Cause found** (`SUMMARY.md` AE): the policy notices within 0.6 s but does not go along; during
+a drag the progress term pays for the opposite direction. PLAN Dec 21 00:20 already listed this as "opposite signals, not changed".
+This replaces the idea of simply adding such openings: `P3D` had more drags and was not better.
+
+**One variable against `P3S`**: while the partner drags (leads off its route), progress is measured along the partner's direction instead of
+toward the goal, with the same coefficient and clip; at the end of the drag the baseline is reset and the goal counts again. For partners
+that lead along a route this is already so. New flag `--r-drag-pay` (default 0 = unchanged). No change to partners, policy inputs or steps.
+
+**Runs**: `P5F_s90` ... `s93` = the `P3S` line + `--r-drag-pay 1`, 4 seeds, 120M steps, one per host, control = the four `P3S` seeds. Past runs took
+3.6-4.7 h. Before the launch: a test (flag off = same reward bit for bit; on = positive pay for moving with a drag), full suite, sync.
+
+**Read once, when all four are done** (v4, key 1, 4 seeds against 4, 95% intervals over scenes and seeds):
+- *Target*: drop share of B4 at 135 and 180 degrees lower than `P3S` by at least 0.08, interval below 0.
+- *Must keep*: gate A1; `LEAD_side` and `F>L>F` success no more than 0.05 below `P3S`; clean drops at most 0.01 above; avoidable own
+  fault at most 0.03 above; intent response still rising in every seed.
+- *Reported*: A4 profile, B5, B6, first-second tug, collisions during drags, what the policy does in the opening second by second.
+- Target and keeps met: candidate for the single key-4 read, if the user agrees. Target met, a keep missed: trade-off, not promoted. Target
+  missed: the cause was wrong or not enough; no tuning of the coefficient, diagnose first.
+
+**Three checks**
+1. Principles: one variable, named control, 4 seeds, rule first; it serves a role ("follow a partner who insists on a direction"), not one test.
+2. Cheating: reward only, uses the partner's direction as the tug and intent terms already do. The policy's inputs stay the same.
+3. Blind spots: (a) *earning by being dragged*: a drag is started and ended by the script, but going faster would pay more; watch the push
+   along the drag and collisions. (b) *Too obedient*: it may lead less; `LEAD_side` and `F>L>F` are keeps. (c) *Less tug*: the brief tug is free in
+   the first second as before, but following now pays at once; reported. (d) The training leader still drives into walls in most
+   followed drags, which may hide the effect; that would be the next single variable. (e) Key 1 found the weakness, so a claim needs key 4.
+
+### Read of `P5F` (Dec 23, 03:36; once, `score4.py p5f`, `V4_eval/read_p5f.log`): TARGET MISSED, not promoted
+
+4 seeds against 4, v4 on key 1, 7,232 new episodes. The rule was not changed after seeing the result.
+- **Target FAIL**: opening drops at 135 / 180 degrees 0.182 [0.125, 0.237] vs 0.229; diff -0.047 [-0.122, 0.029] (needed <= -0.08, interval below 0).
+- **Keep FAIL**: `LEAD_side` 0.572 vs 0.635 (-0.063, allowed -0.05; the rule has no interval, afterwards computed [-0.125, -0.001]).
+- Keeps passed: gate A1; `F>L>F` 0.383 vs 0.380 (+0.003 [-0.078, 0.081]); clean drops 0.032 vs 0.028; own fault 0.071 vs 0.068;
+  intent response rises in 4/4 seeds. A4 profile, B5 and B6 as `P3S`.
+- `P3S` stays the main policy. No coefficient tuning. Diagnosis: `SUMMARY.md` AF. Key 4 untouched.
+
+### Addendum to the `P5F` read (Dec 23, 11:05; exploratory, the verdict above stands)
+
+The target row used only 12 scenes. On 48 key-1 scenes (`AE_opening/open48.py`, locked `v4.py`, the 768 shared episodes identical) opening
+drops are `P5F` 0.178 vs `P3S` 0.273, diff -0.095 [-0.163, -0.033]. So the drag pay probably does help the opening, and "missed" was partly
+too few scenes. `P5F` is still not promoted: the registered rule is not re-read, and it missed the `LEAD_side` keep as well.
+
+## Decision (Dec 23, 12:16): `P5G`, a dragging partner that stops at obstacles — REGISTERED (user approved: "同意，開始")
+
+Registered as drafted at 11:05, text below unchanged, before the option existed and before any run.
+
+**Problem.** An opening press away from the goal tears the bar (`P3S` 0.273 [0.227, 0.318] on 48 scenes).
+**Cause addressed** (`SUMMARY.md` AF, AG). In training a dragging leader runs on into obstacles, so going along with it is worth less than
+tearing the bar: -0.187 [-0.259, -0.107] in discounted return. With the rule below it is worth more: +0.322 [+0.177, +0.468], under the unchanged reward.
+
+**One variable against `P3S`** (not on top of `P5F`): new training-partner option `--drag-stop 0.30` (default 0 = off).
+- A drag ends at the first decision where the bar's clearance (`routes.clearance`) is below 0.30 m **and** the drag is taking it closer
+  (clearance 0.10 m further along the drag is smaller). After that the partner does what it does after any drag today: goes passive or leads the route.
+- The test on "closer" is there so that a drag that starts beside an obstacle and leads away from it is not cut. Without it 29% of the drags last under 1 s
+  (0.08 today, 0.19 with it) and 66% instead of 80% of the dragged time is left, for the same effect on the return.
+- 0.30 m is half the distance at which scripted drivers start to slow down. It is the only value tried, and it will not be tuned.
+- No change to the policy's inputs, the reward, the steps, the other partners, or the evaluation partners.
+
+**Runs**: `P5G_s94` ... `s97` = the `P3S` line + `--drag-stop 0.30`; 4 seeds, 120M steps, one per host. Control: the four `P3S` seeds.
+The `P5F` runs took 3.9-6.8 h.
+
+**Checks before the launch**: (1) flag off: rewards and observations identical to the current code (hash). (2) New test: a drag toward an obstacle ends, one that
+leads away from it does not. (3) The code in `src/` reproduces the pool numbers of `p5g_rule.py` (`heading`). (4) Full test suite. (5) The four configs
+differ from `P3S` only in seed, name and this option. (6) Verdict coded as `score4.py p5g` and dry-run with `P5F` as stand-in, hash locked, before any run ends.
+
+**Read once, when all four are done** (key 1, 4 seeds against 4, 95% intervals over scenes and seeds)
+
+| | Quantity | Limit against `P3S` |
+|---|---|---|
+| Target | opening drops, 135 and 180 degrees, both onsets, **48 scenes** (`open48.py`) | at least 0.08 lower **and** interval below 0 |
+| Keep | gate A1 | passes |
+| Keep | `LEAD_side` success | at most 0.05 lower |
+| Keep | `F>L>F` success | at most 0.05 lower |
+| Keep | clean drops, 8 v3 rows | at most 0.01 higher |
+| Keep | avoidable own fault (B1) | at most 0.03 higher |
+| Keep, new | collisions, 8 v3 rows | at most 0.03 higher |
+| Keep | hint < intention < command | in every seed |
+
+- The limits are on the measured differences; every interval is reported next to them.
+- *Target and all keeps met*: candidate for the single key-4 read, if the user agrees. *Target met, a keep missed*: trade-off, not promoted.
+  *Target missed*: diagnose, no tuning of 0.30 m.
+- *Reported, no verdict*: the old 12-scene row, `P5G` against `P5F`, A4 profile, A3, B5, B6, seconds dragged and collisions in training drags.
+
+**How sharp this is** (errors taken from the `P5F` comparison). Target: interval half width about 0.065; a true effect of about 0.11 is found 4 times in 5,
+one of exactly 0.08 about half the time. Keeps: an arm truly equal to `P3S` misses at least one of the five numeric keeps by chance about 1 time in 4 (if they are
+independent). So a narrow miss is weak evidence of harm, but it still means "not promoted".
+
+**Three checks**
+1. Principles: one variable, named control, 4 seeds, rule first. It makes a training partner more like a person, who sees obstacles too; it is not a patch
+   for one test: the test drives keys from the scene start, training drags come at any time and in the pool's own directions.
+2. Cheating: only the scripted training partner uses the map. The policy's inputs do not change; it still has to feel the drag through the bar.
+3. Blind spots: (a) *Fewer bad partners*: a player who does push into obstacles becomes rarer in training (0.17 -> 0.04 of drag episodes end that way); own fault and
+   collisions are keeps for this reason. (b) *A dragging partner stops for a reason the policy may not see*; it may learn "a stop means take over". That is wanted for a player who quits,
+   less so for one who hesitates; B5 brake and B6 are reported. (c) *Return is not learning*: +0.322 comes from forced actions with `P3S`; drags are in only about 22% of
+   the episodes. (d) *Key 1 is used again*, also to find this weakness and to set the 48-scene baseline; a claim needs key 4. (e) `P5F` may already do as much on the target; if both
+   work, combining them would be a new arm with its own rule.

@@ -10,6 +10,9 @@ The reward is ours alone (the spec shares no reward; TidyCarryEnv returns 0). Pe
                  leads, or yielded to; the shortest route otherwise), clipped to +-(1.25 |bar step|
                  + 3 mm) (2D field_v2 + shaping clip 1.25); the baseline resets when the field
                  changes (no jump)
+                 With drag_pay > 0 (PLAN Dec 22, P5F) this also holds while the partner drags, i.e.
+                 leads off its route: progress = drag_pay x the bar's step along the partner's plan
+                 direction. By default (0) the way to the goal is paid even then.
     success      + success on the success decision
     time         - time_per_s dt
     contact      - contact_per_s dt on decisions with any contact
@@ -94,6 +97,7 @@ class RewardConfig:
     role_idle_ramp: float = 2.0
     role_idle_goal_m: float = 1.0
     role_idle_final: float = 0.0  # 1 = scripted leader's final-stretch rule (see docstring)
+    drag_pay: float = 0.0  # > 0: progress along the partner's direction while it drags
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -245,6 +249,8 @@ class CarryEpisode:
         if fid != self._fid:  # new target route: reset the baseline
             self._prev_geo, self._fid = geo, fid
         dphi = self._prev_geo - geo
+        if cfg.drag_pay > 0.0 and lead_before and self.partner.drifting:
+            dphi = cfg.drag_pay * float((bar - self._prev_bar) @ plan)
         lim = cfg.shaping_clip * float(np.hypot(*(bar - self._prev_bar))) + cfg.shaping_slack_m
         dphi = max(min(dphi, lim), -lim)
         r += cfg.progress_per_m * dphi

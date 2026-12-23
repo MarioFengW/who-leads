@@ -293,6 +293,79 @@ def read_v3(E, A, B, draws):
     return main
 
 
+def arm_verdict(K, V, D, A, B, draws):
+    """The registered read of P5F against P3S (PLAN Dec 22, 20:37), written before any P5F result."""
+    a, b = arm(A[0]), arm(B[0])
+    det = lambda e: e["outcome"] == "detach"  # noqa: E731
+    away = compare([e for e in K if e["row"] == "open" and e["ang"] >= 135], ("open",), det, A, B, draws=draws)
+    av = {(e["row"], e["task"], e["i"], e["seat"], e.get("ang")): e["first"] not in ("own", "bar", "robots") for e in D if e["name"] == "dodge"}
+    fault = lambda e: e["first"] in ("own", "bar", "robots") and av[(e["row"], e["task"], e["i"], e["seat"], e.get("ang"))]  # noqa: E731
+    of = compare(K, ("push", "hold", "holdrel"), fault, A, B, draws=draws)
+    clean = compare(V, V3_ROWS, lambda e: e["clean_drop"], A, B, draws=draws)
+    flf = compare(V, *VALUES["FLF_success"], A, B, draws=draws)
+    val = lambda k, X: Boot(V, VALUES[k][0], VALUES[k][1], X).value()  # noqa: E731
+    side = {n: (val("LEAD", X) + val("TAKE", X)) / 2 for n, X in ((a, A), (b, B))}
+    H = [shift_at_end(K, x) for x in A]
+    print(f"\nREGISTERED READ: {a} against {b}")
+    line("target: opening, 135 and 180 deg", away)
+    line("F>L>F success", flf)
+    line("clean drops", clean)
+    line("avoidable own fault", of)
+    ok = {
+        "target: at least 0.08 lower, interval below 0": away["diff"] <= -0.08 and away["ci"][1] < 0,
+        "keep: gate A1": side[a] >= 0.5 and val("FOLLOW", A) >= 0.5,
+        f"keep: LEAD_side {side[a]:.3f} vs {side[b]:.3f}, at most 0.05 lower": side[a] >= side[b] - 0.05,
+        "keep: F>L>F at most 0.05 lower": flf["diff"] >= -0.05,
+        "keep: clean drops at most 0.01 higher": clean["diff"] <= 0.01,
+        "keep: own fault at most 0.03 higher": of["diff"] <= 0.03,
+        "keep: hint < intention < command in every seed": all(h["hint"] < h["intention"] < h["command"] for h in H),
+    }
+    for k, v in ok.items():
+        print(f"  {'PASS' if v else 'FAIL'}  {k}")
+    t, keep = ok.pop(next(iter(ok))), all(ok.values())
+    print("  =>", "candidate for key 4 (the user decides)" if t and keep else "trade-off, not promoted" if t else "target missed: diagnose, no tuning")
+
+
+def p5g_verdict(K, V, D, O, A, B, draws):
+    """The registered read of P5G against P3S (PLAN Dec 23, 12:16), written before any P5G result. O: open48.py episodes."""
+    a, b = arm(A[0]), arm(B[0])
+    assert len({(e["task"], e["i"]) for e in O}) == 48 and {e["ang"] for e in O} == {135, 180}
+    for x in (*A, *B):
+        assert sum(e["name"] == x for e in O) == 384, x
+    av = {(e["row"], e["task"], e["i"], e["seat"], e.get("ang")): e["first"] not in ("own", "bar", "robots") for e in D if e["name"] == "dodge"}
+    fault = lambda e: e["first"] in ("own", "bar", "robots") and av[(e["row"], e["task"], e["i"], e["seat"], e.get("ang"))]  # noqa: E731
+    away = compare(O, ("open",), lambda e: e["outcome"] == "detach", A, B, draws=draws)
+    side = compare(V, ("follower", "leader>follower"), lambda e: e["success"], A, B, draws=draws)
+    flf = compare(V, *VALUES["FLF_success"], A, B, draws=draws)
+    clean = compare(V, V3_ROWS, lambda e: e["clean_drop"], A, B, draws=draws)
+    of = compare(K, ("push", "hold", "holdrel"), fault, A, B, draws=draws)
+    col = compare(V, V3_ROWS, lambda e: e["outcome"] == "collision", A, B, draws=draws)
+    val = lambda k, X: Boot(V, VALUES[k][0], VALUES[k][1], X).value()  # noqa: E731
+    lead = {n: (val("LEAD", X) + val("TAKE", X)) / 2 for n, X in ((a, A), (b, B))}
+    assert abs(lead[a] - lead[b] - side["diff"]) < 1e-9
+    H = [shift_at_end(K, x) for x in A]
+    print(f"\nREGISTERED READ: {a} against {b}")
+    for n, r in (("target: opening drops, 48 scenes", away), ("LEAD_side success", side), ("F>L>F success", flf), ("clean drops", clean),
+                 ("avoidable own fault", of), ("collisions, 8 v3 rows", col)):
+        line(n, r)
+    eps = 1e-9
+    target = away["diff"] <= -0.08 + eps and away["ci"][1] < 0
+    keeps = {
+        "gate A1": lead[a] >= 0.5 and val("FOLLOW", A) >= 0.5,
+        "LEAD_side at most 0.05 lower": side["diff"] >= -0.05 - eps,
+        "F>L>F at most 0.05 lower": flf["diff"] >= -0.05 - eps,
+        "clean drops at most 0.01 higher": clean["diff"] <= 0.01 + eps,
+        "own fault at most 0.03 higher": of["diff"] <= 0.03 + eps,
+        "collisions at most 0.03 higher": col["diff"] <= 0.03 + eps,
+        "hint < intention < command in every seed": all(h["hint"] < h["intention"] < h["command"] for h in H),
+    }
+    print(f"  {'PASS' if target else 'FAIL'}  target: at least 0.08 lower, interval below 0")
+    for k, v in keeps.items():
+        print(f"  {'PASS' if v else 'FAIL'}  keep: {k}")
+    keep = all(keeps.values())
+    print("  =>", "candidate for key 4 (the user decides)" if target and keep else "trade-off, not promoted" if target else "target missed: diagnose, no tuning")
+
+
 V3_ROWS = ("follower", "leader>follower", "detour_strong", "detour_weak", "detour_tap", "follower>leader", "F>L>F", "L>F>L")
 P3S = ["P3S_s72", "P3S_s73", "P3S_s78", "P3S_s79"]
 S2IB = ["S2IB_s52", "S2IB_s53", "S2IB_s66", "S2IB_s67"]
@@ -302,5 +375,23 @@ if __name__ == "__main__":
         calib()
     elif sys.argv[1] == "keys":
         read_keys(load("cand_keys"), load("cal_hold"), P3S, S2IB, 4000)
+    elif sys.argv[1] == "p5f":  # p5f [dry]: "dry" puts S2IB in P5F's place to test the code
+        dry = sys.argv[2:] == ["dry"]
+        new = S2IB if dry else [f"P5F_s{k}" for k in (90, 91, 92, 93)]
+        K = load("cand_keys") + ([] if dry else load("p5f_keys"))
+        V = load("cand_v3") + ([] if dry else load("p5f_v3"))
+        read_v3(V, new, P3S, 4000)
+        read_keys(K, load("cal_hold"), new, P3S, 4000)
+        arm_verdict(K, V, load("cal_hold"), new, P3S, 4000)
+    elif sys.argv[1] == "p5g":  # p5g [dry]: "dry" puts P5F in P5G's place to test the code
+        dry = sys.argv[2:] == ["dry"]
+        P5F, tag = [f"P5F_s{k}" for k in (90, 91, 92, 93)], "p5f" if dry else "p5g"
+        new = P5F if dry else [f"P5G_s{k}" for k in (94, 95, 96, 97)]
+        K, V = load("cand_keys") + load(f"{tag}_keys"), load("cand_v3") + load(f"{tag}_v3")
+        O = load("../AE_opening/open48_now")
+        O = [e for e in O if e["name"] in P3S] + ([e for e in O if e["name"] in P5F] if dry else load("../AE_opening/open48_p5g"))
+        read_v3(V, new, P3S, 4000)
+        read_keys(K, load("cal_hold"), new, P3S, 4000)
+        p5g_verdict(K, V, load("cal_hold"), O, new, P3S, 4000)
     elif sys.argv[1] == "v3":
         read_v3(load("cand_v3"), P3S, S2IB, 4000)

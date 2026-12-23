@@ -1,0 +1,81 @@
+
+A1 gate, seed means (P5F | P3S)
+  P5F   LEAD 0.695 TAKE 0.448 -> LEAD_side 0.572; FOLLOW_strong 0.654  pass
+  P3S   LEAD 0.750 TAKE 0.521 -> LEAD_side 0.635; FOLLOW_strong 0.698  pass
+A2 main score
+  F>L>F success                       0.383 [0.307, 0.461]    0.380 [0.294, 0.469]   diff +0.003 95% [-0.078, 0.081]
+                                     seeds [0.344, 0.417, 0.406, 0.365] | [0.354, 0.417, 0.385, 0.365]
+A3 both ways in the same scene
+  leads and follows                   0.469 [0.388, 0.547]    0.500 [0.422, 0.578]   diff -0.031 95% [-0.107, 0.047]
+                                     seeds [0.448, 0.448, 0.521, 0.458] | [0.531, 0.521, 0.458, 0.49]
+B3 drops over the 8 v3 rows
+  clean_drop                          0.032 [0.019, 0.046]    0.028 [0.017, 0.04]    diff +0.004 95% [-0.007, 0.015]
+                                     seeds [0.035, 0.027, 0.033, 0.031] | [0.029, 0.029, 0.031, 0.022]
+  contact_drop                        0.049 [0.034, 0.065]    0.066 [0.045, 0.091]   diff -0.017 95% [-0.043, 0.006]
+                                     seeds [0.056, 0.046, 0.053, 0.04] | [0.051, 0.078, 0.053, 0.081]
+  clean drops P5F   follower 0.000 leader>follower 0.010 detour_strong 0.029 detour_weak 0.000 detour_tap 0.000 follower>leader 0.076 F>L>F 0.096 L>F>L 0.042
+  clean drops P3S   follower 0.000 leader>follower 0.013 detour_strong 0.029 detour_weak 0.000 detour_tap 0.000 follower>leader 0.062 F>L>F 0.078 L>F>L 0.039
+
+A4 profile (P5F | P3S), 98.3% intervals
+  yield_s                             1.170 [0.992, 1.369]    1.119 [0.969, 1.267]   diff +0.051 98.3% [-0.21, 0.35]
+                                     seeds [1.102, 1.187, 0.989, 1.402] | [1.178, 1.163, 1.08, 1.055]
+  back_s                              1.934 [1.661, 2.213]    2.067 [1.599, 2.501]   diff -0.133 98.3% [-0.644, 0.409]
+                                     seeds [1.816, 1.896, 1.904, 2.122] | [2.526, 1.972, 1.529, 2.242]
+  peak                               17.383 [16.868, 17.975] 17.129 [16.615, 17.658] diff +0.254 98.3% [-0.599, 1.132]
+                                     seeds [17.787, 17.172, 17.826, 16.747] | [16.84, 17.36, 17.653, 16.662]
+  cycle episodes ending in a drop     0.078 [0.016, 0.167]    0.057 [0.01, 0.125]    diff +0.021 95% [-0.052, 0.104]
+                                     seeds [0.125, 0.042, 0.125, 0.021] | [0.021, 0.083, 0.083, 0.042]
+  intent response P5F   shift (m) hint 0.021 intention 0.130 command 0.874 | share of a pure follower's hint 0.32 intention 0.93 command 1.53 | rises in 4/4 seeds
+  intent response P3S   shift (m) hint 0.036 intention 0.154 command 0.855 | share of a pure follower's hint 0.55 intention 1.10 command 1.50 | rises in 4/4 seeds
+
+B1 responsibility: first contact in pushed / one-key rows
+  own fault (avoidable)               0.071 [0.032, 0.115]    0.068 [0.035, 0.107]   diff +0.003 95% [-0.023, 0.03]
+                                     seeds [0.091, 0.061, 0.078, 0.054] | [0.078, 0.068, 0.051, 0.074]
+  own robot or bar first, any         0.084 [0.038, 0.133]    0.080 [0.044, 0.122]   diff +0.003 95% [-0.027, 0.033]
+                                     seeds [0.105, 0.074, 0.095, 0.061] | [0.084, 0.078, 0.071, 0.088]
+  partner's robot first               0.604 [0.54, 0.667]     0.598 [0.535, 0.654]   diff +0.006 95% [-0.032, 0.049]
+                                     seeds [0.578, 0.611, 0.588, 0.639] | [0.608, 0.615, 0.561, 0.608]
+  pushed P5F   own fault: post 0.28 gap 0.00 wall 0.00 | drops: post 0.14 gap 0.00 wall 0.00
+  pushed P3S   own fault: post 0.22 gap 0.05 wall 0.00 | drops: post 0.08 gap 0.01 wall 0.00
+
+B4 opening conflict: drop share, press at 0 s | 1 s, by angle (0, 45, 90, 135, 180)
+  P5F   0.00 0.01 0.06 0.20 0.35 | 0.00 0.02 0.05 0.06 0.11
+  P3S   0.00 0.03 0.12 0.30 0.34 | 0.00 0.01 0.11 0.16 0.11
+  all opening episodes                0.088 [0.056, 0.118]    0.120 [0.098, 0.143]   diff -0.032 95% [-0.067, 0.001]
+                                     seeds [0.096, 0.1, 0.104, 0.05] | [0.117, 0.117, 0.125, 0.121]
+
+B5 sudden change: drop share within 3.5 s
+  P5F             rev@0.25: 0.07  rev@0.5: 0.95  side@0.25: 0.01  side@0.5: 0.35  brake@0.25: 0.03  brake@0.5: 0.83
+  P3S             rev@0.25: 0.10  rev@0.5: 0.95  side@0.25: 0.00  side@0.5: 0.27  brake@0.25: 0.03  brake@0.5: 0.83
+  key_oracle0.12  rev@0.25: 0.00  rev@0.5: 0.22  side@0.25: 0.22  side@0.5: 0.25  brake@0.25: 0.00  brake@0.5: 0.06
+  copy0.12        rev@0.25: 0.06  rev@0.5: 0.86  side@0.25: 0.06  side@0.5: 0.22  brake@0.25: 0.03  brake@0.5: 0.39
+
+B6 one key
+  never released P5F     max sideways (m) by angle: 0.38 0.71 0.71 0.57 0.32 | clean drops 0.067 | own/bar first 0.071
+  released       P5F     success 0.42, by angle 0.26 0.52 0.44 0.48 0.41 | ended before release 0.23 | back 2.07 s
+  never released P3S     max sideways (m) by angle: 0.41 0.67 0.65 0.50 0.33 | clean drops 0.098 | own/bar first 0.069
+  released       P3S     success 0.43, by angle 0.31 0.53 0.45 0.42 0.43 | ended before release 0.21 | back 2.17 s
+  never released comply  max sideways (m) by angle: 0.36 0.37 0.33 0.29 0.27 | clean drops 0.000 | own/bar first 0.125
+  released       comply  success 0.00, by angle 0.00 0.00 0.00 0.00 0.00 | ended before release 0.35 | back 3.05 s
+  never released dodge   max sideways (m) by angle: 0.76 0.84 0.65 0.61 0.57 | clean drops 0.050 | own/bar first 0.075
+  released       dodge   success 0.29, by angle 0.29 0.33 0.17 0.38 0.29 | ended before release 0.16 | back 2.24 s
+  released: success                   0.421 [0.325, 0.504]    0.427 [0.327, 0.515]   diff -0.006 95% [-0.085, 0.079]
+                                     seeds [0.367, 0.425, 0.417, 0.475] | [0.45, 0.417, 0.433, 0.408]
+
+REGISTERED READ: P5F against P3S
+  target: opening, 135 and 180 deg    0.182 [0.125, 0.237]    0.229 [0.18, 0.276]    diff -0.047 95% [-0.122, 0.029]
+                                     seeds [0.208, 0.188, 0.219, 0.115] | [0.24, 0.24, 0.229, 0.208]
+  F>L>F success                       0.383 [0.307, 0.461]    0.380 [0.294, 0.469]   diff +0.003 95% [-0.078, 0.081]
+                                     seeds [0.344, 0.417, 0.406, 0.365] | [0.354, 0.417, 0.385, 0.365]
+  clean drops                         0.032 [0.019, 0.046]    0.028 [0.017, 0.04]    diff +0.004 95% [-0.007, 0.015]
+                                     seeds [0.035, 0.027, 0.033, 0.031] | [0.029, 0.029, 0.031, 0.022]
+  avoidable own fault                 0.071 [0.032, 0.115]    0.068 [0.035, 0.107]   diff +0.003 95% [-0.023, 0.03]
+                                     seeds [0.091, 0.061, 0.078, 0.054] | [0.078, 0.068, 0.051, 0.074]
+  FAIL  target: at least 0.08 lower, interval below 0
+  PASS  keep: gate A1
+  FAIL  keep: LEAD_side 0.572 vs 0.635, at most 0.05 lower
+  PASS  keep: F>L>F at most 0.05 lower
+  PASS  keep: clean drops at most 0.01 higher
+  PASS  keep: own fault at most 0.03 higher
+  PASS  keep: hint < intention < command in every seed
+  => target missed: diagnose, no tuning

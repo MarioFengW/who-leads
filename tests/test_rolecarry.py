@@ -900,3 +900,97 @@ def test_strain_margin_reward(t4):
         if ta or tb:
             break
     assert min(diffs) < -1e-4
+
+
+def test_drag_pay_reward(t4):
+    """P5F (PLAN Dec 22): while the partner drags, progress is paid along its direction; everything
+    else, and the default, is unchanged."""
+    from who_leads.rolecarry import partners as P
+    from who_leads.rolecarry.runner import RewardConfig
+
+    sc, rm = t4
+
+    def run(pay, drag):
+        par = RolePartner(
+            np.random.default_rng(4), pool="leaders", leader_ctl="geo", smooth_switch=True
+        )
+        ep = CarryEpisode(par, reward=RewardConfig(drag_pay=pay))
+        ep.reset(sc, rm, seat=0)
+        par.single = True
+        par._new_decision(ep.tracker.current)
+        par._set_role(P.LEADER)
+        back = -np.asarray(rm.direction(np.asarray(sc.start_center, float), 0), float)
+        if drag:  # straight back for 1.4 s, then passive (an obstacle is behind)
+            par.route, par.drift_t0, par.drift_len = P.DRAG, 0.0, 1.4
+            par.drift_dir, par.drift_silent = back, True
+        else:
+            par.route, par.drift_t0 = P.EFFICIENT, math.inf
+        out = []
+        for _ in range(45):
+            x0 = np.asarray(ep.view.bar_pos[:2], float).copy()
+            v = np.asarray(ep.view.bar_lin_vel[:2], float) / ep.params.max_speed
+            x, y = ep.view.bar_mat[:2, 0], ep.view.bar_mat[:2, 1]
+            _, r, te, tr, info = ep.step(np.array([v @ x, v @ y, 0.0]))  # goes with the bar
+            step = np.asarray(ep.view.bar_pos[:2], float) - x0
+            out.append((r, par.drifting, float(step @ info["plan_dir"])))
+            if te or tr:
+                break
+        return out
+
+    # default: identical with and without the flag when nobody drags
+    assert [a[0] for a in run(0.0, False)] == [a[0] for a in run(1.0, False)]
+    off, on = run(0.0, True), run(1.0, True)
+    assert len(off) == len(on) == 45 and off[0][1] and not off[-1][1]
+    gain = [b[0] - a[0] for a, b in zip(off, on, strict=True)]
+    dragged = [a[1] for a in on]
+    assert all(g == 0.0 for g, d in zip(gain, dragged, strict=True) if not d)  # no jump afterwards
+    moved = sum(a[2] for a in on if a[1])
+    assert moved > 0.05  # the pair did go back
+    assert sum(gain) > 1.5 * moved / 3.6  # paid instead of charged: about 2 x
+
+
+def test_drag_stop(t4):
+    """P5G (PLAN Dec 23): a drag ends near an obstacle only if it leads closer; the default is
+    unchanged."""
+    from who_leads.rolecarry import partners as P
+
+    sc, rm = t4
+    start = np.asarray(sc.start_center, float)
+    # a direction from the start along which the clearance falls below 0.30 m
+    dirs = [np.array((math.cos(a), math.sin(a))) for a in np.linspace(0, 2 * math.pi, 16, False)]
+    reach = [
+        next((s for s in np.arange(0.1, 3.0, 0.05) if rm.clearance(start + s * d) < 0.30), 9.0)
+        for d in dirs
+    ]
+    d, s = dirs[int(np.argmin(reach))], float(min(reach))
+    assert s < 3.0
+    near = start + (s + 0.02) * d
+
+    def length(stop, xy, way):
+        par = RolePartner(np.random.default_rng(4), leader_ctl="geo", drag_stop=stop)
+        ep = CarryEpisode(par)
+        ep.reset(sc, rm, seat=0)
+        par.t, par.route, par.drift_t0, par.drift_len = 2.0, P.DRAG, 1.0, 9.0
+        par.drift_dir = way
+        par._stop_drag(xy) if stop > 0 else None
+        return par.drift_len
+
+    assert rm.clearance(near + 0.1 * d) < rm.clearance(near) < 0.30
+    assert length(0.30, near, d) == pytest.approx(1.0)  # leads closer: ends now
+    assert length(0.30, near, -d) == 9.0  # leads away: goes on
+    if rm.clearance(start) >= 0.30:
+        assert length(0.30, start, d) == 9.0  # still far: goes on
+
+    def play(**kw):
+        par = RolePartner(np.random.default_rng(4), leader_ctl="geo", smooth_switch=True, **kw)
+        ep = CarryEpisode(par)
+        ep.reset(sc, rm, seat=0)
+        out = []
+        for _ in range(100):
+            _, r, te, tr, _ = ep.step(np.zeros(3))
+            out.append(r)
+            if te or tr:
+                break
+        return out
+
+    assert play() == play(drag_stop=0.0)

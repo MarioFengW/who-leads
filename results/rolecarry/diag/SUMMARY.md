@@ -1515,3 +1515,45 @@ K7; repaired on references and closed arms; calibration 2 passes all (`calib1.lo
   them, movement cut by 43% / 46%; motion only: 0.36 / 0.34, cut by 52% / 52%. The policy uses both, motion at least as much.
   Baseline: the yield criterion is also met in 0.26 / 0.20 of episodes without any press, so 0.19 / 0.14 is the noise floor.
 - **Held-out styles, reference scripts only**: H1 success `key_oracle` 0.39, `dodge` 0.44; H2 and H3 <= 0.01 for every reference.
+
+## AE. Why the opening conflict tears the bar (Dec 22, 20:30; `AE_opening/`, training scenes, existing checkpoints)
+
+`open_diag.py`: partner leads straight back from the first decision, 3 s, 144 episodes per kind (`P3S`, 4 seeds).
+- **It notices, but does not go along.** With the demo keys 0.51 drop (median 1.7 s). Its push toward the goal falls from 0.44 to 0.06
+  by 0.6 s and the role head rises from 0.28 to 0.62. In the kept episodes it then moves back with the partner (-0.26 at 1.6 s); in the
+  dropped ones it stays put or pushes to the goal again (+0.14) while the partner reaches -0.67.
+- **Not only a keyboard effect**: the training leader dragging straight back gives 0.31.
+- **Not absent from training**: in the pool the partner leads 120-180 degrees off the route within 3 s in 5.5% of the starts
+  (drop 0.11 of them), 60-120 degrees in 5.0%, 0-60 degrees in 39.7%.
+- **The reward hardly prefers following** (`pay.py`, 144 drags of 4-20 s, `P3S_s72` / `s78`, discounted return): tearing the bar within 4 s
+  -0.98, following -1.07. While the partner drags, the progress term still pays for the way to the goal, so following costs -0.28,
+  and 50-71% of the followed drags end in a collision (this leader does not slow down near obstacles).
+  These are returns of what the policies did, not of a controlled choice.
+- **More drags alone did not help**: `P3D` 0.65 on the same episodes. The wrist-force margin did (`P4M` 0.33, `P4MD` 0.26), at the price in
+  leading found in AB. (72 episodes, 2 seeds each.)
+
+## AF. Why `P5F` missed (Dec 23, 03:38; `AE_opening/p5f_*.py`, training scenes, existing checkpoints, exploratory)
+
+- **The reward had the wrong sign, and `P5F` corrected it.** Controlled comparison (training drag from the first decision, 48 drags x 4 seeds,
+  first 3 s forced, then the own policy; `P3S`): going along minus pushing to the goal = -0.195 [-0.308, -0.061] under the old reward,
+  +0.502 [+0.383, +0.645] under the new one. AE could not show this, its returns were not from a controlled choice.
+- **The behaviour moved only a little** (on 144 episodes; see AG: on 48 scenes the opening gain is clearer). Demo keys straight back: drop 0.51 -> 0.40 (seeds 0.36 / 0.47 / 0.50 / 0.28), own push at 2.0 s -0.25 -> -0.46.
+  The mid part improved (0.8-1.6 s: 0.111 -> 0.021 of episodes); tears before 0.8 s (0.125 -> 0.153) and after 1.6 s (0.271 -> 0.229) hardly did.
+  On the training drags (within 45 degrees of straight back) no change: drop within 4 s 0.22 vs 0.21.
+- **Following is still a losing game in training.** Even when made to go along, 0.54-0.60 of these episodes end in a collision, nearly all
+  inside the drag, and 0.05-0.09 succeed: the scripted leader drives on into obstacles.
+- **What would change that** (`p5f_care.json`, no training, `P3S`): drag slows near obstacles: success 0.08, along -1.21 vs push -0.98 (old reward),
+  no help; drag *ends* near obstacles: success 0.28, along -0.39 vs push -0.92 (old reward). So the partner, not the pay, looks like the lever.
+  This shows what the reward would favour, not that training will learn it.
+- **Side effect: more collisions.** Over the 8 v3 rows 0.210 vs 0.173 (+0.036 [0.002, 0.074]), up in 7 of 8 rows (not `detour_tap`); own robot first in 198 vs 134 of them.
+  Success over the 8 rows 0.508 vs 0.524 (-0.016 [-0.047, 0.017]). Plausible reason, not tested: moving fast with a drag now pays
+  whether or not there is an obstacle ahead.
+
+## AG. Groundwork for the `P5G` draft (Dec 23, 11:05; `AE_opening/p5g_rule.py`, `open48.py`, existing checkpoints, exploratory)
+
+- **Correction to AF / the `P5F` read**: on 48 instead of 12 key-1 scenes the opening drops are `P5F` 0.178 vs `P3S` 0.273, -0.095 [-0.163, -0.033]
+  (seeds 0.211 / 0.188 / 0.219 / 0.096 vs 0.221 / 0.297 / 0.310 / 0.266; shared episodes 768 of 768 identical). The registered verdict stays "missed".
+- **When to end a training drag** (`P3S`, 96 drags x 4 seeds, first 3 s forced, old reward), going along minus pushing: as trained -0.187 [-0.259, -0.107];
+  end below 0.30 m clearance +0.319 [+0.177, +0.460]; the same, only if the drag leads closer +0.322 [+0.177, +0.468].
+- **Effect on the natural pool** (1,536 episodes per rule; trained / 0.30 m / 0.30 m and closer): drag seconds per episode 1.75 / 1.16 / 1.40; drags under 1 s
+  0.08 / 0.29 / 0.19; drag episodes that collide in the drag 0.17 / 0.03 / 0.04; their success 0.31 / 0.44 / 0.40.

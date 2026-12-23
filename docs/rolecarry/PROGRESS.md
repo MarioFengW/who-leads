@@ -819,3 +819,20 @@ Newest first. Plan and decision rules: `PLAN.md`.
   Verdict tie; `SUMMARY.md` AD. Added the blind pilot: `src/who_leads/rolecarry/blind.py`, `demo3d_app.py --blind N`,
   `tests/test_rolecarry_blind.py`; 37 tests pass on ws10; window played through under Xvfb, not yet on a laptop.
   No training, key 4 untouched, nothing committed.
+- 20:30–20:30 (Dec 22) Committed and pushed `15988a1` (user approved): v4, blind pilot, 10 more checkpoints. Diagnosed the opening conflict
+  (`SUMMARY.md` AE) and wrote the training proposal `P5F` in `PLAN.md`: **not registered, no code changed, nothing started**.
+- 20:37–20:42 (Dec 22) `P5F` registered and started (user approved): `--r-drag-pay` (default 0: rewards and observations identical to
+  `15988a1` on 4,313 decisions), `test_drag_pay_reward`, 38 tests pass on ws9. Runs `P5F_s90` (ws9), `s91` (ws8), `s92` (ws10), `s93` (ws5);
+  their configs differ from `P3S_s72` only in seed, name and `r_drag_pay` (plus two strain-margin defaults that did not exist then).
+  Verdict coded before any result (`score4.py p5f`); `V4_eval/p5f_read.sh` waits on meow2 and runs the v4 episodes once.
+- 00:33–03:38 (Dec 23) The four `P5F` runs finished (00:33 s92, 01:14 s90, 01:36 s91, 03:26 s93); v4 episodes ran once (7,232); registered read: **target
+  missed**, `LEAD_side` keep missed too, `P3S` stays. Diagnosis `SUMMARY.md` AF, proposal `P5G` in `PLAN.md` (**not registered**). Nothing else
+  trained, key 4 untouched, nothing committed.
+- 10:58–11:05 (Dec 23) At the user's request drafted the full `P5G` rule in `PLAN.md` (**not registered**). Groundwork with existing checkpoints only: stop-rule
+  comparison and a 48-scene opening baseline (`SUMMARY.md` AG), which also corrects the reading of `P5F`. No change in `src/`, nothing trained, key 4 untouched.
+- 12:16–12:28 (Dec 23) `P5G` registered and started (user approved): partner option `--drag-stop 0.30`. Checks: option off = committed code on 11,633 decisions
+  (935 in a drag; observations, critic inputs, rewards by hash); option on = the prototype on 1,344 of 1,344 episodes; 39 tests pass on ws10; verdict coded and
+  dry-run (`score4.py p5g dry`: `P5F` as stand-in gives "trade-off"), hash in `locked.sha256`. Runs `P5G_s94` (ws9), `s95` (ws8), `s96` (ws10), `s97` (ws1).
+  `V4_eval/p5g_read.sh` waits on meow2 and runs the registered episodes once. Nothing committed.
+- 17:40 (Dec 23) At the user's request committed and pushed the `P5F` / `P5G` code, tests, scripts, logs and docs, before any `P5G` result was read. Not included: raw episodes and
+  the `P5F` / `P5G` checkpoints. State: `s95`, `s96`, `s97` finished, `s94` at iteration 463 of 489.

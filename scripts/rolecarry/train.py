@@ -163,6 +163,12 @@ def parse_args(argv=None):
         help="share of mid-episode non-leading->leading switches drawing off-forward drag",
     )
     p.add_argument(
+        "--drag-stop",
+        type=float,
+        default=0.0,
+        help="a partner's drag ends below this clearance (m) if it leads closer (0 = off, P5G)",
+    )
+    p.add_argument(
         "--stop-at",
         default=None,
         help="'YYYY-MM-DDTHH:MM' local time: finish then (save final.pt) even if steps remain",
@@ -269,6 +275,7 @@ def main(argv=None) -> None:
             p_orient=args.p_orient,
             smooth_switch=args.smooth_switch,
             p_drag_takeover=args.p_drag_takeover,
+            drag_stop=args.drag_stop,
             pool=args.pool,
             leader_ctl=args.leader_ctl,
         ),
