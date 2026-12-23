@@ -1805,3 +1805,23 @@ independent). So a narrow miss is weak evidence of harm, but it still means "not
    less so for one who hesitates; B5 brake and B6 are reported. (c) *Return is not learning*: +0.322 comes from forced actions with `P3S`; drags are in only about 22% of
    the episodes. (d) *Key 1 is used again*, also to find this weakness and to set the 48-scene baseline; a claim needs key 4. (e) `P5F` may already do as much on the target; if both
    work, combining them would be a new arm with its own rule.
+
+### Read of `P5G` (Dec 23, 18:03; once, `score4.py p5g`, `V4_eval/read_p5g.log`): TARGET MISSED by a small margin, not promoted
+
+8,768 episodes, no errors, same episode set as `P5F`; hashes as locked. Seeds in order 94-97 | 72, 73, 78, 79.
+
+| | `P5G` | `P3S` | Difference | Limit | |
+|---|---|---|---|---|---|
+| Target: opening drops, 48 scenes | 0.201 | 0.273 | -0.072 [-0.122, -0.020] | <= -0.08 and interval below 0 | **MISSED** (size; the interval part holds) |
+| Gate A1 | 0.598 / 0.703 | 0.635 / 0.698 | | both >= 0.5 | pass |
+| `LEAD_side` | 0.598 | 0.635 | -0.038 [-0.111, 0.033] | >= -0.05 | pass |
+| `F>L>F` | 0.357 | 0.380 | -0.023 [-0.117, 0.081] | >= -0.05 | pass |
+| Clean drops | 0.033 | 0.028 | +0.006 [-0.005, 0.017] | <= +0.01 | pass |
+| Avoidable own fault | 0.054 | 0.068 | -0.014 [-0.046, 0.019] | <= +0.03 | pass |
+| Collisions, 8 v3 rows | 0.188 | 0.173 | +0.015 [-0.012, 0.041] | <= +0.03 | pass |
+| hint < intention < command | 4/4 seeds | 4/4 | | every seed | pass |
+
+- Verdict as registered: diagnose, no tuning of 0.30 m, no key 4. `P3S` stays the main policy. Being 0.008 short does not change that.
+- Every `P5G` seed is below the `P3S` mean, but the seed ranges touch (0.185-0.234 against 0.221-0.310), and a fifth of the presses still tears the bar.
+- The main score did not move, so even a pass would have been a gain on the opening only.
+- Diagnosis: `SUMMARY.md` AH.

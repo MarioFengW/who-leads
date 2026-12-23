@@ -1,0 +1,66 @@
+PER v3 ROW: success / collision / detach / timeout
+  follower         P3S 0.750 0.047 0.036 0.167 | P5F 0.695 0.068 0.034 0.203 | P5G 0.721 0.057 0.029 0.193
+  leader>follower  P3S 0.521 0.206 0.060 0.214 | P5F 0.448 0.255 0.057 0.240 | P5G 0.474 0.224 0.057 0.245
+  detour_strong    P3S 0.638 0.211 0.096 0.055 | P5F 0.602 0.258 0.094 0.047 | P5G 0.648 0.216 0.086 0.049
+  detour_weak      P3S 0.125 0.096 0.021 0.758 | P5F 0.133 0.128 0.010 0.729 | P5G 0.130 0.130 0.003 0.737
+  detour_tap       P3S 0.544 0.305 0.120 0.031 | P5F 0.578 0.292 0.107 0.023 | P5G 0.570 0.302 0.091 0.036
+  follower>leader  P3S 0.680 0.122 0.104 0.094 | P5F 0.695 0.156 0.109 0.039 | P5G 0.685 0.135 0.122 0.057
+  F>L>F            P3S 0.380 0.185 0.148 0.286 | P5F 0.383 0.203 0.141 0.273 | P5G 0.357 0.190 0.167 0.286
+  L>F>L            P3S 0.552 0.214 0.161 0.073 | P5F 0.529 0.318 0.091 0.062 | P5G 0.531 0.247 0.141 0.081
+P5G (left) against P3S (right)
+  opening drops, 48 scenes            0.201 [0.165, 0.24]     0.273 [0.227, 0.318]   diff -0.072 95% [-0.122, -0.02]  *
+                                     seeds [0.195, 0.19, 0.185, 0.234] | [0.221, 0.297, 0.31, 0.266]
+  opening drops, old 12-scene row     0.203 [0.151, 0.255]    0.229 [0.18, 0.276]    diff -0.026 95% [-0.094, 0.042]
+                                     seeds [0.208, 0.188, 0.198, 0.219] | [0.24, 0.24, 0.229, 0.208]
+  opening collisions, 48 scenes       0.036 [0.013, 0.064]    0.032 [0.011, 0.057]   diff +0.005 95% [-0.007, 0.019]
+                                     seeds [0.042, 0.042, 0.031, 0.031] | [0.034, 0.023, 0.044, 0.026]
+  success, 8 rows                     0.515 [0.455, 0.568]    0.524 [0.465, 0.578]   diff -0.009 95% [-0.042, 0.024]
+                                     seeds [0.48, 0.526, 0.529, 0.523] | [0.535, 0.536, 0.522, 0.501]
+  collisions, 8 rows                  0.188 [0.149, 0.232]    0.173 [0.136, 0.217]   diff +0.015 95% [-0.012, 0.041]
+                                     seeds [0.19, 0.176, 0.203, 0.182] | [0.18, 0.174, 0.18, 0.159]
+  timeouts, 8 rows                    0.211 [0.179, 0.244]    0.210 [0.177, 0.246]   diff +0.001 95% [-0.034, 0.036]
+                                     seeds [0.246, 0.194, 0.197, 0.206] | [0.206, 0.182, 0.214, 0.237]
+  LEAD_side                           0.598 [0.521, 0.673]    0.635 [0.564, 0.707]   diff -0.038 95% [-0.111, 0.033]
+                                     seeds [0.552, 0.562, 0.661, 0.615] | [0.656, 0.667, 0.609, 0.609]
+  F>L>F                               0.357 [0.263, 0.456]    0.380 [0.294, 0.469]   diff -0.023 95% [-0.117, 0.081]
+                                     seeds [0.281, 0.458, 0.333, 0.354] | [0.354, 0.417, 0.385, 0.365]
+  detour_* success                    0.450 [0.393, 0.511]    0.436 [0.373, 0.498]   diff +0.014 95% [-0.026, 0.061]
+                                     seeds [0.431, 0.462, 0.441, 0.465] | [0.451, 0.455, 0.451, 0.385]
+P5G (left) against P5F (right)
+  opening drops, 48 scenes            0.201 [0.165, 0.24]     0.178 [0.12, 0.229]    diff +0.023 95% [-0.031, 0.089]
+                                     seeds [0.195, 0.19, 0.185, 0.234] | [0.211, 0.188, 0.219, 0.096]
+  opening drops, old 12-scene row     0.203 [0.151, 0.255]    0.182 [0.125, 0.234]   diff +0.021 95% [-0.036, 0.089]
+                                     seeds [0.208, 0.188, 0.198, 0.219] | [0.208, 0.188, 0.219, 0.115]
+  opening collisions, 48 scenes       0.036 [0.013, 0.064]    0.033 [0.012, 0.059]   diff +0.003 95% [-0.008, 0.015]
+                                     seeds [0.042, 0.042, 0.031, 0.031] | [0.029, 0.031, 0.031, 0.042]
+  success, 8 rows                     0.515 [0.455, 0.568]    0.508 [0.454, 0.555]   diff +0.007 95% [-0.025, 0.038]
+                                     seeds [0.48, 0.526, 0.529, 0.523] | [0.516, 0.487, 0.522, 0.507]
+  collisions, 8 rows                  0.188 [0.149, 0.232]    0.210 [0.167, 0.26]    diff -0.022 95% [-0.057, 0.01]
+                                     seeds [0.19, 0.176, 0.203, 0.182] | [0.191, 0.25, 0.193, 0.204]
+  timeouts, 8 rows                    0.211 [0.179, 0.244]    0.202 [0.176, 0.228]   diff +0.008 95% [-0.02, 0.039]
+                                     seeds [0.246, 0.194, 0.197, 0.206] | [0.202, 0.19, 0.199, 0.217]
+  LEAD_side                           0.598 [0.521, 0.673]    0.572 [0.503, 0.641]   diff +0.026 95% [-0.044, 0.096]
+                                     seeds [0.552, 0.562, 0.661, 0.615] | [0.62, 0.536, 0.573, 0.557]
+  F>L>F                               0.357 [0.263, 0.456]    0.383 [0.307, 0.464]   diff -0.026 95% [-0.12, 0.07]
+                                     seeds [0.281, 0.458, 0.333, 0.354] | [0.344, 0.417, 0.406, 0.365]
+  detour_* success                    0.450 [0.393, 0.511]    0.438 [0.381, 0.496]   diff +0.012 95% [-0.023, 0.047]
+                                     seeds [0.431, 0.462, 0.441, 0.465] | [0.424, 0.417, 0.458, 0.451]
+OPENING, 48 scenes, drops by angle x onset
+  P3S 135@0.0s 0.307 135@1.0s 0.193 180@0.0s 0.398 180@1.0s 0.195 | outcomes {'stopped': 1067, 'detach': 420, 'collision': 49}
+  P5F 135@0.0s 0.190 135@1.0s 0.091 180@0.0s 0.299 180@1.0s 0.133 | outcomes {'stopped': 1211, 'detach': 274, 'collision': 51}
+  P5G 135@0.0s 0.229 135@1.0s 0.154 180@0.0s 0.245 180@1.0s 0.177 | outcomes {'stopped': 1171, 'detach': 309, 'collision': 56}
+P3S v3 collisions 532 first contact {'partner': 392, 'own': 134, 'bar': 6}
+P5F v3 collisions 644 first contact {'partner': 436, 'own': 198, 'bar': 10}
+P5G v3 collisions 577 first contact {'partner': 381, 'own': 184, 'bar': 12}
+P3S_s72 training, last 50 iterations: success 0.513 detach 0.124 collision 0.164 timeout 0.200 strain 0.237 role_tug 0.013 role_idle 0.044 success_full 0.513 collision_full 0.164
+P3S_s73 training, last 50 iterations: success 0.519 detach 0.130 collision 0.172 timeout 0.179 strain 0.243 role_tug 0.012 role_idle 0.045 success_full 0.519 collision_full 0.172
+P3S_s78 training, last 50 iterations: success 0.506 detach 0.153 collision 0.153 timeout 0.188 strain 0.260 role_tug 0.013 role_idle 0.040 success_full 0.506 collision_full 0.153
+P3S_s79 training, last 50 iterations: success 0.496 detach 0.127 collision 0.177 timeout 0.200 strain 0.250 role_tug 0.013 role_idle 0.042 success_full 0.496 collision_full 0.177
+P5F_s90 training, last 50 iterations: success 0.509 detach 0.124 collision 0.172 timeout 0.195 strain 0.258 role_tug 0.013 role_idle 0.037 success_full 0.509 collision_full 0.172
+P5F_s91 training, last 50 iterations: success 0.495 detach 0.126 collision 0.196 timeout 0.183 strain 0.257 role_tug 0.014 role_idle 0.040 success_full 0.495 collision_full 0.196
+P5F_s92 training, last 50 iterations: success 0.498 detach 0.120 collision 0.176 timeout 0.206 strain 0.255 role_tug 0.013 role_idle 0.041 success_full 0.498 collision_full 0.176
+P5F_s93 training, last 50 iterations: success 0.499 detach 0.111 collision 0.177 timeout 0.212 strain 0.249 role_tug 0.012 role_idle 0.046 success_full 0.499 collision_full 0.177
+P5G_s94 training, last 50 iterations: success 0.528 detach 0.116 collision 0.146 timeout 0.210 strain 0.240 role_tug 0.011 role_idle 0.044 success_full 0.528 collision_full 0.146
+P5G_s95 training, last 50 iterations: success 0.507 detach 0.128 collision 0.145 timeout 0.220 strain 0.253 role_tug 0.013 role_idle 0.040 success_full 0.507 collision_full 0.145
+P5G_s96 training, last 50 iterations: success 0.508 detach 0.125 collision 0.154 timeout 0.213 strain 0.250 role_tug 0.012 role_idle 0.043 success_full 0.508 collision_full 0.154
+P5G_s97 training, last 50 iterations: success 0.525 detach 0.142 collision 0.143 timeout 0.190 strain 0.266 role_tug 0.013 role_idle 0.040 success_full 0.525 collision_full 0.143

@@ -836,3 +836,6 @@ Newest first. Plan and decision rules: `PLAN.md`.
   `V4_eval/p5g_read.sh` waits on meow2 and runs the registered episodes once. Nothing committed.
 - 17:40 (Dec 23) At the user's request committed and pushed the `P5F` / `P5G` code, tests, scripts, logs and docs, before any `P5G` result was read. Not included: raw episodes and
   the `P5F` / `P5G` checkpoints. State: `s95`, `s96`, `s97` finished, `s94` at iteration 463 of 489.
+- 17:57-18:05 (Dec 23) `P5G` finished (4 seeds, 120M steps) and was read once: **target missed by a small margin** (opening drops -0.072, limit -0.08), all keeps met, `P3S` stays.
+  Diagnosis `SUMMARY.md` AH. Raw episodes packed (`V4_eval/episodes_p5.tar.gz`, `AE_opening/raw.tar.gz`), `P5F` / `P5G` checkpoints copied to `results/rolecarry/checkpoints/`,
+  committed and pushed at the user's request. Key 4 untouched, nothing else trained.

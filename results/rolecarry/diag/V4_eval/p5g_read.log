@@ -1,0 +1,11 @@
+12-23 17:57 all four final.pt present
+002f3db004c04d2a08d44323a2fca3275a368a040544bf982197b7ed0ff5564b  results/rolecarry/diag/V4_eval/v4.py
+89ba6d07ad8c2c4283a73a8138e20f5c82c4ba9c5efa91c7af44a934326812ab  results/rolecarry/diag/AE_opening/open48.py
+1536 episodes 30 s
+p5g_keys.jsonl: 3776 episodes, 68 s
+p5g_v3.jsonl: 3456 episodes, 284 s
+   3776 results/rolecarry/diag/V4_eval/p5g_keys.jsonl
+   3456 results/rolecarry/diag/V4_eval/p5g_v3.jsonl
+   1536 results/rolecarry/diag/AE_opening/open48_p5g.jsonl
+   8768 total
+12-23 18:02 episodes done

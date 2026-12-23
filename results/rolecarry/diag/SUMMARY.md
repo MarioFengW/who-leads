@@ -1557,3 +1557,23 @@ K7; repaired on references and closed arms; calibration 2 passes all (`calib1.lo
   end below 0.30 m clearance +0.319 [+0.177, +0.460]; the same, only if the drag leads closer +0.322 [+0.177, +0.468].
 - **Effect on the natural pool** (1,536 episodes per rule; trained / 0.30 m / 0.30 m and closer): drag seconds per episode 1.75 / 1.16 / 1.40; drags under 1 s
   0.08 / 0.29 / 0.19; drag episodes that collide in the drag 0.17 / 0.03 / 0.04; their success 0.31 / 0.44 / 0.40.
+
+## AH. `P5G` after its read (Dec 23, 18:05; `AE_opening/arm_side.py`, `p5g_diag.py`, `p5g_drops.py`, `p5g_after.py`; exploratory, no verdict)
+
+Registered read: target missed (-0.072, limit -0.08), all keeps met; table in `PLAN.md`. Intervals are 95% over scenes and seeds.
+
+- **The mechanism worked on training scenes, in the direction intended.** Demo keys straight back from the start: drop 0.51 -> 0.29 (-0.215 [-0.389, -0.042]; `P5F` 0.40).
+  Training leader dragging straight back: 0.31 -> 0.22 (-0.090 [-0.264, +0.090], not clear).
+- **The remaining drops look different.** In the key openings `P3S` loses, it pushes toward the goal at 0.8-1.6 s (own command +0.14 to +0.18).
+  In those `P5G` loses, it already goes back with the partner (-0.16 to -0.28), but far more slowly than the partner asks (-0.31 to -0.67), and the force
+  climbs to 18-20 N by 1.6-2.0 s. In the kept ones it reaches -0.36 to -0.41 at 2.0-2.4 s. So what is left looks like "follows too weakly", less like "refuses".
+  Averages over the episodes still running, 42 dropped episodes; not a controlled comparison.
+- **When**, on the 48 key-1 scenes: 0.136 of the 0.201 are lost later than 1.6 s after the press (`P3S` 0.182 of 0.273). All four time windows are lower than `P3S`.
+- **`P5G` against `P5F`** (same 48 scenes): opening 0.201 vs 0.178, +0.023 [-0.031, 0.089]; collisions 0.188 vs 0.210, -0.022 [-0.057, 0.010];
+  `LEAD_side` 0.598 vs 0.572, +0.026 [-0.044, 0.096]. The two cannot be told apart.
+- **Training drags** (natural pool, 1,536 episodes, the stop rule on): seconds dragged 1.49 per episode (`P3S` 1.40), collisions in the drag 0.04 of drag episodes (0.04), drops in
+  the drag 0.09 (0.13). With the old drags: collisions in the drag 0.21 (0.17), drops 0.12 (0.16): it goes along more, so a partner who walks into obstacles takes it along more often.
+- **Not clear, watched**: `LEAD_side` is lower in both new arms (-0.064, -0.038). Tap response hint 0.017 vs 0.036 m (-0.019 [-0.053, 0.012]), intention 0.096 vs 0.154 m
+  (-0.058 [-0.133, 0.022]). Sudden sideways change at 0.5 m/s2 0.43 vs 0.27 (+0.154 [-0.024, 0.326]). All intervals contain 0 except the `P5F` one.
+- **The main score does not follow the opening.** `F>L>F`: `P3S` 0.380, `P5F` 0.383, `P5G` 0.357, with 0.27-0.29 timeouts and 0.19-0.20 collisions in every arm. Two arms that improve the opening
+  left it where it was, so its failures have another cause, not yet diagnosed.
