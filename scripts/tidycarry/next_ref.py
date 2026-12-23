@@ -39,7 +39,12 @@ from train_ppo import eval_scenes, task_of  # noqa: E402
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
 from who_leads.envs.tidycarry.obs import ObsSpace  # noqa: E402
 from who_leads.envs.tidycarry.params import Params  # noqa: E402
-from who_leads.envs.tidycarry.scene import pair_hits, route, transition_clear  # noqa: E402
+from who_leads.envs.tidycarry.scene import (  # noqa: E402
+    ROUTE_MARGIN,
+    pair_hits,
+    route,
+    transition_clear,
+)
 
 LEVER = 0.80  # m, grasp offset: a bar yaw rate w moves a grasp point at LEVER * w
 
@@ -81,7 +86,7 @@ class Tracker:
     the point's velocity plus a pull toward it."""
 
     def __init__(self, poses, v_max=0.42, v_corner=0.05, accel=0.25, kp=2.5, kyaw=2.5,
-                 wait=0.06, slew=0.30, last=None):
+                 wait=0.06, slew=0.30, last=None, v0=0.0):
         self.p = np.array(poses, float)
         d = np.diff(self.p, axis=0)
         # a segment's length in grasp-point metres: translation plus the arc of the turn
@@ -90,7 +95,7 @@ class Tracker:
         self.k, self.s = 0, 0.0
         self.v_max, self.v_corner, self.accel = v_max, v_corner, accel
         self.kp, self.kyaw, self.wait = kp, kyaw, wait
-        self.v = 0.0
+        self.v = v0
         # the twist asked for changes by at most `slew` m/s^2 at the grasp points (the servo's own
         # ramp is 0.5 m/s^2 per robot: a faster change makes the two robots ramp differently and
         # the stiff wrists, 22 N at 1.8 cm, let go)
@@ -142,6 +147,72 @@ class Tracker:
         return tw
 
 
+class Pilot:
+    """The planner and tracker of one trip. `twist(env)` gives the world bar twist to ask for now.
+    known_range None: the whole scene is known from the start. Otherwise only the obstacles whose
+    surface has been within known_range of either base centre; when a new one appears the rest of
+    the route is checked against it (exact swept moves) and planned again only if it is blocked,
+    keeping the speed."""
+
+    def __init__(self, sc, params: Params, margins, known_range=None, v_max=0.42, wait=0.06,
+                 replan_lag=None):
+        self.wait, self.replan_lag = wait, replan_lag
+        self.sc, self.params, self.margins, self.range, self.v_max = sc, params, margins, \
+            known_range, v_max
+        self.space = ObsSpace.from_scene(sc)
+        self.known = set(range(len(sc.obstacles))) if known_range is None else set()
+        self.tracker, self.margin = None, None
+        self.plans, self.stuck, self.margins_used, self.lag_max = 0, 0, [], 0.0
+        self.cap = 0.94 * params.max_speed
+
+    def _view(self, bar):
+        return dataclasses.replace(
+            self.sc, obstacles=tuple(self.sc.obstacles[k] for k in sorted(self.known)),
+            start_center=bar[:2], start_yaw=bar[2], meta=None)
+
+    def _blocked(self, bar) -> bool:
+        """True if the rest of the tracked route is not clear of what is known now."""
+        t = self.tracker
+        if t is None or t.done():
+            return t is None
+        view = self._view(bar)
+        ref, _ = t.ref()
+        poses = [tuple(bar), tuple(ref)] + [tuple(q) for q in t.p[t.k + 1:]]
+        return any(not transition_clear(view, a, b, self.params, ROUTE_MARGIN)
+                   for a, b in zip(poses, poses[1:], strict=False))
+
+    def twist(self, env) -> np.ndarray:
+        raw = env.raw_state()
+        bar = (float(raw["bar_pos"][0]), float(raw["bar_pos"][1]), float(env.bar_yaw()))
+        new = False
+        if self.range is not None:
+            pts = np.array([complex(*q[:2]) for q in raw["robot_pose"]])
+            near = (self.space.distances(pts)[:, self.space.n_walls:] <= self.range).any(0)
+            seen = set(np.flatnonzero(near).tolist())
+            new = bool(seen - self.known)
+            self.known |= seen
+        far = False
+        if self.replan_lag is not None and self.tracker is not None:  # pushed far off the route
+            err = self.tracker.ref()[0] - np.asarray(bar)
+            err[2] = (err[2] + math.pi) % (2 * math.pi) - math.pi
+            far = math.hypot(err[0], err[1]) + LEVER * abs(err[2]) > self.replan_lag
+        if self.tracker is None or far or (new and self._blocked(bar)):
+            poses, m = plan(self._view(bar), self.params, self.margins)
+            self.plans += 1
+            last = None if self.tracker is None else self.tracker.last
+            v0 = 0.0 if self.tracker is None else self.tracker.v
+            self.lag_max = max(self.lag_max, 0.0 if self.tracker is None else self.tracker.lag_max)
+            if poses is not None:
+                self.tracker, self.margin = Tracker(poses, v_max=self.v_max, wait=self.wait,
+                                                    last=last, v0=v0), m
+                self.margins_used.append(m)
+            else:
+                self.tracker = Tracker([bar, bar], last=last)  # no route known: stand still
+                self.margins_used.append(None)
+                self.stuck += 1
+        return self.tracker.twist(bar, self.params.decision_dt, self.cap)
+
+
 def actions(tw, bar_yaw: float, params: Params) -> np.ndarray:
     c, s = math.cos(bar_yaw), math.sin(bar_yaw)
     ax = (tw[0] * c + tw[1] * s) / params.max_speed
@@ -166,44 +237,15 @@ def main() -> None:
     margins = [float(x) for x in a.margins.split(",")]
     params = Params()
     env = TidyCarryEnv(task_of(a.kind), params, record=True)
-    cap = 0.94 * params.max_speed
     trips = []
     for i, sc in list(enumerate(eval_scenes(a.kind, a.offset + a.n, params, a.key)))[a.offset:]:
         obs, info = env.reset(scene=sc)
         shapes = ShapeSet.of_scene(sc)
-        space = ObsSpace.from_scene(sc)
-        nw = space.n_walls
-        known = set(range(len(sc.obstacles))) if a.known_range is None else set()
-        tracker, margin, plans, stuck = None, None, 0, 0
-        min_gap, events, lag_max = math.inf, [], 0.0
-        margins_used = []
+        pilot = Pilot(sc, params, margins, a.known_range, a.v_max)
+        min_gap, events = math.inf, []
         while True:
-            raw = env.raw_state()
-            bar = (float(raw["bar_pos"][0]), float(raw["bar_pos"][1]), float(env.bar_yaw()))
-            new = False
-            if a.known_range is not None:
-                pts = np.array([complex(*p[:2]) for p in raw["robot_pose"]])
-                near = (space.distances(pts)[:, nw:] <= a.known_range).any(0)
-                seen = set(np.flatnonzero(near).tolist())
-                new = bool(seen - known)
-                known |= seen
-            if tracker is None or new:
-                view = dataclasses.replace(
-                    sc, obstacles=tuple(sc.obstacles[k] for k in sorted(known)),
-                    start_center=bar[:2], start_yaw=bar[2], meta=None)
-                poses, m = plan(view, params, margins)
-                plans += 1
-                last = None if tracker is None else tracker.last
-                lag_max = max(lag_max, 0.0 if tracker is None else tracker.lag_max)
-                if poses is not None:
-                    tracker, margin = Tracker(poses, v_max=a.v_max, last=last), m
-                    margins_used.append(m)
-                else:
-                    tracker = Tracker([bar, bar], last=last)  # no route known: stand still
-                    margins_used.append(None)
-                    stuck += 1
-            tw = tracker.twist(bar, params.decision_dt, cap)
-            obs, _, term, trunc, info = env.step(actions(tw, bar[2], params))
+            tw = pilot.twist(env)
+            obs, _, term, trunc, info = env.step(actions(tw, env.bar_yaw(), params))
             events += list(info["events"])
             f = body_footprints(env.raw_state(), params)
             d = shapes.distances(*zip(*f.values(), strict=True))
@@ -211,6 +253,9 @@ def main() -> None:
                           float(shapes.polygon_distance(bar_outline(env.raw_state(), params))))
             if term or trunc:
                 break
+        margin, plans, stuck, margins_used = pilot.margin, pilot.plans, pilot.stuck, \
+            pilot.margins_used
+        lag_max, tracker = pilot.lag_max, pilot.tracker
         row = describe(env, info, env.frames, events)
         row["phase"] = phase(row)
         row.update({"i": i, "n_obst": len(sc.obstacles), "margin": margin, "plans": plans,
