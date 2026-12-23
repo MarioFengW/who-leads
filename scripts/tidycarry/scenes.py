@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import math
+import re
 
 import numpy as np
 
@@ -21,6 +22,7 @@ from who_leads.envs.tidycarry.scene import (
     sample_scene,
     scene_from_seed,
     scene_from_seed_steps,
+    task_count,
     wall_clear,
 )
 
@@ -30,6 +32,47 @@ EXAM_LIKE = ("T1e", "T4e", "T8e")  # training seeds, the spec's "eval" layout (e
 GOAL_APPROACH = "goal-approach"  # endgame drill (who-leads PROPOSAL B4), plays as T1
 SCENE_KINDS = (tuple(t for t in TASKS if t != "Maze") + tuple(EMPTY_TRIPS) + T1_AIDS + EXAM_LIKE
                + (GOAL_APPROACH,))
+# Count kinds (who-leads t148-next): "T<n>" / "T<n>e" = n obstacles in the training / exam layout
+# (T1, T4, T8 are the old kinds); "TR<a>-<b>" / "TR<a>-<b>e" = a count drawn per trip, uniform in
+# a..b, from the trip's seed (so a seed still fixes its scene).
+_COUNT_KIND = re.compile(r"T(\d+)(e?)")
+_RANDOM_KIND = re.compile(r"TR(\d+)-(\d+)(e?)")
+
+
+def count_kind(kind: str) -> tuple[str, str] | None:
+    """(task, layout) of a fixed-count kind "T<n>" or "T<n>e", else None."""
+    m = _COUNT_KIND.fullmatch(kind)
+    if m and task_count("T" + m.group(1)) is not None:
+        return "T" + m.group(1), "eval" if m.group(2) else "train"
+    return None
+
+
+def random_kind(kind: str) -> tuple[int, int, str] | None:
+    """(lowest count, highest count, layout) of a random-count kind "TR<a>-<b>[e]", else None."""
+    m = _RANDOM_KIND.fullmatch(kind)
+    if m and int(m.group(1)) <= int(m.group(2)) and task_count("T" + m.group(2)) is not None:
+        return int(m.group(1)), int(m.group(2)), "eval" if m.group(3) else "train"
+    return None
+
+
+def random_count(kind: str, seed: int) -> int:
+    """The obstacle count a random-count kind gives this seed."""
+    lo, hi, _ = random_kind(kind)
+    return int(np.random.default_rng([4177, int(seed)]).integers(lo, hi + 1))
+
+
+def is_kind(kind: str) -> bool:
+    return kind in SCENE_KINDS or count_kind(kind) is not None or random_kind(kind) is not None
+
+
+def exam_like(kind: str) -> bool:
+    """True for a kind in the exam layout (its scenes get a route check)."""
+    if kind in EXAM_LIKE:
+        return True
+    c, r = count_kind(kind), random_kind(kind)
+    return bool((c and c[1] == "eval") or (r and r[2] == "eval"))
+
+
 GA_DIST = (0.8, 1.6)  # m from the goal, on the start -> goal line of the T1e scene
 GA_YAW = math.radians(20.0)  # bar yaw offset from the line, uniform in +-
 GA_SPEED = (0.15, 0.40)  # m/s toward the goal, the bar and both bases
@@ -92,7 +135,13 @@ def task_of(kind: str) -> str:
     """The env task a scene kind runs as."""
     if kind in TASKS:
         return kind
-    return kind[:-1] if kind in EXAM_LIKE else "T1"  # goal-approach too
+    if kind in EXAM_LIKE:
+        return kind[:-1]
+    if count_kind(kind):
+        return count_kind(kind)[0]
+    if random_kind(kind):
+        return f"T{random_kind(kind)[1]}"
+    return "T1"  # goal-approach too
 
 
 def goal_approach_scene(seed: int, params: Params) -> Scene:
@@ -163,6 +212,11 @@ def _make_scene_steps(kind: str, seed: int, params: Params, layout: str,
 
     if kind in EXAM_LIKE:
         return (yield from seeded(kind[:-1], "eval"))
+    if kind not in SCENE_KINDS and random_kind(kind):  # the count from the seed, then that task
+        return (yield from seeded(f"T{random_count(kind, seed)}", random_kind(kind)[2]))
+    if kind not in SCENE_KINDS and count_kind(kind):
+        task, lay = count_kind(kind)
+        return (yield from seeded(task, "eval" if lay == "eval" else layout))
     if kind in EMPTY_TRIPS:
         return (yield from _empty_scene_steps(kind, seed, params, route_margin))
     if kind == "T1clear":
@@ -180,8 +234,18 @@ def _make_scene_steps(kind: str, seed: int, params: Params, layout: str,
 
 
 def eval_kinds(spec: str) -> list[str]:
-    kinds = list(dict.fromkeys(k[:-1] if k in EXAM_LIKE else "T1" if k == GOAL_APPROACH else k
-                               for k in parse_scenes(spec)[0]))
+    def held_out(k: str) -> str:
+        if k in EXAM_LIKE:
+            return k[:-1]
+        if k == GOAL_APPROACH:
+            return "T1"
+        if k not in SCENE_KINDS and random_kind(k):  # judged on its hardest count
+            return f"T{random_kind(k)[1]}"
+        if k not in SCENE_KINDS and count_kind(k):
+            return count_kind(k)[0]
+        return k
+
+    kinds = list(dict.fromkeys(held_out(k) for k in parse_scenes(spec)[0]))
     if any(k.startswith("T1") for k in kinds) and "T1" not in kinds:
         kinds.insert(0, "T1")
     return kinds
@@ -200,8 +264,9 @@ def parse_scenes(spec: str) -> tuple[list[str], np.ndarray]:
     kinds, weights = [], []
     for part in spec.split(","):
         name, _, w = part.partition(":")
-        if name not in SCENE_KINDS:
-            raise SystemExit(f"unknown scene kind {name!r}; choose from {SCENE_KINDS}")
+        if not is_kind(name):
+            raise SystemExit(f"unknown scene kind {name!r}; choose from {SCENE_KINDS}, "
+                             "T<n>[e] or TR<a>-<b>[e]")
         kinds.append(name)
         weights.append(float(w) if w else 1.0)
     return kinds, normalized(weights, "--scenes")

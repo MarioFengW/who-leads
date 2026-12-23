@@ -64,6 +64,23 @@ MAZE_WALL_THICKNESS = 0.15
 TEST_SEED_BASE = 1_000_000_000  # seeds at or above this are reserved for fixed test sets
 CLEAR_EVERY = 5  # seed % CLEAR_EVERY == 0 -> clear scene (1 in 5 = 20%)
 _TASK_CODE = {task: i + 1 for i, task in enumerate(TASKS)}
+MAX_COUNT = 24  # most obstacles of a count task ("T0" ... "T24")
+
+
+def task_count(task: str) -> int | None:
+    """The obstacle count of a count task "T<n>" (n = 0 .. MAX_COUNT; T1, T4, T8 included), else
+    None. T1 keeps its own obstacle (one large round post); every other count draws posts and
+    boxes as T4 / T8 do."""
+    if len(task) > 1 and task[0] == "T" and task[1:].isdigit() and int(task[1:]) <= MAX_COUNT \
+            and str(int(task[1:])) == task[1:]:
+        return int(task[1:])
+    return None
+
+
+def task_code(task: str) -> int:
+    """The number that mixes the task into a scene's random stream: 1-4 for TASKS (as before),
+    100 + n for the other count tasks."""
+    return _TASK_CODE[task] if task in _TASK_CODE else 100 + task_count(task)
 
 
 @dataclass(frozen=True)
@@ -884,16 +901,18 @@ def _sample_scene_steps(task: str, rng: np.random.Generator, params: Params | No
     start pose (not just PAIR_MARGIN), and a scene without such a route is drawn again as a
     whole. meta gets "route_margin": M. An "eval" scene still gets its route search with
     ROUTE_MARGIN first (meta "geodesic_len_m")."""
-    if task not in TASKS:
-        raise ValueError(f"task must be one of {TASKS}, got {task!r}")
+    if task not in TASKS and task_count(task) is None:
+        raise ValueError(f"task must be one of {TASKS} or T<n>, got {task!r}")
     if layout not in LAYOUTS:
         raise ValueError(f"layout must be one of {LAYOUTS}, got {layout!r}")
     p = params or Params()
     arena = p.arena
     walls = maze_walls(arena) if task == "Maze" else ()
-    n_obstacles = {"T1": 1, "T4": 4, "T8": 8, "Maze": 0}[task]
+    n_obstacles = 0 if task == "Maze" else task_count(task)
     if blocked is None:
         blocked = bool(rng.random() < IN_THE_WAY_SHARE)
+    if task == "T0":  # an empty arena has nothing to put in the way
+        blocked = False
     for _ in range(max_tries):
         if sliced and route_margin:
             yield  # a draw that fails is thrown away here: every try is its own slice
@@ -963,7 +982,7 @@ def scene_from_seed_steps(task: str, seed: int, params: Params | None = None,
 
 
 def _seed_rng(task: str, seed: int, layout: str) -> np.random.Generator:
-    key = [_TASK_CODE[task], int(seed)] + ([LAYOUTS.index(layout)] if layout != "train" else [])
+    key = [task_code(task), int(seed)] + ([LAYOUTS.index(layout)] if layout != "train" else [])
     return np.random.default_rng(key)
 
 

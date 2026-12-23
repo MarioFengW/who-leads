@@ -333,6 +333,7 @@ from who_leads.envs.tidycarry.scene import (  # noqa: E402, F401
     Shape,
     sample_scene,
     scene_from_seed,
+    task_count,
     scene_from_seed_steps,
     wall_clear,
 )
@@ -587,7 +588,8 @@ def eval_scenes(kind: str, n: int, params: Params, key: int = EVAL_KEY,
     if scenes not in ("spec", "historical"):
         raise ValueError(f"scenes must be spec or historical, got {scenes!r}")
     base = TEST_SEED_BASE + key * 100_000
-    layout = "eval" if kind in TASKS and scenes == "spec" else "train"
+    layout = "eval" if (kind in TASKS or task_count(kind) is not None) and scenes == "spec" \
+        else "train"
     return [make_scene(kind, base + i, params, layout) for i in range(n)]
 
 

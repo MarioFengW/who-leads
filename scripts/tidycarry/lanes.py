@@ -21,7 +21,7 @@ from reader import make_reader, mirror_policy_obs
 from reward import Axial, Brake, ClearTrue, GoalDamp, Rest, Reward, clearance_potential
 from sampling import make_sampler
 from scenes import (
-    EXAM_LIKE,
+    exam_like,
     make_scene,
     make_scene_steps,
     normalized,
@@ -332,7 +332,7 @@ class Lane:
         job = self.jobs.get((kind, seed))
         if isinstance(job, Scene):
             return job
-        self.misses += kind in EXAM_LIKE or self.route_margin is not None
+        self.misses += exam_like(kind) or self.route_margin is not None
         if job is None:
             return make_scene(kind, seed, self.params, route_margin=self.route_margin)
         while True:  # started but not finished: finish it now
@@ -351,7 +351,7 @@ class Lane:
         every = self.route_margin is not None or self.prebuild
         for _ in range(self.ahead):
             key = self._draw(peek)
-            if (every or key[0] in EXAM_LIKE) and key not in want:
+            if (every or exam_like(key[0])) and key not in want:
                 want[key] = self.jobs.get(key) or make_scene_steps(*key, self.params,
                                                                    self.route_margin)
         self.jobs = want
