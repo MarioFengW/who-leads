@@ -226,6 +226,11 @@ def fit(a) -> None:
     for name in ("cmd.txt", "lineage.json"):
         if (tdir / name).exists():
             shutil.copy(tdir / name, out / name)
+    if a.route_hint > 0 and (out / "cmd.txt").exists():  # evaluators read the hint from cmd.txt
+        head, cfg = (out / "cmd.txt").read_text().split("\n", 1)
+        cfg = json.loads(cfg)
+        cfg["route_hint"] = a.route_hint
+        (out / "cmd.txt").write_text(head + "\n" + json.dumps(cfg))
     (out / "next_teach.json").write_text(json.dumps(
         {k: (v if not isinstance(v, Path) else str(v)) for k, v in vars(a).items() if k != "fn"}))
     print("saved", out, flush=True)
@@ -264,6 +269,8 @@ def main() -> None:
     f.add_argument("--norm", default="data", choices=("data", "template"),
                    help="with --init fresh: input normalizer from the data, or the template's "
                         "(then the template's value network still reads inputs it knows)")
+    f.add_argument("--route-hint", type=float, default=0.0,
+                   help="D of gen --route-hint: written into cmd.txt so evaluators give the hint")
     f.add_argument("--epochs", type=int, default=8)
     f.add_argument("--batch", type=int, default=4096)
     f.add_argument("--lr", type=float, default=1e-3)
