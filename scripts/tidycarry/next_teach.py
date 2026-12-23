@@ -87,6 +87,10 @@ def gen(a) -> None:
         torch.set_num_threads(1)
         driver = load_partner(a.driver)[:2]
     margins = [float(x) for x in a.margins.split(",")]
+    follow = None
+    if a.follow:  # the Follower: its command depends on the bar's state, which a learner sees
+        look, dv = (float(x) for x in a.follow.split(","))
+        follow = {"look": look, "dv": dv}
     X, Y, stats = [], [], {"trips": 0, "success": 0, "no_route": 0, "outcomes": {}}
     t0 = time.time()
     while stats["trips"] < a.trips:
@@ -96,8 +100,8 @@ def gen(a) -> None:
         env.task = task_of(kind)
         obs, info = env.reset(scene=sc)
         learner = driver is not None and rng.random() < a.driver_share
-        pilot = next_ref.Pilot(sc, params, margins, a.known_range, v_max=a.v_max, wait=a.wait,
-                               replan_lag=0.35 if learner else None)
+        pilot = next_ref.Pilot(sc, params, margins, a.known_range if a.known_range > 0 else None, v_max=a.v_max, wait=a.wait,
+                               replan_lag=0.35 if learner else None, follow=follow)
         drift, own, p = np.zeros(3), np.zeros((2, 3)), params
         xs, ys = [], []
         k = math.sqrt(2 * 0.04 / 0.8)
@@ -233,12 +237,14 @@ def main() -> None:
     g.add_argument("--known-range", type=float, default=4.0)
     g.add_argument("--noise", type=float, default=0.25)
     g.add_argument("--noise-own", type=float, default=0.02)
-    g.add_argument("--v-max", type=float, default=0.36,
+    g.add_argument("--v-max", type=float, default=0.42,
                    help="planned speed; the rest up to full speed is the room to correct drift")
     g.add_argument("--wait", type=float, default=0.25,
                    help="m off the path at which the planner's reference point stands still")
     g.add_argument("--compliance", type=float, default=TEACH_C)
     g.add_argument("--margins", default="0.25,0.15,0.10,0.05")
+    g.add_argument("--follow", default="0.5,5",
+                   help="LOOK,DV of next_ref.Follower; empty = the clocked Tracker")
     g.add_argument("--driver", default="", help="model.zip of a learner that drives some trips")
     g.add_argument("--driver-share", type=float, default=1.0)
     g.add_argument("--driver-noise", type=float, default=0.05)

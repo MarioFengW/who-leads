@@ -79,7 +79,7 @@ def set_route_hint(env: TidyCarryEnv, scene, ahead: float) -> None:
     from next_ref import RouteHint  # here: next_ref imports train_ppo, which imports this module
 
     env.route_hint = RouteHint(scene, env.params, ahead, env.params.obstacle_range,
-                               (0.3, 0.2, 0.1, 0.05))
+                               (0.25, 0.1))
 
 
 try:  # the ufunc np.clip calls for float arrays with both bounds (numpy._core._methods._clip)

@@ -86,7 +86,7 @@ class Tracker:
     the point's velocity plus a pull toward it."""
 
     def __init__(self, poses, v_max=0.42, v_corner=0.05, accel=0.25, kp=2.5, kyaw=2.5,
-                 wait=0.06, slew=0.30, last=None, v0=0.0):
+                 wait=0.06, slew=0.30, last=None, v0=0.0, **_):
         self.p = np.array(poses, float)
         d = np.diff(self.p, axis=0)
         # a segment's length in grasp-point metres: translation plus the arc of the turn
@@ -147,6 +147,99 @@ class Tracker:
         return tw
 
 
+class Follower:
+    """A route follower whose command depends on where the bar is now, not on a clock: it heads
+    for the route pose `look` metres ahead of the route point nearest to the bar, at a speed set
+    by what is left of the route and by the corners ahead, and asks for at most `dv` m/s more
+    than the bar's measured twist (so the servos never have to ramp hard). Same interface as
+    Tracker. A learner can copy it from its own inputs far better than the Tracker, whose
+    reference point runs on a clock the learner cannot see."""
+
+    def __init__(self, poses, v_max=0.42, accel=0.25, look=0.5, dv=0.05, kp=2.5, last=None,
+                 tau=0.25, meas=None, **_):
+        self.tau, self.meas = tau, meas
+        self.p = np.array(poses, float)
+        d = np.diff(self.p, axis=0)
+        self.d = d
+        self.len = np.maximum(np.hypot(d[:, 0], d[:, 1]) + LEVER * np.abs(d[:, 2]), 1e-6)
+        self.cum = np.concatenate(([0.0], np.cumsum(self.len)))
+        self.total = float(self.cum[-1])
+        self.q = self.p * np.array((1.0, 1.0, LEVER))  # turn in grasp-point metres
+        u = np.diff(self.q, axis=0)
+        u /= np.maximum(np.linalg.norm(u, axis=1, keepdims=True), 1e-9)
+        # the turn at each inner waypoint, and the speed to pass it at
+        phi = np.arccos(np.clip((u[:-1] * u[1:]).sum(1), -1.0, 1.0)) if len(u) > 1 else np.zeros(0)
+        self.v_corner = v_max * np.clip(1.0 - phi / 1.2, 0.15, 1.0)
+        self.v_max, self.accel, self.look, self.dv, self.kp = v_max, accel, look, dv, kp
+        self.s, self.v, self.lag_max = 0.0, 0.0, 0.0
+        self.last = np.zeros(3) if last is None else np.array(last, float)
+
+    @property
+    def k(self) -> int:
+        return int(min(np.searchsorted(self.cum, self.s, side="right") - 1, len(self.len) - 1))
+
+    def done(self) -> bool:
+        return self.s >= self.total - 1e-3
+
+    def pose_at(self, s: float) -> np.ndarray:
+        s = min(max(s, 0.0), self.total)
+        k = int(min(np.searchsorted(self.cum, s, side="right") - 1, len(self.len) - 1))
+        return self.p[k] + (s - self.cum[k]) / self.len[k] * self.d[k]
+
+    def ref(self):
+        k = self.k
+        return self.pose_at(self.s), self.d[k] / self.len[k]
+
+    def _project(self, pose: np.ndarray) -> None:
+        """Move the progress s to the route point nearest to the pose (never back)."""
+        best, s_best = None, self.s
+        for k in range(len(self.len)):
+            if self.cum[k + 1] < self.s - 1e-9 or self.cum[k] > self.s + 1.5:
+                continue
+            a, b = self.q[k], self.q[k + 1]
+            x = pose * np.array((1.0, 1.0, LEVER))
+            t = float(np.clip(((x - a) * (b - a)).sum() / max(((b - a) ** 2).sum(), 1e-12), 0, 1))
+            dist = float(np.linalg.norm(x - (a + t * (b - a))))
+            s_k = self.cum[k] + t * self.len[k]
+            if s_k >= self.s - 1e-9 and (best is None or dist < best - 1e-9):
+                best, s_best = dist, s_k
+        self.s = max(self.s, s_best)
+
+    def twist(self, pose, dt: float, cap: float, meas=None):
+        pose = np.array(pose, float)
+        here = self.pose_at(self.s)
+        pose[2] = here[2] + (pose[2] - here[2] + math.pi) % (2 * math.pi) - math.pi
+        self._project(pose)
+        foot = self.pose_at(self.s)
+        off = foot - pose
+        lag = math.hypot(off[0], off[1]) + LEVER * abs(off[2])
+        self.lag_max = max(self.lag_max, lag)
+        e = self.pose_at(self.s + self.look) - pose
+        n = math.hypot(e[0], e[1]) + LEVER * abs(e[2])
+        rem = self.total - self.s + lag
+        v = min(self.v_max, math.sqrt(2 * self.accel * max(rem - 0.01, 0.0)), self.kp * n)
+        for j in range(1, len(self.len)):  # corners ahead: waypoint j
+            ahead = self.cum[j] - self.s
+            if ahead > 0:
+                v = min(v, math.sqrt(self.v_corner[j - 1] ** 2 + 2 * self.accel * ahead))
+        tw = e / n * v if n > 1e-6 else np.zeros(3)
+        if meas is not None:  # smoothed: the raw bar twist carries the wrists' swing, and
+            # adding it back to the command would feed that swing
+            m = np.asarray(meas, float)
+            self.meas = m if self.meas is None else self.meas + (m - self.meas) * (dt / self.tau)
+        base = self.last if meas is None else self.meas
+        step = tw - base
+        size = math.hypot(step[0], step[1]) + LEVER * abs(step[2])
+        lim = self.dv if meas is not None else 0.30 * dt
+        if size > lim:
+            tw = base + step * (lim / size)
+        speed = math.hypot(tw[0], tw[1]) + LEVER * abs(tw[2])
+        if speed > cap:
+            tw = tw * (cap / speed)
+        self.last, self.v = tw, speed
+        return tw
+
+
 class Pilot:
     """The planner and tracker of one trip. `twist(env)` gives the world bar twist to ask for now.
     known_range None: the whole scene is known from the start. Otherwise only the obstacles whose
@@ -155,8 +248,9 @@ class Pilot:
     keeping the speed."""
 
     def __init__(self, sc, params: Params, margins, known_range=None, v_max=0.42, wait=0.06,
-                 replan_lag=None):
+                 replan_lag=None, follow=None):
         self.wait, self.replan_lag = wait, replan_lag
+        self.follow = follow  # None: the clocked Tracker; a dict: Follower options
         self.sc, self.params, self.margins, self.range, self.v_max = sc, params, margins, \
             known_range, v_max
         self.space = ObsSpace.from_scene(sc)
@@ -203,14 +297,21 @@ class Pilot:
             v0 = 0.0 if self.tracker is None else self.tracker.v
             self.lag_max = max(self.lag_max, 0.0 if self.tracker is None else self.tracker.lag_max)
             if poses is not None:
-                self.tracker, self.margin = Tracker(poses, v_max=self.v_max, wait=self.wait,
-                                                    last=last, v0=v0), m
+                make = Tracker if self.follow is None else Follower
+                keep = getattr(self.tracker, "meas", None)
+                self.tracker, self.margin = make(poses, v_max=self.v_max, wait=self.wait,
+                                                 last=last, v0=v0, meas=keep,
+                                                 **(self.follow or {})), m
                 self.margins_used.append(m)
             else:
                 self.tracker = Tracker([bar, bar], last=last)  # no route known: stand still
                 self.margins_used.append(None)
                 self.stuck += 1
-        return self.tracker.twist(bar, self.params.decision_dt, self.cap)
+        if self.follow is None or not isinstance(self.tracker, Follower) \
+                or self.tracker.dv <= 0:  # dv <= 0: slew from its own last command
+            return self.tracker.twist(bar, self.params.decision_dt, self.cap)
+        meas = (*raw["bar_vel"][:2], raw["bar_angvel_world"][2])
+        return self.tracker.twist(bar, self.params.decision_dt, self.cap, meas)
 
 
 class RouteHint:
@@ -230,21 +331,46 @@ class RouteHint:
         self.rng = np.array([-1.0 if r is None else float(r) for r in rng])
         every = set(range(len(sc.obstacles)))
         self.known = [set(every) if self.rng[i] < 0 else set() for i in range(self.n)]
-        self.path = [None] * self.n
-        self.plans, self.fails = 0, 0
+        self.path, self.poses = [None] * self.n, [None] * self.n
+        self.plans, self.fails, self.cache = 0, 0, None
 
     def _plan(self, i: int, bar) -> None:
         view = dataclasses.replace(
             self.sc, obstacles=tuple(self.sc.obstacles[k] for k in sorted(self.known[i])),
             start_center=(bar[0], bar[1]), start_yaw=bar[2], meta=None)
-        poses, _ = plan(view, self.params, self.margins)
-        self.plans += 1
+        key = (frozenset(self.known[i]), tuple(round(v, 3) for v in bar))
+        if self.cache is not None and self.cache[0] == key:  # the other robot, same knowledge
+            poses = self.cache[1]
+        else:
+            poses, _ = plan(view, self.params, self.margins)
+            self.plans += 1
+            self.cache = (key, poses)
         if poses is None:  # no route from here with what is known: keep the old one, or the goal
             self.fails += 1
             if self.path[i] is None:
                 self.path[i] = np.array([bar[:2], self.sc.goal], float)
+                self.poses[i] = None
             return
         self.path[i] = np.array([q[:2] for q in poses], float)
+        self.poses[i] = [tuple(q) for q in poses]
+
+    def _blocked(self, i: int, bar) -> bool:
+        """True if the rest of robot i's route is not clear of what it knows now (exact swept
+        moves, as Pilot): only then is a new route worth its search."""
+        poses = self.poses[i]
+        if poses is None:
+            return True
+        p, c = self.path[i], np.array(bar[:2])
+        seg = p[1:] - p[:-1]
+        ln = np.maximum(np.hypot(seg[:, 0], seg[:, 1]), 1e-9)
+        f = np.clip(((c - p[:-1]) * seg).sum(1) / ln**2, 0.0, 1.0)
+        k = int(np.argmin(np.hypot(*(p[:-1] + f[:, None] * seg - c).T)))
+        view = dataclasses.replace(
+            self.sc, obstacles=tuple(self.sc.obstacles[j] for j in sorted(self.known[i])),
+            start_center=(bar[0], bar[1]), start_yaw=bar[2], meta=None)
+        rest = [tuple(bar)] + poses[k + 1:]
+        return any(not transition_clear(view, a, b, self.params, ROUTE_MARGIN)
+                   for a, b in zip(rest, rest[1:], strict=False))
 
     def _ahead(self, p: np.ndarray, c: np.ndarray) -> np.ndarray:
         """The point of path p nearest to c, then `ahead` metres further along it."""
@@ -279,7 +405,7 @@ class RouteHint:
                 seen = set(np.flatnonzero(near.any(0) if self.n == 1 else near[i]).tolist())
                 new = bool(seen - self.known[i])
                 self.known[i] |= seen
-            if self.path[i] is None or new:
+            if self.path[i] is None or (new and self._blocked(i, bar)):
                 self._plan(i, bar)
             out[i] = self._ahead(self.path[i], np.array(bar[:2]))
         if self.n == 1:
@@ -314,6 +440,9 @@ def main() -> None:
     ap.add_argument("--known-range", type=float, default=None)
     ap.add_argument("--margins", default="0.25,0.15,0.10,0.05")
     ap.add_argument("--v-max", type=float, default=0.42)
+    ap.add_argument("--follow", default="",
+                    help="LOOK,DV: use the Follower (heads for the route pose LOOK m ahead, asks "
+                         "for at most DV m/s more than the measured twist) instead of the Tracker")
     a = ap.parse_args()
     if a.key in (7, 9):
         raise SystemExit("keys 7 and 9 are not for this tool")
@@ -324,7 +453,11 @@ def main() -> None:
     for i, sc in list(enumerate(eval_scenes(a.kind, a.offset + a.n, params, a.key)))[a.offset:]:
         obs, info = env.reset(scene=sc)
         shapes = ShapeSet.of_scene(sc)
-        pilot = Pilot(sc, params, margins, a.known_range, a.v_max)
+        follow = None
+        if a.follow:
+            look, dv = (float(x) for x in a.follow.split(","))
+            follow = {"look": look, "dv": dv}
+        pilot = Pilot(sc, params, margins, a.known_range, a.v_max, follow=follow)
         min_gap, events = math.inf, []
         while True:
             tw = pilot.twist(env)
