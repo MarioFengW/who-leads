@@ -256,7 +256,7 @@ def main() -> None:
     g.add_argument("--follow", default="0.5,5",
                    help="LOOK,DV of next_ref.Follower; empty = the clocked Tracker")
     g.add_argument("--route-hint", type=float, default=0.0,
-                   help="D > 0: the inputs carry each robot's own route hint (train_ppo --route-hint)")
+                   help="D > 0: the inputs carry each robot's own route hint (as train_ppo)")
     g.add_argument("--driver", default="", help="model.zip of a learner that drives some trips")
     g.add_argument("--driver-share", type=float, default=1.0)
     g.add_argument("--driver-noise", type=float, default=0.05)
