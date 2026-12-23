@@ -123,12 +123,18 @@ def pool_spec(a) -> list[tuple[str, str]]:
     return [tuple(x.split("=", 1)) for x in a.pool.split(",")] if a.pool else []
 
 
+ROUTE = "route"  # the scripted partner that plans the way (route_partner.py)
+
+
 def scripted_spec(a) -> list[tuple[str, float]]:
     out = []
     for part in a.scripted.split(",") if a.scripted else []:
         style, _, w = part.partition(":")
-        if style not in STYLES:
-            raise SystemExit(f"--scripted: unknown style {style!r} (styles: {STYLES})")
+        if style not in STYLES and style != ROUTE:
+            raise SystemExit(f"--scripted: unknown style {style!r} "
+                             f"(styles: {(*STYLES, ROUTE)})")
+        if style == ROUTE and getattr(a, "critic_lane", False):
+            raise SystemExit("--critic-lane has no input for the scripted style route")
         try:
             weight = float(w or 1)
         except ValueError:
@@ -229,6 +235,14 @@ def load_pool(a) -> list[tuple]:
     return out
 
 
+def _scripted(style: str) -> Scripted:
+    if style != ROUTE:
+        return Scripted(style)
+    from route_partner import RoutePartner  # only a run that uses it loads it
+
+    return RoutePartner()
+
+
 def lane_partners(a, lane: int, pool: list[tuple] | None):
     """A lane's partners: its own state (a pool partner's Reader, a scripted partner's
     personality) on the worker's shared models."""
@@ -236,7 +250,7 @@ def lane_partners(a, lane: int, pool: list[tuple] | None):
     if kind == "pool":
         return [(name, actor, make_reader(cfg)) for name, actor, cfg in pool]
     if kind == "scripted":
-        return [(f"s:{style}", Scripted(style), w) for style, w in scripted_spec(a)]
+        return [(f"s:{style}", _scripted(style), w) for style, w in scripted_spec(a)]
     return None
 
 

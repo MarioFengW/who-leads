@@ -119,7 +119,9 @@ Trip records gain goal_shift / post_shift (+ post_seen) when on.
 Scripted partners (--scripted STYLE[:WEIGHT],... --scripted-lanes K): the K lanes after the pool
 lanes pair the learner with a scripted partner (partners.py: easy, firm, wrong, mild, changer,
 parker, offby, deform; offby replaces wrong in new mixes; deform = PROPOSAL B5), style drawn per trip by weight, its personality (compliance, speed, side) drawn per
-trip, learner in a random seat, one seat per lane. Counted under "<kind>@s:<style>".
+trip, learner in a random seat, one seat per lane. Counted under "<kind>@s:<style>". One more
+style, route (route_partner.py): a leader that plans the way round what has been sensed so far and
+follows it, compliance 0-0.3; firm on a trip without a route. Not with --critic-lane.
 
 Adaptive robots (Stage 2: lead or follow by feel; the earlier robots are "normal"):
 --reader W adds W windows of 0.2 s of the robot's own touch history; --reader-long L adds L windows
