@@ -72,14 +72,19 @@ def std_bounded(cls, cap: float):
     return StdBounded
 
 
-def correlate(model, rho: float) -> None:
+def correlate(model, rho: float, share: float = 0.0) -> None:
     """--noise-rho R (t148-next): the lanes' action noise becomes correlated in time. Each lane
     row keeps a unit-variance noise e that moves as e <- R e + sqrt(1 - R^2) z (z fresh normal
     draws), and the sampled action is mean + std * e. One decision is 0.04 s, so R = 0.96 holds a
     push for about a second. Each single action is still drawn from the same normal distribution
     the update assumes; only successive draws are related (Hollenstein et al., "Colored Noise in
     PPO", AAAI 2024, do this with another noise colour). Training loop only: saved models are
-    plain, and mean-action evaluation is unchanged."""
+    plain, and mean-action evaluation is unchanged.
+    --noise-share S (0-1, plain self-play runs only): the two robots of a lane (rows 2i, 2i+1)
+    get the same push on the bar to the share S: robot 1's fresh draw becomes S * (robot 0's
+    draw seen from robot 1's frame: forward and left flip, turn stays) + sqrt(1 - S^2) * its
+    own. Independent noise of a useful size pulls the two wrists apart (grip lost); a shared
+    push moves the pair together. Nothing is shared at test time."""
     import math
 
     import torch
@@ -87,10 +92,14 @@ def correlate(model, rho: float) -> None:
     dist = model.policy.action_dist
     state = {"e": None}
     keep = math.sqrt(1.0 - rho * rho)
+    own = math.sqrt(1.0 - share * share)
+    flip = torch.tensor((-1.0, -1.0, 1.0))
 
     def sample():
         d = dist.distribution
         z = torch.randn_like(d.mean)
+        if share > 0 and z.shape[0] % 2 == 0:
+            z[1::2] = share * z[0::2] * flip + own * z[1::2]
         e = state["e"]
         e = z if e is None or e.shape != z.shape else rho * e + keep * z
         state["e"] = e

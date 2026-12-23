@@ -807,6 +807,9 @@ def main() -> None:
                     help="t148-next: R in (0, 1) = action noise correlated in time (noise.correlate; "
                          "0.96 holds a push about 1 s). 0 = off, fresh noise every decision. Not "
                          "with --fast-collect")
+    ap.add_argument("--noise-share", type=float, default=0.0,
+                    help="t148-next: S in (0, 1] = the two robots of a self-play lane share their "
+                         "action noise to this degree (noise.correlate; plain self-play runs only)")
     ap.add_argument("--route-hint", type=float, default=0.0,
                     help="t148-next: D > 0 = each robot's goal channels show the point D metres "
                          "ahead on a route it plans itself from the obstacles it has had in view "
@@ -916,12 +919,15 @@ def main() -> None:
 
         scale_head(model, args.head_scale.split(","))
     apply_std_args(model, args)
-    if args.noise_rho > 0:
+    if args.noise_rho > 0 or args.noise_share > 0:
         if args.fast_collect:
-            raise SystemExit("--noise-rho needs SB3's own collection loop (no --fast-collect)")
+            raise SystemExit("--noise-rho/--noise-share need SB3's own collection loop "
+                             "(no --fast-collect)")
+        if args.noise_share > 0 and (args.pool or args.scripted):
+            raise SystemExit("--noise-share is for plain self-play runs")
         from noise import correlate
 
-        correlate(model, args.noise_rho)
+        correlate(model, args.noise_rho, args.noise_share)
     if args.reader_norm_init:
         norm_init.init_added_channels(args, model, venv, warm, out)
     model.set_logger(configure(str(out), ["csv"]))
