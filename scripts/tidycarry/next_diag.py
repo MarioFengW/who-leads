@@ -20,6 +20,10 @@ Probes (each off by default; a run with none is the deterministic self pair of c
   --range R           the robots list obstacles within R metres (spec: 4)
   --time-limit T      trip limit in seconds (the robots' time input stays relative to 45 s)
   --light             no per-decision record (smaller file)
+  --see first|none    the robots are shown only obstacle 0 (the one planted on the start-goal
+                      line of a blocked scene) or no obstacle; walls stay; the physics keeps all
+  --keep first        the scene itself keeps only obstacle 0 (the others are removed for real)
+  --torch-seed N      seed of the action sampling (--stochastic)
 """
 
 from __future__ import annotations
@@ -43,7 +47,7 @@ from reward import ShapeSet, bar_outline, body_footprints  # noqa: E402
 from train_ppo import eval_scenes, run_params, task_of  # noqa: E402
 
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
-from who_leads.envs.tidycarry.obs import N_NEAREST, POS_SCALE, SLOT_SIZE  # noqa: E402
+from who_leads.envs.tidycarry.obs import N_NEAREST, POS_SCALE, SLOT_SIZE, ObsSpace  # noqa: E402
 from who_leads.envs.tidycarry.scene import route_length  # noqa: E402
 
 
@@ -83,12 +87,17 @@ def main() -> None:
     ap.add_argument("--range", type=float, default=None)
     ap.add_argument("--time-limit", type=float, default=None)
     ap.add_argument("--light", action="store_true")
+    ap.add_argument("--see", default="all", choices=("all", "first", "none"))
+    ap.add_argument("--keep", default="all", choices=("all", "first"))
+    ap.add_argument("--torch-seed", type=int, default=None)
     a = ap.parse_args()
     if a.key in (7, 9):
         raise SystemExit("keys 7 and 9 are not for this tool")
     import torch
 
     torch.set_num_threads(1)
+    if a.torch_seed is not None:
+        torch.manual_seed(a.torch_seed)
     seats = [ce.make_seat(a.model), ce.make_seat(a.model)]
     params = run_params(seats[0].cfg, "spec")
     if a.range is not None:
@@ -100,9 +109,15 @@ def main() -> None:
     for i, sc in enumerate(eval_scenes(a.kind, a.n, params, a.key)):
         own_limit = None
         full = sc
+        if a.keep == "first":
+            sc = dataclasses.replace(sc, obstacles=sc.obstacles[:1])
         if a.time_limit is not None:
             own_limit, sc = sc.time_limit_s, dataclasses.replace(sc, time_limit_s=a.time_limit)
         obs, info = env.reset(scene=sc)
+        if a.see != "all":  # what the robots are shown, not what is there
+            shown = sc.obstacles[:1] if a.see == "first" else ()
+            env.obs_space = ObsSpace.from_scene(dataclasses.replace(sc, obstacles=shown))
+            obs = env.observe()
         shapes = ShapeSet.of_scene(sc)
         for j, x in enumerate(seats):
             x.reset(env, j, rng)
