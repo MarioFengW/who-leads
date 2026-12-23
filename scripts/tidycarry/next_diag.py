@@ -49,6 +49,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "src"))
 
 import cross_eval as ce  # noqa: E402
+import next_ref  # noqa: E402
 from analyze_run import describe, phase  # noqa: E402
 from reward import ShapeSet, bar_outline, body_footprints  # noqa: E402
 from train_ppo import eval_scenes, run_params, task_of  # noqa: E402
@@ -79,76 +80,6 @@ def inflate(o: np.ndarray, d: float) -> np.ndarray:
     return o
 
 
-class Carrot:
-    """The route hint of --carrot: the point D metres ahead of the bar on a route planned from what
-    has been sensed so far."""
-
-    def __init__(self, sc, params, ahead: float, rng: float, margins):
-        from who_leads.envs.tidycarry.obs import ObsSpace as Space
-
-        self.sc, self.params, self.ahead, self.rng, self.margins = sc, params, ahead, rng, margins
-        self.space = Space.from_scene(sc)
-        self.known = set(range(len(sc.obstacles))) if rng < 0 else set()
-        self.path, self.margin, self.plans, self.fails = None, None, 0, 0
-
-    def _plan(self, bar) -> None:
-        import next_ref
-
-        view = dataclasses.replace(
-            self.sc, obstacles=tuple(self.sc.obstacles[k] for k in sorted(self.known)),
-            start_center=(bar[0], bar[1]), start_yaw=bar[2], meta=None)
-        poses, m = next_ref.plan(view, self.params, self.margins)
-        self.plans += 1
-        if poses is None:  # no route from here with what is known: keep the old one, or the goal
-            self.fails += 1
-            if self.path is None:
-                self.path = np.array([bar[:2], self.sc.goal], float)
-            return
-        self.path, self.margin = np.array([p[:2] for p in poses], float), m
-
-    def point(self, env) -> np.ndarray:
-        raw = env.raw_state()
-        bar = (float(raw["bar_pos"][0]), float(raw["bar_pos"][1]), float(env.bar_yaw()))
-        new = False
-        if self.rng >= 0:
-            pts = np.array([complex(*p[:2]) for p in raw["robot_pose"]])
-            near = (self.space.distances(pts)[:, self.space.n_walls:] <= self.rng).any(0)
-            seen = set(np.flatnonzero(near).tolist())
-            new = bool(seen - self.known)
-            self.known |= seen
-        if self.path is None or new:
-            self._plan(bar)
-        # the point of the path nearest to the bar centre, then `ahead` metres further along it
-        p, c = self.path, np.array(bar[:2])
-        seg = p[1:] - p[:-1]
-        ln = np.maximum(np.hypot(seg[:, 0], seg[:, 1]), 1e-9)
-        f = np.clip(((c - p[:-1]) * seg).sum(1) / ln**2, 0.0, 1.0)
-        foot = p[:-1] + f[:, None] * seg
-        k = int(np.argmin(np.hypot(*(foot - c).T)))
-        left = self.ahead
-        at = foot[k]
-        while True:
-            rest = float(np.hypot(*(p[k + 1] - at)))
-            if rest >= left:
-                return at + (p[k + 1] - at) * (left / max(rest, 1e-9))
-            left -= rest
-            k += 1
-            at = p[k]
-            if k >= len(p) - 1:
-                return p[-1]
-
-
-def with_carrot(o: np.ndarray, env, point: np.ndarray) -> np.ndarray:
-    """The observation with the goal channels (26-27, own frame, / POS_SCALE) pointing at `point`."""
-    o = o.copy()
-    for i, (x, y, yaw) in enumerate(np.asarray(env.raw_state()["robot_pose"], float)):
-        dx, dy = point[0] - x, point[1] - y
-        c, s = math.cos(-yaw), math.sin(-yaw)
-        o[i, 26] = (dx * c - dy * s) / POS_SCALE
-        o[i, 27] = (dx * s + dy * c) / POS_SCALE
-    return o
-
-
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
@@ -169,6 +100,8 @@ def main() -> None:
     ap.add_argument("--torch-seed", type=int, default=None)
     ap.add_argument("--carrot", type=float, default=0.0)
     ap.add_argument("--carrot-range", type=float, default=4.0)
+    ap.add_argument("--carrot-shared", action="store_true",
+                    help="one route from what either robot has sensed (the first probe)")
     ap.add_argument("--carrot-margins", default="0.3,0.2,0.1,0.05")
     a = ap.parse_args()
     if a.key in (7, 9):
@@ -199,8 +132,10 @@ def main() -> None:
             env.obs_space = ObsSpace.from_scene(dataclasses.replace(sc, obstacles=shown))
             obs = env.observe()
         shapes = ShapeSet.of_scene(sc)
-        carrot = Carrot(sc, params, a.carrot, a.carrot_range,
-                        [float(x) for x in a.carrot_margins.split(",")]) if a.carrot else None
+        hint = next_ref.RouteHint(
+            sc, params, a.carrot, a.carrot_range,
+            [float(x) for x in a.carrot_margins.split(",")], shared=a.carrot_shared) \
+            if a.carrot else None
         for j, x in enumerate(seats):
             x.reset(env, j, rng)
         events, dec = [], []
@@ -208,8 +143,8 @@ def main() -> None:
         g0 = list(g)
         while True:
             o = inflate(ce.policy_obs(env, obs, own_limit), a.inflate)
-            if carrot is not None:
-                o = with_carrot(o, env, carrot.point(env))
+            if hint is not None:
+                o = hint.apply(env, o.copy())
             if a.stochastic:
                 act = np.stack([
                     x.model.predict(x.norm.normalize_obs(o[j:j + 1]), deterministic=False)[0][0]
@@ -247,8 +182,8 @@ def main() -> None:
                     "straight": round(math.dist(sc.start_center, sc.goal), 3),
                     "events": [e for e in events if not e.startswith("touch")][:6],
                     "gap0": [round(x, 3) for x in g0], "gap_end": [round(x, 3) for x in g]})
-        if carrot is not None:
-            row.update({"plans": carrot.plans, "plan_fails": carrot.fails, "margin": carrot.margin})
+        if hint is not None:
+            row.update({"plans": hint.plans, "plan_fails": hint.fails})
         trips.append({"row": row, "dec": dec})
         print(i, row["outcome"], row["phase"], row["time"], flush=True)
     ok = sum(t["row"]["outcome"] == "success" for t in trips)

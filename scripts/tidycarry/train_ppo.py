@@ -800,6 +800,10 @@ def main() -> None:
                          "warm start")
     ap.add_argument("--std-max", type=float, default=None,
                     help="hold every action's noise (standard deviation) at or below S")
+    ap.add_argument("--route-hint", type=float, default=0.0,
+                    help="t148-next: D > 0 = each robot's goal channels show the point D metres "
+                         "ahead on a route it plans itself from the obstacles it has had in view "
+                         "(lanes.set_route_hint; 0 = off, the goal itself)")
     ap.add_argument("--noise-ramp", type=int, default=0, help="wrist noise 0->full over N steps")
     ap.add_argument("--r-success", type=float, default=10.0)
     ap.add_argument("--r-fail", type=float, default=5.0)

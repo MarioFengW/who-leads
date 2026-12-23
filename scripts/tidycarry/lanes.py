@@ -65,7 +65,21 @@ def _obs(env: TidyCarryEnv, obs: np.ndarray) -> np.ndarray:
     out = np.empty((2, obs.shape[1] + 1), np.float32)  # the concatenation, in place
     out[:, :-1] = obs
     out[:, -1] = left  # rounded to float32 as np.full did
-    return out
+    hint = getattr(env, "route_hint", None)  # --route-hint (t148-next): own route, goal channels
+    return out if hint is None else hint.apply(env, out)
+
+
+def set_route_hint(env: TidyCarryEnv, scene, ahead: float) -> None:
+    """--route-hint D: from this trip on each robot's goal channels show the point D metres ahead
+    on a route it plans itself from the obstacles it has had in its own view (next_ref.RouteHint).
+    0 = off (the attribute is cleared)."""
+    if ahead <= 0:
+        env.route_hint = None
+        return
+    from next_ref import RouteHint  # here: next_ref imports train_ppo, which imports this module
+
+    env.route_hint = RouteHint(scene, env.params, ahead, env.params.obstacle_range,
+                               (0.3, 0.2, 0.1, 0.05))
 
 
 try:  # the ufunc np.clip calls for float arrays with both bounds (numpy._core._methods._clip)
@@ -392,6 +406,8 @@ class Lane:
         else:  # the drawn trip's prefetched scene and model go unused (_plan drops them)
             kind = twin[0]
             obs, info = env.reset(scene=twin[1])
+        if getattr(self.a, "route_hint", 0.0) > 0:
+            set_route_hint(env, env.scene, self.a.route_hint)
         self._plan()
         if self.reader:
             self.reader.reset()

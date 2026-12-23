@@ -37,7 +37,7 @@ from reward import ShapeSet, bar_outline, body_footprints  # noqa: E402
 from train_ppo import eval_scenes, task_of  # noqa: E402
 
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
-from who_leads.envs.tidycarry.obs import ObsSpace  # noqa: E402
+from who_leads.envs.tidycarry.obs import POS_SCALE, ObsSpace  # noqa: E402
 from who_leads.envs.tidycarry.params import Params  # noqa: E402
 from who_leads.envs.tidycarry.scene import (  # noqa: E402
     ROUTE_MARGIN,
@@ -211,6 +211,89 @@ class Pilot:
                 self.margins_used.append(None)
                 self.stuck += 1
         return self.tracker.twist(bar, self.params.decision_dt, self.cap)
+
+
+class RouteHint:
+    """A route hint for each robot: the point D metres ahead of the bar on a route planned from the
+    obstacles that robot itself has had within `rng` of its own base so far (rng < 0: all of them
+    from the start; shared=True: one route from what either robot has sensed, the first probe of
+    next_diag). `apply(env, o)` writes it over the goal channels (26-27: the goal in the robot's
+    own frame / POS_SCALE), so a robot that heads for its "goal" heads along its own route. The two
+    robots may plan different routes: nothing is passed between them."""
+
+    def __init__(self, sc, params: Params, ahead: float, rng: float, margins, shared=False):
+        self.sc, self.params, self.ahead, self.margins = sc, params, ahead, margins
+        self.space = ObsSpace.from_scene(sc)
+        self.n = 1 if shared else 2
+        # rng: one range, or one per robot (Params.obstacle_range); None or < 0 = everything
+        rng = [rng, rng] if rng is None or np.isscalar(rng) else list(rng)
+        self.rng = np.array([-1.0 if r is None else float(r) for r in rng])
+        every = set(range(len(sc.obstacles)))
+        self.known = [set(every) if self.rng[i] < 0 else set() for i in range(self.n)]
+        self.path = [None] * self.n
+        self.plans, self.fails = 0, 0
+
+    def _plan(self, i: int, bar) -> None:
+        view = dataclasses.replace(
+            self.sc, obstacles=tuple(self.sc.obstacles[k] for k in sorted(self.known[i])),
+            start_center=(bar[0], bar[1]), start_yaw=bar[2], meta=None)
+        poses, _ = plan(view, self.params, self.margins)
+        self.plans += 1
+        if poses is None:  # no route from here with what is known: keep the old one, or the goal
+            self.fails += 1
+            if self.path[i] is None:
+                self.path[i] = np.array([bar[:2], self.sc.goal], float)
+            return
+        self.path[i] = np.array([q[:2] for q in poses], float)
+
+    def _ahead(self, p: np.ndarray, c: np.ndarray) -> np.ndarray:
+        """The point of path p nearest to c, then `ahead` metres further along it."""
+        seg = p[1:] - p[:-1]
+        ln = np.maximum(np.hypot(seg[:, 0], seg[:, 1]), 1e-9)
+        f = np.clip(((c - p[:-1]) * seg).sum(1) / ln**2, 0.0, 1.0)
+        foot = p[:-1] + f[:, None] * seg
+        k = int(np.argmin(np.hypot(*(foot - c).T)))
+        left, at = self.ahead, foot[k]
+        while True:
+            rest = float(np.hypot(*(p[k + 1] - at)))
+            if rest >= left:
+                return at + (p[k + 1] - at) * (left / max(rest, 1e-9))
+            left -= rest
+            k += 1
+            at = p[k]
+            if k >= len(p) - 1:
+                return p[-1]
+
+    def points(self, env) -> np.ndarray:
+        """(2, 2): each robot's hint point in the world."""
+        raw = env.raw_state()
+        bar = (float(raw["bar_pos"][0]), float(raw["bar_pos"][1]), float(env.bar_yaw()))
+        near = None
+        if (self.rng >= 0).any():
+            pts = np.array([complex(*q[:2]) for q in raw["robot_pose"]])
+            near = self.space.distances(pts)[:, self.space.n_walls:] <= self.rng[:, None]
+        out = np.empty((2, 2))
+        for i in range(self.n):
+            new = False
+            if near is not None:
+                seen = set(np.flatnonzero(near.any(0) if self.n == 1 else near[i]).tolist())
+                new = bool(seen - self.known[i])
+                self.known[i] |= seen
+            if self.path[i] is None or new:
+                self._plan(i, bar)
+            out[i] = self._ahead(self.path[i], np.array(bar[:2]))
+        if self.n == 1:
+            out[1] = out[0]
+        return out
+
+    def apply(self, env, o: np.ndarray) -> np.ndarray:
+        pts = self.points(env)
+        for i, (x, y, yaw) in enumerate(np.asarray(env.raw_state()["robot_pose"], float)):
+            dx, dy = pts[i, 0] - x, pts[i, 1] - y
+            c, s = math.cos(-yaw), math.sin(-yaw)
+            o[i, 26] = (dx * c - dy * s) / POS_SCALE
+            o[i, 27] = (dx * s + dy * c) / POS_SCALE
+        return o
 
 
 def actions(tw, bar_yaw: float, params: Params) -> np.ndarray:
