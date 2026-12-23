@@ -263,6 +263,7 @@ from lanes import (  # noqa: E402, F401
     pool_spec,
     run_cfg,
     scripted_spec,
+    set_route_hint,
     transitions_per_step,
 )
 from noise import (  # noqa: E402, F401
@@ -594,11 +595,13 @@ def eval_scenes(kind: str, n: int, params: Params, key: int = EVAL_KEY,
 
 
 def evaluate(model, vecnorm, kind: str, n: int, params: Params,
-             mem: Reader | None = None, extra=None) -> list[dict]:
+             mem: Reader | None = None, extra=None, route_hint: float = 0.0) -> list[dict]:
+    """route_hint: the run's --route-hint, so the policy is scored on the input it trained on."""
     rows = []
     env = TidyCarryEnv(task_of(kind), params)
     for sc in eval_scenes(kind, n, params):
         obs, info = env.reset(scene=sc)
+        set_route_hint(env, sc, route_hint)  # 0 = off (clears it)
         if mem:
             mem.reset()
         while True:
@@ -1049,7 +1052,8 @@ def main() -> None:
         if teach.stage(args) == "teacher":  # both seats' partner state, as in the lanes
             def extra(env):
                 return teach.partner_state(env.raw_state(), teach.seat_ranges(env.params), (0, 1))
-        rows = evaluate(actor, actor_norm, kind, args.eval_n, params, make_reader(args), extra)
+        rows = evaluate(actor, actor_norm, kind, args.eval_n, params, make_reader(args), extra,
+                        route_hint=args.route_hint)
         report["rows"] += rows
         report["summary"][kind] = summarize(rows)
     (out / "eval.json").write_text(json.dumps(report, indent=1))

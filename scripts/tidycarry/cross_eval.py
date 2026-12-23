@@ -94,6 +94,10 @@ The robot is not told its range. Only when some robot of the call has the prefix
 - OUT.json meta.sight = {"seats": {NAME: {"range": R or null, "mirror", "model"}}} for every
   robot of the call ("model": the model path, null for script:), and meta.benchmark is false.
 Without the prefix, OUT.json is exactly as before.
+
+A model trained with --route-hint D (its cmd.txt says so) plays with its hint: its own goal channels
+show the point D m ahead on the route it plans itself (next_ref.RouteHint, with the range its seat
+senses); the other seat's input is unchanged.
 """
 
 from __future__ import annotations
@@ -201,6 +205,8 @@ class ModelSeat:
         self.model, self.norm, self.cfg = load(path)
         self.mirrored = mirrored
         self.reader = make_reader(self.cfg)
+        self.ahead = float(self.cfg.get("route_hint") or 0.0)  # trained with --route-hint D
+        self.hint = None  # this seat's own RouteHint, new every trip (reset)
         self.knock = None  # input channels set to normalized 0 (--knockout touch)
         if knockout == "touch":
             width = self.model.observation_space.shape[0]
@@ -216,11 +222,20 @@ class ModelSeat:
         self.seat = seat
         if self.reader:
             self.reader.reset()
+        if self.ahead > 0:  # as lanes.set_route_hint, but on this seat, not on the env
+            from next_ref import RouteHint  # here: only a hinted model needs it
+
+            self.hint = RouteHint(env.scene, env.params, self.ahead, env.params.obstacle_range,
+                                  (0.25, 0.1))
 
     def view(self, x: np.ndarray) -> np.ndarray:
         return mirror_obs(x) if self.mirrored else x
 
     def act(self, env, o: np.ndarray) -> np.ndarray:
+        if self.hint is not None:  # own row only, on a copy: the partner's input is its own
+            own = self.hint.apply(env, o.copy())[self.seat]
+            o = o.copy()
+            o[self.seat] = own
         v = self.view(o)
         v = self.reader.obs(v) if self.reader else v
         x = self.norm.normalize_obs(v[self.seat:self.seat + 1])
