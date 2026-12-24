@@ -1,0 +1,14 @@
+
+P3S
+  stuck inputs at 0.3-0.7 m (n 355): rest point to true goal 10/50/90% [0.21 0.56 1.17], within 0.25 m 0.15 | command with the bar put exactly on the goal, median 0.23
+  success inputs at 0.3-0.7 m (n 450): rest point to true goal 10/50/90% [0.33 0.81 1.32], within 0.25 m 0.06 | command with the bar put exactly on the goal, median 0.38
+  stuck rate by goal direction from the own bar axis when first within 1 m (0 = toward the partner, 180 = behind the learner), episodes that end stuck or successful:
+     {'0-45': '0.57 (n 148)', '45-90': '0.70 (n 64)', '90-135': '0.66 (n 135)', '135-180': '0.15 (n 2053)'}
+  remaining way (vector in the bar frame) read off by a linear map, held-out scenes, RMS error (m), by seed: {'input': array([0.113, 0.125, 0.1  , 0.12 ]), 'hidden': array([0.21 , 0.207, 0.181, 0.202])} | spread of the way itself 0.66
+
+P5H
+  stuck inputs at 0.3-0.7 m (n 349): rest point to true goal 10/50/90% [0.21 0.61 1.18], within 0.25 m 0.12 | command with the bar put exactly on the goal, median 0.23
+  success inputs at 0.3-0.7 m (n 450): rest point to true goal 10/50/90% [0.37 0.88 1.32], within 0.25 m 0.06 | command with the bar put exactly on the goal, median 0.41
+  stuck rate by goal direction from the own bar axis when first within 1 m (0 = toward the partner, 180 = behind the learner), episodes that end stuck or successful:
+     {'0-45': '0.57 (n 138)', '45-90': '0.59 (n 69)', '90-135': '0.52 (n 115)', '135-180': '0.11 (n 2116)'}
+  remaining way (vector in the bar frame) read off by a linear map, held-out scenes, RMS error (m), by seed: {'input': array([0.181, 0.093, 0.103, 0.096]), 'hidden': array([0.209, 0.204, 0.189, 0.202])} | spread of the way itself 0.62

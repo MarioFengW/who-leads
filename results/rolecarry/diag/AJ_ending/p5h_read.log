@@ -1,0 +1,23 @@
+12-24 01:12 all eight final.pt present
+002f3db004c04d2a08d44323a2fca3275a368a040544bf982197b7ed0ff5564b  results/rolecarry/diag/V4_eval/v4.py
+89ba6d07ad8c2c4283a73a8138e20f5c82c4ba9c5efa91c7af44a934326812ab  results/rolecarry/diag/AE_opening/open48.py
+19d0c7cda2b27ce98682ef2117764a5cb955cbdc0b9c0c392a7d915252c61834  results/rolecarry/diag/AJ_ending/end_eval.py
+f2fcdcbab761b98763c833ce987ab24fa473850a8748a481dc13eb023e665980  results/rolecarry/diag/AI_flf/flf_trace.py
+1536 episodes 34 s
+1536 episodes 293 s
+2592 episodes 254 s
+2592 episodes 258 s
+2592 episodes 366 s
+2592 episodes 508 s
+p5h_keys.jsonl: 3776 episodes, 151 s
+p5h_v3.jsonl: 6912 episodes, 317 s
+   3776 results/rolecarry/diag/V4_eval/p5h_keys.jsonl
+   6912 results/rolecarry/diag/V4_eval/p5h_v3.jsonl
+   1536 results/rolecarry/diag/AE_opening/open48_p5h.jsonl
+  12224 total
+-rw-r--r-- 1 b13902044 student 829685 Dec 24 01:22 results/rolecarry/diag/AJ_ending/p5h_end_0.json
+-rw-r--r-- 1 b13902044 student 832048 Dec 24 01:22 results/rolecarry/diag/AJ_ending/p5h_end_1.json
+-rw-r--r-- 1 b13902044 student 847842 Dec 24 01:26 results/rolecarry/diag/AJ_ending/p5h_end_2.json
+-rw-r--r-- 1 b13902044 student 845880 Dec 24 01:23 results/rolecarry/diag/AJ_ending/p5h_end_3.json
+-rw-r--r-- 1 b13902044 student 538636 Dec 24 01:17 results/rolecarry/diag/AJ_ending/p5h_lead_0.json
+12-24 01:26 episodes done

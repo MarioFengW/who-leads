@@ -1577,3 +1577,81 @@ Registered read: target missed (-0.072, limit -0.08), all keeps met; table in `P
   (-0.058 [-0.133, 0.022]). Sudden sideways change at 0.5 m/s2 0.43 vs 0.27 (+0.154 [-0.024, 0.326]). All intervals contain 0 except the `P5F` one.
 - **The main score does not follow the opening.** `F>L>F`: `P3S` 0.380, `P5F` 0.383, `P5G` 0.357, with 0.27-0.29 timeouts and 0.19-0.20 collisions in every arm. Two arms that improve the opening
   left it where it was, so its failures have another cause, not yet diagnosed.
+
+## AI. Why `F>L>F` fails (Dec 23, 22:00; `AI_flf/`, key 1, existing checkpoints, exploratory, nothing trained)
+
+Phases: A = partner passive, B = partner leads the longer way, C = partner passive again, the learner should finish. `P3S`, 384 episodes, 0.380 success;
+the traced replay reproduces the recorded outcome and time in 384 of 384. Intervals are 95% over scenes and seeds.
+
+- **Where the 0.62 is lost**: A 0.045, B 0.161 (drops 0.109, collisions 0.052), C 0.414 (**timeouts 0.286**, collisions 0.104, drops 0.023). Every timeout is in C.
+- **It does take over.** In the first second after the partner stops, its command along the route is already +0.66 to +0.80. Clearing its force memory at the switch
+  changes nothing (+0.008 [-0.013, 0.031]), nor do sampled actions (-0.008 [-0.036, 0.021]). So it is not stuck in "being led".
+- **It crawls at the end.** 80 of the 110 timeouts are within 1.5 m of the goal at under 0.15 m/s in the last 5 s, median 0.65 m of way left, in open space (clearance 1.26 m).
+  Bar speed at 0.5-1 m from the goal: 0.07 m/s in timeouts, 0.37 in successes.
+- **And it arrives late.** Phase B takes 19.8 s in timeouts, 9.8 s in successes, because the partner's way is longer (5.5 vs 3.5 m; the scene explains 0.54 of the variance), not because
+  the bar stands still. Time left at 1.5 m from the goal (a success needs 6-8 s from there): under 8 s in 0.24 of the timeouts, 8-12 s in 0.26, 12 s or more in 0.42, never there 0.09.
+- **What a cure could give** (only the part after the switch is replaced):
+
+  | From the switch on | Success, whole row | Difference |
+  |---|---|---|
+  | the policy (as is) | 0.380 | |
+  | a script does only the last metre | 0.458 | +0.078 [0.010, 0.161] |
+  | a script with the map does all of C | 0.456 | +0.076 [0.005, 0.148] |
+  | the policy with 90 s instead of 45 s | 0.586 | +0.206 [0.130, 0.292] |
+
+  So within 45 s the scripted endings are worth about +0.08. 79 of the 110 timeouts finish with 90 s (median 10.7 s late). The laptop demo's limit is already 90 s.
+- **A likely cause**: the "take over" penalty (`role_idle`) is switched off within 1 m of the goal. Arms with it on there have fewer timeouts over the 8 v3 rows
+  (`S2GB` against its control `S2IB` -0.048 [-0.078, -0.018]).
+- **But that term is no free gain, also on the v4 main score**: `S2GB` `F>L>F` 0.404 vs `S2IB` 0.339 (+0.065 [-0.018, 0.143]) and vs `P3S` 0.380 (+0.023 [-0.060, 0.102]);
+  collisions 0.236 vs `P3S` 0.173 (+0.062 [0.021, 0.109]). `P4MG` (2 seeds): `F>L>F` 0.307, collisions 0.238. It stays closed.
+- **Collisions in C**: 38 of 40 are the partner's robot, half within 3.7 s of the switch, most when the switch comes in a narrow place (0.30 at 0.15-0.30 m clearance, 0.01 above 0.6 m).
+  The scripted agent collides there more often (54 against 40).
+- **How hard the row is**: the privileged reference `role_oracle` reaches 0.115 (96 episodes, `V3_scorecard/cal1_accel025`), `geo` 0.073. 0.380 is far above both, and
+  the two scripted endings stop at about 0.46 (they are not perfect either).
+
+## AJ. Groundwork for an ending arm (Dec 23, 22:33; `AJ_ending/`, existing checkpoints, exploratory, nothing trained)
+
+- **Correction to AI**: a cured ending is worth more than the `F>L>F` row shows. With a script inside the last metre (partner passive), key 1, 144 scenes, `P3S`, 4 seeds:
+
+  | Row | `P3S` | last metre by a script | Difference |
+  |---|---|---|---|
+  | `follower` | 0.766 | 0.875 | +0.109 [0.073, 0.152] |
+  | `leader>follower` | 0.501 | 0.612 | +0.111 [0.076, 0.153] |
+  | `F>L>F` | 0.352 | 0.411 | +0.060 [0.020, 0.108] |
+  | the three together | 0.540 | 0.633 | **+0.093 [0.069, 0.119]** |
+
+  0.190 of these episodes are timeouts within 1.5 m of the goal. All 1,152 episodes shared with the registered rows are identical.
+- **The reward already prefers finishing; the policy has not learned it.** Training pool, 1,536 episodes: from the first crawl on, being made to finish returns +0.488 [+0.388, +0.593]
+  more under the unchanged reward (success 0.63 -> 0.86, collisions 0.007 -> 0.018, drops 0.007 -> 0.059). A crawl happens in 0.18 of the training episodes; it starts at a median 0.36 m,
+  just outside the 0.25 m success radius, nearly always with a passive or hesitant partner. Only 0.09 of the crawls are ended by the partner taking over, so it is not free-riding.
+- **A likely reason**: a small push there is hardly paid at once. Going 0.12 m/s faster at 0.36 m earns 0.033 per s of progress; the idle term is off inside 1 m. The large rewards
+  (hold 1, success 2) come only after crossing the radius and stopping. Not tested.
+- **`S2GB`'s extra collisions are not at the goal.** Five v3 rows, 5,760 replays (all identical to the record): beyond 2 m from the goal 0.219 vs `S2IB` 0.181, within 2 m 0.018 vs 0.015.
+  The ending term does nothing beyond 1 m, so they are either a spill-over in the shared network or chance (all collisions against `S2IB` +0.041 [-0.004, 0.093]).
+  Its ending gain is only partial: training timeouts -0.064 [-0.085, -0.042], episodes with 5 s or more of crawl 0.111 -> 0.072.
+- **Precision**: two different runs, 4 pairs, 144 scenes: half width about 0.024-0.038 on the three rows, 0.046-0.063 on `F>L>F` alone.
+
+## AK. Why paying the last metre did so little (Dec 24, 01:35; `AJ_ending/p5h_diag.py`, `stuck_*.py`, key 1, exploratory, after the registered read)
+
+`P3S`, `P5C`, `P5H`: 3,456 episodes each (`follower`, `leader>follower`, `F>L>F`, 144 scenes). Inputs near the goal recorded in 6,912 replays, all equal to the registered episodes.
+
+- **The crawl is smaller but still there.** Timeouts 0.25-1.5 m from the goal: `P3S` 0.170, `P5C` 0.155, `P5H` 0.130 (against `P3S` -0.039 [-0.067, -0.013], against the control -0.025
+  [-0.078, +0.027]). Collisions and drops did not rise. The two fine-tunes of one parent drift apart by up to 0.1 in this number, which is why the interval was wide.
+- **It is not chance.** The three arms get stuck in the same scenes (correlation 0.63-0.69 over scenes); a quarter of the scenes holds 0.72 of the `P5H` cases.
+- **It depends on where the goal lies from the bar.** Behind the learner it pulls the bar lengthwise and finishes; with the rest of the way to the side it hardly tries:
+
+  | Goal direction (180 = straight behind the learner, 0 = toward the partner) | 0-45 | 45-90 | 90-135 | 135-180 |
+  |---|---|---|---|---|
+  | command toward the goal at 0.3-0.7 m, `P3S` (share of full speed) | 0.14 | 0.06 | 0.16 | **0.52** |
+  | the same, `P5H` | 0.19 | 0.08 | 0.24 | **0.61** |
+  | ends stuck, by direction when first within 1 m, `P3S` (stuck or successful episodes) | 0.57 | 0.70 | 0.66 | **0.15** |
+  | the same, `P5H` | 0.57 | 0.59 | 0.52 | **0.11** |
+
+  Most stuck episodes that began with the goal behind end with it to the side (0.71 `P3S`, 0.59 `P5H`): it slides past, closest at a median 0.3 m, and does not correct.
+- **A sideways rest can be closed**: in the 394 `P3S` episodes stuck that way, a script acting inside the last metre succeeds in 0.59 and drops in 0.01.
+- **Not the cause**: force and force memory set to zero (command toward the goal +0.10 -> +0.12); "already moving" (+0.13). Hiding the obstacles helps a little (+0.19).
+- **A guess that the control ruled out**: the command of stuck episodes vanishes at a point a median 0.56 m off the goal, which looked like a wrong idea of where the goal is. Successful episodes'
+  inputs show the same (0.81 m). So the policy never aims at the goal precisely; it gets there because the usual approach carries it in.
+- **A possible reason, not tested**: the actor gets the goal from its own base, divided by 5, so 0.3 m is 0.06 in the input, and must itself subtract the bar's position. From its hidden layer the
+  remaining way can be read to 0.18-0.21 m RMS (linear map, held-out scenes), from its inputs to 0.09-0.18 m; the success radius is 0.25 m. Only the critic ever got this vector directly (`--critic-goal`).
+  The other possible reason is too little practice with sideways endings.

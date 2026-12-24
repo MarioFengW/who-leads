@@ -1825,3 +1825,80 @@ independent). So a narrow miss is weak evidence of harm, but it still means "not
 - Every `P5G` seed is below the `P3S` mean, but the seed ranges touch (0.185-0.234 against 0.221-0.310), and a fifth of the presses still tears the bar.
 - The main score did not move, so even a pass would have been a gain on the opening only.
 - Diagnosis: `SUMMARY.md` AH.
+
+## Decision (Dec 23, 23:18): `P5H`, paying the last metre — REGISTERED (user approved: "同意，開始")
+
+Registered as drafted at 22:33, text below unchanged, before the option existed and before any run.
+
+**Problem.** When the partner is passive in the end, `P3S` creeps to a halt just outside the goal: 0.190 of the episodes in `follower`, `leader>follower` and `F>L>F` time out within
+1.5 m of it. A cured last metre is worth +0.093 [0.069, 0.119] success over these rows (`SUMMARY.md` AI, AJ).
+**Cause addressed.** Finishing is already worth +0.49 more return than creeping, so the goal of the reward is right, but the pay for a small push there is tiny (0.033 per s).
+
+**One variable:** new training reward `--r-final-pay 1.0` (default 0 = off).
+- While the partner is not leading: + 1.0 x (phi(new) - phi(old)), phi = max(0, 1 - d / 1 m), d = straight distance from the bar centre to the goal.
+- In words: the last metre pays 1.0 more in total, spread evenly over the way (0.12 per s for the same small push, about 4 x today's). Going back out costs the same amount.
+- It pays for the bar's movement, not for the command, so pushing without moving earns nothing. Nothing changes beyond 1 m or while the partner leads.
+- 1.0 is the size of the hold reward. It is the only value tried and will not be tuned. No change to the policy's inputs, partners or evaluation.
+
+**Runs: a paired fine-tune instead of a new training**, 8 runs, 40M steps each, one per host, about 1.5 h:
+- `P5H_s72 / s73 / s78 / s79`: start from `P3S` of the same seed (`--init`, actor and critic), with the new term.
+- `P5C_s72 / s73 / s78 / s79`: the same start, seed and steps **without** the term. This is the control: it takes out the effect of just training longer.
+- Everything else as `P3S`, except what a continued run needs: std cap constant at 0.15 (its final value) and no start curriculum (all `P3S` workers had ended it).
+
+**Checks before the launch**: (1) term off: observations, critic inputs and rewards identical to the current code (hash). (2) New tests: paid only inside 1 m and only while the partner does
+not lead; out and back sums to zero; no jump when the partner starts or stops leading. (3) After `--init` and 0 steps the policy plays exactly like its parent. (4) Full test suite.
+(5) `P5H` and `P5C` configs differ only in name and this term. (6) Verdict coded, dry-run with `S2GB` against `S2IB` as stand-ins, hash locked, before any run ends.
+
+**Read once, when all eight are done** (key 1, 95% intervals over scenes and seeds, seeds paired by parent)
+
+| | Quantity | Limit |
+|---|---|---|
+| Target | success, `follower` + `leader>follower` + `F>L>F` together, **144 scenes**, against `P5C` | at least 0.04 higher **and** interval above 0 |
+| Keep | `F>L>F` success, 144 scenes, against `P3S` | at most 0.03 lower |
+| Keep | gate A1 (leads and follows) | both >= 0.5 |
+| Keep | `FOLLOW_strong`, against `P3S` | at most 0.05 lower |
+| Keep | collisions, 8 v3 rows, against `P3S` | at most 0.03 higher |
+| Keep | clean drops, 8 v3 rows, against `P3S` | at most 0.01 higher |
+| Keep | avoidable own fault (B1), against `P3S` | at most 0.03 higher |
+| Keep | opening drops, 48 scenes, against `P3S` | at most 0.05 higher |
+| Keep | hint < intention < command | in every seed |
+
+- *Target and all keeps met*: candidate for the single key-4 read, if the user agrees. *Target met, a keep missed*: trade-off, not promoted. *Target missed*: diagnose, no tuning.
+- *Reported, no verdict*: `P5C` against `P3S` (does training longer help by itself?), timeouts within 1.5 m, crawl time, each row alone, force while the partner leads inside the last metre, A3, A4, B5, B6.
+
+**How sharp this is.** Half width on the target about 0.03; a true gain of 0.05 (half of what is possible) is found about 7 times in 10. `F>L>F` alone cannot show such a gain
+(half width about 0.05). With this many keeps an arm equal to `P3S` misses one by chance about 1 time in 4.
+
+**Three checks**
+1. Principles: one variable, own control, 4 pairs, rule first. It concerns taking over when the partner stops, the main aim; it is not a scripted ending bolted on at run time.
+2. Cheating: the goal and the bar are already in the policy's input. Who leads is used only in the training reward, as in the terms before it.
+3. Blind spots: (a) *Closed line*: `S2GB` / `P4MG` also strengthened the ending and had more collisions. New here: it pays movement instead of punishing a weak command, and it starts from `P3S`; their
+   extra collisions lay beyond 2 m, unexplained, hence the collision keep. (b) *Pushier near the goal*: it could rush the last metre while a person still wants something else there; only taps,
+   following and the opening are tested, not that case. (c) *Paid for being taken back*: if a leading partner carries the bar out and stops, coming back is paid again; the learner cannot cause this
+   with a passive partner. (d) *Warm starts* failed here before (`S2W`: over-driving), then from a stage-1 leader with a new partner pool; here pool and task stay the same, and `P5C` shows any drift.
+   (e) *Fine-tuning may be too short* to leave a habit; a miss would not prove the idea wrong. (f) *Key 1 again*, also used to find the problem; a claim needs key 4.
+
+**Not chosen**: `--r-role-idle-final 1` on `P3S` (cures about a third, closed twice); a higher time cost (speeds up everything, also near obstacles); more starts near the goal (0.18 of the training episodes
+already meet the crawl); a script for the last metre at run time (needs to know who leads, and is a second personality).
+
+### Read of `P5H` (Dec 24, 01:26; once, `AJ_ending/score_p5h.py`, `V4_eval/read_p5h.log`): TARGET MISSED, not promoted
+
+Checked first: 12,224 v4 / v3 / opening episodes and 11,904 ending episodes, no errors, all locked hashes equal; `P3S` measured again identical in 3,456 of 3,456.
+
+| | Quantity | `P5H` | reference | Difference (95%) | |
+|---|---|---|---|---|---|
+| Target | success, 3 rows, 144 scenes, vs `P5C` | 0.586 | 0.554 | **+0.032 [-0.019, +0.083]**, needed >= 0.04 and above 0 | **missed** |
+| Keep | `F>L>F`, 144 scenes, vs `P3S` | 0.378 | 0.352 | +0.026 [-0.016, +0.066] | met |
+| Keep | gate A1 (leads / follows) | 0.704 / 0.672 | 0.635 / 0.698 | both >= 0.5 | met |
+| Keep | `FOLLOW_strong` | 0.672 | 0.698 | -0.026 [-0.089, +0.036] | met |
+| Keep | collisions, 8 rows | 0.170 | 0.173 | -0.003 [-0.030, +0.025] | met |
+| Keep | clean drops, 8 rows | 0.036 | 0.028 | +0.008 [-0.009, +0.025] | met, close to 0.01 |
+| Keep | avoidable own fault | 0.068 | 0.068 | +0.000 [-0.022, +0.021] | met |
+| Keep | opening drops, 48 scenes | 0.248 | 0.273 | -0.025 [-0.074, +0.020] | met |
+| Keep | hint < intention < command | | | 4 of 4 seeds | met |
+
+- Verdict as registered: diagnose, no tuning of 1.0, no key 4. `P3S` stays the main policy.
+- No verdict attached: against `P3S` the three rows gain +0.046 [+0.017, +0.072] (all four seeds up), but the control alone moves by +0.014 [-0.042, +0.069] and by up to 0.075 in a single seed,
+  so this cannot be credited to the new term. Training 40M steps longer does not help reliably.
+- Three of four pairs are better than their control, s79 is worse (0.596 vs 0.626). The interval was wider than planned (half width 0.051 instead of 0.03): the fine-tunes drifted apart more than expected.
+- Diagnosis: `SUMMARY.md` AK.

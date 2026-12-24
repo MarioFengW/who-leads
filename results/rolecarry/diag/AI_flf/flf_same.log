@@ -1,0 +1,5 @@
+the 110 timeouts under geo1m: {'collision': 2, 'success': 35, 'timeout': 73}
+the 110 timeouts under geo: {'collision': 20, 'detach': 17, 'success': 37, 'timeout': 36}
+the 110 timeouts under long: {'collision': 2, 'success': 79, 'timeout': 29}
+successes lost under geo1m: 5 of 146 | under geo: 14
+timeouts that finish with 90 s: extra seconds beyond 45, quartiles [ 2.8  5.7 10.7 18.4 26.2]

@@ -1,0 +1,20 @@
+TRAINING POOL, whole episodes
+  S2IB own    success 0.530 collision 0.178 detach 0.099 timeout 0.193 | return +0.560 | episodes with a crawl 0.237, crawl s per such episode 6.9, episodes crawling >= 5 s 0.111
+        collisions by distance to goal: {'<1': 0.013, '<2': 0.0026, '<99': 0.1628} | by leader: {'partner leads': 0.1061, 'partner does not': 0.0723}
+  S2GB own    success 0.569 collision 0.184 detach 0.118 timeout 0.129 | return +0.563 | episodes with a crawl 0.195, crawl s per such episode 5.4, episodes crawling >= 5 s 0.072
+        collisions by distance to goal: {'<1': 0.0117, '<2': 0.0104, '<99': 0.1615} | by leader: {'partner leads': 0.0938, 'partner does not': 0.0898}
+  P3S  own    success 0.595 collision 0.154 detach 0.092 timeout 0.160 | return +0.642 | episodes with a crawl 0.177, crawl s per such episode 6.5, episodes crawling >= 5 s 0.075
+        collisions by distance to goal: {'<1': 0.0072, '<2': 0.0052, '<99': 0.1413} | by leader: {'partner leads': 0.0885, 'partner does not': 0.0651}
+  P3S  nudge  success 0.635 collision 0.156 detach 0.101 timeout 0.108 | return +0.664 | episodes with a crawl 0.177, crawl s per such episode 1.3, episodes crawling >= 5 s 0.005
+        collisions by distance to goal: {'<1': 0.0098, '<2': 0.0046, '<99': 0.1413} | by leader: {'partner leads': 0.0885, 'partner does not': 0.0671}
+P3S crawls of 1 s or more: 227 how they end: {'at goal': 0.62, 'timeout': 0.26, 'moves on': 0.04, 'partner leads': 0.09, 'collision': 0.0} median length 4.9 clearance at the start [0.31 0.87 1.7 ] distance [0.25 0.36 0.68]
+  start: role head 0.36 partner family {'passive': 152, 'hesit': 61, 'steer': 4, 'steer/silent': 8, 'leader': 2}
+NUDGE against own, same episodes, from the first crawl on, unchanged reward
+  same first-crawl time: 1.0
+  return from there: own 0.77 nudge 1.26 | difference +0.488 [+0.388, +0.593] n 272
+  success   own 0.629 nudge 0.857
+  collision own 0.007 nudge 0.018
+  detach    own 0.007 nudge 0.059
+  timeout   own 0.357 nudge 0.066
+  only episodes with >= 5 s of crawl (chosen by own, so biased for the nudge): +1.034 [+0.880, +1.176] n 115
+S2GB - S2IB, same scenes and partners: {'success': '+0.039 [+0.014, +0.064] n 1536', 'collision': '+0.005 [-0.018, +0.028] n 1536', 'timeout': '-0.064 [-0.085, -0.042] n 1536'}

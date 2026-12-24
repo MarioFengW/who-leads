@@ -839,3 +839,19 @@ Newest first. Plan and decision rules: `PLAN.md`.
 - 17:57-18:05 (Dec 23) `P5G` finished (4 seeds, 120M steps) and was read once: **target missed by a small margin** (opening drops -0.072, limit -0.08), all keeps met, `P3S` stays.
   Diagnosis `SUMMARY.md` AH. Raw episodes packed (`V4_eval/episodes_p5.tar.gz`, `AE_opening/raw.tar.gz`), `P5F` / `P5G` checkpoints copied to `results/rolecarry/checkpoints/`,
   committed and pushed at the user's request. Key 4 untouched, nothing else trained.
+- 21:49-22:00 (Dec 23) At the user's request diagnosed `F>L>F` with existing checkpoints (`SUMMARY.md` AI): all timeouts come after the last hand-over; the policy takes over at once but crawls
+  in the last metre and arrives late after the partner's detour. A better ending is worth about +0.08 within 45 s; with 90 s (the demo's limit) success is 0.586. `S2GB` / `P4MG` stay closed.
+  Nothing trained, key 4 untouched, not committed.
+- 22:14-22:33 (Dec 23) At the user's request drafted the ending rule `P5H` in `PLAN.md` (**not registered**). Groundwork with existing checkpoints (`SUMMARY.md` AJ): a cured last metre is worth
+  +0.093 over three rows; the reward already prefers finishing. No change in `src/`, nothing trained, key 4 untouched, not committed.
+- 23:18-23:27 (Dec 23) `P5H` registered and started (user approved): reward option `--r-final-pay 1.0`, paired fine-tunes from `P3S`. Checks: term off = committed code on 13,900 decisions
+  (2,889 inside the last metre without a leading partner; observations, critic inputs, rewards by hash); new test `test_final_pay_reward`; 40 tests pass on ws10; actor and critic after `--init`
+  equal to the parent for all four seeds (learning rate 0, one iteration); each `P5H` / `P5C` pair differs only in name and this term. Runs: `P5H` s72 ws9, s73 ws10, s78 ws3, s79 ws2;
+  `P5C` s72 ws8, s73 ws1, s78 ws6, s79 ws7; 163 iterations, about 1.7 h on the slowest host. `AJ_ending/p5h_read.sh` waits on meow2 and runs the registered episodes once. Not committed.
+- 23:40 (Dec 23) Verdict code `AJ_ending/score_p5h.py` dry-run with `S2GB` / `S2IB` as stand-ins: "trade-off, not promoted" (target met; collisions and opening drops fail), as known. One bug fixed in
+  a report-only line (scenes without a last metre); the registered part gives the same output. Hash locked again before any run ended.
+- 01:12-01:40 (Dec 24) All eight `P5H` / `P5C` runs finished; registered episodes ran once, read once at 01:26: **target missed** (+0.032 [-0.019, +0.083] against the control, needed 0.04 and
+  above 0), all eight keeps met, `P3S` stays. Diagnosis `SUMMARY.md` AK: the policy finishes when the goal lies behind it but hardly acts when the rest of the way is sideways.
+  Nothing else trained, key 4 untouched, not committed.
+- 03:43 (Dec 25) The user decided on no further training for now, so the idea of giving the actor the vector from the bar to the goal stays an unregistered idea. At the user's request committed and
+  pushed the `P5H` work: code, test, docs, scripts, `AI_flf` / `AJ_ending` raw data, episodes, `P5H` / `P5C` checkpoints. Left out: `AJ_ending/stuck_*.npz` (60 MB, `stuck_trace.py` makes them again).

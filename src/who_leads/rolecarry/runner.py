@@ -13,6 +13,10 @@ The reward is ours alone (the spec shares no reward; TidyCarryEnv returns 0). Pe
                  With drag_pay > 0 (PLAN Dec 22, P5F) this also holds while the partner drags, i.e.
                  leads off its route: progress = drag_pay x the bar's step along the partner's plan
                  direction. By default (0) the way to the goal is paid even then.
+    final pay    + final_pay (phi' - phi) while the partner does not lead, phi = max(0, 1 - d/1 m),
+                 d = straight distance from the bar centre to the goal: the last metre pays
+                 final_pay more in total, for the bar's movement, not for the command. Off by
+                 default (PLAN Dec 23, P5H).
     success      + success on the success decision
     time         - time_per_s dt
     contact      - contact_per_s dt on decisions with any contact
@@ -98,6 +102,7 @@ class RewardConfig:
     role_idle_goal_m: float = 1.0
     role_idle_final: float = 0.0  # 1 = scripted leader's final-stretch rule (see docstring)
     drag_pay: float = 0.0  # > 0: progress along the partner's direction while it drags
+    final_pay: float = 0.0  # > 0: extra pay for the last metre while the partner does not lead
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -254,6 +259,12 @@ class CarryEpisode:
         lim = cfg.shaping_clip * float(np.hypot(*(bar - self._prev_bar))) + cfg.shaping_slack_m
         dphi = max(min(dphi, lim), -lim)
         r += cfg.progress_per_m * dphi
+        if cfg.final_pay > 0.0 and not lead_before:
+            goal = self.routes.scene.goal
+            r += cfg.final_pay * (
+                max(0.0, 1.0 - math.dist(bar, goal))
+                - max(0.0, 1.0 - math.dist(self._prev_bar, goal))
+            )
         self._prev_geo, self._prev_bar = geo, bar
         outcome = info["outcome"]
         if outcome == "success":

@@ -994,3 +994,53 @@ def test_drag_stop(t4):
         return out
 
     assert play() == play(drag_stop=0.0)
+
+
+def test_final_pay_reward(t4):
+    """P5H (PLAN Dec 23): the last metre pays more while the partner does not lead, for the bar's
+    movement only; out and back sums to zero; the default is unchanged."""
+    from who_leads.rolecarry.curriculum import advanced_start
+    from who_leads.rolecarry.runner import RewardConfig
+
+    sc, rm = t4
+    near, _ = advanced_start(sc, rm, 0.99, min_left_m=0.8)
+    goal = np.asarray(near.goal, float)
+
+    def run(pay, leads, there_and_back=False, scene=near):
+        par = RolePartner(np.random.default_rng(4), pool="passive", leader_ctl="geo")
+        ep = CarryEpisode(par, reward=RewardConfig(final_pay=pay))
+        ep.reset(scene, rm, seat=0)
+        if leads is not None:
+            par.leading = lambda: leads(par.t)
+        out = []
+        for k in range(60):
+            bar = np.asarray(ep.view.bar_pos[:2], float)
+            w = 0.5 * (goal - bar) / max(float(np.hypot(*(goal - bar))), 1e-9)
+            w = -w if there_and_back and k >= 30 else w
+            x, y = ep.view.bar_mat[:2, 0], ep.view.bar_mat[:2, 1]
+            _, r, te, tr, _ = ep.step(np.array([w @ x, w @ y, 0.0]))
+            out.append((r, math.dist(ep.view.bar_pos[:2], goal), par.leading()))
+            if te or tr:
+                break
+        return math.dist(near.start_center, goal), out
+
+    phi = lambda d: max(0.0, 1.0 - d)  # noqa: E731
+    for back in (False, True):
+        d0, off = run(0.0, None, back)
+        _, on = run(1.0, None, back)
+        assert d0 < 1.0 and [a[1] for a in off] == [a[1] for a in on]  # same motion
+        gain = sum(b[0] - a[0] for a, b in zip(off, on, strict=True))
+        assert gain == pytest.approx(phi(on[-1][1]) - phi(d0), abs=1e-9)  # telescopes: no farming
+    assert min(a[1] for a in on) < d0 - 0.05  # the bar did move
+    # while the partner leads nothing is paid, and nothing is caught up when it stops
+    _, off = run(0.0, lambda t: t < 1.0)
+    _, on = run(1.0, lambda t: t < 1.0)
+    d = [d0] + [a[1] for a in on]
+    for k, (a, b) in enumerate(zip(off, on, strict=True)):
+        want = 0.0 if b[2] else phi(d[k + 1]) - phi(d[k])
+        assert b[0] - a[0] == pytest.approx(want, abs=1e-9)
+    assert any(a[2] for a in on) and not on[-1][2]
+    # farther than 1 m from the goal: identical
+    _, off = run(0.0, None, scene=sc)
+    _, on = run(1.0, None, scene=sc)
+    assert min(a[1] for a in on) > 1.0 and [a[0] for a in off] == [a[0] for a in on]
