@@ -1,5 +1,7 @@
 """Read results/raw and write the tables that PLAN.md asks for."""
 
+# ruff: noqa: E501  (the long lines are table rows)
+
 from __future__ import annotations
 
 import json

@@ -104,3 +104,55 @@ def test_grid_and_intervals():
         rows, lambda r: float(np.mean([x["success"] for x in r])), n_boot=300
     )
     assert m == 0.25 and lo < hi
+
+
+def _fake_results(folder, success):
+    """Raw files as run.py writes them, with success decided by a rule on the job and scene."""
+    import json
+
+    import run
+
+    for job in run.jobs():
+        conds = ("intact", "mean_both", "swap_both", "swap_lucas", "swap_ryan")
+        trips = {}
+        for cond in conds if job["kind"] == "touch" else conds[:1]:
+            trips[cond] = []
+            for s in range(job["n"]):
+                ok = success(job, cond, s)
+                rigid = "B640" in job["a"] + job["b"]
+                side = (1 if s % 2 else -1) if job["kind"] == "natural" and rigid else 1
+                trips[cond].append(
+                    {
+                        "scene": s,
+                        "outcome": "success" if ok else "detach",
+                        "success": ok,
+                        "time": 9.0,
+                        "side": side,
+                        "peak_force": 1.0,
+                        "oppose_share": 0.1,
+                    }
+                )
+        text = json.dumps({**job, "trips": trips})
+        (folder / f"{run.name(job)}.json").write_text(text, encoding="utf-8")
+
+
+def test_report_applies_the_registered_rules(tmp_path, monkeypatch):
+    import analyze
+    import run
+
+    def success(job, cond, scene):
+        if cond.startswith("swap"):
+            return False
+        if "B640" in job["a"] + job["b"]:  # W4c fails exactly in the conflict scenes
+            return "G2" in job["a"] + job["b"] or scene % 2 == 1
+        return job["task"] != "T8"
+
+    _fake_results(tmp_path, success)
+    monkeypatch.setattr(run, "RAW", tmp_path)
+    monkeypatch.setattr(analyze.stats, "N_BOOT", 200)
+    rows = analyze.load()
+    assert "Verdict by the rule: **needed**" in "\n".join(analyze.e1(rows))
+    e2 = "\n".join(analyze.e2(rows))
+    assert "T1: **holds**" in e2 and "T8: **does not hold**" in e2
+    e3 = "\n".join(analyze.e3(rows))
+    assert "yielding explanation **supported**" in e3

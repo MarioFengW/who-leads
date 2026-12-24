@@ -1,0 +1,166 @@
+164 of 164 jobs to run
+  1/164     78s     75s  touch__T1__lucas-LG_W4c_s1__ryan-P3S_s73
+  2/164     83s     81s  touch__T1__ryan-S2IB_s52__lucas-LG_W4c_s1
+  3/164     84s     82s  touch__T1__lucas-LG_W4c_s1__ryan-S2IB_s52
+  4/164     89s     87s  touch__T1__ryan-P3S_s72__lucas-LG_W4c_s1
+  5/164     91s     88s  touch__T1__lucas-LG_W4c_s1__ryan-P3S_s72
+  6/164     92s     89s  touch__T1__ryan-P3S_s73__lucas-LG_W4c_s1
+  7/164     94s     92s  touch__T1__lucas-LG_W4c_s1__ryan-S2IB_s53
+  8/164     97s     95s  touch__T1__lucas-LG_G2_s1__ryan-P3S_s72
+  9/164    101s     98s  touch__T1__ryan-S2IB_s53__lucas-LG_W4c_s1
+ 10/164    101s     99s  touch__T1__ryan-P3S_s72__lucas-LG_G2_s1
+ 11/164    127s     33s  pair__T8__lucas-LG_W4c_s1__ryan-P3S_s72
+ 12/164    130s     29s  pair__T8__lucas-LG_W4c_s1__ryan-P3S_s73
+ 13/164    131s     34s  pair__T8__ryan-P3S_s72__lucas-LG_W4c_s1
+ 14/164    134s     33s  pair__T8__ryan-P3S_s73__lucas-LG_W4c_s1
+ 15/164    148s     21s  pair__T8__lucas-LG_W4c_s1__ryan-P3S_s78
+ 16/164    150s     20s  pair__T8__ryan-P3S_s78__lucas-LG_W4c_s1
+ 17/164    150s     20s  pair__T8__lucas-LG_W4c_s1__ryan-P3S_s79
+ 18/164    152s     75s  touch__T1__lucas-LG_G2_s1__ryan-P3S_s73
+ 19/164    157s     23s  pair__T8__ryan-P3S_s79__lucas-LG_W4c_s1
+ 20/164    167s     84s  touch__T1__ryan-P3S_s73__lucas-LG_G2_s1
+ 21/164    170s     22s  pair__T8__lucas-LG_W4c_s1__ryan-S2IB_s52
+ 22/164    171s     20s  pair__T8__lucas-LG_W4c_s1__ryan-S2IB_s53
+ 23/164    171s     87s  touch__T1__lucas-LG_G2_s1__ryan-S2IB_s52
+ 24/164    173s     23s  pair__T8__ryan-S2IB_s52__lucas-LG_W4c_s1
+ 25/164    174s     82s  touch__T1__ryan-S2IB_s53__lucas-LG_G2_s1
+ 26/164    177s     87s  touch__T1__lucas-LG_G2_s1__ryan-S2IB_s53
+ 27/164    178s     21s  pair__T8__lucas-LG_W4c_s1__ryan-S2IB_s66
+ 28/164    178s     89s  touch__T1__ryan-S2IB_s52__lucas-LG_G2_s1
+ 29/164    184s     32s  pair__T8__ryan-S2IB_s53__lucas-LG_W4c_s1
+ 30/164    187s     14s  pair__T8__ryan-B640x4_s26__lucas-LG_W4c_s1
+ 31/164    190s     20s  pair__T8__lucas-LG_W4c_s1__ryan-S2IB_s67
+ 32/164    193s     22s  pair__T8__ryan-S2IB_s67__lucas-LG_W4c_s1
+ 33/164    197s     26s  pair__T8__lucas-LG_W4c_s1__ryan-B640x4_s26
+ 34/164    197s     23s  pair__T8__lucas-LG_W4c_s1__ryan-B640x4_s27
+ 35/164    200s     23s  pair__T8__ryan-B640x4_s27__lucas-LG_W4c_s1
+ 36/164    202s     15s  pair__T8__ryan-P3S_s73__lucas-LG_G2_s1
+ 37/164    206s     28s  pair__T8__ryan-P3S_s72__lucas-LG_G2_s1
+ 38/164    206s     39s  pair__T8__ryan-S2IB_s66__lucas-LG_W4c_s1
+ 39/164    207s     29s  pair__T8__lucas-LG_G2_s1__ryan-P3S_s72
+ 40/164    210s     26s  pair__T8__lucas-LG_G2_s1__ryan-P3S_s73
+ 41/164    211s     18s  pair__T8__ryan-P3S_s78__lucas-LG_G2_s1
+ 42/164    213s     16s  pair__T8__ryan-P3S_s79__lucas-LG_G2_s1
+ 43/164    216s     26s  pair__T8__lucas-LG_G2_s1__ryan-P3S_s78
+ 44/164    219s     22s  pair__T8__lucas-LG_G2_s1__ryan-P3S_s79
+ 45/164    221s     19s  pair__T8__ryan-S2IB_s52__lucas-LG_G2_s1
+ 46/164    222s     22s  pair__T8__lucas-LG_G2_s1__ryan-S2IB_s52
+ 47/164    223s      7s  pair__T8__lucas-LG_G2_s1__ryan-B640x4_s26
+ 48/164    224s     18s  pair__T8__ryan-S2IB_s53__lucas-LG_G2_s1
+ 49/164    225s      6s  pair__T8__ryan-B640x4_s26__lucas-LG_G2_s1
+ 50/164    227s      7s  pair__T8__lucas-LG_G2_s1__ryan-B640x4_s27
+ 51/164    228s      6s  pair__T8__ryan-B640x4_s27__lucas-LG_G2_s1
+ 52/164    228s     18s  pair__T8__ryan-S2IB_s66__lucas-LG_G2_s1
+ 53/164    230s     23s  pair__T8__lucas-LG_G2_s1__ryan-S2IB_s66
+ 54/164    231s     25s  pair__T8__lucas-LG_G2_s1__ryan-S2IB_s53
+ 55/164    233s     20s  pair__T8__ryan-S2IB_s67__lucas-LG_G2_s1
+ 56/164    237s     26s  pair__T8__lucas-LG_G2_s1__ryan-S2IB_s67
+ 57/164    242s     15s  pair__T8__ryan-P3S_s73__lucas-plain_stackC_24M
+ 58/164    242s     19s  pair__T8__lucas-plain_stackC_24M__ryan-P3S_s72
+ 59/164    242s      9s  pair__T8__lucas-plain_stackC_24M__ryan-B640x4_s26
+ 60/164    242s     19s  pair__T8__ryan-P3S_s72__lucas-plain_stackC_24M
+ 61/164    243s     17s  pair__T8__lucas-plain_stackC_24M__ryan-P3S_s73
+ 62/164    244s     16s  pair__T8__ryan-S2IB_s52__lucas-plain_stackC_24M
+ 63/164    244s      7s  pair__T8__ryan-B640x4_s26__lucas-plain_stackC_24M
+ 64/164    246s     16s  pair__T8__lucas-plain_stackC_24M__ryan-S2IB_s53
+ 65/164    248s      5s  pair__T8__ryan-B640x4_s27__lucas-plain_stackC_24M
+ 66/164    248s      6s  pair__T8__lucas-plain_stackC_24M__ryan-B640x4_s27
+ 67/164    252s     20s  pair__T8__ryan-S2IB_s53__lucas-plain_stackC_24M
+ 68/164    253s     25s  pair__T8__lucas-plain_stackC_24M__ryan-S2IB_s52
+ 69/164    278s     36s  pair__T4__lucas-LG_W4c_s1__ryan-P3S_s72
+ 70/164    282s     39s  pair__T4__lucas-LG_W4c_s1__ryan-P3S_s73
+ 71/164    283s     38s  pair__T4__lucas-LG_W4c_s1__ryan-P3S_s78
+ 72/164    286s     38s  pair__T4__lucas-LG_W4c_s1__ryan-P3S_s79
+ 73/164    286s     44s  pair__T4__ryan-P3S_s72__lucas-LG_W4c_s1
+ 74/164    287s     36s  pair__T4__lucas-LG_W4c_s1__ryan-S2IB_s52
+ 75/164    288s     41s  pair__T4__ryan-P3S_s78__lucas-LG_W4c_s1
+ 76/164    288s     44s  pair__T4__ryan-P3S_s73__lucas-LG_W4c_s1
+ 77/164    292s     43s  pair__T4__ryan-P3S_s79__lucas-LG_W4c_s1
+ 78/164    298s     44s  pair__T4__ryan-S2IB_s52__lucas-LG_W4c_s1
+ 79/164    304s     16s  pair__T4__lucas-LG_W4c_s1__ryan-B640x4_s26
+ 80/164    305s     27s  pair__T4__lucas-LG_W4c_s1__ryan-S2IB_s53
+ 81/164    307s     25s  pair__T4__lucas-LG_W4c_s1__ryan-S2IB_s66
+ 82/164    308s     20s  pair__T4__ryan-B640x4_s26__lucas-LG_W4c_s1
+ 83/164    310s     19s  pair__T4__lucas-LG_W4c_s1__ryan-B640x4_s27
+ 84/164    313s     27s  pair__T4__lucas-LG_W4c_s1__ryan-S2IB_s67
+ 85/164    314s     32s  pair__T4__ryan-S2IB_s53__lucas-LG_W4c_s1
+ 86/164    315s     18s  pair__T4__ryan-B640x4_s27__lucas-LG_W4c_s1
+ 87/164    316s     30s  pair__T4__ryan-S2IB_s66__lucas-LG_W4c_s1
+ 88/164    317s     29s  pair__T4__ryan-S2IB_s67__lucas-LG_W4c_s1
+ 89/164    337s     33s  pair__T4__lucas-LG_G2_s1__ryan-P3S_s72
+ 90/164    339s     34s  pair__T4__ryan-P3S_s72__lucas-LG_G2_s1
+ 91/164    340s     30s  pair__T4__lucas-LG_G2_s1__ryan-P3S_s78
+ 92/164    340s     27s  pair__T4__lucas-LG_G2_s1__ryan-P3S_s79
+ 93/164    341s     34s  pair__T4__lucas-LG_G2_s1__ryan-P3S_s73
+ 94/164    343s     35s  pair__T4__ryan-P3S_s73__lucas-LG_G2_s1
+ 95/164    345s     32s  pair__T4__ryan-P3S_s78__lucas-LG_G2_s1
+ 96/164    345s     30s  pair__T4__ryan-P3S_s79__lucas-LG_G2_s1
+ 97/164    347s     31s  pair__T4__ryan-S2IB_s52__lucas-LG_G2_s1
+ 98/164    352s     36s  pair__T4__lucas-LG_G2_s1__ryan-S2IB_s52
+ 99/164    365s     20s  pair__T4__lucas-LG_G2_s1__ryan-B640x4_s26
+100/164    372s     35s  pair__T4__lucas-LG_G2_s1__ryan-S2IB_s53
+101/164    374s     29s  pair__T4__ryan-B640x4_s26__lucas-LG_G2_s1
+102/164    384s     43s  pair__T4__lucas-LG_G2_s1__ryan-S2IB_s67
+103/164    384s     33s  pair__T4__ryan-B640x4_s27__lucas-LG_G2_s1
+104/164    385s     38s  pair__T4__lucas-LG_G2_s1__ryan-B640x4_s27
+105/164    386s     47s  pair__T4__ryan-S2IB_s53__lucas-LG_G2_s1
+106/164    388s     47s  pair__T4__ryan-S2IB_s66__lucas-LG_G2_s1
+107/164    391s     48s  pair__T4__ryan-S2IB_s67__lucas-LG_G2_s1
+108/164    396s     55s  pair__T4__lucas-LG_G2_s1__ryan-S2IB_s66
+109/164    409s     13s  pair__T4__ryan-B640x4_s26__lucas-plain_stackC_24M
+110/164    413s     21s  pair__T4__lucas-plain_stackC_24M__ryan-B640x4_s26
+111/164    417s     52s  pair__T4__lucas-plain_stackC_24M__ryan-P3S_s72
+112/164    417s     45s  pair__T4__ryan-P3S_s72__lucas-plain_stackC_24M
+113/164    418s     32s  pair__T4__ryan-S2IB_s52__lucas-plain_stackC_24M
+114/164    419s     33s  pair__T4__lucas-plain_stackC_24M__ryan-S2IB_s53
+115/164    420s     46s  pair__T4__lucas-plain_stackC_24M__ryan-P3S_s73
+116/164    422s     13s  pair__T4__lucas-plain_stackC_24M__ryan-B640x4_s27
+117/164    422s     10s  pair__T4__ryan-B640x4_s27__lucas-plain_stackC_24M
+118/164    425s     41s  pair__T4__ryan-P3S_s73__lucas-plain_stackC_24M
+119/164    430s     46s  pair__T4__lucas-plain_stackC_24M__ryan-S2IB_s52
+120/164    433s     45s  pair__T4__ryan-S2IB_s53__lucas-plain_stackC_24M
+121/164    469s     52s  pair__T1__ryan-P3S_s78__lucas-LG_W4c_s1
+122/164    471s     54s  pair__T1__lucas-LG_W4c_s1__ryan-P3S_s78
+123/164    472s     53s  pair__T1__ryan-P3S_s79__lucas-LG_W4c_s1
+124/164    472s     54s  pair__T1__lucas-LG_W4c_s1__ryan-P3S_s79
+125/164    474s     53s  pair__T1__lucas-LG_W4c_s1__ryan-S2IB_s66
+126/164    479s     57s  pair__T1__ryan-S2IB_s66__lucas-LG_W4c_s1
+127/164    480s     58s  pair__T1__lucas-LG_W4c_s1__ryan-S2IB_s67
+128/164    481s     56s  pair__T1__ryan-S2IB_s67__lucas-LG_W4c_s1
+129/164    511s     39s  pair__T1__ryan-P3S_s78__lucas-LG_G2_s1
+130/164    512s     40s  pair__T1__lucas-LG_G2_s1__ryan-P3S_s78
+131/164    516s     43s  pair__T1__lucas-LG_G2_s1__ryan-P3S_s79
+132/164    519s     41s  pair__T1__ryan-P3S_s79__lucas-LG_G2_s1
+133/164    520s     39s  pair__T1__ryan-S2IB_s66__lucas-LG_G2_s1
+134/164    521s     41s  pair__T1__lucas-LG_G2_s1__ryan-S2IB_s66
+135/164    539s    109s  pair__T1__lucas-LG_W4c_s1__ryan-B640x4_s26
+136/164    540s    107s  pair__T1__ryan-B640x4_s26__lucas-LG_W4c_s1
+137/164    552s     40s  pair__T1__ryan-S2IB_s67__lucas-LG_G2_s1
+138/164    553s     43s  pair__T1__lucas-LG_G2_s1__ryan-S2IB_s67
+139/164    562s     93s  pair__T1__lucas-LG_W4c_s1__ryan-B640x4_s27
+140/164    563s     93s  pair__T1__ryan-B640x4_s27__lucas-LG_W4c_s1
+141/164    583s     44s  pair__T1__lucas-plain_stackC_24M__ryan-P3S_s72
+142/164    583s     43s  pair__T1__ryan-P3S_s72__lucas-plain_stackC_24M
+143/164    600s     46s  pair__T1__ryan-P3S_s73__lucas-plain_stackC_24M
+144/164    603s     51s  pair__T1__lucas-plain_stackC_24M__ryan-P3S_s73
+145/164    604s     87s  pair__T1__lucas-LG_G2_s1__ryan-B640x4_s26
+146/164    608s     45s  pair__T1__ryan-S2IB_s52__lucas-plain_stackC_24M
+147/164    613s     51s  pair__T1__lucas-plain_stackC_24M__ryan-S2IB_s52
+148/164    620s    100s  pair__T1__ryan-B640x4_s26__lucas-LG_G2_s1
+149/164    623s    103s  pair__T1__lucas-LG_G2_s1__ryan-B640x4_s27
+150/164    624s    103s  pair__T1__ryan-B640x4_s27__lucas-LG_G2_s1
+151/164    625s     21s  pair__T1__lucas-plain_stackC_24M__ryan-B640x4_s27
+152/164    625s     17s  pair__T1__ryan-B640x4_s27__lucas-plain_stackC_24M
+153/164    626s     43s  pair__T1__ryan-S2IB_s53__lucas-plain_stackC_24M
+154/164    627s     27s  pair__T1__lucas-plain_stackC_24M__ryan-B640x4_s26
+155/164    634s     51s  pair__T1__lucas-plain_stackC_24M__ryan-S2IB_s53
+156/164    634s     32s  pair__T1__ryan-B640x4_s26__lucas-plain_stackC_24M
+157/164    710s     97s  natural__T1__lucas-LG_W4c_s1__scripted-easy
+158/164    718s     94s  natural__T1__scripted-easy__lucas-LG_G2_s1
+159/164    718s     95s  natural__T1__lucas-LG_G2_s1__scripted-easy
+160/164    721s    101s  natural__T1__scripted-easy__lucas-LG_W4c_s1
+161/164    731s    106s  natural__T1__ryan-B640x4_s26__scripted-easy
+162/164    737s    113s  natural__T1__scripted-easy__ryan-B640x4_s26
+163/164    738s    112s  natural__T1__ryan-B640x4_s27__scripted-easy
+164/164    746s    120s  natural__T1__scripted-easy__ryan-B640x4_s27
+done
