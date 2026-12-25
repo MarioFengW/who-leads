@@ -22,7 +22,7 @@ from who_leads.rolecarry.demo3d import Demo3DSession, KeyInput, load_preset_scen
 
 CK = "results/rolecarry/checkpoints/{}/final.pt"
 PARTNERS = {
-    "P3S_s72": CK.format("P3S_s72"),
+    "P5H_s79": CK.format("P5H_s79"),
     "B640x4_s27": CK.format("B640x4_s27"),
     "comply": "comply",
 }

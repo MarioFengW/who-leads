@@ -1,0 +1,25 @@
+success over the three rows by task {'P3S': {'T1': 0.699, 'T4': 0.528, 'T8': 0.403}, 'P5H': {'T1': 0.751, 'T4': 0.608, 'T8': 0.468}, 'S2IB': {'T1': 0.68, 'T4': 0.505, 'T8': 0.369}}
+same, timeouts {'P3S': {'T1': 0.153, 'T4': 0.233, 'T8': 0.242}, 'P5H': {'T1': 0.107, 'T4': 0.159, 'T8': 0.178}, 'S2IB': {'T1': 0.166, 'T4': 0.271, 'T8': 0.286}}
+clean drops: share within 3 s after the partner starts to lead (F>L>F, follower>leader)
+  P3S: 222 drops, within 3 s 0.95, median 0.7 s | share of all clean drops in the 8 rows from these two rows 0.65
+  P5H: 211 drops, within 3 s 0.90, median 0.7 s | share of all clean drops in the 8 rows from these two rows 0.66
+  S2IB: 251 drops, within 3 s 0.92, median 0.7 s | share of all clean drops in the 8 rows from these two rows 0.79
+held-out: clean drops by seed, median time of the drop
+  H1 P3S {'s72': 0.052, 's73': 0.052, 's78': 0.042, 's79': 0.073} median time 5.5 {'T1': 0.0, 'T4': 0.08, 'T8': 0.09}
+  H1 P5H {'s72': 0.062, 's73': 0.031, 's78': 0.104, 's79': 0.042} median time 23.4 {'T1': 0.01, 'T4': 0.09, 'T8': 0.09}
+  H1 S2IB {'s52': 0.021, 's53': 0.01, 's66': 0.062, 's67': 0.01} median time 1.1 {'T1': 0.0, 'T4': 0.02, 'T8': 0.05}
+  H2 P3S {'s72': 0.188, 's73': 0.229, 's78': 0.365, 's79': 0.26} median time 5.3 {'T1': 0.25, 'T4': 0.2, 'T8': 0.33}
+  H2 P5H {'s72': 0.24, 's73': 0.208, 's78': 0.24, 's79': 0.25} median time 5.1 {'T1': 0.22, 'T4': 0.2, 'T8': 0.28}
+  H2 S2IB {'s52': 0.188, 's53': 0.458, 's66': 0.552, 's67': 0.406} median time 10.1 {'T1': 0.48, 'T4': 0.37, 'T8': 0.35}
+  H3 P3S {'s72': 0.146, 's73': 0.25, 's78': 0.521, 's79': 0.271} median time 14.3 {'T1': 0.39, 'T4': 0.23, 'T8': 0.27}
+  H3 P5H {'s72': 0.573, 's73': 0.219, 's78': 0.604, 's79': 0.177} median time 13.8 {'T1': 0.48, 'T4': 0.34, 'T8': 0.37}
+  H3 S2IB {'s52': 0.219, 's53': 0.312, 's66': 0.615, 's67': 0.594} median time 14.5 {'T1': 0.48, 'T4': 0.37, 'T8': 0.46}
+single seeds: key 1 | key 4
+  P3S_s72 3 rows 0.52|0.52; F>L>F 0.31|0.38; follow 0.72|0.69; clean drops 0.04|0.04; opening 135/180 0.22|0.19; reversal 0.25 0.12|0.08; one key released 0.47|0.47; H2 clean -|0.19; H3 clean -|0.15
+  P3S_s73 3 rows 0.56|0.58; F>L>F 0.38|0.39; follow 0.68|0.66; clean drops 0.04|0.04; opening 135/180 0.30|0.24; reversal 0.25 0.07|0.11; one key released 0.47|0.49; H2 clean -|0.23; H3 clean -|0.25
+  P3S_s78 3 rows 0.53|0.54; F>L>F 0.35|0.41; follow 0.67|0.69; clean drops 0.04|0.04; opening 135/180 0.31|0.29; reversal 0.25 0.18|0.22; one key released 0.49|0.49; H2 clean -|0.36; H3 clean -|0.52
+  P3S_s79 3 rows 0.55|0.53; F>L>F 0.38|0.34; follow 0.65|0.69; clean drops 0.04|0.04; opening 135/180 0.27|0.23; reversal 0.25 0.03|0.04; one key released 0.44|0.47; H2 clean -|0.26; H3 clean -|0.27
+  P5H_s72 3 rows 0.58|0.61; F>L>F 0.35|0.40; follow 0.72|0.70; clean drops 0.06|0.05; opening 135/180 0.25|0.26; reversal 0.25 0.21|0.29; one key released 0.45|0.53; H2 clean -|0.24; H3 clean -|0.57
+  P5H_s73 3 rows 0.61|0.64; F>L>F 0.40|0.50; follow 0.66|0.69; clean drops 0.03|0.03; opening 135/180 0.25|0.21; reversal 0.25 0.03|0.03; one key released 0.54|0.55; H2 clean -|0.21; H3 clean -|0.22
+  P5H_s78 3 rows 0.56|0.56; F>L>F 0.36|0.40; follow 0.64|0.65; clean drops 0.05|0.04; opening 135/180 0.31|0.26; reversal 0.25 0.08|0.15; one key released 0.45|0.50; H2 clean -|0.24; H3 clean -|0.60
+  P5H_s79 3 rows 0.60|0.62; F>L>F 0.41|0.44; follow 0.66|0.69; clean drops 0.03|0.02; opening 135/180 0.18|0.16; reversal 0.25 0.06|0.04; one key released 0.53|0.53; H2 clean -|0.25; H3 clean -|0.18

@@ -276,3 +276,6 @@ and bar speed reached, or 8 s at the latest (an agent that never moves is presse
 - Calibration 1, the repairs and calibration 2: `PLAN.md`, Dec 22. Result of the first read: same place and `SUMMARY.md` AD.
 - `H2` / `H3`: success is not scored (no reference reaches 0.02).
 - Part D maps: presets T4 1001 and T4 1003 (one left / right choice each; the T8 presets have none).
+- **Part D partner changed (Dec 25, 14:19, user decision, before any human game)**: `P5H_s79` instead of `P3S_s72`, because `P5H` became the final policy on key 4 (`PLAN.md`). The seed was picked, for few drops: key 1
+  alone gives it the fewest clean drops and opening drops of the four, and key 4 agrees. The report must say that the seed was picked; the numbers claimed for `P5H` stay the mean of four seeds. Everything else
+  of part D is unchanged.

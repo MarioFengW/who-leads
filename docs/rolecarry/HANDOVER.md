@@ -41,7 +41,7 @@ and those runs. They do not carry over to you.
   a person places obstacles, picks one end of the bar, and steers with the keyboard (WASD / arrows,
   J/L turn, Space brake) using the locked D5 physics (`c=0.90` released, `c=0.15` + `0.25 m/s²`
   bumpless ramp pressed). Includes 3D MuJoCo camera + 2D minimap, role-head gauge, wrist-force bar,
-  and policy selector (`P3S_s72/73`, `S2IB_s52/67`, `S2GB_s60/65`, `S2G_s50`, `B640x4_s27`). Runs at
+  and policy selector (default since Dec 25: the final policy `P5H_s79`; `P3S_s72/73`, `S2IB_s52/67`, `S2GB_s60/65`, `S2G_s50`, `B640x4_s27`). Runs at
   3.23 ms/step median (~12x real-time on CPU). The user tested it ("自己覺得還可以") and is awaiting
   teammates' feedback.
 

@@ -1902,3 +1902,91 @@ Checked first: 12,224 v4 / v3 / opening episodes and 11,904 ending episodes, no 
   so this cannot be credited to the new term. Training 40M steps longer does not help reliably.
 - Three of four pairs are better than their control, s79 is worse (0.596 vs 0.626). The interval was wider than planned (half width 0.051 instead of 0.03): the fine-tunes drifted apart more than expected.
 - Diagnosis: `SUMMARY.md` AK.
+
+## Decision (Dec 25, 04:14): the single final read on key 4 — REGISTERED (user: "現在做這個，P5H也一起做 直接開始")
+
+Written before any key-4 episode exists. The user asked for the key-4 read of `P3S` against `S2IB` with the held-out styles H1-H3, and to include `P5H`.
+`P5H` missed its own target on key 1, and its rule said "no key 4"; including it is the user's decision and does not change that verdict. The rule itself was written by the agent and
+started without a separate approval of its text, as the user asked. No training, no change to policies, inputs or simulator. **After this read key 4 is spent.**
+
+**Three questions, answered separately** (`P3S` 72/73/78/79, `P5H` 72/73/78/79, `S2IB` 52/53/66/67; 4000 draws over scenes and seeds, 95% intervals unless said otherwise)
+
+**Q1. Does `P3S` hold up on fresh scenes?** Each claim stands or falls alone; a failed one may no longer be made.
+
+| | Claim | Stands if |
+|---|---|---|
+| a | does both roles (gate A1) | `LEAD_side` >= 0.50 and `FOLLOW_strong` >= 0.50 |
+| b | handles repeated role changes better than agents with one role | `F>L>F` success above `comply` and above `B640x4` (s26, s27), each interval of the difference above 0 |
+| c | aim for clean drops | mean over the 8 v3 rows <= 0.03 |
+| d | the clearer the partner's wish, the more it follows | hint < intention < command in all 4 seeds |
+| e | adapts through what it feels (part C, as registered in v4) | force + motion swapped: still yields in <= 0.20 of the episodes in which the intact policy yields, and the control's command along the route falls by <= 10% |
+
+**Q2. Is `P3S` better than `S2IB`?** Rule A5 of `EVAL_V4.md`, unchanged: better on `F>L>F` if the difference is above 0.05 and its interval excludes 0; otherwise yield time, take-back time and
+switch force with 98.3% intervals (better: at least one better, none worse); otherwise "tie" or "trade-off".
+
+**Q3. Which one is the final policy, `P3S` or `P5H`?** `P3S` unless `P5H` meets **all** of this (seeds paired by parent):
+- success over `follower` + `leader>follower` + `F>L>F` higher than `P3S`, interval above 0;
+- the eight keeps of its own rule (Dec 23, 23:18), same limits: `F>L>F` at most 0.03 lower, gate A1, `FOLLOW_strong` at most 0.05 lower, collisions at most 0.03 higher, clean drops at most 0.01
+  higher, avoidable own fault at most 0.03 higher, opening drops (135 / 180 degrees) at most 0.05 higher, hint < intention < command in every seed.
+
+**Reported, no verdict**: H1 (success, clean drops, who touches first), H2 and H3 (clean drops and who touches first only; success is not readable, `EVAL_V4.md` 12), each next to `comply`, `dodge`,
+`key_oracle`; A3; B1-B6; every row and every seed; `P5H` against `S2IB`; key 1 next to key 4.
+
+**Episodes**: 72,736 jobs. v3 rows and `follower_dec` on 48 scenes per task (key 1: 16); `cyc`, `open`, H1-H3 and part C on 16; `intent`, `sudden` on 12; `hold`, `holdrel` on 8. Same locked engine
+(`v4.py`, `sense.py`, `v3.py`), same physics, 45 s / 60 s limits. Not fresh: the generated "pushed" scenes keep their fixed grid, only the post radii are drawn anew.
+
+**Procedure**: (1) scorer written and the whole pipeline run on key 1 (no held-out style with a policy); episodes shared with earlier reads must be identical; (2) hashes locked; (3) decision scenes of key 4
+picked by the map only; (4) all episodes once, one read. An episode that crashes is an error: the read stops until the cause is known; the same job may be repeated only for a crash of a host or of code, never
+because of its result.
+
+**Three checks**
+1. Principles: rule first; fresh scenes; one read; no choice among seeds afterwards (the demo seed stays `s72`).
+2. Cheating: policies see their usual inputs only. The references that see keys or the map are measuring sticks.
+3. Blind spots: (a) Q3's direction was already seen on key 1 (+0.046 [+0.017, +0.072]), so key 4 tests a known hope, once. (b) `P5H` also trained 40M steps longer; without `P5C` nothing is said about *why* it
+   differs. (c) Ten or so conditions on Q3: an arm that is truly 0.04 better still fails some keep by chance perhaps 1 time in 4. (d) Claim e sat at 0.19 on key 1 with a limit of 0.20, so it can fail by
+   chance; the passive partner's own rate of "yields" (0.26 on key 1) is reported next to it. (e) Three questions, no correction for several tests. (f) Scripts are not people. (g) The designer knew
+   that H1-H3 exist: held out, not blind.
+
+**Before the read (Dec 25, 04:27, rule above unchanged)**: the dry run on key 1 gave 84,190 records without an error. Every seeded episode shared with earlier reads is identical (32,000 or so, part C included).
+Only the generated "pushed" scenes differ slightly from run to run: they have no seed, so their sensor noise was never fixed, also not in v4. An episode that ends before the press has no part C, as before
+(the scorer first asserted otherwise; fixed). With three times the scenes key 1 already gives `P3S` clean drops of 0.041, not 0.028, so claim Q1c may well fail; its limit stays 0.03. On key 1 the scorer says:
+Q1 a, b, d, e stand and c fails; Q2 tie; Q3 `P5H`. Hashes locked in `V4_eval/locked.sha256`.
+
+### Read of key 4 (Dec 25, 04:46; once, `AL_key4/score_final.py 4`, `AL_key4/read_key4.log`): final policy `P5H`; key 4 is spent
+
+72,736 jobs, 87,327 records (75,040 episodes, 12,287 of part C), no errors, all locked hashes equal, one read.
+
+**Q1, `P3S` on fresh scenes**: four of five claims stand.
+
+| | Claim | Key 4 | |
+|---|---|---|---|
+| a | does both roles | leads 0.624, follows 0.738 (`comply` 0.002 / 0.705, `B640x4` 0.473 / 0.033) | stands |
+| b | `F>L>F` better than one-role agents | 0.382 vs `comply` 0.000 (+0.382 [0.332, 0.434]), vs `B640x4` 0.090 (+0.292 [0.240, 0.341]) | stands |
+| c | clean drops <= 0.03 | 0.037 [0.029, 0.046] | **fails** |
+| d | hint < intention < command | 0.026 / 0.140 / 0.785 m, 4 of 4 seeds | stands |
+| e | adapts through what it feels | force + motion swapped: still yields in 0.108 (limit 0.20), control -0.3%; "yields" of a passive partner's episodes 0.167 | stands |
+
+**Q2, `P3S` vs `S2IB`**: `F>L>F` 0.382 vs 0.351, +0.031 [-0.021, +0.084]; yield time, take-back time and switch force: every 98.3% interval contains 0. **Tie**, as on key 1.
+
+**Q3, `P5H` vs `P3S`**: every condition met, so **`P5H` is the final policy**.
+
+| | `P5H` | `P3S` | Difference (95%) |
+|---|---|---|---|
+| success, 3 rows | 0.609 | 0.543 | **+0.066 [+0.027, +0.101]**, all four pairs up |
+| `F>L>F` | 0.433 | 0.382 | +0.051 [-0.013, +0.116] |
+| gate A1, leads / follows | 0.697 / 0.745 | 0.624 / 0.738 | |
+| `FOLLOW_strong` | 0.745 | 0.738 | +0.007 [-0.026, +0.038] |
+| collisions, 8 rows | 0.165 | 0.170 | -0.005 [-0.022, +0.012] |
+| clean drops, 8 rows | 0.035 | 0.037 | -0.002 [-0.016, +0.012] |
+| avoidable own fault | 0.063 | 0.062 | +0.001 [-0.021, +0.026] |
+| opening drops, 135 / 180 deg | 0.221 | 0.237 | -0.016 [-0.067, +0.044] |
+| hint < intention < command | 4 of 4 seeds | 4 of 4 | |
+
+- What may be said: `P5H` finishes more often than `P3S` at the same safety. What may **not** be said: that the pay for the last metre is the reason. `P5H` missed its target against its control `P5C` on
+  key 1 (that verdict stays), and `P5C` was not part of this read; longer training may be a share of it.
+- `F>L>F` alone is not shown to be better than `P3S`. No verdict attached: against `S2IB`, `P5H` is better on the main score (0.433 vs 0.351, +0.082 [0.019, 0.149]) but yields later (1.27 vs 1.01 s, +0.26 [0.09, 0.43]).
+- The clean-drop aim of 3% is met by none of the three (`P5H` 0.035, `P3S` 0.037, `S2IB` 0.034).
+- From now on there is no fresh scene key for a new policy. Diagnosis and held-out styles: `SUMMARY.md` AL.
+
+**Demo and blind test use `P5H_s79` (Dec 25, 14:19, user decision)**, not `s72` as the registered text said: `P5H_s72` drops the bar most often of the four. This is a choice for the demo, not a claim; the verdicts above do
+not change. `P3S_s72` / `s73` stay in the demo's policy list for comparison.

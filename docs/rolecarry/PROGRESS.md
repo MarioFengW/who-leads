@@ -855,3 +855,10 @@ Newest first. Plan and decision rules: `PLAN.md`.
   Nothing else trained, key 4 untouched, not committed.
 - 03:43 (Dec 25) The user decided on no further training for now, so the idea of giving the actor the vector from the bar to the goal stays an unregistered idea. At the user's request committed and
   pushed the `P5H` work: code, test, docs, scripts, `AI_flf` / `AJ_ending` raw data, episodes, `P5H` / `P5C` checkpoints. Left out: `AJ_ending/stuck_*.npz` (60 MB, `stuck_trace.py` makes them again).
+- 04:12-04:55 (Dec 25) At the user's request the single final read on **key 4** (`P3S`, `S2IB`, `P5H`, held-out styles H1-H3): rule registered at 04:14 in `PLAN.md`, dry run on key 1 (identical to earlier reads
+  except the unseeded "pushed" scenes), hashes locked, episodes once on six hosts, one read at 04:46. Result: `P3S` four of five claims stand (clean drops 0.037 > 0.03 fails), `P3S` ties with `S2IB`,
+  **`P5H` replaces `P3S` as the final policy** (+0.066 [+0.027, +0.101], all keeps met). **Key 4 is spent.** Diagnosis `SUMMARY.md` AL. Nothing trained; demo app and blind test still use `P3S_s72`; not committed.
+- 14:17-14:19 (Dec 25) User chose `P5H_s79` for the demo app (new default, first in the list) and the blind test. 40 tests pass, demo selftest passes, one whole blind run with the real policies works. Scripted
+  try-out on the nine preset maps (both seats, 90 s, no keys / lead 4 s then let go): `P5H_s79` 29 of 36, `P3S_s72` 23 of 36; its failures are all on T4 1002, T8 1002 and T8 1003. Both blind-test maps
+  (T4 1001, T4 1003) succeed in all eight. Not committed.
+- 14:20 (Dec 25) At the user's request committed and pushed the key-4 read (`AL_key4/`, raw episodes in `raw.tar.gz`) and the switch of the demo and blind test to `P5H_s79`.

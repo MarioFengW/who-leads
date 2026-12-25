@@ -65,7 +65,7 @@ untouched and reserved for final validation. See `HANDOVER.md` (rewritten Dec 22
 | `results/rolecarry/diag/H/` | Dec 20 diagnosis scripts: who hit, approach, obstacle probe, hidden-layer readout, block summaries (`agg.py`) |
 | `results/rolecarry/diag/V3_scorecard/` | Scorecard v3 (`v3.py`, calibrations 1–2, fresh key-3 selection) |
 | `results/rolecarry/diag/Z_demo_suite/`, `P4_screen/` | Phase-2 7-row demo-player stress suite (`suite.py`), zero-delay `post_reverse` (`nodelay_rev.py`), Phase-4 screening & replay diagnostics |
-| `results/rolecarry/checkpoints/` | backed-up milestone checkpoints (`B640x4`, `S2G`, 4-seed `S2IB`, 4-seed `S2GB`, 4-seed `P3S`) |
+| `results/rolecarry/checkpoints/` | backed-up milestone checkpoints (`B640x4`, `S2G`, 4-seed `S2IB`, 4-seed `S2GB`, 4-seed `P3S`, `P5F`, `P5G`, `P5C`, and the final policy `P5H`; the demo uses `P5H_s79`) |
 | `tests/test_rolecarry.py` | 35 unit & smoke tests of the package (including `--init` widening, rays, proximity, Phase-3 partner flags, and quadratic strain margin) |
 
 ## Commands

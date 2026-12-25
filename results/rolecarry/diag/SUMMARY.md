@@ -1655,3 +1655,32 @@ the traced replay reproduces the recorded outcome and time in 384 of 384. Interv
 - **A possible reason, not tested**: the actor gets the goal from its own base, divided by 5, so 0.3 m is 0.06 in the input, and must itself subtract the bar's position. From its hidden layer the
   remaining way can be read to 0.18-0.21 m RMS (linear map, held-out scenes), from its inputs to 0.09-0.18 m; the success radius is 0.25 m. Only the critic ever got this vector directly (`--critic-goal`).
   The other possible reason is too little practice with sideways endings.
+
+## AL. After the final read on key 4 (Dec 25, 04:50; `AL_key4/after.py`, exploratory, no verdict)
+
+- **Key 4 repeats key 1.** Success over `follower` + `leader>follower` + `F>L>F`, 144 scenes: `P3S` 0.540 -> 0.543, `P5H` 0.586 -> 0.609, `S2IB` tie again. By task on key 4, `P5H` / `P3S`: T1 0.75 / 0.70, T4 0.61 / 0.53,
+  T8 0.47 / 0.40. The gain is in timeouts (T8 0.178 vs 0.242), not in collisions or drops.
+- **The 0.028 clean drops reported for `P3S` on Dec 22 were optimistic**: 16 scenes per task. With 48 it is 0.041 on key 1 and 0.037 on key 4.
+- **Where clean drops come from**: two thirds in the two rows where a passive partner suddenly starts to lead (`F>L>F` 0.12, `follower>leader` 0.07); 0.90-0.95 of those within 3 s of the change, median 0.7 s.
+- **Held-out styles** (16 scenes per task; `P5H` / `P3S` / `S2IB`; clean drops):
+
+  | Style | Clean drops | References (`comply`, `key_oracle`) | Note |
+  |---|---|---|---|
+  | H1 late corrector | 0.060 / 0.055 / 0.026 | 0.000, 0.010 | success 0.534 / 0.466 / 0.500, `key_oracle` 0.427, `dodge` 0.552 |
+  | H2 curve walker | 0.234 / 0.260 / 0.401 | 0.000, 0.062 | |
+  | H3 turner (J / L keys only) | **0.393 / 0.297 / 0.435** | 0.000, 0.104 | seeds from 0.15 to 0.60 |
+
+  So a player who keeps turning the bar, or walks curves, tears it in 0.23-0.39 of the episodes (`P5H`, `P3S`; up to 60 s long), and the references show that most of it is avoidable. H1 is handled about as well as by the
+  references that see the keys. `P3S` is not shown better or worse than `S2IB` or `P5H` on any style (all intervals contain 0).
+- **Single seeds differ much, also on key 1.** Key 1 | key 4:
+
+  | | 3 rows | Clean drops | Opening, 135 / 180 | Reversal at 0.25 m/s² | H3 clean (key 4) |
+  |---|---|---|---|---|---|
+  | `P5H_s72` | 0.58 / 0.61 | 0.06 / 0.05 | 0.25 / 0.26 | 0.21 / 0.29 | 0.57 |
+  | `P5H_s73` | 0.61 / 0.64 | 0.03 / 0.03 | 0.25 / 0.21 | 0.03 / 0.03 | 0.22 |
+  | `P5H_s78` | 0.56 / 0.56 | 0.05 / 0.04 | 0.31 / 0.26 | 0.08 / 0.15 | 0.60 |
+  | `P5H_s79` | 0.60 / 0.62 | 0.03 / 0.02 | 0.18 / 0.16 | 0.06 / 0.04 | 0.18 |
+  | `P3S_s72` (today's demo) | 0.52 / 0.52 | 0.04 / 0.04 | 0.22 / 0.19 | 0.12 / 0.08 | 0.15 |
+
+  The registered text keeps `s72` for the demo, but `P5H_s72` is the weakest `P5H` seed for drops. Key 1 alone already points to `s79` (fewest clean and opening drops) or `s73`. Which seed the demo uses is the
+  user's choice and must be stated; claims stay with the mean of the four seeds.
