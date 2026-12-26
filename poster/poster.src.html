@@ -215,7 +215,7 @@ h2 .tag { display: inline-block; padding: 0 4mm; margin-right: 4mm; color: #fff;
   </table>
   <p class="cap" style="margin-top:2mm">% of trips, mean ± s.d. over 4 training runs; bold best, underlined second. On fresh scenes: {{ours_T1_str_k9}}% against {{ctl_T1_str_k9}}% (1 obstacle), {{ours_T4_str_k9}}% against {{ctl_T4_str_k9}}% (4). From a second starting robot: {{p65_T1_str}}% and {{p65_T4_str}}% with the recipe, {{b65_T1_str}}% and {{b65_T4_str}}% without (2 runs).</p>
   <img src="figs/out/partners2.svg" style="width:370mm; margin-top:3mm">
-  <p style="margin:0"><b>Who the stranger is decides the score</b> (1 obstacle, %). B falls to {{ours_fam_s64}}% on P6; training with one of its kind brings {{b66_fam_s64}}%.</p>
+  <p style="margin:0"><b>Who the stranger is decides the score</b> (1 obstacle, %). D beats B on P4, P6 and P7; adding a partner of P6's kind to B's training gives {{b66_fam_s64}}% on P6.</p>
 </section>
 
 <section class="s6">
@@ -227,19 +227,19 @@ h2 .tag { display: inline-block; padding: 0 4mm; margin-right: 4mm; color: #fff;
         <b>{{r_twice}}%</b><span>still arrive when the <b>leader changes twice</b> in one carry</span>
         <b>{{r_led_twice}}%</b><span>for the robot that only ever led (C); {{r_fol_twice}}% for a script that only follows</span>
       </div>
-      <p class="cap">Unseen rooms, 4 training runs (dots), 288 games per run and partner script. 95% interval for {{r_twice}}%: {{r_twice_lo}} to {{r_twice_hi}}.</p>
+      <p class="cap">Unseen rooms, 4 training runs (dots; C: 2), 288 games per run and partner script. 95% interval for {{r_twice}}%: {{r_twice_lo}} to {{r_twice_hi}}.</p>
     </div>
   </div>
-  <p style="margin-top:2mm"><b>Variety alone was not enough.</b> With varied partners and nothing else the policy flipped from only leading to only following: leads {{r_var_leads}}%, follows {{r_var_follows}}%. A small penalty for idling when nobody leads, plus four times the data, gave both: {{r_both_leads}}% and {{r_both_follows}}% (development rooms).</p>
-  <p><b>It reacts to what it feels.</b> It yields in {{r_yields}}% of pushes. Fed the force and motion of a passive partner in those same games, it yields in {{r_yields_fake}}%.</p>
+  <p style="margin-top:2mm"><b>Variety alone was not enough.</b> With varied partners and nothing else the policy flipped from only leading to only following: leads {{r_var_leads}}%, follows {{r_var_follows}}% (2 runs). A small penalty for idling when nobody leads, plus four times the data, gave both: {{r_both_leads}}% and {{r_both_follows}}% (4 runs; development rooms).</p>
+  <p><b>It reacts to what it feels.</b> It yields in {{r_yields}}% of pushes. Replay the games where it yields, feeding it a passive partner's force and motion: it yields in {{r_yields_fake}}% of them.</p>
 </section>
 
 <section class="s5">
   <h2>What we learned</h2>
   <ul class="tick do">
     <li><span><b>Self-practice does not transfer:</b> fine with a copy, lost with a stranger.</span></li>
-    <li><span><b>Varied partners are necessary,</b> in both methods.</span></li>
-    <li><span><b>They are not sufficient:</b> the robot needs a reason to act on what it feels.</span></li>
+    <li><span><b>Varied partners do the most,</b> in both methods.</span></li>
+    <li><span><b>For A they are not enough:</b> it also needs a reason to act on what it feels.</span></li>
     <li><span><b>Score per partner,</b> not one average.</span></li>
   </ul>
 </section>
@@ -247,20 +247,20 @@ h2 .tag { display: inline-block; padding: 0 4mm; margin-right: 4mm; color: #fff;
 <section class="s4">
   <h2>Still open</h2>
   <ul class="tick open">
-    <li><span><b>Very different partners:</b> near 0% for every recipe of B.</span></li>
-    <li><span><b>Eight obstacles:</b> of {{t8_arms}} training recipes, the best reaches {{t8_own_best}}% with its own copy; B's trips with strangers end in a collision {{ours_T8_hit}}% of the time.</span></li>
+    <li><span><b>Very different partners:</b> near 0% on average for every recipe of B we tested.</span></li>
+    <li><span><b>Eight obstacles:</b> of {{t8_arms}} training set-ups, the best averages {{t8_own_best}}% with its own copy. B collides in {{ours_T8_hit}}% of trips with strangers, {{ours_T8_hit_own}}% with its copy.</span></li>
     <li><span><b>Real robots, people:</b> simulation only.</span></li>
   </ul>
 </section>
 
 <section class="s3">
   <h2>Same question, other tasks</h2>
-  <p style="font-size:31pt"><b>Two arms carry a pot</b> (Sean): practice after cheap demonstrations lifts success from {{pot_a}}% to {{pot_b}}%.</p>
-  <p style="font-size:31pt"><b>A handover</b> (Mario): a receiver trained on varied givers, {{ho_come_a}}% → {{ho_come_b}}%.</p>
+  <p style="font-size:31pt"><b>Two arms carry a pot</b> (Sean): RL after imitation, {{pot_a}}% → {{pot_b}}%.</p>
+  <p style="font-size:31pt"><b>A handover</b> (Mario): a receiver trained on varied givers, {{ho_come_a}}% → {{ho_come_b}}% for one giver type.</p>
 </section>
 
 </main>
-<p class="fine">MuJoCo simulation, PPO. All results use validation partners and scenes; every recipe continues from the same starting robot. The test partners stay closed for this poster; the test scene layouts are not untouched (every training run ends with self-play on them, and six test-side robots were played on them on Dec 19-20). Robot models: TidyBot (MIT), Kinova Gen3 (BSD-3), Robotiq 2F-85 (BSD-2).</p>
+<p class="fine">MuJoCo, PPO. B and D continue from one starting robot; A and C start from scratch. B, D: 4, 2, 3 held-out robots (1, 4, 8 obstacles) and mirrors, validation scenes (P5-P10: training-side robots, other scenes, last checkpoint). A, C: scripts, unseen rooms. Test partners stay closed; test scene layouts were used before (self-play ending some runs; six test-side robots, Dec 19-20). Models: TidyBot (MIT), Kinova Gen3 (BSD-3), Robotiq 2F-85 (BSD-2).</p>
 
 </body>
 </html>

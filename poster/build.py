@@ -72,6 +72,8 @@ def numbers() -> dict[str, str]:
             mix, _ = outcome_mix(rows, ARMS[tag], task, own=False)
             n[f"{tag}_{task}_agree"] = f"{mix['grip_lost'] + mix['at_goal_unsettled'] + mix['wandering'] + mix['stalled_partway']:.0f}"
             n[f"{tag}_{task}_hit"] = f"{mix['collided']:.0f}"
+            own, _ = outcome_mix(rows, ARMS[tag], task, own=True)
+            n[f"{tag}_{task}_hit_own"] = f"{own['collided']:.0f}"
     # validation partners: late-3; audit partners: the 48M mark only (the one mark every seed has)
     fam = {
         t: {**by_family(rows, ARMS[t], "T1", EXAM), **by_family(rows, ARMS[t], "T1", AUDIT, marks=("48",))}
