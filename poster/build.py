@@ -48,6 +48,14 @@ def numbers() -> dict[str, str]:
                 n[f"{tag}_{task}_{w}_1"] = f"{statistics.mean(v):.1f}"
                 n[f"{tag}_{task}_{w}_sd"] = f"{statistics.stdev(v):.1f}" if len(v) > 1 else "-"
                 n[f"{tag}_{task}_{w}_n"] = str(len(v))
+    # eight obstacles, own pair: the best mean over training runs among every recipe scored on key 8
+    t8 = {}
+    for arm in sorted({r["arm"] for r in rows if r["source"] in EXAM and r["task"] == "T8"}):
+        v = list(per_seed(rows, arm, "T8", "own").values())
+        if v:
+            t8[arm] = statistics.mean(v)
+    assert len(t8) >= 19, t8
+    n["t8_arms"], n["t8_own_best"] = str(len(t8)), f"{max(t8.values()):.0f}"
     # second starting robot (round 6 part 2): the same recipe (4 runs) and plain continuation (2)
     for tag, arm, k in (("p65", "p65", 4), ("b65", "RP_b65", 2)):
         for task in ("T1", "T4", "T8"):
