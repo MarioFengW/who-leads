@@ -1,0 +1,25 @@
+# Smoke test for the machine that will run the real arena: do Lucas's FINAL models load and play
+# there, next to Ryan's? Key 12 only (already used for tests), 2 scenes per task. Not a result.
+#   run.py experiments/arena/config_smoke.toml --out OUT --models-root DIR
+key = 12
+tasks = ["T1", "T4"]
+scenes_per_task = 2
+models_root = "TODO_models_root"
+
+rows = ["P5H_s79", "keep_s1", "PLB_s1"]
+columns = ["P5H_s79", "keep_s1", "PLB_s1", "GB_s50", "R_leads", "R_switch_A", "L_firm"]
+
+entries = [
+    { id = "P5H_s79", group = "A Ryan final", kind = "ryan_model", run = "79", path = "docs/poster_context/rolecarry/models/P5H_s79.pt" },
+    { id = "keep_s1", group = "B Lucas final", kind = "lucas_model", run = "1", path = "V3_MB_keep_s1/model.zip", sha256 = ["496c1302f421", "3d4bb1eeec1c"] },
+    { id = "PLB_s1", group = "D Lucas self-play", kind = "lucas_model", run = "1", path = "V3_MA_PL_B_s1/model.zip", sha256 = ["40dc3c11826b", "8d1dbc4e4e63"] },
+    { id = "GB_s50", group = "Lucas held-out robot", kind = "lucas_model", run = "50", path = "V3_GB_s50/model.zip", sha256 = ["555173cffd4f", "df8cff9c5c54"] },
+    { id = "R_leads", group = "Ryan script", kind = "ryan_script", script = "route" },
+    { id = "R_switch_A", group = "Ryan script", kind = "ryan_role_script", row = "F>L>F" },
+    { id = "L_firm", group = "Lucas script", kind = "lucas_script", style = "firm" },
+]
+
+[met_in_training]
+"A Ryan final" = ["Ryan script"]
+"B Lucas final" = ["own copy"]
+"D Lucas self-play" = ["own copy"]

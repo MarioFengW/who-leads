@@ -46,6 +46,8 @@ $PY experiments/arena/run.py experiments/arena/config.toml --out OUT --models-ro
 $PY experiments/arena/aggregate.py experiments/arena/config.toml --out OUT
 ```
 
+- First on a new machine: `config_smoke.toml` (key 12, 132 trips, about 2 minutes) checks that Lucas's
+  final models load and play there next to Ryan's. It is a test, not a result.
 - `--only "A Ryan final"` or `--only "A Ryan final::Ryan script"` (ids or groups, repeatable) plays a
   part; `aggregate.py` takes the same option. `priority` in the config sets the playing order.
 - Interrupted? Run the same command again: finished pairs are skipped, a `.part` file is replayed.
