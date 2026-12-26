@@ -14,6 +14,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+import matplotlib as mpl
 import matplotlib.colors as mc
 from matplotlib.patches import FancyBboxPatch, Rectangle
 
@@ -27,6 +28,7 @@ NAMES = {"R_leads": "leads", "R_follows": "follows", "R_insists": "insists",
          "R_switch_A": "follow, lead,\nfollow", "R_switch_B": "lead, follow,\nlead",
          "L_easy": "follower\nscript", "L_firm": "firm\nscript",
          "Lucas practice robot": "B's practice\nrobots", "Lucas held-out robot": "held-out\nrobots"}
+mpl.rcParams["hatch.linewidth"] = 1.2  # thin, so the number stays readable
 CMAP = mc.LinearSegmentedColormap.from_list("b", ["#ffffff", *BLUES[:7]])
 
 
@@ -56,13 +58,13 @@ def cell(ax, x, y, v, met=False, same=False, mark=False, size=LABEL):
     ax.add_patch(FancyBboxPatch((x + 0.03, y + 0.04), 0.94, 0.92, boxstyle="round,pad=0,rounding_size=0.05",
                                 fc=CMAP(v / 100), ec=INK if mark else "#dfe3ea", lw=3 if mark else 1))
     if met:  # practised with this kind of partner: hatched, shown but not a zero-shot cell
-        ax.add_patch(Rectangle((x + 0.03, y + 0.04), 0.94, 0.92, fc="none", ec="white", hatch="///", lw=0))
+        ax.add_patch(Rectangle((x + 0.03, y + 0.04), 0.94, 0.92, fc="none", ec=(1, 1, 1, 0.6), hatch="///", lw=0))
     ax.text(x + 0.5, y + 0.5, f"{v:.0f}", ha="center", va="center", fontsize=size,
             color="white" if v > 58 else INK, fontweight="bold" if mark else "normal",
             fontstyle="italic" if same else "normal")
 
 
-def four(rows, w=470, h=150):
+def four(rows, w=470, h=140):
     """Three 4 x 4 pictures: learned policies with each other."""
     fig = fig_mm(w, h)
     axes = fig.subplots(1, 3)
@@ -81,18 +83,18 @@ def four(rows, w=470, h=150):
     save(fig, "arena4")
 
 
-def strip(rows, meta, task="T1", w=760, h=118):
+def strip(rows, meta, task="T1", w=760, h=100):
     """Each policy under test with every partner, one task; hatched = practised with this kind."""
     groups = meta["groups"]
     blocks = [("learned robots", [(g, "col_group", s) for g, s, _ in ROWS if g in groups])]
     for title, g, pooled in (("scripted: roles (Ryan)", "Ryan script", False), ("scripted (Lucas)", "Lucas script", False),
-                             ("B practised\nwith", "Lucas practice robot", True), ("never met\nby anyone", "Lucas held-out robot", True)):
+                             ("B trained with", "Lucas practice robot", True), ("never met", "Lucas held-out robot", True)):
         if g in groups:
             blocks.append((title, [(g, "col_group", NAMES.get(g, g))] if pooled else
                            [(e, "col_id", NAMES.get(e, e)) for e in groups[g]]))
     group_of = {e: g for g, ids in groups.items() for e in ids}  # met_in_training names ids or groups
     fig = fig_mm(w, h)
-    ax = fig.add_axes([0.125, 0.02, 0.865, 0.58])
+    ax = fig.add_axes([0.125, 0.02, 0.865, 0.70])
     x = 0.0
     for title, cols in blocks:
         x0 = x
