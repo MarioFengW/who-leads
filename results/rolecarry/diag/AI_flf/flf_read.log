@@ -1,0 +1,35 @@
+own reproduces the record: 384 of 384
+episodes reaching phase C: 305 same switch time in all variants: True
+  from the switch on, own    success 0.479 timeout 0.361 collision 0.131 detach 0.030 | success minus own +0.000 [+0.000, +0.000]
+  from the switch on, geo    success 0.574 timeout 0.164 collision 0.177 detach 0.085 | success minus own +0.095 [+0.014, +0.165]
+  from the switch on, fresh  success 0.489 timeout 0.370 collision 0.118 detach 0.023 | success minus own +0.010 [-0.011, +0.032]
+  from the switch on, long   success 0.738 timeout 0.095 collision 0.138 detach 0.030 | success minus own +0.259 [+0.185, +0.336]
+AT THE SWITCH, by final outcome (own)
+  success   n 146 time left 26.3 s | way left 3.17 m | clearance 0.33 | role head 0.64
+  timeout   n 110 time left 17.1 s | way left 3.28 m | clearance 0.36 | role head 0.64
+  collision n 40 time left 18.5 s | way left 3.34 m | clearance 0.19 | role head 0.65
+TIMEOUTS (own): the last 5 s
+  way left: quartiles [0.34 0.43 0.65 1.12 1.86] | clearance [0.42 1.26 2.14] | speed [0.016 0.066 0.245] | own command toward the route [-0.04  0.12  0.38] size [0.18 0.27 0.51] | role head 0.3
+PROGRESS of phase C: median over episodes of route progress speed (m/s) and own command toward the route, by seconds after the switch
+  success   0-1s: +0.38/+0.80/0.86  1-2s: +0.38/+0.77/0.86  2-4s: +0.37/+0.78/0.84  4-8s: +0.28/+0.57/0.69  8-12s: +0.12/+0.21/0.35  12-16s: +0.05/+0.16/0.28  (speed/own along/own size)
+  timeout   0-1s: +0.33/+0.66/0.74  1-2s: +0.28/+0.56/0.70  2-4s: +0.24/+0.46/0.62  4-8s: +0.16/+0.29/0.44  8-12s: +0.07/+0.14/0.29  12-16s: +0.03/+0.09/0.25  16-24s: +0.00/+0.00/0.19  (speed/own along/own size)
+  collision 0-1s: +0.24/+0.46/0.53  1-2s: +0.10/+0.24/0.47  2-4s: +0.08/+0.20/0.47  4-8s: +0.06/+0.14/0.30  (speed/own along/own size)
+TIMEOUTS: way gained after the switch, way left at the end
+  gained [1.57 2.09 2.46 3.   3.48] left [0.29 0.38 0.56 0.78 1.43]
+  share of phase C with the bar slower than 0.05 m/s: [0.   0.   0.12 0.38 0.6 ]
+  same in successes: [0.14 0.19 0.37]
+long, what became of the 45 s timeouts: Counter({'success': 79, 'timeout': 29, 'collision': 2})
+geo, what became of the timeouts: Counter({'success': 37, 'timeout': 36, 'collision': 20, 'detach': 17}) collisions: Counter({'collision': 24, 'detach': 7, 'timeout': 5, 'success': 4})
+
+FINAL APPROACH in phase C: median speed (m/s) / speed toward goal / own command size, and seconds spent per episode, by distance to the goal
+  own  success  n 146 0-0.25m: 0.03/+0.01/0.22 3.3s  0.25-0.5m: 0.07/+0.05/0.30 2.1s  0.5-1m: 0.37/+0.34/0.74 1.6s  1-1.5m: 0.41/+0.39/0.86 1.3s  1.5-2.5m: 0.41/+0.39/0.88 2.5s  2.5-4m: 0.40/+0.37/0.85 1.7s
+  own  timeout  n 110 0-0.25m: 0.06/+0.01/0.25 0.4s  0.25-0.5m: 0.03/+0.01/0.21 3.4s  0.5-1m: 0.07/+0.05/0.26 4.5s  1-1.5m: 0.18/+0.14/0.42 2.6s  1.5-2.5m: 0.28/+0.21/0.61 3.9s  2.5-4m: 0.30/+0.25/0.66 2.1s
+  geo  success  n 175 0-0.25m: 0.05/+0.05/0.10 3.9s  0.25-0.5m: 0.17/+0.16/0.35 1.6s  0.5-1m: 0.32/+0.31/0.64 1.6s  1-1.5m: 0.36/+0.36/0.75 1.5s  1.5-2.5m: 0.37/+0.36/0.73 2.8s  2.5-4m: 0.29/+0.28/0.58 2.1s
+  geo  timeout  n  50 0-0.25m: 0.09/+0.05/0.13 2.2s  0.25-0.5m: 0.13/+0.08/0.32 2.4s  0.5-1m: 0.24/+0.19/0.53 2.2s  1-1.5m: 0.26/+0.24/0.56 1.9s  1.5-2.5m: 0.27/+0.25/0.58 3.6s  2.5-4m: 0.28/+0.25/0.56 2.5s
+seconds from the first time within 1.5 m of the goal to the end:
+  own  successes n 146 [ 6.2  6.4  7.   8.  12.4]
+  geo  successes n 175 [ 7.4  7.6  7.8  8.4 10.4]
+  long successes n 225 [ 6.2  6.6  8.  15.2 25.4]
+timeouts (own): got within 1.5 m 0.91 of them, time still left then: quartiles [ 4.   7.6 11.4 15.3 20.4]
+timeouts: closest distance to the goal, quartiles [0.2  0.31 0.46 0.74 1.33] | ever within 0.25 m 0.15
+timeouts, last 5 s: {'within 1.5 m of the goal, crawling': 80, 'within 1.5 m, moving': 14, 'farther, still moving': 16}

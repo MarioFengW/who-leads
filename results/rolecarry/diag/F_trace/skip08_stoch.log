@@ -1,0 +1,6 @@
+== E_rep3_rev  n=48  collision 0.04  detach 0.02  success 0.17  timeout 0.77
+   kinds {'timeout:?': 37, 'collision:own': 2, 'detach:partner': 1}
+   collision n=  2 t=8.07 d0=2.01 d_end=0.85 e_end=0.65 e_min=0.65 reach_frac=0.50 in_r=0.44s still_in_r=0.0s hold=0.0s v_in_r=0.11 still_far=0.86s v=0.15 flip=0.09 sat=0.17 f_max=16.6
+   detach    n=  1 t=5.5 d0=2.12 d_end=1.67 e_end=1.54 e_min=1.54 reach_frac=0.00 in_r=0.0s still_in_r=0.0s hold=0.0s v_in_r=None still_far=0.48s v=0.18 flip=0.11 sat=0.2 f_max=23.71
+   success   n=  8 t=30.48 d0=1.81 d_end=0.17 e_end=0.15 e_min=0.11 reach_frac=1.00 in_r=9.7s still_in_r=6.52s hold=2.0s v_in_r=0.04 still_far=0.53s v=0.08 flip=0.15 sat=0.13 f_max=12.73
+   timeout   n= 37 t=45.0 d0=1.93 d_end=0.39 e_end=0.37 e_min=0.27 reach_frac=0.51 in_r=5.98s still_in_r=3.63s hold=0.63s v_in_r=0.05 still_far=0.81s v=0.07 flip=0.15 sat=0.14 f_max=12.25

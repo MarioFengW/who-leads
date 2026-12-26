@@ -1,0 +1,565 @@
+{
+ "args": {
+  "subject": [
+   "H_route_s2=runs/rolecarry/H_route_s2/final.pt"
+  ],
+  "out": "results/rolecarry/diag/H_route_s2",
+  "set": [
+   "spec",
+   "fixed",
+   "switch",
+   "follow"
+  ],
+  "partner": "self",
+  "tasks": [
+   "T1",
+   "T4",
+   "T8"
+  ],
+  "n": 16,
+  "scene_key": 1,
+  "official": false,
+  "tier": "val",
+  "unseal": false,
+  "roles": "axis",
+  "only": null,
+  "max_j": 2,
+  "variants": [
+   "base"
+  ],
+  "seed": 7,
+  "stochastic": false,
+  "raw_mean": false,
+  "workers": 8
+ },
+ "H_route_s2": {
+  "spec": {
+   "partner": "self",
+   "all": {
+    "n": 96,
+    "success": 0.0,
+    "detach": 0.9583,
+    "collision": 0.0417,
+    "drop": 0.0,
+    "timeout": 0.0,
+    "time_success": null,
+    "touch_count": 0.0208,
+    "contact_time": 0.0017,
+    "tug": 0.0,
+    "tug_frac": 0.0,
+    "strain_n": 8.8845,
+    "jerk": 0.0265,
+    "jitter": 0.0443,
+    "path_ratio": null,
+    "effort_share": 0.5
+   },
+   "T1": {
+    "n": 32,
+    "success": 0.0,
+    "detach": 1.0,
+    "collision": 0.0,
+    "drop": 0.0,
+    "timeout": 0.0,
+    "time_success": null,
+    "touch_count": 0.0,
+    "contact_time": 0.0,
+    "tug": 0.0,
+    "tug_frac": 0.0,
+    "strain_n": 8.4348,
+    "jerk": 0.0266,
+    "jitter": 0.0447,
+    "path_ratio": null,
+    "effort_share": 0.5
+   },
+   "T4": {
+    "n": 32,
+    "success": 0.0,
+    "detach": 0.9375,
+    "collision": 0.0625,
+    "drop": 0.0,
+    "timeout": 0.0,
+    "time_success": null,
+    "touch_count": 0.0,
+    "contact_time": 0.0001,
+    "tug": 0.0,
+    "tug_frac": 0.0,
+    "strain_n": 9.283,
+    "jerk": 0.0262,
+    "jitter": 0.0414,
+    "path_ratio": null,
+    "effort_share": 0.5
+   },
+   "T8": {
+    "n": 32,
+    "success": 0.0,
+    "detach": 0.9375,
+    "collision": 0.0625,
+    "drop": 0.0,
+    "timeout": 0.0,
+    "time_success": null,
+    "touch_count": 0.0625,
+    "contact_time": 0.0049,
+    "tug": 0.0,
+    "tug_frac": 0.0,
+    "strain_n": 8.9357,
+    "jerk": 0.0269,
+    "jitter": 0.0469,
+    "path_ratio": null,
+    "effort_share": 0.5
+   }
+  },
+  "leader_strong": {
+   "n": 96,
+   "success": 0.0,
+   "detach": 0.9062,
+   "collision": 0.0938,
+   "drop": 0.0,
+   "timeout": 0.0,
+   "time_success": null,
+   "touch_count": 0.0312,
+   "contact_time": 0.001,
+   "tug": 0.0,
+   "tug_frac": 0.0,
+   "strain_n": 8.3308,
+   "jerk": 0.0214,
+   "jitter": 0.0404,
+   "path_ratio": null,
+   "effort_share": 0.5843,
+   "partner_auth": 0.701,
+   "goal_bias": 0.6047,
+   "resist_by_lead_time": [
+    0.0003,
+    0.0039,
+    0.0287,
+    0.0049
+   ],
+   "latency_median_s": null,
+   "latency_found": 0.0,
+   "head_mae": [
+    0.7923,
+    0.0
+   ],
+   "head_latency_median_s": null
+  },
+  "leader_weak": {
+   "n": 96,
+   "success": 0.0312,
+   "detach": 0.9271,
+   "collision": 0.0417,
+   "drop": 0.0,
+   "timeout": 0.0,
+   "time_success": 31.3467,
+   "touch_count": 0.0521,
+   "contact_time": 0.0021,
+   "tug": 0.0001,
+   "tug_frac": 0.0002,
+   "strain_n": 10.2916,
+   "jerk": 0.0196,
+   "jitter": 0.0408,
+   "path_ratio": 1.0776,
+   "effort_share": 0.5987,
+   "partner_auth": 0.2908,
+   "goal_bias": 0.5393,
+   "resist_by_lead_time": [
+    0.0003,
+    0.0092,
+    0.0167,
+    0.0446
+   ],
+   "latency_median_s": null,
+   "latency_found": 0.0,
+   "head_mae": [
+    0.7923,
+    0.0
+   ],
+   "head_latency_median_s": null
+  },
+  "leader_tap": {
+   "n": 96,
+   "success": 0.2917,
+   "detach": 0.3021,
+   "collision": 0.4062,
+   "drop": 0.0,
+   "timeout": 0.0,
+   "time_success": 32.3071,
+   "touch_count": 0.2292,
+   "contact_time": 0.009,
+   "tug": 0.001,
+   "tug_frac": 0.004,
+   "strain_n": 5.586,
+   "jerk": 0.0176,
+   "jitter": 0.0583,
+   "path_ratio": 1.0935,
+   "effort_share": 0.5307,
+   "partner_auth": 0.1297,
+   "goal_bias": 0.4952,
+   "resist_by_lead_time": [
+    0.002,
+    0.0058,
+    0.034,
+    0.0675
+   ],
+   "latency_median_s": null,
+   "latency_found": 0.0,
+   "head_mae": [
+    0.7923,
+    0.0
+   ],
+   "head_latency_median_s": null
+  },
+  "follower": {
+   "n": 96,
+   "success": 0.5,
+   "detach": 0.0312,
+   "collision": 0.3854,
+   "drop": 0.0,
+   "timeout": 0.0833,
+   "time_success": 28.4533,
+   "touch_count": 0.25,
+   "contact_time": 0.0179,
+   "tug": 0.0013,
+   "tug_frac": 0.0034,
+   "strain_n": 7.2646,
+   "jerk": 0.0154,
+   "jitter": 0.0698,
+   "path_ratio": 1.0287,
+   "effort_share": 0.5192,
+   "partner_auth": null,
+   "goal_bias": null,
+   "resist_by_lead_time": [
+    null,
+    null,
+    null,
+    null
+   ],
+   "latency_median_s": null,
+   "latency_found": 0.0,
+   "head_mae": [
+    0.0,
+    0.0
+   ],
+   "head_latency_median_s": null
+  },
+  "hesit": {
+   "n": 96,
+   "success": 0.0729,
+   "detach": 0.4479,
+   "collision": 0.3542,
+   "drop": 0.0,
+   "timeout": 0.125,
+   "time_success": 37.0229,
+   "touch_count": 0.2083,
+   "contact_time": 0.0104,
+   "tug": 0.0012,
+   "tug_frac": 0.0055,
+   "strain_n": 7.6068,
+   "jerk": 0.0181,
+   "jitter": 0.0601,
+   "path_ratio": 1.1497,
+   "effort_share": 0.5442,
+   "partner_auth": null,
+   "goal_bias": null,
+   "resist_by_lead_time": [
+    null,
+    null,
+    null,
+    null
+   ],
+   "latency_median_s": null,
+   "latency_found": 0.0,
+   "head_mae": [
+    0.4442,
+    0.0
+   ],
+   "head_latency_median_s": null
+  },
+  "leader>follower": {
+   "n": 96,
+   "success": 0.0,
+   "detach": 0.9479,
+   "collision": 0.0521,
+   "drop": 0.0,
+   "timeout": 0.0,
+   "time_success": null,
+   "touch_count": 0.0104,
+   "contact_time": 0.0004,
+   "tug": 0.0,
+   "tug_frac": 0.0,
+   "strain_n": 8.491,
+   "jerk": 0.0214,
+   "jitter": 0.0417,
+   "path_ratio": null,
+   "effort_share": 0.6059,
+   "partner_auth": 0.2644,
+   "goal_bias": 0.5923,
+   "resist_by_lead_time": [
+    0.0003,
+    0.0065,
+    0.0098,
+    0.0431
+   ],
+   "latency_median_s": null,
+   "latency_found": 0.0,
+   "head_mae": [
+    0.8394,
+    0.0
+   ],
+   "head_latency_median_s": null
+  },
+  "follower>leader": {
+   "n": 96,
+   "success": 0.3229,
+   "detach": 0.3021,
+   "collision": 0.3542,
+   "drop": 0.0,
+   "timeout": 0.0208,
+   "time_success": 28.591,
+   "touch_count": 0.1979,
+   "contact_time": 0.0215,
+   "tug": 0.0009,
+   "tug_frac": 0.0021,
+   "strain_n": 7.753,
+   "jerk": 0.0153,
+   "jitter": 0.0607,
+   "path_ratio": 1.0341,
+   "effort_share": 0.5215,
+   "partner_auth": null,
+   "goal_bias": 0.094,
+   "resist_by_lead_time": [
+    0.1455,
+    0.0506,
+    null,
+    null
+   ],
+   "latency_median_s": 0.024,
+   "latency_found": 0.1562,
+   "head_mae": [
+    0.0144,
+    0.0
+   ],
+   "head_latency_median_s": 2.323
+  },
+  "leader>mind": {
+   "n": 96,
+   "success": 0.0,
+   "detach": 0.9479,
+   "collision": 0.0521,
+   "drop": 0.0,
+   "timeout": 0.0,
+   "time_success": null,
+   "touch_count": 0.0104,
+   "contact_time": 0.0004,
+   "tug": 0.0,
+   "tug_frac": 0.0,
+   "strain_n": 8.491,
+   "jerk": 0.0214,
+   "jitter": 0.0417,
+   "path_ratio": null,
+   "effort_share": 0.6059,
+   "partner_auth": 0.2644,
+   "goal_bias": 0.5923,
+   "resist_by_lead_time": [
+    0.0003,
+    0.0065,
+    0.0098,
+    0.0431
+   ],
+   "latency_median_s": null,
+   "latency_found": 0.0,
+   "head_mae": [
+    0.8394,
+    0.0
+   ],
+   "head_latency_median_s": null
+  },
+  "follow": {
+   "summary": {
+    "base": {
+     "pairs": 28,
+     "follow": 0.0,
+     "ignore": 0.0,
+     "anti": 0.0,
+     "stuck": 1.0,
+     "follow_success": 0.0,
+     "by_j": {
+      "0": 0.0,
+      "1": 0.0
+     }
+    }
+   },
+   "pairs": {
+    "base": [
+     {
+      "task": "T1",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T1",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T1",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T1",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T1",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T1",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T1",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T1",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T1",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T1",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T1",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T1",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T4",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T4",
+      "j": 1,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T4",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T4",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T4",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T4",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T4",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T4",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T4",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T4",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T8",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T8",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T8",
+      "j": 1,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T8",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T8",
+      "j": 1,
+      "outcome": "stuck",
+      "both_success": false
+     },
+     {
+      "task": "T8",
+      "j": 0,
+      "outcome": "stuck",
+      "both_success": false
+     }
+    ]
+   }
+  },
+  "seconds": 301.6
+ }
+}

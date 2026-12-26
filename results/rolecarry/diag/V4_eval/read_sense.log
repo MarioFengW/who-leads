@@ -1,0 +1,33 @@
+inputs identical up to t0: 192 of 192
+
+P3S: 96 episodes per condition
+  passive  feels: own                  yields 0.26  yield time 2.35  shift -0.09 m  command along route 0.64  role head 0.06  torn 0.00
+  press    feels: own                  yields 0.98  yield time 1.00  shift +0.54 m  command along route 0.24  role head 0.74  torn 0.01
+  press    feels: calm force           yields 0.61  yield time 1.56  shift +0.27 m  command along route 0.27  role head 0.62  torn 0.85
+  passive  feels: press force          yields 0.43  yield time 2.00  shift +0.04 m  command along route 0.59  role head 0.30  torn 0.01
+  passive  feels: other-noise force    yields 0.27  yield time 2.34  shift -0.09 m  command along route 0.59  role head 0.11  torn 0.00
+  press    feels: calm motion          yields 0.35  yield time 2.07  shift +0.21 m  command along route 0.50  role head 0.34  torn 0.85
+  passive  feels: press motion         yields 0.60  yield time 1.58  shift +0.11 m  command along route 0.37  role head 0.68  torn 0.00
+  passive  feels: other-noise motion   yields 0.29  yield time 2.32  shift -0.09 m  command along route 0.63  role head 0.08  torn 0.00
+  press    feels: calm both            yields 0.19  yield time 2.45  shift +0.05 m  command along route 0.66  role head 0.07  torn 0.99
+  passive  feels: press both           yields 0.88  yield time 1.14  shift +0.22 m  command along route 0.19  role head 0.75  torn 0.00
+  passive  feels: other-noise both     yields 0.27  yield time 2.30  shift -0.09 m  command along route 0.64  role head 0.07  torn 0.00
+  swap force : still yields 0.63 [0.43, 0.8] | sideways movement cut by 43% [0.28, 0.62] | control: command along route -7% [-0.17, -0.0] | fed a press that is not there: 21% of the real shift [0.11, 0.34]
+  swap motion: still yields 0.36 [0.2, 0.54] | sideways movement cut by 52% [0.38, 0.66] | control: command along route -1% [-0.03, 0.0] | fed a press that is not there: 31% of the real shift [0.24, 0.38]
+  swap both  : still yields 0.19 [0.04, 0.35] | sideways movement cut by 78% [0.54, 1.01] | control: command along route +0% [-0.01, 0.01] | fed a press that is not there: 49% of the real shift [0.36, 0.61]
+
+S2IB: 96 episodes per condition
+  passive  feels: own                  yields 0.20  yield time 2.52  shift -0.06 m  command along route 0.64  role head 0.05  torn 0.00
+  press    feels: own                  yields 0.95  yield time 1.07  shift +0.52 m  command along route 0.23  role head 0.69  torn 0.04
+  press    feels: calm force           yields 0.57  yield time 1.66  shift +0.25 m  command along route 0.33  role head 0.54  torn 0.79
+  passive  feels: press force          yields 0.35  yield time 2.20  shift +0.04 m  command along route 0.56  role head 0.24  torn 0.03
+  passive  feels: other-noise force    yields 0.25  yield time 2.42  shift -0.07 m  command along route 0.61  role head 0.10  torn 0.00
+  press    feels: calm motion          yields 0.32  yield time 2.23  shift +0.22 m  command along route 0.48  role head 0.33  torn 0.82
+  passive  feels: press motion         yields 0.71  yield time 1.53  shift +0.13 m  command along route 0.38  role head 0.64  torn 0.00
+  passive  feels: other-noise motion   yields 0.21  yield time 2.49  shift -0.07 m  command along route 0.64  role head 0.05  torn 0.00
+  press    feels: calm both            yields 0.14  yield time 2.61  shift +0.07 m  command along route 0.65  role head 0.06  torn 0.98
+  passive  feels: press both           yields 0.91  yield time 1.12  shift +0.20 m  command along route 0.18  role head 0.69  torn 0.01
+  passive  feels: other-noise both     yields 0.22  yield time 2.46  shift -0.05 m  command along route 0.65  role head 0.05  torn 0.04
+  swap force : still yields 0.60 [0.41, 0.78] | sideways movement cut by 46% [0.28, 0.68] | control: command along route -5% [-0.16, 0.01] | fed a press that is not there: 18% of the real shift [0.11, 0.26]
+  swap motion: still yields 0.34 [0.18, 0.53] | sideways movement cut by 52% [0.38, 0.66] | control: command along route -1% [-0.03, 0.01] | fed a press that is not there: 32% of the real shift [0.24, 0.39]
+  swap both  : still yields 0.14 [0.03, 0.28] | sideways movement cut by 78% [0.54, 1.02] | control: command along route +1% [-0.01, 0.05] | fed a press that is not there: 46% of the real shift [0.34, 0.55]

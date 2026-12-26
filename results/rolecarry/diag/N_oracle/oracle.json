@@ -1,0 +1,130 @@
+{
+ "leader_strong|geo|c0.0": {
+  "n": 96,
+  "success": 0.042,
+  "collision": 0.146,
+  "detach": 0.781,
+  "drop": 0.0,
+  "timeout": 0.031
+ },
+ "leader_strong|geo|c0.5": {
+  "n": 96,
+  "success": 0.083,
+  "collision": 0.271,
+  "detach": 0.615,
+  "drop": 0.0,
+  "timeout": 0.031
+ },
+ "leader_strong|v7|c0.0": {
+  "n": 96,
+  "success": 0.062,
+  "collision": 0.104,
+  "detach": 0.802,
+  "drop": 0.0,
+  "timeout": 0.031
+ },
+ "leader_strong|v7|c0.5": {
+  "n": 96,
+  "success": 0.135,
+  "collision": 0.188,
+  "detach": 0.646,
+  "drop": 0.0,
+  "timeout": 0.031
+ },
+ "leader_weak|geo|c0.0": {
+  "n": 96,
+  "success": 0.115,
+  "collision": 0.104,
+  "detach": 0.771,
+  "drop": 0.0,
+  "timeout": 0.01
+ },
+ "leader_weak|geo|c0.5": {
+  "n": 96,
+  "success": 0.24,
+  "collision": 0.198,
+  "detach": 0.5,
+  "drop": 0.0,
+  "timeout": 0.062
+ },
+ "leader_weak|v7|c0.0": {
+  "n": 96,
+  "success": 0.104,
+  "collision": 0.115,
+  "detach": 0.781,
+  "drop": 0.0,
+  "timeout": 0.0
+ },
+ "leader_weak|v7|c0.5": {
+  "n": 96,
+  "success": 0.115,
+  "collision": 0.219,
+  "detach": 0.656,
+  "drop": 0.0,
+  "timeout": 0.01
+ },
+ "leader_tap|geo|c0.0": {
+  "n": 96,
+  "success": 0.51,
+  "collision": 0.302,
+  "detach": 0.094,
+  "drop": 0.0,
+  "timeout": 0.094
+ },
+ "leader_tap|geo|c0.5": {
+  "n": 96,
+  "success": 0.51,
+  "collision": 0.323,
+  "detach": 0.073,
+  "drop": 0.0,
+  "timeout": 0.094
+ },
+ "leader_tap|v7|c0.0": {
+  "n": 96,
+  "success": 0.354,
+  "collision": 0.458,
+  "detach": 0.135,
+  "drop": 0.0,
+  "timeout": 0.052
+ },
+ "leader_tap|v7|c0.5": {
+  "n": 96,
+  "success": 0.385,
+  "collision": 0.479,
+  "detach": 0.125,
+  "drop": 0.0,
+  "timeout": 0.01
+ },
+ "leader>mind|geo|c0.0": {
+  "n": 96,
+  "success": 0.271,
+  "collision": 0.146,
+  "detach": 0.448,
+  "drop": 0.0,
+  "timeout": 0.135
+ },
+ "leader>mind|geo|c0.5": {
+  "n": 96,
+  "success": 0.312,
+  "collision": 0.333,
+  "detach": 0.188,
+  "drop": 0.0,
+  "timeout": 0.167
+ },
+ "leader>mind|v7|c0.0": {
+  "n": 96,
+  "success": 0.094,
+  "collision": 0.115,
+  "detach": 0.771,
+  "drop": 0.0,
+  "timeout": 0.021
+ },
+ "leader>mind|v7|c0.5": {
+  "n": 96,
+  "success": 0.177,
+  "collision": 0.312,
+  "detach": 0.344,
+  "drop": 0.0,
+  "timeout": 0.167
+ }
+}

@@ -1,0 +1,16 @@
+== geo  n=48  collision 0.02  success 0.92  timeout 0.06
+   kinds {'timeout:?': 3, 'collision:own': 1}
+   collision n=  1 t=21.33 d0=2.05 d_end=0.16 e_end=0.12 e_min=0.12 reach_frac=1.00 in_r=0.72s still_in_r=0.0s hold=0.0s v_in_r=0.24 still_far=0.2s v=0.16 flip=0.0 sat=0.0 f_max=11.07
+   success   n= 44 t=12.92 d0=1.93 d_end=0.07 e_end=0.07 e_min=0.07 reach_frac=1.00 in_r=4.69s still_in_r=2.13s hold=2.0s v_in_r=0.06 still_far=0.38s v=0.17 flip=0.0 sat=0.0 f_max=13.23
+   timeout   n=  3 t=45.0 d0=1.81 d_end=0.39 e_end=0.37 e_min=0.01 reach_frac=1.00 in_r=18.23s still_in_r=1.68s hold=0.4s v_in_r=0.14 still_far=0.2s v=0.15 flip=0.0 sat=0.0 f_max=12.26
+== E_rep3_rev  n=48  collision 0.04  success 0.25  timeout 0.71
+   kinds {'timeout:?': 34, 'collision:own': 2}
+   collision n=  2 t=6.79 d0=2.01 d_end=1.02 e_end=0.74 e_min=0.74 reach_frac=0.00 in_r=0.0s still_in_r=0.0s hold=0.0s v_in_r=None still_far=0.44s v=0.18 flip=0.04 sat=0.02 f_max=14.36
+   success   n= 12 t=25.63 d0=1.94 d_end=0.19 e_end=0.17 e_min=0.17 reach_frac=1.00 in_r=3.65s still_in_r=2.72s hold=2.0s v_in_r=0.03 still_far=0.2s v=0.1 flip=0.12 sat=0.0 f_max=12.5
+   timeout   n= 34 t=45.0 d0=1.91 d_end=0.49 e_end=0.47 e_min=0.4 reach_frac=0.06 in_r=0.2s still_in_r=0.04s hold=0.02s v_in_r=0.06 still_far=0.82s v=0.06 flip=0.14 sat=0.0 f_max=12.32
+== E_rep3  n=48  collision 0.10  detach 0.02  success 0.02  timeout 0.85
+   kinds {'timeout:?': 41, 'collision:own': 5, 'detach:own': 1}
+   collision n=  5 t=12.15 d0=2.12 d_end=2.03 e_end=1.58 e_min=1.37 reach_frac=0.00 in_r=0.0s still_in_r=0.0s hold=0.0s v_in_r=None still_far=0.94s v=0.21 flip=0.0 sat=0.05 f_max=14.72
+   detach    n=  1 t=2.62 d0=1.7 d_end=2.0 e_end=1.91 e_min=1.72 reach_frac=0.00 in_r=0.0s still_in_r=0.0s hold=0.0s v_in_r=None still_far=0.2s v=0.15 flip=0.0 sat=0.02 f_max=23.36
+   success   n=  1 t=40.36 d0=1.84 d_end=0.22 e_end=0.19 e_min=0.19 reach_frac=1.00 in_r=2.84s still_in_r=2.64s hold=2.0s v_in_r=0.03 still_far=0.24s v=0.27 flip=0.01 sat=0.0 f_max=14.01
+   timeout   n= 41 t=45.0 d0=1.9 d_end=1.13 e_end=1.04 e_min=0.67 reach_frac=0.22 in_r=1.75s still_in_r=0.54s hold=0.04s v_in_r=0.2 still_far=7.75s v=0.11 flip=0.03 sat=0.01 f_max=13.32

@@ -1,0 +1,7 @@
+episodes shared with the registered read 768 same outcome 768
+48 scenes, P5F vs P3S (exploratory): {'a': 0.17838541666666666, 'b': 0.2734375, 'a_ci': [0.12, 0.229], 'b_ci': [0.227, 0.318], 'diff': -0.09505208333333334, 'ci': [-0.163, -0.033], 'a_seeds': [0.211, 0.188, 0.219, 0.096], 'b_seeds': [0.221, 0.297, 0.31, 0.266]}
+half width of the interval 0.065
+0.0 135 {'P3S': np.float64(0.307), 'P5F': np.float64(0.19)}
+0.0 180 {'P3S': np.float64(0.398), 'P5F': np.float64(0.299)}
+1.0 135 {'P3S': np.float64(0.193), 'P5F': np.float64(0.091)}
+1.0 180 {'P3S': np.float64(0.195), 'P5F': np.float64(0.133)}

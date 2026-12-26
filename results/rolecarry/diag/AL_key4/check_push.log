@@ -1,0 +1,8 @@
+push [6.618, 6.706, 6.566]
+hold [23.086, 23.086, 23.086]
+no press: ('P3S_s72', 'T8', 5, 1) same scene in the role-cycle row: ('detach', 2.8, None)
+no press: ('P3S_s73', 'T8', 11, 0) same scene in the role-cycle row: ('collision', 4.202, None)
+no press: ('P5H_s72', 'T8', 5, 1) same scene in the role-cycle row: ('collision', 2.282, None)
+no press: ('P5H_s78', 'T4', 7, 0) same scene in the role-cycle row: ('collision', 6.358, None)
+no press: ('P5H_s79', 'T8', 0, 0) same scene in the role-cycle row: ('collision', 4.39, None)
+no press: ('S2IB_s52', 'T1', 10, 1) same scene in the role-cycle row: ('collision', 5.648, None)

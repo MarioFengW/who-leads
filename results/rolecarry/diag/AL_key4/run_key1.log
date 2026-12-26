@@ -1,0 +1,22 @@
+local  62144930d9637d16b71ac3bce1ab52e82b396b6d39c5a426061f61938a661132  -
+ws3 62144930d9637d16b71ac3bce1ab52e82b396b6d39c5a426061f61938a661132  -
+ws6 62144930d9637d16b71ac3bce1ab52e82b396b6d39c5a426061f61938a661132  -
+ws7 62144930d9637d16b71ac3bce1ab52e82b396b6d39c5a426061f61938a661132  -
+ws1 62144930d9637d16b71ac3bce1ab52e82b396b6d39c5a426061f61938a661132  -
+ws10 62144930d9637d16b71ac3bce1ab52e82b396b6d39c5a426061f61938a661132  -
+ws8 62144930d9637d16b71ac3bce1ab52e82b396b6d39c5a426061f61938a661132  -
+12-25 04:15 start key 1
+key1_2.jsonl: 12392 jobs, 14552 records, 0 errors, 515 s
+key1_0.jsonl: 12574 jobs, 14723 records, 0 errors, 517 s
+key1_1.jsonl: 13064 jobs, 15224 records, 0 errors, 536 s
+key1_3.jsonl: 11522 jobs, 13202 records, 0 errors, 556 s
+key1_4.jsonl: 11612 jobs, 13008 records, 0 errors, 581 s
+key1_5.jsonl: 11572 jobs, 13481 records, 0 errors, 583 s
+12-25 04:25 done
+   14723 results/rolecarry/diag/AL_key4/key1_0.jsonl
+   15224 results/rolecarry/diag/AL_key4/key1_1.jsonl
+   14552 results/rolecarry/diag/AL_key4/key1_2.jsonl
+   13202 results/rolecarry/diag/AL_key4/key1_3.jsonl
+   13008 results/rolecarry/diag/AL_key4/key1_4.jsonl
+   13481 results/rolecarry/diag/AL_key4/key1_5.jsonl
+   84190 total

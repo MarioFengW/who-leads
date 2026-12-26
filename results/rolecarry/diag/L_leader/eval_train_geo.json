@@ -1,0 +1,125 @@
+{
+ "args": {
+  "subject": [
+   "comply=comply"
+  ],
+  "out": "results/rolecarry/diag/L_leader/eval_train_geo",
+  "set": [
+   "fixed"
+  ],
+  "partner": "self",
+  "tasks": [
+   "T1",
+   "T4",
+   "T8"
+  ],
+  "n": 16,
+  "scene_key": 1,
+  "official": false,
+  "tier": "train",
+  "unseal": false,
+  "leader_ctl": "geo",
+  "roles": "axis",
+  "only": [
+   "leader_strong",
+   "leader_weak",
+   "leader_tap"
+  ],
+  "max_j": 2,
+  "variants": [
+   "base"
+  ],
+  "seed": 7,
+  "stochastic": false,
+  "raw_mean": false,
+  "workers": 12
+ },
+ "comply": {
+  "spec": "comply",
+  "leader_strong": {
+   "n": 96,
+   "success": 0.7188,
+   "detach": 0.0521,
+   "collision": 0.2083,
+   "drop": 0.0,
+   "timeout": 0.0208,
+   "time_success": 30.8406,
+   "touch_count": 0.25,
+   "contact_time": 0.021,
+   "tug": 0.0001,
+   "tug_frac": 0.0,
+   "strain_n": 3.2096,
+   "jerk": 0.0062,
+   "jitter": 0.0078,
+   "path_ratio": 0.9879,
+   "effort_share": 0.4769,
+   "partner_auth": 0.9578,
+   "goal_bias": 0.5151,
+   "resist_by_lead_time": [
+    0.0,
+    0.0005,
+    0.0011,
+    0.002
+   ],
+   "latency_median_s": null,
+   "latency_found": 0.0
+  },
+  "leader_weak": {
+   "n": 96,
+   "success": 0.0,
+   "detach": 0.0,
+   "collision": 0.2604,
+   "drop": 0.0,
+   "timeout": 0.7396,
+   "time_success": null,
+   "touch_count": 1.4583,
+   "contact_time": 0.1856,
+   "tug": 0.0,
+   "tug_frac": 0.0,
+   "strain_n": 0.3691,
+   "jerk": 0.0009,
+   "jitter": 0.0015,
+   "path_ratio": null,
+   "effort_share": 0.4896,
+   "partner_auth": 0.9697,
+   "goal_bias": 0.1986,
+   "resist_by_lead_time": [
+    0.0,
+    0.0,
+    0.0,
+    0.0001
+   ],
+   "latency_median_s": null,
+   "latency_found": 0.0
+  },
+  "leader_tap": {
+   "n": 96,
+   "success": 0.0,
+   "detach": 0.125,
+   "collision": 0.5312,
+   "drop": 0.0,
+   "timeout": 0.3438,
+   "time_success": null,
+   "touch_count": 1.7396,
+   "contact_time": 0.3166,
+   "tug": 0.0,
+   "tug_frac": 0.0,
+   "strain_n": 0.8031,
+   "jerk": 0.0034,
+   "jitter": 0.0046,
+   "path_ratio": null,
+   "effort_share": 0.4986,
+   "partner_auth": 0.3654,
+   "goal_bias": 0.2717,
+   "resist_by_lead_time": [
+    0.0021,
+    0.0019,
+    0.0001,
+    0.0335
+   ],
+   "latency_median_s": null,
+   "latency_found": 0.0
+  },
+  "seconds": 82.3
+ }
+}

@@ -1,0 +1,14 @@
+episodes shared with the registered rows: 1152 identical 1152
+follower                                 own    n 1152 success 0.766 timeout 0.143 collision 0.057 detach 0.033 | timeout within 1.5 m of the goal 0.136
+follower                                 geo1m  n 1152 success 0.875 timeout 0.011 collision 0.081 detach 0.033 | timeout within 1.5 m of the goal 0.004
+    success, ceiling - own: +0.109 [+0.073, +0.152] | timeouts -0.132 [-0.178, -0.091]
+leader>follower                          own    n 1152 success 0.501 timeout 0.203 collision 0.215 detach 0.081 | timeout within 1.5 m of the goal 0.191
+leader>follower                          geo1m  n 1152 success 0.612 timeout 0.081 collision 0.225 detach 0.082 | timeout within 1.5 m of the goal 0.069
+    success, ceiling - own: +0.111 [+0.076, +0.153] | timeouts -0.122 [-0.165, -0.083]
+F>L>F                                    own    n 1152 success 0.352 timeout 0.293 collision 0.163 detach 0.192 | timeout within 1.5 m of the goal 0.243
+F>L>F                                    geo1m  n 1152 success 0.411 timeout 0.221 collision 0.173 detach 0.194 | timeout within 1.5 m of the goal 0.171
+    success, ceiling - own: +0.060 [+0.020, +0.108] | timeouts -0.072 [-0.120, -0.030]
+follower+leader>follower+F>L>F           own    n 3456 success 0.540 timeout 0.213 collision 0.145 detach 0.102 | timeout within 1.5 m of the goal 0.190
+follower+leader>follower+F>L>F           geo1m  n 3456 success 0.633 timeout 0.104 collision 0.159 detach 0.103 | timeout within 1.5 m of the goal 0.081
+    success, ceiling - own: +0.093 [+0.069, +0.119] | timeouts -0.109 [-0.137, -0.080]
+by seed, success own: {'P3S_s72': 0.515, 'P3S_s73': 0.56, 'P3S_s78': 0.532, 'P3S_s79': 0.551}

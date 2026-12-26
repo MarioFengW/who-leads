@@ -24,6 +24,7 @@ Both are the same question: who decides.
 | `src/who_leads/envs/base.py` | Contract the 3D env must meet (`ProbeableCarryEnv`) | ready | Mario |
 | `src/who_leads/envs/` (3D env) | The research environment | **slot, empty** | Ryan (TBD) |
 | `src/who_leads/envs/tidycarry/` | Shared 3D carry env (MuJoCo): two TidyBot-sized robots and a bar, tasks T1/T4/T8/Maze, replays, probe adapter. See [`docs/unified-env/IMPLEMENTATION.md`](docs/unified-env/IMPLEMENTATION.md) | draft | Lucas |
+| `src/who_leads/rolecarry/` | Role-map agents on TidyCarry (port of zsc-carry v7): scripted role-map partner pool, route fields, own-force observation with a role head, PPO trainer, role evaluation. See [`docs/rolecarry/README.md`](docs/rolecarry/README.md) | training (first stage: lead a passive partner) | uuuu9923 |
 | `src/who_leads/envs/toy.py` | Point-mass reference env, used by tests only | ready | Mario |
 | `src/who_leads/probes/` | Probe partners that take the lead at an onset or never do; trial runner | ready | Mario |
 | `src/who_leads/metrics/` | Heading authority, authority span, yield latency and rate, effort share, conflict, bootstrap CIs | ready | Mario |
@@ -42,7 +43,7 @@ table).
 
 | Member | Testbed | Repository | Branch | Commit (date) | Feeds |
 |---|---|---|---|---|---|
-| Ryan | VMAS 2D rod carry, PPO, leader/follower roles and stubbornness alpha | [uuuu9923/zsc-carry](https://github.com/uuuu9923/zsc-carry) (private) | `g5b-v5` | `831b5fe` (2026-12-16, G5b v7) | Form 1 (authority drift); role design for the 3D env |
+| Ryan | VMAS 2D rod carry, PPO, leader/follower roles and stubbornness alpha | [uuuu9923/zsc-carry](https://github.com/uuuu9923/zsc-carry) (private) | `g5b-v5` | `13d73b6` (2026-12-17, G5b v7 + baselines and ablations) | Form 1 (authority drift); role design for the 3D env; ported to `src/who_leads/rolecarry/` ([`docs/rolecarry/MIGRATION.md`](docs/rolecarry/MIGRATION.md)) |
 | Lucas | MuJoCo 3D bar carry past a post, IPPO | [MarioFengW/rpl-bimanual-chunk-commitment](https://github.com/MarioFengW/rpl-bimanual-chunk-commitment) (private), package `playbook_zsc` | `crasni/zsc-role-playbook` | `8528499` (2026-12-14) | Form 2 (symmetric convention); candidate 3D env base |
 | Lucas | same, trainer fix | same repository | `crasni/zsc-trainer-fix` | `575af36` (2026-12-14) | |
 | Mario | gym-aloha handover, imitation (StateACT), partner variety | [MarioFengW/rpl-bimanual-chunk-commitment](https://github.com/MarioFengW/rpl-bimanual-chunk-commitment) (private) | `main` | `1751b60` (2026-12-13) | Form 1 (forced pulls, adaptive receiver) |
@@ -58,6 +59,9 @@ uv sync
 uv run pytest --cov=src          # 93 tests
 uv run python scripts/probe_demo.py
 ```
+
+The role-map agents (`src/who_leads/rolecarry/`) need torch and scipy: `uv sync --extra rolecarry`
+(see [`docs/rolecarry/README.md`](docs/rolecarry/README.md)).
 
 `probe_demo.py` runs the probes on the toy env with a rigid and a compliant focal
 agent and prints their authority and yield numbers, then the env-contract check on the

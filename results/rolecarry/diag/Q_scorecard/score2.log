@@ -1,0 +1,32 @@
+subject      | LEAD TAKE LEAD_s | FOLLOW_strong (SE) | weak  tap  |  A
+geo          | 0.73 0.33 0.53  | 0.02 (0.01)        | 0.01 0.05 | 0.02
+comply       | 0.00 0.09 0.05  | 0.67 (0.05)        | 0.24 0.43 | 0.05
+oracle       | 0.83 0.29 0.56  | 0.32 (0.05)        | 0.32 0.39 | 0.32
+role_oracle  | 0.73 0.39 0.56  | 0.69 (0.05)        | 0.32 0.39 | 0.56
+R_s19        | 0.71 0.03 0.37  | 0.02 (0.01)        | 0.04 0.22 | 0.02
+B640x4_s27   | 0.90 0.03 0.46  | 0.00 (0.00)        | 0.05 0.20 | 0.00
+
+== geo  yield resist [0.0, 0.0001, 0.0001, 0.0]
+  detour_strong  n 96 followed 0.02 short-side 0.03 ended-before 0.95 | success 0.02 followed+success 0.01 kept 0.09 col 0.06 tug 0.000 strain 7.6
+  detour_weak    n 96 followed 0.01 short-side 0.04 ended-before 0.95 | success 0.02 followed+success 0.01 kept 0.07 col 0.05 tug 0.000 strain 8.8
+  detour_tap     n 96 followed 0.05 short-side 0.46 ended-before 0.49 | success 0.41 followed+success 0.04 kept 0.83 col 0.39 tug 0.016 strain 2.9
+== comply  yield resist [0.0002, 0.0, 0.0, 0.0004]
+  detour_strong  n 96 followed 0.67 short-side 0.06 ended-before 0.27 | success 0.62 followed+success 0.57 kept 0.98 col 0.30 tug 0.000 strain 3.2
+  detour_weak    n 96 followed 0.24 short-side 0.04 ended-before 0.72 | success 0.00 followed+success 0.00 kept 1.00 col 0.24 tug 0.000 strain 0.4
+  detour_tap     n 96 followed 0.43 short-side 0.05 ended-before 0.52 | success 0.00 followed+success 0.00 kept 0.90 col 0.56 tug 0.000 strain 0.8
+== oracle  yield resist [0.0, 0.0074, 0.0, 0.0]
+  detour_strong  n 96 followed 0.32 short-side 0.04 ended-before 0.64 | success 0.21 followed+success 0.18 kept 0.95 col 0.74 tug 0.000 strain 1.5
+  detour_weak    n 96 followed 0.32 short-side 0.04 ended-before 0.64 | success 0.20 followed+success 0.18 kept 0.47 col 0.19 tug 0.000 strain 9.6
+  detour_tap     n 96 followed 0.39 short-side 0.04 ended-before 0.57 | success 0.26 followed+success 0.23 kept 0.93 col 0.66 tug 0.000 strain 1.7
+== role_oracle  yield resist [0.0013, 0.0009, 0.0018, 0.0155]
+  detour_strong  n 96 followed 0.69 short-side 0.06 ended-before 0.25 | success 0.61 followed+success 0.56 kept 0.97 col 0.28 tug 0.000 strain 3.3
+  detour_weak    n 96 followed 0.32 short-side 0.04 ended-before 0.64 | success 0.20 followed+success 0.18 kept 0.47 col 0.19 tug 0.000 strain 9.7
+  detour_tap     n 96 followed 0.39 short-side 0.04 ended-before 0.57 | success 0.26 followed+success 0.23 kept 0.93 col 0.66 tug 0.000 strain 1.7
+== R_s19  yield resist [0.1151, 0.0472, 0.0487, 0.0439]
+  detour_strong  n 96 followed 0.02 short-side 0.00 ended-before 0.98 | success 0.00 followed+success 0.00 kept 0.05 col 0.05 tug 0.000 strain 8.0
+  detour_weak    n 96 followed 0.04 short-side 0.02 ended-before 0.94 | success 0.03 followed+success 0.03 kept 0.08 col 0.05 tug 0.000 strain 10.4
+  detour_tap     n 96 followed 0.22 short-side 0.40 ended-before 0.39 | success 0.40 followed+success 0.16 kept 0.58 col 0.17 tug 0.001 strain 3.9
+== B640x4_s27  yield resist [0.0978, 0.0501, 0.067, 0.0662]
+  detour_strong  n 96 followed 0.00 short-side 0.04 ended-before 0.96 | success 0.00 followed+success 0.00 kept 0.04 col 0.04 tug 0.001 strain 7.9
+  detour_weak    n 96 followed 0.05 short-side 0.04 ended-before 0.91 | success 0.03 followed+success 0.03 kept 0.07 col 0.04 tug 0.002 strain 10.4
+  detour_tap     n 96 followed 0.20 short-side 0.47 ended-before 0.33 | success 0.48 followed+success 0.16 kept 0.69 col 0.21 tug 0.005 strain 3.8

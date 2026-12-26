@@ -1,0 +1,5 @@
+S2GB_s60     follower         n 96 success 0.79 timeout 0.12 = reached-not-held 0.03 + within-1m 0.09 + far 0.00 | d_end of reached-not-held 0.28
+S2GB_s60     leader>follower  n 96 success 0.60 timeout 0.11 = reached-not-held 0.01 + within-1m 0.10 + far 0.00 | d_end of reached-not-held 0.13
+S2GB_s61     follower         n 96 success 0.75 timeout 0.06 = reached-not-held 0.02 + within-1m 0.04 + far 0.00 | d_end of reached-not-held 0.33
+S2GB_s61     leader>follower  n 96 success 0.51 timeout 0.21 = reached-not-held 0.10 + within-1m 0.09 + far 0.01 | d_end of reached-not-held 0.24
+DONE

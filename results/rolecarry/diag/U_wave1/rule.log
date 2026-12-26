@@ -1,0 +1,7 @@
+pilot (control)  A 0.062 [0.041666666666666664, 0.08333333333333333] LEAD_side 0.062 FOLLOW 0.672 | kept 0.92 [0.9270833333333334, 0.9166666666666666] res1-3s 0.0044 [0.0033, 0.0056]
+W1-idle          A 0.263 [0.24479166666666666, 0.28125] LEAD_side 0.263 FOLLOW 0.542 | kept 0.91 [0.90625, 0.9166666666666666] res1-3s 0.0177 [0.0231, 0.0124]
+                 diff +0.201 SE seed 0.028 bin 0.026 thr 0.055 -> beats control on A; guardrails pass | weak-side change: LEAD +0.201 FOLLOW -0.130
+W1-notake        A 0.099 [0.11979166666666667, 0.078125] LEAD_side 0.099 FOLLOW 0.677 | kept 0.94 [0.9791666666666666, 0.8958333333333334] res1-3s 0.0077 [0.0094, 0.0059]
+                 diff +0.036 SE seed 0.029 bin 0.020 thr 0.059 -> no; guardrails pass | weak-side change: LEAD +0.036 FOLLOW +0.005
+W1-warm          A 0.380 [0.4166666666666667, 0.34375] LEAD_side 0.477 FOLLOW 0.380 | kept 0.66 [0.71875, 0.6041666666666667] res1-3s 0.0289 [0.0402, 0.0175]
+                 diff +0.318 SE seed 0.042 bin 0.037 thr 0.084 -> beats control on A; guardrails FAIL | weak-side change: LEAD +0.414 FOLLOW -0.292

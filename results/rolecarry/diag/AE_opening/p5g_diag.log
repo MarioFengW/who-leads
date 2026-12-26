@@ -1,0 +1,11 @@
+TRAINING POOL
+  P3S, drags as before   n 1536 dragged s/ep 1.75 | all: success 0.562 collision 0.163 detach 0.098 timeout 0.176 | drag episodes 0.225: success 0.31 collision 0.24 detach 0.19 timeout 0.26 | in the drag: collision 0.17 detach 0.16
+  P3S, stop rule         n 1536 dragged s/ep 1.40 | all: success 0.587 collision 0.143 detach 0.094 timeout 0.176 | drag episodes 0.216: success 0.40 collision 0.16 detach 0.18 timeout 0.26 | in the drag: collision 0.04 detach 0.13
+  new, drags as before   n 1536 dragged s/ep 1.81 | all: success 0.544 collision 0.180 detach 0.093 timeout 0.183 | drag episodes 0.225: success 0.31 collision 0.28 detach 0.14 timeout 0.26 | in the drag: collision 0.21 detach 0.12
+  new, stop rule         n 1536 dragged s/ep 1.49 | all: success 0.564 collision 0.154 detach 0.094 timeout 0.188 | drag episodes 0.215: success 0.39 collision 0.17 detach 0.15 timeout 0.28 | in the drag: collision 0.04 detach 0.09
+  drag straight back, P3S: n 144 drop 0.31 by seed [0.36, 0.36, 0.22, 0.28] own push toward the goal at 2 s -0.06
+  drag straight back, P5F: n 144 drop 0.25 by seed [0.11, 0.42, 0.33, 0.14] own push toward the goal at 2 s -0.19
+  drag straight back, new: n 144 drop 0.22 by seed [0.22, 0.25, 0.14, 0.25] own push toward the goal at 2 s -0.14
+  keys straight back, P3S: n 144 drop 0.51 by seed [0.56, 0.5, 0.5, 0.47] own push toward the goal at 2 s -0.25
+  keys straight back, P5F: n 144 drop 0.40 by seed [0.36, 0.47, 0.5, 0.28] own push toward the goal at 2 s -0.46
+  keys straight back, new: n 144 drop 0.29 by seed [0.25, 0.33, 0.25, 0.33] own push toward the goal at 2 s -0.33

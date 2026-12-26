@@ -1,0 +1,82 @@
+P3S on the 144 scenes as measured before: 3456 of 3456
+
+A4 profile (S2GB | P3S), 98.3% intervals
+  yield_s                             1.261 [0.968, 1.529]    1.119 [0.969, 1.264]   diff +0.142 98.3% [-0.183, 0.462]
+                                     seeds [0.922, 1.384, 1.551, 1.188] | [1.178, 1.163, 1.08, 1.055]
+  back_s                              1.860 [1.431, 2.262]    2.067 [1.615, 2.503]   diff -0.208 98.3% [-0.928, 0.502]
+                                     seeds [2.174, 1.325, 1.752, 2.188] | [2.526, 1.972, 1.529, 2.242]
+  peak                               17.873 [17.369, 18.42]  17.129 [16.612, 17.659] diff +0.744 98.3% [-0.055, 1.594]
+                                     seeds [17.381, 18.179, 18.15, 17.781] | [16.84, 17.36, 17.653, 16.662]
+  cycle episodes ending in a drop     0.146 [0.052, 0.25]     0.057 [0.01, 0.125]    diff +0.089 95% [-0.021, 0.203]
+                                     seeds [0.021, 0.229, 0.208, 0.125] | [0.021, 0.083, 0.083, 0.042]
+  intent response S2GB  shift (m) hint 0.019 intention 0.103 command 0.781 | share of a pure follower's hint 0.30 intention 0.74 command 1.37 | rises in 4/4 seeds
+  intent response P3S   shift (m) hint 0.036 intention 0.154 command 0.855 | share of a pure follower's hint 0.55 intention 1.10 command 1.50 | rises in 4/4 seeds
+
+B1 responsibility: first contact in pushed / one-key rows
+  own fault (avoidable)               0.067 [0.032, 0.101]    0.068 [0.035, 0.107]   diff -0.001 95% [-0.035, 0.03]
+                                     seeds [0.068, 0.074, 0.081, 0.044] | [0.078, 0.068, 0.051, 0.074]
+  own robot or bar first, any         0.096 [0.049, 0.149]    0.080 [0.043, 0.122]   diff +0.016 95% [-0.03, 0.074]
+                                     seeds [0.091, 0.122, 0.118, 0.054] | [0.084, 0.078, 0.071, 0.088]
+  partner's robot first               0.479 [0.394, 0.58]     0.598 [0.535, 0.655]   diff -0.119 95% [-0.196, -0.028]  *
+                                     seeds [0.601, 0.443, 0.412, 0.459] | [0.608, 0.615, 0.561, 0.608]
+  pushed S2GB  own fault: post 0.09 gap 0.11 wall 0.00 | drops: post 0.03 gap 0.02 wall 0.00
+  pushed P3S   own fault: post 0.22 gap 0.05 wall 0.00 | drops: post 0.08 gap 0.01 wall 0.00
+
+B4 opening conflict: drop share, press at 0 s | 1 s, by angle (0, 45, 90, 135, 180)
+  S2GB  0.00 0.00 0.10 0.31 0.55 | 0.01 0.01 0.10 0.27 0.45
+  P3S   0.00 0.03 0.12 0.30 0.34 | 0.00 0.01 0.11 0.16 0.11
+  all opening episodes                0.181 [0.135, 0.223]    0.120 [0.098, 0.144]   diff +0.061 95% [0.009, 0.108]  *
+                                     seeds [0.112, 0.204, 0.208, 0.2] | [0.117, 0.117, 0.125, 0.121]
+
+B5 sudden change: drop share within 3.5 s
+  S2GB            rev@0.25: 0.62  rev@0.5: 0.99  side@0.25: 0.05  side@0.5: 0.37  brake@0.25: 0.06  brake@0.5: 0.78
+  P3S             rev@0.25: 0.10  rev@0.5: 0.95  side@0.25: 0.00  side@0.5: 0.27  brake@0.25: 0.03  brake@0.5: 0.83
+  key_oracle0.12  rev@0.25: 0.00  rev@0.5: 0.22  side@0.25: 0.22  side@0.5: 0.25  brake@0.25: 0.00  brake@0.5: 0.06
+  copy0.12        rev@0.25: 0.06  rev@0.5: 0.86  side@0.25: 0.06  side@0.5: 0.22  brake@0.25: 0.03  brake@0.5: 0.39
+
+B6 one key
+  never released S2GB    max sideways (m) by angle: 0.44 0.71 0.68 0.47 0.28 | clean drops 0.338 | own/bar first 0.090
+  released       S2GB    success 0.36, by angle 0.33 0.53 0.41 0.32 0.19 | ended before release 0.38 | back 2.10 s
+  never released P3S     max sideways (m) by angle: 0.41 0.67 0.65 0.50 0.33 | clean drops 0.098 | own/bar first 0.069
+  released       P3S     success 0.43, by angle 0.31 0.53 0.45 0.42 0.43 | ended before release 0.21 | back 2.17 s
+  never released comply  max sideways (m) by angle: 0.36 0.37 0.33 0.29 0.27 | clean drops 0.000 | own/bar first 0.125
+  released       comply  success 0.00, by angle 0.00 0.00 0.00 0.00 0.00 | ended before release 0.35 | back 3.05 s
+  never released dodge   max sideways (m) by angle: 0.76 0.84 0.65 0.61 0.57 | clean drops 0.050 | own/bar first 0.075
+  released       dodge   success 0.29, by angle 0.29 0.33 0.17 0.38 0.29 | ended before release 0.16 | back 2.24 s
+  released: success                   0.356 [0.26, 0.46]      0.427 [0.327, 0.512]   diff -0.071 95% [-0.152, 0.015]
+                                     seeds [0.467, 0.342, 0.325, 0.292] | [0.45, 0.417, 0.433, 0.408]
+
+REGISTERED READ: S2GB / S2IB (dry run) / P3S, seeds paired by parent
+  target: success, 3 rows, 144 scenes, vs control 0.541 vs 0.491  diff +0.050 [+0.013, +0.085]  seeds [0.571, 0.516, 0.492, 0.586] | [0.5, 0.479, 0.472, 0.513]
+  F>L>F success, 144 scenes, vs P3S              0.366 vs 0.352  diff +0.015 [-0.047, +0.073]  seeds [0.382, 0.33, 0.365, 0.389] | [0.309, 0.375, 0.347, 0.375]
+  gate: follower, vs P3S                         0.766 vs 0.750  diff +0.016 [-0.070, +0.099]  seeds [0.792, 0.75, 0.719, 0.802] | [0.792, 0.802, 0.719, 0.688]
+  gate: leader>follower, vs P3S                  0.529 vs 0.521  diff +0.008 [-0.078, +0.094]  seeds [0.583, 0.521, 0.438, 0.573] | [0.521, 0.531, 0.5, 0.531]
+  FOLLOW_strong, vs P3S                          0.690 vs 0.698  diff -0.008 [-0.091, +0.086]  seeds [0.667, 0.708, 0.635, 0.75] | [0.719, 0.729, 0.698, 0.646]
+  collisions, 8 v3 rows, vs P3S                  0.236 vs 0.173  diff +0.062 [+0.026, +0.104]  seeds [0.215, 0.255, 0.279, 0.194] | [0.18, 0.174, 0.18, 0.159]
+  clean drops, 8 v3 rows, vs P3S                 0.031 vs 0.028  diff +0.003 [-0.010, +0.015]  seeds [0.031, 0.033, 0.023, 0.035] | [0.029, 0.029, 0.031, 0.022]
+  avoidable own fault, vs P3S                    0.067 vs 0.068  diff -0.001 [-0.034, +0.035]  seeds [0.068, 0.074, 0.081, 0.044] | [0.078, 0.068, 0.051, 0.074]
+  opening drops, 48 scenes, vs P3S               0.428 vs 0.273  diff +0.155 [+0.045, +0.255]  seeds [0.216, 0.56, 0.518, 0.419] | [0.221, 0.297, 0.31, 0.266]
+  PASS  target: at least 0.04 higher, interval above 0
+  PASS  keep: F>L>F at most 0.03 lower
+  PASS  keep: gate A1, leads and follows >= 0.5
+  PASS  keep: FOLLOW_strong at most 0.05 lower
+  FAIL  keep: collisions at most 0.03 higher
+  PASS  keep: clean drops at most 0.01 higher
+  PASS  keep: own fault at most 0.03 higher
+  FAIL  keep: opening drops at most 0.05 higher
+  PASS  keep: hint < intention < command in every seed
+  => trade-off, not promoted
+
+REPORTED, NO VERDICT
+  control vs P3S: success, 3 rows (longer training?) 0.491 vs 0.540  diff -0.049 [-0.085, -0.011]  seeds [0.5, 0.479, 0.472, 0.513] | [0.515, 0.56, 0.532, 0.551]
+  new vs P3S: success, 3 rows                    0.541 vs 0.540  diff +0.001 [-0.050, +0.052]  seeds [0.571, 0.516, 0.492, 0.586] | [0.515, 0.56, 0.532, 0.551]
+  new vs control: success, follower              0.768 vs 0.702  diff +0.066 [+0.021, +0.111]  seeds [0.802, 0.747, 0.722, 0.802] | [0.726, 0.674, 0.688, 0.722]
+  new vs control: success, leader>follower       0.489 vs 0.463  diff +0.026 [-0.042, +0.089]  seeds [0.528, 0.472, 0.389, 0.566] | [0.455, 0.458, 0.441, 0.497]
+  new vs control: success, F>L>F                 0.366 vs 0.308  diff +0.058 [+0.010, +0.106]  seeds [0.382, 0.33, 0.365, 0.389] | [0.319, 0.306, 0.288, 0.319]
+  new vs control, 3 rows: timeouts within 1.5 m  0.133 vs 0.219  diff -0.087 [-0.118, -0.053]  seeds [0.125, 0.145, 0.16, 0.101] | [0.221, 0.247, 0.211, 0.198]
+  new vs control, 3 rows: crawl s per episode    2.574 vs 4.185  diff -1.611 [-2.159, -1.042]  seeds [2.467, 2.618, 2.971, 2.241] | [4.103, 4.582, 3.973, 4.081]
+  new vs control, 3 rows: collisions             0.201 vs 0.174  diff +0.027 [-0.009, +0.059]  seeds [0.188, 0.216, 0.228, 0.17] | [0.159, 0.171, 0.179, 0.186]
+  new vs control, 3 rows: drops                  0.106 vs 0.091  diff +0.016 [-0.010, +0.044]  seeds [0.1, 0.095, 0.103, 0.128] | [0.087, 0.082, 0.112, 0.081]
+  partner leads at the end: success, vs P3S      0.559 vs 0.595  diff -0.036 [-0.091, +0.021]  seeds [0.573, 0.542, 0.542, 0.578] | [0.63, 0.599, 0.578, 0.573]
+  partner leads at the end: force (N), last metre, vs P3S 10.351 vs 10.471  diff -0.120 [-0.574, +0.239]  seeds [10.329, 10.036, 10.379, 10.66] | [10.502, 10.783, 10.276, 10.322]
+  partner leads at the end: own command against it, last metre, vs P3S 0.035 vs 0.029  diff +0.006 [-0.006, +0.022]  seeds [0.029, 0.054, 0.029, 0.027] | [0.024, 0.027, 0.031, 0.034]

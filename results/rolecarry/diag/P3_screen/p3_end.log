@@ -1,0 +1,16 @@
+P3O_s70      follower         n 96 success 0.68 timeout 0.22 = reached-not-held 0.09 + within-1m 0.12 + far 0.00 | d_end of reached-not-held 0.34
+P3O_s70      leader>follower  n 96 success 0.54 timeout 0.26 = reached-not-held 0.06 + within-1m 0.20 + far 0.00 | d_end of reached-not-held 0.34
+P3O_s71      follower         n 96 success 0.82 timeout 0.07 = reached-not-held 0.03 + within-1m 0.04 + far 0.00 | d_end of reached-not-held 0.36
+P3O_s71      leader>follower  n 96 success 0.52 timeout 0.14 = reached-not-held 0.01 + within-1m 0.12 + far 0.00 | d_end of reached-not-held 0.40
+P3S_s72      follower         n 96 success 0.79 timeout 0.16 = reached-not-held 0.03 + within-1m 0.11 + far 0.01 | d_end of reached-not-held 0.26
+P3S_s72      leader>follower  n 96 success 0.61 timeout 0.18 = reached-not-held 0.03 + within-1m 0.12 + far 0.02 | d_end of reached-not-held 0.22
+P3S_s73      follower         n 96 success 0.80 timeout 0.14 = reached-not-held 0.05 + within-1m 0.08 + far 0.00 | d_end of reached-not-held 0.31
+P3S_s73      leader>follower  n 96 success 0.62 timeout 0.11 = reached-not-held 0.02 + within-1m 0.08 + far 0.01 | d_end of reached-not-held 0.24
+P3D_s74      follower         n 96 success 0.71 timeout 0.17 = reached-not-held 0.03 + within-1m 0.14 + far 0.00 | d_end of reached-not-held 0.38
+P3D_s74      leader>follower  n 96 success 0.69 timeout 0.10 = reached-not-held 0.01 + within-1m 0.09 + far 0.00 | d_end of reached-not-held 0.27
+P3D_s75      follower         n 96 success 0.70 timeout 0.21 = reached-not-held 0.06 + within-1m 0.15 + far 0.00 | d_end of reached-not-held 0.33
+P3D_s75      leader>follower  n 96 success 0.50 timeout 0.18 = reached-not-held 0.07 + within-1m 0.09 + far 0.01 | d_end of reached-not-held 0.27
+P3F_s76      follower         n 96 success 0.65 timeout 0.22 = reached-not-held 0.08 + within-1m 0.14 + far 0.00 | d_end of reached-not-held 0.30
+P3F_s76      leader>follower  n 96 success 0.57 timeout 0.21 = reached-not-held 0.07 + within-1m 0.11 + far 0.02 | d_end of reached-not-held 0.24
+P3F_s77      follower         n 96 success 0.70 timeout 0.19 = reached-not-held 0.02 + within-1m 0.17 + far 0.00 | d_end of reached-not-held 0.29
+P3F_s77      leader>follower  n 96 success 0.58 timeout 0.17 = reached-not-held 0.03 + within-1m 0.12 + far 0.01 | d_end of reached-not-held 0.25

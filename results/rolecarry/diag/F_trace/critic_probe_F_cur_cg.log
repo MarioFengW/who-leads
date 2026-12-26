@@ -1,0 +1,22 @@
+== critic F_cur_cg on F_cur_cg: outcomes {'collision': 1, 'success': 4, 'timeout': 7}
+   dist [2,9) n=  154 V=+0.371
+   dist [1,2) n= 1529 V=+0.361
+   dist [0.5,1) n= 3917 V=+0.316
+   dist [0.25,0.5) n= 4782 V=+0.799
+   dist [0,0.25) n=  562 V=+0.958
+   in radius, hold [0,0.04) s n=  262 V=+0.724
+   in radius, hold [0.04,0.5) s n=  136 V=+0.855
+   in radius, hold [0.5,1.0) s n=   64 V=+1.156
+   in radius, hold [1.0,1.5) s n=   52 V=+1.487
+   in radius, hold [1.5,2.1) s n=   48 V=+1.693
+== critic F_cur_cg on geo: outcomes {'success': 11, 'timeout': 1}
+   dist [2,9) n=  201 V=+0.225
+   dist [1,2) n= 1061 V=+0.346
+   dist [0.5,1) n=  569 V=+0.601
+   dist [0.25,0.5) n=  824 V=+0.717
+   dist [0,0.25) n= 1854 V=+1.013
+   in radius, hold [0,0.04) s n= 1227 V=+0.857
+   in radius, hold [0.04,0.5) s n=  214 V=+1.020
+   in radius, hold [0.5,1.0) s n=  138 V=+1.255
+   in radius, hold [1.0,1.5) s n=  143 V=+1.485
+   in radius, hold [1.5,2.1) s n=  132 V=+1.687

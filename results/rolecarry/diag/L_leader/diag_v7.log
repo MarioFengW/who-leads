@@ -1,0 +1,7 @@
+lazy0.9|leaders {"n": 192, "return": -0.417, "collision": 0.422, "detach": 0.047, "success": 0.073, "timeout": 0.458, "success_by_task": {"T1": 0.125, "T4": 0.05, "T8": 0.033}}
+   by_family {"leader": {"n": 92, "success": 0.152, "collision": 0.511, "detach": 0.076, "timeout": 0.261}, "steer": {"n": 100, "success": 0.0, "collision": 0.34, "detach": 0.02, "timeout": 0.64}}
+   kinds {"timeout:?": 88, "collision:partner": 77, "detach:partner": 7, "detach:own": 2, "collision:own": 2, "collision:bar": 2}
+comply|leaders {"n": 192, "return": -0.274, "collision": 0.495, "detach": 0.12, "success": 0.083, "timeout": 0.302, "success_by_task": {"T1": 0.139, "T4": 0.083, "T8": 0.017}}
+   by_family {"leader": {"n": 89, "success": 0.146, "collision": 0.551, "detach": 0.124, "timeout": 0.18}, "steer": {"n": 103, "success": 0.029, "collision": 0.447, "detach": 0.117, "timeout": 0.408}}
+   kinds {"collision:partner": 74, "timeout:?": 58, "collision:own": 17, "detach:partner": 15, "detach:own": 8, "collision:bar": 4}
+saved results/rolecarry/diag/L_leader/diag_v7.json

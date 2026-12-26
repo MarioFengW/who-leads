@@ -1,0 +1,12 @@
+P3S: stuck episodes that came within 1 m: goal behind the learner at first 317, elsewhere 218
+   of those that started behind: at the end behind 0.22, sideways 0.71, toward the partner 0.08; closest distance 10/50/90% [0.18 0.31 0.5 ], final [0.27 0.38 0.59]; closest under 0.25 m 0.26
+   command toward the goal at 0.3-0.7 m, goal at 0-45 deg: +0.141 [+0.113, +0.170] (186 episodes, 116 scenes)
+   command toward the goal at 0.3-0.7 m, goal at 45-90 deg: +0.064 [+0.045, +0.083] (373 episodes, 201 scenes)
+   command toward the goal at 0.3-0.7 m, goal at 90-135 deg: +0.163 [+0.142, +0.183] (767 episodes, 316 scenes)
+   command toward the goal at 0.3-0.7 m, goal at 135-180 deg: +0.523 [+0.507, +0.538] (2089 episodes, 396 scenes)
+P5H: stuck episodes that came within 1 m: goal behind the learner at first 235, elsewhere 179
+   of those that started behind: at the end behind 0.23, sideways 0.59, toward the partner 0.18; closest distance 10/50/90% [0.14 0.3  0.56], final [0.27 0.37 0.65]; closest under 0.25 m 0.31
+   command toward the goal at 0.3-0.7 m, goal at 0-45 deg: +0.188 [+0.155, +0.222] (228 episodes, 145 scenes)
+   command toward the goal at 0.3-0.7 m, goal at 45-90 deg: +0.079 [+0.056, +0.101] (372 episodes, 209 scenes)
+   command toward the goal at 0.3-0.7 m, goal at 90-135 deg: +0.241 [+0.218, +0.265] (710 episodes, 312 scenes)
+   command toward the goal at 0.3-0.7 m, goal at 135-180 deg: +0.606 [+0.591, +0.621] (2164 episodes, 407 scenes)

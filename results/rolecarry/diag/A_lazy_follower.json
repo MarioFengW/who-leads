@@ -1,0 +1,99 @@
+{
+ "args": {
+  "subjects": [
+   "lazy0.9",
+   "lazy0.6"
+  ],
+  "pools": [
+   "leaders"
+  ],
+  "n": 96,
+  "chunk": 12,
+  "workers": 6,
+  "dead_end": 0.15,
+  "soft_contacts": false,
+  "stochastic": false,
+  "seed": 7,
+  "route_p": null,
+  "partner_kw": "{}",
+  "no_quant": false,
+  "align_gain": null,
+  "style": "{}",
+  "out": "results/rolecarry/diag/A_lazy_follower.json"
+ },
+ "cells": {
+  "lazy0.9|leaders": {
+   "n": 96,
+   "return": -0.189,
+   "collision": 0.51,
+   "detach": 0.021,
+   "success": 0.115,
+   "timeout": 0.354,
+   "success_by_task": {
+    "T1": 0.25,
+    "T4": 0.094,
+    "T8": 0.0
+   },
+   "by_family": {
+    "leader": {
+     "n": 50,
+     "success": 0.22,
+     "collision": 0.62,
+     "detach": 0.02,
+     "timeout": 0.14
+    },
+    "steer": {
+     "n": 46,
+     "success": 0.0,
+     "collision": 0.391,
+     "detach": 0.022,
+     "timeout": 0.587
+    }
+   },
+   "kinds": {
+    "collision:partner": 46,
+    "timeout:?": 34,
+    "collision:own": 2,
+    "detach:partner": 1,
+    "detach:own": 1,
+    "collision:bar": 1
+   }
+  },
+  "lazy0.6|leaders": {
+   "n": 96,
+   "return": -1.134,
+   "collision": 0.167,
+   "detach": 0.615,
+   "timeout": 0.219,
+   "success_by_task": {
+    "T1": 0.0,
+    "T4": 0.0,
+    "T8": 0.0
+   },
+   "by_family": {
+    "leader": {
+     "n": 42,
+     "success": 0.0,
+     "collision": 0.143,
+     "detach": 0.833,
+     "timeout": 0.024
+    },
+    "steer": {
+     "n": 54,
+     "success": 0.0,
+     "collision": 0.185,
+     "detach": 0.444,
+     "timeout": 0.37
+    }
+   },
+   "kinds": {
+    "detach:partner": 48,
+    "timeout:?": 21,
+    "collision:partner": 13,
+    "detach:own": 11,
+    "collision:own": 2,
+    "collision:bar": 1
+   }
+  }
+ }
+}

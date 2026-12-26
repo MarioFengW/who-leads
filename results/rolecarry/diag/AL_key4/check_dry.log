@@ -1,0 +1,15 @@
+84190 records, errors 0
+cand_v3                      shared  6912 same outcome and time  6912
+p5h_v3                       shared  3456 same outcome and time  3456
+cand_keys                    shared  7552 same outcome and time  7326
+p5h_keys                     shared  3776 same outcome and time  3665
+cal_cyc                      shared   384 same outcome and time   384
+cal_hold                     shared   592 same outcome and time   549
+cal_open                     shared   240 same outcome and time   240
+cal_sudden                   shared   432 same outcome and time   432
+cal2_ko                      shared   216 same outcome and time   216
+cal2_H                       shared   864 same outcome and time   864
+../AE_opening/open48_now     shared  1536 same outcome and time  1536
+../AE_opening/open48_p5h     shared  1536 same outcome and time  1536
+part C 2112 2112
+144-scene rows 6912 6912

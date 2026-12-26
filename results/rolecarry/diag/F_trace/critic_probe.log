@@ -1,0 +1,21 @@
+== E_rep3_rev: outcomes {'timeout': 11, 'success': 1}
+   dist [2,9) n=  163 V=+0.037
+   dist [1,2) n= 1886 V=+0.028
+   dist [0.5,1) n= 5779 V=+0.023
+   dist [0.25,0.5) n= 5283 V=+0.025
+   dist [0,0.25) n=   49 V=+0.003
+   in radius, hold [0.04,0.5) s n=   12 V=+0.002
+   in radius, hold [0.5,1.0) s n=   12 V=+0.006
+   in radius, hold [1.0,1.5) s n=   13 V=+0.004
+   in radius, hold [1.5,2.1) s n=   12 V=+0.001
+== geo: outcomes {'success': 11, 'timeout': 1}
+   dist [2,9) n=  201 V=+0.054
+   dist [1,2) n= 1061 V=+0.002
+   dist [0.5,1) n=  569 V=-0.063
+   dist [0.25,0.5) n=  824 V=-0.025
+   dist [0,0.25) n= 1854 V=-0.015
+   in radius, hold [0,0.04) s n= 1227 V=-0.018
+   in radius, hold [0.04,0.5) s n=  214 V=-0.020
+   in radius, hold [0.5,1.0) s n=  138 V=-0.012
+   in radius, hold [1.0,1.5) s n=  143 V=-0.001
+   in radius, hold [1.5,2.1) s n=  132 V=+0.005

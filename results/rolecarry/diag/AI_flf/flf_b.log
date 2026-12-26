@@ -1,0 +1,8 @@
+success   n 146 b 9.84 path 3.47 v 0.35 slow 0.00 slowish 0.00 partner 0.71 own 0.74 force 11.93 role 0.62 clr 0.23 back 0.00
+timeout   n 110 b 19.76 path 5.50 v 0.29 slow 0.00 slowish 0.40 partner 0.65 own 0.63 force 11.41 role 0.68 clr 0.24 back 0.00
+collision n  40 b 17.22 path 4.89 v 0.29 slow 0.00 slowish 0.00 partner 0.65 own 0.62 force 11.21 role 0.68 clr 0.26 back 0.00
+variance of phase B length explained by the scene: 0.54
+scenes by mean phase B length: timeouts share [(4, 9, 6, 0.08), (9, 14, 16, 0.26), (14, 20, 19, 0.44), (20, 40, 7, 0.66)]
+all episodes, phase B seconds: [ 7.5  9.4 13.4 19.3 24.4] path/ideal at 0.4 m/s: 10.7
+timeout phase B by clearance (m): share of time / bar speed / partner size / own size: 0-0.15: 0.23/0.25/0.50/0.55  0.15-0.3: 0.40/0.27/0.58/0.58  0.3-0.6: 0.21/0.31/0.72/0.66  0.6-5: 0.16/0.40/0.86/0.81
+success phase B by clearance (m): share of time / bar speed / partner size / own size: 0-0.15: 0.31/0.27/0.54/0.58  0.15-0.3: 0.28/0.32/0.63/0.69  0.3-0.6: 0.16/0.40/0.82/0.83  0.6-5: 0.25/0.45/0.92/0.92

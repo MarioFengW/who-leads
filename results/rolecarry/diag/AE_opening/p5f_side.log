@@ -1,0 +1,15 @@
+  collision, 8 rows                      0.20963541666666669 {'a': 0.20963541666666669, 'b': 0.17317708333333331, 'a_ci': [0.168, 0.258], 'b_ci': [0.136, 0.217], 'diff': 0.03645833333333337, 'ci': [0.002, 0.074], 'a_seeds': [0.191, 0.25, 0.193, 0.204], 'b_seeds': [0.18, 0.174, 0.18, 0.159]}
+  any failure by hitting (coll+contact drop) 0.2584635416666667 {'a': 0.2584635416666667, 'b': 0.23893229166666669, 'a_ci': [0.211, 0.312], 'b_ci': [0.194, 0.292], 'diff': 0.01953125, 'ci': [-0.014, 0.054], 'a_seeds': [0.247, 0.296, 0.246, 0.245], 'b_seeds': [0.23, 0.253, 0.233, 0.24]}
+  success, 8 rows                        0.5078125 {'a': 0.5078125, 'b': 0.5237630208333334, 'a_ci': [0.455, 0.555], 'b_ci': [0.465, 0.578], 'diff': -0.01595052083333337, 'ci': [-0.047, 0.017], 'a_seeds': [0.516, 0.487, 0.522, 0.507], 'b_seeds': [0.535, 0.536, 0.522, 0.501]}
+  LEAD_side success (2 rows)             0.5716145833333333 {'a': 0.5716145833333333, 'b': 0.6354166666666666, 'a_ci': [0.501, 0.642], 'b_ci': [0.564, 0.707], 'diff': -0.06380208333333337, 'ci': [-0.125, -0.001], 'a_seeds': [0.62, 0.536, 0.573, 0.557], 'b_seeds': [0.656, 0.667, 0.609, 0.609]}
+  LEAD_side collision                    0.16145833333333334 {'a': 0.16145833333333334, 'b': 0.12630208333333331, 'a_ci': [0.112, 0.212], 'b_ci': [0.083, 0.174], 'diff': 0.03515625000000003, 'ci': [-0.004, 0.076], 'a_seeds': [0.146, 0.188, 0.135, 0.177], 'b_seeds': [0.13, 0.135, 0.135, 0.104]}
+P5F collisions 644 first contact {'partner': 436, 'own': 198, 'bar': 10}
+P3S collisions 532 first contact {'partner': 392, 'own': 134, 'bar': 6}
+P3S_s72 training, last 50 iterations: success 0.513 detach 0.124 collision 0.164 timeout 0.200 strain 0.237 role_tug 0.013 role_idle 0.044 success_full 0.513 collision_full 0.164
+P3S_s73 training, last 50 iterations: success 0.519 detach 0.130 collision 0.172 timeout 0.179 strain 0.243 role_tug 0.012 role_idle 0.045 success_full 0.519 collision_full 0.172
+P3S_s78 training, last 50 iterations: success 0.506 detach 0.153 collision 0.153 timeout 0.188 strain 0.260 role_tug 0.013 role_idle 0.040 success_full 0.506 collision_full 0.153
+P3S_s79 training, last 50 iterations: success 0.496 detach 0.127 collision 0.177 timeout 0.200 strain 0.250 role_tug 0.013 role_idle 0.042 success_full 0.496 collision_full 0.177
+P5F_s90 training, last 50 iterations: success 0.509 detach 0.124 collision 0.172 timeout 0.195 strain 0.258 role_tug 0.013 role_idle 0.037 success_full 0.509 collision_full 0.172
+P5F_s91 training, last 50 iterations: success 0.495 detach 0.126 collision 0.196 timeout 0.183 strain 0.257 role_tug 0.014 role_idle 0.040 success_full 0.495 collision_full 0.196
+P5F_s92 training, last 50 iterations: success 0.498 detach 0.120 collision 0.176 timeout 0.206 strain 0.255 role_tug 0.013 role_idle 0.041 success_full 0.498 collision_full 0.176
+P5F_s93 training, last 50 iterations: success 0.499 detach 0.111 collision 0.177 timeout 0.212 strain 0.249 role_tug 0.012 role_idle 0.046 success_full 0.499 collision_full 0.177

@@ -1,0 +1,20 @@
+POOL (natural training partners, from the scene start)
+  as trained n 1536 with a drag 0.225 | drag length s: mean 7.0 quartiles [3.7 6.  9.6], under 1 s 0.08 | starts with clearance < 0.30 m 0.26 | cut in 0.00 of drag episodes
+     drag episodes: success 0.31 coll 0.24 (in the drag 0.17) detach 0.19 (in the drag 0.16) timeout 0.26 | all: success 0.562 coll 0.163 | seconds dragged per episode 1.75
+  here       n 1536 with a drag 0.202 | drag length s: mean 4.9 quartiles [0.6 4.1 7.7], under 1 s 0.29 | starts with clearance < 0.30 m 0.19 | cut in 0.46 of drag episodes
+     drag episodes: success 0.44 coll 0.16 (in the drag 0.03) detach 0.16 (in the drag 0.12) timeout 0.23 | all: success 0.598 coll 0.143 | seconds dragged per episode 1.16
+  heading    n 1536 with a drag 0.216 | drag length s: mean 5.6 quartiles [2.3 4.8 8.1], under 1 s 0.19 | starts with clearance < 0.30 m 0.24 | cut in 0.37 of drag episodes
+     drag episodes: success 0.40 coll 0.16 (in the drag 0.04) detach 0.18 (in the drag 0.13) timeout 0.26 | all: success 0.587 coll 0.143 | seconds dragged per episode 1.40
+CHOICE (96 drags x 4 seeds, first 3 s forced, old reward)
+  as trained free  return -1.05 success 0.06 collision 0.51 detach 0.41 timeout 0.03 dragged 6.4 s
+  as trained along return -1.16 success 0.03 collision 0.56 detach 0.38 timeout 0.02 dragged 5.7 s
+  as trained push  return -0.97 success 0.00 collision 0.01 detach 0.99 timeout 0.00 dragged 0.9 s
+     along - push -0.187 [-0.259, -0.107]
+  here       free  return -0.52 success 0.23 collision 0.23 detach 0.39 timeout 0.15 dragged 4.8 s
+  here       along return -0.54 success 0.25 collision 0.23 detach 0.39 timeout 0.13 dragged 4.2 s
+  here       push  return -0.85 success 0.04 collision 0.02 detach 0.93 timeout 0.01 dragged 0.8 s
+     along - push +0.319 [+0.177, +0.460]
+  heading    free  return -0.61 success 0.19 collision 0.25 detach 0.42 timeout 0.14 dragged 5.4 s
+  heading    along return -0.58 success 0.24 collision 0.24 detach 0.41 timeout 0.11 dragged 4.5 s
+  heading    push  return -0.91 success 0.02 collision 0.02 detach 0.95 timeout 0.01 dragged 0.9 s
+     along - push +0.322 [+0.177, +0.468]
