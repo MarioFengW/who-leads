@@ -90,6 +90,7 @@ def strip(rows, meta, task="T1", w=760, h=118):
         if g in groups:
             blocks.append((title, [(g, "col_group", NAMES.get(g, g))] if pooled else
                            [(e, "col_id", NAMES.get(e, e)) for e in groups[g]]))
+    group_of = {e: g for g, ids in groups.items() for e in ids}  # met_in_training names ids or groups
     fig = fig_mm(w, h)
     ax = fig.add_axes([0.125, 0.02, 0.865, 0.58])
     x = 0.0
@@ -99,7 +100,7 @@ def strip(rows, meta, task="T1", w=760, h=118):
             for j, (rg, _, _) in enumerate(ROWS):
                 met = meta["met_in_training"].get(rg, [])
                 got = rate(rows, task, rg, {key}, by=by)
-                cell(ax, x, j, got and got[0], met=key in met, same=key == rg, size=SMALL)
+                cell(ax, x, j, got and got[0], met=key in met or group_of.get(key) in met, same=key == rg, size=SMALL)
             ax.text(x + 0.5, -0.12, label, ha="center", va="bottom", fontsize=SMALL - 3, color=INK2, linespacing=0.95)
             x += 1
         ax.plot([x0 + 0.05, x - 0.05], [-1.05, -1.05], color=INK2, lw=1.5, clip_on=False)
