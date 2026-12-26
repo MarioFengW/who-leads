@@ -16,7 +16,7 @@ columns = [  # partners: the same 14, then partners that are not under test
     "keep_s1", "keep_s2", "keep_s3", "keep_s4",
     "B640x4_s26", "B640x4_s27",
     "PLB_s1", "PLB_s2", "PLB_s3", "PLB_s4",
-    "R_leads", "R_follows", "R_insists", "R_switches",
+    "R_leads", "R_follows", "R_insists", "R_switch_A", "R_switch_B",
     "L_easy", "L_firm",
     "GB_g31", "GP_all_s65",
     "GB_s50", "GB_s53", "GB_s55", "GB_s57",
@@ -59,7 +59,9 @@ entries = [
     { id = "R_leads", group = "Ryan script", kind = "ryan_script", script = "route" },
     { id = "R_follows", group = "Ryan script", kind = "ryan_script", script = "comply" },
     { id = "R_insists", group = "Ryan script", kind = "ryan_role_script", row = "detour_strong" },
-    { id = "R_switches", group = "Ryan script", kind = "ryan_role_script", row = "F>L>F" },
+    # Ryan's two switching partners (his names switch_A and switch_B)
+    { id = "R_switch_A", group = "Ryan script", kind = "ryan_role_script", row = "F>L>F" },
+    { id = "R_switch_B", group = "Ryan script", kind = "ryan_role_script", row = "L>F>L" },
 
     { id = "L_easy", group = "Lucas script", kind = "lucas_script", style = "easy" },
     { id = "L_firm", group = "Lucas script", kind = "lucas_script", style = "firm" },
