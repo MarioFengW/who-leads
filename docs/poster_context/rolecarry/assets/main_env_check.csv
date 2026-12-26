@@ -1,0 +1,49 @@
+model,partner_script,environment,episodes,success,took_partners_way,collision,bar_torn_loose,timeout
+B640x4_s27,F>L>F,this branch,96,0.0625,,0.0312,0.9062,0.0
+B640x4_s27,F>L>F,merged with origin/main c83e739,96,0.0625,,0.0729,0.8646,0.0
+B640x4_s27,detour_strong,this branch,96,0.0,0.0,0.0417,0.9583,0.0
+B640x4_s27,detour_strong,merged with origin/main c83e739,96,0.0,0.0,0.0417,0.9583,0.0
+B640x4_s27,follower,this branch,96,0.8958,,0.0521,0.0208,0.0312
+B640x4_s27,follower,merged with origin/main c83e739,96,0.8958,,0.0625,0.0104,0.0312
+B640x4_s27,leader>follower,this branch,96,0.0938,,0.0312,0.875,0.0
+B640x4_s27,leader>follower,merged with origin/main c83e739,96,0.0833,,0.0417,0.875,0.0
+P5H_s72,F>L>F,this branch,96,0.4062,,0.1562,0.1562,0.2812
+P5H_s72,F>L>F,merged with origin/main c83e739,96,0.3438,,0.1979,0.1458,0.3125
+P5H_s72,detour_strong,this branch,96,0.6771,0.6979,0.1875,0.0938,0.0417
+P5H_s72,detour_strong,merged with origin/main c83e739,96,0.6354,0.6979,0.2812,0.0312,0.0521
+P5H_s72,follower,this branch,96,0.7812,,0.0521,0.0625,0.1042
+P5H_s72,follower,merged with origin/main c83e739,96,0.7604,,0.1146,0.0208,0.1042
+P5H_s72,leader>follower,this branch,96,0.5521,,0.2083,0.0729,0.1667
+P5H_s72,leader>follower,merged with origin/main c83e739,96,0.5521,,0.2604,0.0312,0.1562
+P5H_s73,F>L>F,this branch,96,0.4479,,0.1458,0.1146,0.2917
+P5H_s73,F>L>F,merged with origin/main c83e739,96,0.4062,,0.2396,0.0729,0.2812
+P5H_s73,detour_strong,this branch,96,0.5729,0.6562,0.2708,0.0938,0.0625
+P5H_s73,detour_strong,merged with origin/main c83e739,96,0.5625,0.6667,0.3542,0.0208,0.0625
+P5H_s73,follower,this branch,96,0.8646,,0.0729,0.0208,0.0417
+P5H_s73,follower,merged with origin/main c83e739,96,0.8646,,0.0938,0.0,0.0417
+P5H_s73,leader>follower,this branch,96,0.6146,,0.25,0.0521,0.0833
+P5H_s73,leader>follower,merged with origin/main c83e739,96,0.6146,,0.2812,0.0208,0.0833
+P5H_s78,F>L>F,this branch,96,0.375,,0.125,0.1771,0.3229
+P5H_s78,F>L>F,merged with origin/main c83e739,96,0.3542,,0.1875,0.1562,0.3021
+P5H_s78,detour_strong,this branch,96,0.5938,0.6562,0.2292,0.1146,0.0625
+P5H_s78,detour_strong,merged with origin/main c83e739,96,0.5417,0.6458,0.3438,0.0729,0.0417
+P5H_s78,follower,this branch,96,0.8125,,0.0312,0.0104,0.1458
+P5H_s78,follower,merged with origin/main c83e739,96,0.7917,,0.0521,0.0104,0.1458
+P5H_s78,leader>follower,this branch,96,0.5312,,0.1875,0.0729,0.2083
+P5H_s78,leader>follower,merged with origin/main c83e739,96,0.5312,,0.2604,0.0104,0.1979
+P5H_s79,F>L>F,this branch,96,0.4688,,0.1458,0.0521,0.3333
+P5H_s79,F>L>F,merged with origin/main c83e739,96,0.4271,,0.1979,0.0417,0.3333
+P5H_s79,detour_strong,this branch,96,0.5833,0.6771,0.2396,0.1146,0.0625
+P5H_s79,detour_strong,merged with origin/main c83e739,96,0.5521,0.6771,0.3229,0.0625,0.0625
+P5H_s79,follower,this branch,96,0.8438,,0.0417,0.0208,0.0938
+P5H_s79,follower,merged with origin/main c83e739,96,0.8333,,0.0729,0.0,0.0938
+P5H_s79,leader>follower,this branch,96,0.6354,,0.1562,0.125,0.0833
+P5H_s79,leader>follower,merged with origin/main c83e739,96,0.625,,0.2396,0.0521,0.0833
+comply,F>L>F,this branch,96,0.0,,0.0,0.0,1.0
+comply,F>L>F,merged with origin/main c83e739,96,0.0,,0.0,0.0,1.0
+comply,detour_strong,this branch,96,0.625,0.6667,0.3021,0.0208,0.0521
+comply,detour_strong,merged with origin/main c83e739,96,0.5521,0.6562,0.3854,0.0,0.0625
+comply,follower,this branch,96,0.0,,0.0,0.0,1.0
+comply,follower,merged with origin/main c83e739,96,0.0,,0.0,0.0,1.0
+comply,leader>follower,this branch,96,0.0,,0.4062,0.0104,0.5833
+comply,leader>follower,merged with origin/main c83e739,96,0.0,,0.4792,0.0,0.5208

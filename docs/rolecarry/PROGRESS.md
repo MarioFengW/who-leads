@@ -870,3 +870,7 @@ Newest first. Plan and decision rules: `PLAN.md`.
   and needs an addendum in `EVAL_V4.md` before the first player. Committed and pushed at the user's request.
 - 21:11 (Dec 26) At the user's request wrote the poster and demo context, `docs/poster_context/` (shared README with the team's convention, `rolecarry/CONTEXT.md`, `numbers.json`, figures, five replays). Numbers
   checked against the key-4 episodes and the calibration log; the demo script was run headless on T4 1001. Nothing trained, no new evaluation read. Committed and pushed at the user's request.
+- 23:37 (Dec 26) At the user's request completed `docs/poster_context/rolecarry/` from a teammate's list for the final poster and the cross-play arena: `CONTEXT.md` rewritten in the list's order, new `ARENA.md`,
+  `models/` (actor-only copies of `P5H` and `B640x4`, same actions as the checkpoints), `smoke_test.py`, `exam.py` (48 of 48 carries equal to our record), `assets/final_by_seed.csv`. Measured the final policy on key 1
+  under `origin/main`'s newer contact rule (2,304 carries): leads and follows unchanged, collisions 16 -> 22%, leader changes twice 42 -> 38% (`assets/main_env_check.csv`). Nothing trained, `src/` unchanged,
+  no sealed or spent key run. Committed and pushed at the user's request.
