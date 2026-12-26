@@ -868,3 +868,5 @@ Newest first. Plan and decision rules: `PLAN.md`.
   held key repeated (1.5 s of `4` in the blind pilot = 22 answers); v2 runs at 0.99-1.00x and counts one press; keys are released when the window loses the focus. On-screen "AI" is now "policy".
   15 tests of v2 / blind and 38 of `test_rolecarry.py` pass, both selftests pass, windows played under Xvfb (software OpenGL). **Not yet tried on the laptop.** The blind pilot's choice of app is open
   and needs an addendum in `EVAL_V4.md` before the first player. Committed and pushed at the user's request.
+- 21:11 (Dec 26) At the user's request wrote the poster and demo context, `docs/poster_context/` (shared README with the team's convention, `rolecarry/CONTEXT.md`, `numbers.json`, figures, five replays). Numbers
+  checked against the key-4 episodes and the calibration log; the demo script was run headless on T4 1001. Nothing trained, no new evaluation read. Committed and pushed at the user's request.

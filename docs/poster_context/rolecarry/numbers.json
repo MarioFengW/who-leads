@@ -1,0 +1,86 @@
+{
+  "about": "Every number the poster may use from the rolecarry line. Shares are 0-1. 'final_*' = key 4, the single final read on unseen rooms (Dec 25). 'journey_*' = key 1, the development rooms: use it only for the story of how we got there, never as the final result. D = results/rolecarry/diag.",
+  "final_policy": {"name": "P5H", "training_seeds": [72, 73, 78, 79], "demo_seed": 79},
+  "final_roles": {
+    "source": "D/AL_key4/read_key4.log (recomputed from D/AL_key4/raw.tar.gz)",
+    "episodes": "288 per training seed and row; mean over training seeds",
+    "columns": ["leads: mean of the next two", "partner passive the whole way", "partner leads, then quits", "follows: takes the partner's longer way", "leader changes twice (F>L>F)"],
+    "Our policy (P5H, 4 seeds)": [0.697, 0.817, 0.576, 0.745, 0.433],
+    "Only ever led (B640x4, 2 seeds)": [0.473, 0.873, 0.073, 0.033, 0.090],
+    "Only follows (comply, script)": [0.002, 0.000, 0.003, 0.705, 0.000],
+    "Previous version (P3S, 4 seeds)": [0.624, 0.759, 0.489, 0.738, 0.382],
+    "Stage-2 winner (S2IB, 4 seeds)": [0.602, 0.720, 0.484, 0.758, 0.351],
+    "P5H_per_seed_leads_follows": {"72": [0.719, 0.757], "73": [0.715, 0.743], "78": [0.642, 0.712], "79": [0.710, 0.767]}
+  },
+  "final_intervals_95": {
+    "source": "D/AL_key4/read_key4.log",
+    "P5H F>L>F": [0.433, 0.372, 0.497],
+    "P5H minus P3S, success over 3 rows": [0.066, 0.027, 0.101],
+    "P5H minus P3S, F>L>F (not shown to be better)": [0.051, -0.013, 0.116],
+    "P5H minus S2IB, F>L>F": [0.082, 0.019, 0.149],
+    "P3S minus only-ever-led, F>L>F": [0.292, 0.240, 0.341]
+  },
+  "final_by_room": {"source": "D/SUMMARY.md AL", "measure": "P5H success over follower + leader>follower + F>L>F", "1 obstacle (T1)": 0.75, "4 obstacles (T4)": 0.61, "8 obstacles (T8)": 0.47},
+  "final_timing": {"source": "read_key4.log A4", "yield_s_after_push": 1.27, "take_back_s_after_release": 1.85, "peak_wrist_force_N": 17.3, "wrist_limit_N": 22},
+  "final_insistence": {"source": "read_key4.log, sideways shift of the bar in 4 s, metres; same order in 4 of 4 seeds", "one tap": 0.021, "repeated taps": 0.134, "key held": 0.754},
+  "final_sensing_test": {
+    "source": "read_key4.log part C",
+    "partner really pushes: yields within 3 s": 0.941,
+    "of those same episodes, still yields when force and motion are replaced by those of a passive partner": 0.144,
+    "partner passive: the yield criterion is met anyway (noise floor)": 0.207
+  },
+  "final_safety": {"source": "read_key4.log", "bar torn loose without a contact, 8 ordinary rows": 0.035, "aim (missed)": 0.03, "collisions, 8 ordinary rows": 0.165, "torn loose by a partner who only turns the bar (held-out H3)": 0.393, "torn loose by a partner who walks curves (held-out H2)": 0.234},
+  "journey_stage1": {
+    "source": "D/SUMMARY.md E, G, H, O, P; batch1/SUMMARY.md",
+    "measure": "success at leading a passive partner; key 1, partner tier val, 96 episodes per seed (first step 192)",
+    "steps": [
+      ["First batch: nothing learned", 0.00, "B1_axis, 2 seeds"],
+      ["Start near the goal, work backwards", 0.09, "E_rep3_rev, 1 seed"],
+      ["Show the critic the goal and reward holding still", 0.32, "F_cur_cg_hold, 1 seed"],
+      ["Start from the real start, shrink the noise", 0.57, "G_anneal, 1 seed"],
+      ["Distance rays and a cost for near misses", 0.753, "R, 3 seeds, trained from scratch"],
+      ["Four times the rooms per update", 0.859, "B640x4, 2 seeds"]
+    ],
+    "script_that_knows_the_route": 0.75
+  },
+  "journey_stage2": {
+    "source": "D/V3_scorecard/cal2.log; D/V4_eval/{cand_v3,p5h_v3}.jsonl; same 96 episodes per seed and row on key 1",
+    "columns": ["arm", "seeds", "varied partners", "penalty for not leading when nobody leads", "4x rooms and steps", "smooth role changes in training", "pay for the last metre", "leads", "follows", "F>L>F"],
+    "rows": [
+      ["B640x4_s27", 1, 0, 0, 1, 0, 0, 0.49, 0.00, 0.06],
+      ["S2P", 2, 1, 0, 0, 0, 0, 0.01, 0.68, 0.02],
+      ["S2I", 4, 1, 1, 0, 0, 0, 0.24, 0.53, 0.12],
+      ["S2B", 2, 1, 0, 1, 0, 0, 0.08, 0.74, 0.03],
+      ["S2IB", 4, 1, 1, 1, 0, 0, 0.60, 0.71, 0.34],
+      ["P3S", 4, 1, 1, 1, 1, 0, 0.64, 0.70, 0.38],
+      ["P5C (P3S + 40M more steps, control)", 4, 1, 1, 1, 1, 0, 0.63, 0.67, 0.42],
+      ["P5H (P3S + 40M more steps)", 4, 1, 1, 1, 1, 1, 0.70, 0.67, 0.42]
+    ],
+    "privileged_script_role_oracle": [0.61, 0.69, 0.11]
+  },
+  "journey_registered_bets": {
+    "source": "docs/rolecarry/PLAN.md Dec 22-25",
+    "columns": ["arm", "change", "target", "needed", "got", "95% interval", "verdict"],
+    "rows": [
+      ["P5F", "pay for going along with a partner who leads away", "opening drops", "-0.08", "-0.047", [-0.122, 0.029], "missed"],
+      ["P5G", "training partners stop dragging at obstacles", "opening drops", "-0.08", "-0.072", [-0.122, -0.020], "missed by 0.008"],
+      ["P5H", "pay for the last metre", "success over 3 rows, against its control P5C", "+0.04 and above 0", "+0.032", [-0.019, 0.083], "missed"]
+    ]
+  },
+  "effort": {
+    "source": "runs/rolecarry/*/log.csv (103 runs with a log, tests excluded); read_key4.log; git log; tests/",
+    "training_runs_3d": 103,
+    "decisions": 6.34e9,
+    "simulated_carrying_years": 23.9,
+    "final_read_episodes": 75040,
+    "days_3d": "Dec 19-26",
+    "days_2d_before": "Dec 12-17"
+  },
+  "cross_play": {
+    "source": "branch feat/cross-team-ablations, experiments/cross_team/results/report.md (Mario); policies: our P3S and S2IB, NOT P5H; Lucas's G2 and W4c; 1024 trips per cell",
+    "1 obstacle": [0.924, 0.883, 0.959],
+    "4 obstacles": [0.450, 0.347, 0.552],
+    "8 obstacles": [0.060, 0.022, 0.106],
+    "caveat": "Lucas's policies were trained with one obstacle, so the drop is at least partly task range, not strangeness."
+  }
+}
