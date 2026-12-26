@@ -862,3 +862,9 @@ Newest first. Plan and decision rules: `PLAN.md`.
   try-out on the nine preset maps (both seats, 90 s, no keys / lead 4 s then let go): `P5H_s79` 29 of 36, `P3S_s72` 23 of 36; its failures are all on T4 1002, T8 1002 and T8 1003. Both blind-test maps
   (T4 1001, T4 1003) succeed in all eight. Not committed.
 - 14:20 (Dec 25) At the user's request committed and pushed the key-4 read (`AL_key4/`, raw episodes in `raw.tar.gz`) and the switch of the demo and blind test to `P5H_s79`.
+- 16:32-16:41 (Dec 26) Demo app **v2** in new files (user approved; v1 `demo3d_app.py`, `demo3d.py`, `blind.py` unchanged, equal to `8b72cda`): TidyBots with Gen3 arms by IK in the 3D view (spec v3
+  section 8), drawing only. The arm stands 0.20 m behind the base centre and grips a drawn handle from above, because the physics has the grasp point above the base centre (arm at the centre: it cuts
+  into the bar by 7 cm; level gripper: no mount position tried was free of overlap). Same trajectory with and without drawing. In v1 the game ran slower than the wall clock (0.41-0.71x on meow2) and a
+  held key repeated (1.5 s of `4` in the blind pilot = 22 answers); v2 runs at 0.99-1.00x and counts one press; keys are released when the window loses the focus. On-screen "AI" is now "policy".
+  15 tests of v2 / blind and 38 of `test_rolecarry.py` pass, both selftests pass, windows played under Xvfb (software OpenGL). **Not yet tried on the laptop.** The blind pilot's choice of app is open
+  and needs an addendum in `EVAL_V4.md` before the first player. Committed and pushed at the user's request.

@@ -55,6 +55,7 @@ untouched and reserved for final validation. See `HANDOVER.md` (rewritten Dec 22
 | `src/who_leads/rolecarry/agents.py` | baselines: `RouteAgent` (geo), `ComplianceAgent` (comply), `AssistAgent` (assist; measuring stick only, failed its check, SUMMARY M) |
 | `src/who_leads/rolecarry/evaluation.py` | evaluation episodes and metrics |
 | `src/who_leads/rolecarry/demo3d.py`, `scripts/rolecarry/demo3d_app.py` | 3D interactive keyboard demo prototype (D5 physics, MuJoCo camera + 2D minimap, obstacle editor, role-head & wrench HUD) |
+| `scripts/rolecarry/demo3d_app_v2.py`, `src/who_leads/rolecarry/demo3d_v2.py`, `tidybot_view.py`, `assets/tidybot/` | demo app **v2**: the same game drawn with TidyBots (picture only, physics untouched), real-time pace, fixed key handling; v1 above is kept unchanged. `make_tidybot_assets.py` made the assets from MuJoCo Menagerie (licences beside them) |
 | `scripts/rolecarry/build_banks.py` | build training banks |
 | `scripts/rolecarry/train.py` | PPO trainer |
 | `scripts/rolecarry/evaluate.py` | evaluation CLI |
