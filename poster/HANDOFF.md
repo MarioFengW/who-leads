@@ -97,3 +97,12 @@ After the arena has run and the code is settled, merge `crasni/arena` into `cras
 `sim-compare/` (simulator comparison), `arena-dev/` (runner checks and logs), `arena-venv/` (the pinned environment on this laptop),
 `arena-spec/` (Ryan's protocol), `render3d/` and `topdown/` (hero stills, clips, top-down figures and their scripts), `inventory-*/`, `research-*/`,
 `ta-template/`. Chat previews were written to the old chat's scratch folder; yours is `$ORCA_CHAT_SCRATCH_DIR`.
+
+## 8. Arena section rehearsal (Dec 27, about 04:50)
+
+The arena section was rehearsed with **simulated** numbers of the real config's shape (never committed; folder
+`~/agent-workbench/scratch/who-leads/poster/arena-dev/rehearsal/`: `make_fake.py`, the figures, `poster.src.rehearsal.html` and
+`arena-section.patch`, which replaces the placeholder grids with `arena4.svg` at 470 mm and `arena_strip_T1.svg` at 760 mm). With it the
+poster is one page (section 324 mm, body 1183 of 1189 mm). When the real `arena.csv` arrives: apply the patch, write the real caption,
+change the colour key (an italic number, not a grey cell, marks "another training run of the same robot"), choose which task the strip
+shows, and check Ryan's `met_in_training` lines before hatching.
