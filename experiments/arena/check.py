@@ -1,6 +1,6 @@
 """Checks of the arena runner; each prints PASS or FAIL. Plays keys 11 and 12 only.
 
-    python experiments/arena/check.py --out SCRATCH_DIR [--q4 q4.json] [--only a b c d e f]
+    python experiments/arena/check.py --out SCRATCH_DIR [--q4 q4.json] [--only a b ... h]
 
 What each check proves is in README.md. Lucas's models are the stand-ins of config_test.toml.
 """
@@ -8,6 +8,7 @@ What each check proves is in README.md. Lucas's models are the stand-ins of conf
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -19,12 +20,14 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import agents  # noqa: E402
 import plan  # noqa: E402
 import run  # noqa: E402
 from agents import cross_eval  # noqa: E402
 
+SMOKE = plan.RYAN_MODELS
 RYAN = plan.REPO / "docs/poster_context/rolecarry"
-sys.path.insert(0, str(RYAN))
+sys.path[:0] = [str(RYAN), str(plan.REPO / "results/rolecarry/diag/V4_eval")]
 import smoke_test  # noqa: E402
 
 MODELS_ROOT = plan.tomllib.loads((HERE / "config_test.toml").read_text())["models_root"]
@@ -33,15 +36,20 @@ LGM = 'kind = "lucas_model", path = "V3_MA_LGM_B_s1/model.zip"'
 PLB = 'kind = "lucas_model", path = "V3_MA_PL_B_s1/model.zip"'
 
 
-def config(file: Path, agents: dict[str, str], key=11, tasks=("T1",), n=8, root=None) -> Path:
+def config(
+    file: Path, agents: dict[str, str], key=11, tasks=("T1",), n=8, root=None, pinned=False, sha=()
+) -> Path:
     """A small config: the first agent against all of them."""
     lines = [f'{{ id = "{i}", group = "{i}", run = "{i}", {a} }},' for i, a in agents.items()]
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(
         f"key = {key}\ntasks = {json.dumps(tasks)}\nscenes_per_task = {n}\n"
-        f"models_root = {json.dumps(str(root or MODELS_ROOT))}\n"
+        f"pinned = {json.dumps(pinned)}\nmodels_root = {json.dumps(str(root or MODELS_ROOT))}\n"
         f"rows = {json.dumps(list(agents)[:1])}\ncolumns = {json.dumps(list(agents))}\n"
-        "entries = [\n" + "\n".join(lines) + "\n]\n[met_in_training]\n"
+        "entries = [\n"
+        + "\n".join(lines)
+        + "\n]\n[met_in_training]\n[sha256]\n"
+        + "".join(f'"{name}" = "{h}"\n' for name, h in dict(sha).items())
     )
     return file
 
@@ -50,9 +58,10 @@ def play(out: Path, agents: dict[str, str], **kw) -> dict:
     """Play it with the runner's own functions: {(task, end 0, end 1, scene): trip}."""
     cfg = plan.load_config(config(out / "config.toml", agents, **kw))
     trips = {}
+    manifest = run.manifest_of(cfg)
+    run.play_and_log(cfg, plan.cells(cfg), out, manifest, workers=0)
     for cell in plan.cells(cfg):
-        run.play_cell(cfg, cell, out, run.header_of(cfg))
-        for t in plan.read_cell(cfg, cell, out)[1]:
+        for t in plan.read_cell(cfg, cell, out, manifest):
             trips[(t["task"], *t["ends"], t["i"])] = t
     return trips
 
@@ -210,9 +219,9 @@ def e_refusals(out: Path, _) -> bool:
         (root / name / "cmd.txt").write_text("x\n{}") if "cmd.txt" in files else None
         return f'kind = "lucas_model", path = "{name}/model.zip"'
 
-    def refused(what: str, reason: str, agent: str = P5H, key=11, more=()) -> None:
+    def refused(what: str, reason: str, agent: str = P5H, more=(), **kw) -> None:
         nonlocal good
-        cfg = config(out / "c.toml", {"x": agent}, key=key, n=1, root=root)
+        cfg = config(out / "c.toml", {"x": agent}, **{"n": 1, "root": root, **kw})
         r = subprocess.run(arena(cfg, out / "result", *more), capture_output=True, text=True)
         ok = r.returncode != 0 and "REFUSED: " in r.stderr and reason in r.stderr
         ok &= not list((out / "result").glob("*"))
@@ -230,7 +239,10 @@ def e_refusals(out: Path, _) -> bool:
         "descends from the sealed test root",
         fake("harmless", "s52/512,512"),
     )
-    refused("s52 declared as s30", "x: the config says", fake("V3_X_s52", "s53") + ', root = "s30"')
+    declared = fake("V3_X_s52", "s53") + ', root = "s30"'
+    files = [f"V3_X_s52/{f}" for f in ("model.zip", *plan.LUCAS_FILES)]
+    sha = {f: hashlib.sha256((root / f).read_bytes()).hexdigest() for f in files}
+    refused("s52 declared as s30", "x: the config says", declared, sha=sha)
     refused("no record of the root", "does not say its root", fake("unknown", "unknown:x"))
     (root / "link").symlink_to(root / "V3_GB_s52")
     link = 'kind = "lucas_model", path = "link/model.zip"'
@@ -238,8 +250,41 @@ def e_refusals(out: Path, _) -> bool:
     for f in plan.LUCAS_FILES:
         rest = [g for g in plan.LUCAS_FILES if g != f]
         refused(f"no {f}", "x: missing", fake(f"without_{f}", "s30", rest))
-    changed = fake("changed", "s30") + ', sha256 = ["000", "000"]'
-    refused("another file than expected", "x: another file", changed)
+
+    n_text = "scenes_per_task must be a whole number"
+    for n in (0, -1, 100_001, 1.5, "true", '"8"'):  # key 6 with 100,001 scenes reaches key 7
+        refused(f"key 6 with {n} scenes", n_text, key=6, n=n)
+    plan.load_config(config(out / "c.toml", {"x": P5H}, key=6, n=100_000))  # read, not played
+    last, sealed_first = plan.TEST_SEED_BASE + 699_999, plan.TEST_SEED_BASE + 700_000
+    print(f"  key 6 with 100000 scenes is accepted; its last seed {last} < key 7's {sealed_first}")
+
+    agent = fake("pinned", "s30")
+    names = [f"pinned/{f}" for f in ("model.zip", *plan.LUCAS_FILES)]
+    sha = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in names}
+    full = "needs the full sha256 of each"
+    for pinned in (True, False):
+        for name in names:
+            rest = {k: v for k, v in sha.items() if k != name}
+            what, kw = f"pinned = {pinned}, {name}", {"pinned": pinned, "agent": agent}
+            refused(f"{what}: hash missing", full, sha=rest, **kw)
+            refused(f"{what}: hash short", full, sha={**sha, name: sha[name][:12]}, **kw)
+            refused(f"{what}: hash wrong", "not the file", sha={**sha, name: "0" * 64}, **kw)
+    refused("pinned, no hashes", full, agent, pinned=True)
+    refused("pinned, Ryan's model without a hash", full, pinned=True)
+    ryan = "docs/poster_context/rolecarry/models/P5H_s79.pt"
+    refused("pinned, Ryan's model changed", "not the file", pinned=True, sha={ryan: "0" * 64})
+    elsewhere = "results/rolecarry/checkpoints/P5H_s79/final.pt"
+    h = hashlib.sha256((plan.REPO / elsewhere).read_bytes()).hexdigest()
+    other = P5H.replace(ryan, elsewhere)
+    refused("pinned, Ryan's model elsewhere", "must be in", other, pinned=True, sha={elsewhere: h})
+    refused(
+        "sealed name with a root but no hashes", full, fake("V3_Y_s2", "s30") + ', root = "s30"'
+    )
+    refused("hash of an unknown file", "files of no entry", sha={"typo/model.zip": "0" * 64})
+    for name in ("config.toml", "config_smoke.toml"):
+        cfg = plan.load_config(HERE / name)
+        print(f"  {name}: pinned {cfg['pinned']}, {len(cfg['sha256'])} full hashes")
+        good &= cfg["pinned"]
     refused("path outside models_root", "x: outside", LGM.replace('"V3', '"../../elsewhere/V3'))
     return good and len(sealed) == 12
 
@@ -251,7 +296,9 @@ def f_key_always_passed(out: Path, _) -> bool:
 
     import who_leads.envs.tidycarry.scene as scene
 
-    for f in (train_ppo.eval_scenes, scene.test_scenes):
+    functions = (train_ppo.eval_scenes, scene.test_scenes)
+    defaults = [f.__defaults__ for f in functions]
+    for f in functions:
         f.__defaults__ = None
         try:
             f("T1", 1)
@@ -271,8 +318,149 @@ def f_key_always_passed(out: Path, _) -> bool:
     agents |= {"s3": 'kind = "lucas_script", style = "easy"'}
     trips = play(out, agents, tasks=("T4",), n=1)
     run.TidyCarryEnv.reset = reset
+    for f, d in zip(functions, defaults, strict=True):
+        f.__defaults__ = d
     print(f"  {len(trips)} trips with all five kinds, scene seeds {seeds}")
     return len(trips) == 9 and seeds == {1_001_100_000}
+
+
+def g_roles(out: Path, _) -> bool:
+    """All six partner rows on the scenes Ryan's exam picks from key 12 (the switching rows: only
+    scenes with a decision). His v3._job, from his own job list, against the arena's seat: the same
+    set-up of the partner (role, route, switch points, forced sides) and the same trip."""
+    import exam
+    import v4
+
+    import who_leads.envs.tidycarry.scene as scene
+
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    agents._patch_switches()
+    original, setup, seen = scene.test_scenes, agents.evaluation.EvalRolePartner.setup, []
+    scene.test_scenes = exam.Scenes  # and the names below: as exam.main does
+    v4.HERE, v4.is_ref, v4.ckpt = out, lambda name: False, lambda name: str(SMOKE / f"{name}.pt")
+    without_sides = False
+
+    def spy(partner, *a, **kw):
+        setup(partner, *a, **kw)
+        what = ("fam_a", "route_a", "style_a", "fam_b", "style_b", "t_switch", "t_back")
+        what += ("forced_sides", "v3_cfg", "tier", "leader_ctl", "seat", "gain_override")
+        seen.append({k: getattr(partner, k) for k in what})
+        if without_sides:
+            partner.forced_sides = {}
+
+    agents.evaluation.EvalRolePartner.setup = spy
+
+    def arena_trip(j: dict) -> tuple:
+        row = f'kind = "ryan_role_script", row = "{j["row"]}"'
+        cfg = plan.load_config(config(out / "c.toml", {"P5H_s79": P5H, "row": row}, key=12))
+        seats = [agents.make_seat(cfg, cfg["entries"][e]) for e in ("P5H_s79", "row")]
+        scenes = run.scenes_of(j["task"], 64, 12)
+        env = run.TidyCarryEnv(j["task"], run.PARAMS)
+        trip = run.Trip(12, scenes, j["i"], None)
+        t = run.play_trip(env, seats if j["seat"] == 0 else seats[::-1], trip)
+        return t["outcome"], t["time"]
+
+    good, jobs = True, v4.v3_jobs(list(exam.ROWS), ["P5H_s79"], 12, n=3)
+    for row in exam.ROWS:
+        same_setup = same_trip = forced = switched = back = changed = 0
+        mine = [j for j in jobs if j["row"] == row]
+        for j in mine:
+            seen.clear()
+            e = agents.v3._job(dict(j["v3"], spec=j["spec"]))
+            ref = (e["outcome"], round(e["time"], 3))
+            result = arena_trip(j)
+            same_setup += seen[0] == seen[1]
+            same_trip += result == ref
+            forced += bool(seen[0]["forced_sides"])
+            switched, back = switched + ("t_sw1" in e), back + ("t_sw2" in e)
+            if seen[0]["forced_sides"]:
+                without_sides = True
+                changed += arena_trip(j) != ref
+                without_sides = False
+        print(
+            f"  {row}: set-up equal {same_setup}, trip equal {same_trip} of {len(mine)}; sides "
+            f"forced in {forced}; role changed in {switched}, changed back in {back}; "
+            f"{changed} trips differ if the sides are left out"
+        )
+        good &= len(mine) == 18 == same_setup == same_trip
+        if row in ("F>L>F", "L>F>L"):
+            good &= forced == 18 and switched > 0 and back > 0 and changed > 0
+    agents.evaluation.EvalRolePartner.setup, scene.test_scenes = setup, original
+    return good
+
+
+def h_manifest(out: Path, _) -> bool:
+    """A finished small arena; then every kind of mismatch must stop both run.py and aggregate.py
+    before they write anything. --only never writes arena.csv."""
+    shutil.rmtree(out, ignore_errors=True)
+    root, good = out / "models", True
+    source = Path(MODELS_ROOT).expanduser() / "V3_MA_PL_B_s1"
+    shutil.copytree(source, root / "V3_MA_PL_B_s1")
+    cfg = config(out / "c.toml", {"P5H": P5H, "PLB": PLB}, key=12, n=1, root=root)
+    done = out / "done"
+    subprocess.run(arena(cfg, done), check=True, stdout=subprocess.DEVNULL)
+    cell = "T1__P5H__PLB.jsonl"
+
+    def content(folder: Path) -> dict:
+        return {p.name: p.read_text() for p in folder.iterdir()}
+
+    def count(config_file: Path, folder: Path, *more: str) -> list:
+        return [sys.executable, HERE / "aggregate.py", config_file, "--out", folder, *more]
+
+    def refused(what: str, reason: str, change, config_file=cfg, counts=True) -> None:
+        nonlocal good
+        folder = out / "changed"
+        shutil.rmtree(folder, ignore_errors=True)
+        shutil.copytree(done, folder)
+        change(folder)
+        before = content(folder)
+        for command in [arena(config_file, folder)] + [count(config_file, folder)] * counts:
+            r = subprocess.run(command, capture_output=True, text=True)
+            ok = r.returncode != 0 and "REFUSED: " in r.stderr and reason in r.stderr
+            ok &= content(folder) == before
+            good &= ok
+            name = Path(command[1]).name
+            print(f"  {what}, {name}: {'refused' if ok else 'NOT AS EXPECTED ' + r.stderr[-300:]}")
+
+    def edit(name: str, **fields):
+        def change(folder: Path) -> None:
+            first, *rest = (folder / name).read_text().split("\n", 1)
+            whole = name == "manifest.json"
+            data = json.loads((folder / name).read_text() if whole else first)
+            data |= fields
+            text = json.dumps(data)
+            (folder / name).write_text(text if whole else "\n".join([text, *rest]))
+
+        return change
+
+    refused("other commit", "different ['commit']", edit("manifest.json", commit="0" * 40))
+    other = out / "other.toml"
+    other.write_text(cfg.read_text() + "# a comment\n")
+    refused("other config", "different ['config_sha256']", lambda f: None, other)
+    refused("other cell list", "different ['cells']", edit("manifest.json", cells=[]))
+    versions = json.loads((done / "manifest.json").read_text())["versions"] | {"scipy": "0"}
+    # aggregate.py sees this one through the cell files, which name another manifest
+    refused("other package", "different ['versions", edit("manifest.json", versions=versions))
+    refused("cell of another commit", cell, edit(cell, commit="0" * 40))
+    refused("cell of other models", cell, edit(cell, manifest_sha256="0" * 64))
+    refused("cell without a header", cell, lambda f: (f / cell).write_text("x\n"))
+    refused("no manifest", "no manifest.json", lambda f: (f / "manifest.json").unlink())
+    side = root / "V3_MA_PL_B_s1/cmd.txt"
+    text = side.read_text()
+    side.write_text(text + " ")
+    refused("changed cmd.txt", "different ['files']", lambda f: None, counts=False)
+    side.write_text(text)
+
+    subprocess.run(count(cfg, done, "--only", "PLB"), check=True, stdout=subprocess.DEVNULL)
+    meta = json.loads((done / "arena_partial_meta.json").read_text())["coverage"]
+    partial = (done / "arena_partial.csv").exists() and not (done / "arena.csv").exists()
+    print(f"  --only: arena_partial.csv and no arena.csv: {partial}, coverage {meta}")
+    subprocess.run(count(cfg, done), check=True, stdout=subprocess.DEVNULL)
+    whole = json.loads((done / "arena_meta.json").read_text())["coverage"]
+    print(f"  complete: arena.csv {(done / 'arena.csv').exists()}, coverage {whole}")
+    good &= partial and meta == {"cells": 1, "cells_of_full_config": 2}
+    return good and (done / "arena.csv").exists() and set(whole.values()) == {2}
 
 
 CHECKS = {
@@ -281,7 +469,9 @@ CHECKS = {
     "c": ("Ryan + Lucas = sim-compare q4.json", c_mixed),
     "d": ("resume after a kill; aggregate needs every cell", d_resume),
     "e": ("refusals", e_refusals),
-    "f": ("the scene key is always passed", f_key_always_passed),  # last: it removes defaults
+    "f": ("the scene key is always passed", f_key_always_passed),
+    "g": ("Ryan's partner rows on decision scenes = v3._job", g_roles),
+    "h": ("manifest, mixed results, partial counts", h_manifest),
 }
 
 
@@ -291,7 +481,8 @@ def main() -> None:
     ap.add_argument("--q4", help="out/q4.json of the simulator comparison, for check c")
     ap.add_argument("--only", nargs="+", default=list(CHECKS), choices=list(CHECKS))
     a = ap.parse_args()
-    print("versions:", run.header_of({"key": 11, "scenes_per_task": 0, "sha256": ""})["versions"])
+    versions = run.manifest_of(plan.load_config(HERE / "config_test.toml"))["versions"]
+    print(f"code {plan.commit()}\nversions {versions}")
     results = []
     for name in sorted(a.only):
         title, check = CHECKS[name]

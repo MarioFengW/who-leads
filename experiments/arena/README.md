@@ -23,7 +23,7 @@ uv pip install --python ARENA_VENV/bin/python --torch-backend cpu mujoco==4.1.0 
 export PY=ARENA_VENV/bin/python PYTHONPATH=$PWD/src OMP_NUM_THREADS=1   # in the repo root
 ```
 
-## Laptop test (about 2 minutes) and checks (about 6 minutes)
+## Laptop test (about 2 minutes) and checks (about 9 minutes)
 
 ```bash
 $PY experiments/arena/run.py experiments/arena/config_test.toml --out SCRATCH/test
@@ -35,7 +35,8 @@ $PY experiments/arena/check.py --out SCRATCH/checks --q4 SIM_COMPARE/out/q4.json
 
 Needed on the machine: a git clone of this branch (Ryan's six models are in it), the environment above,
 and one folder with Lucas's run folders. `--list-files` prints exactly what that folder must hold: for
-each run `model.zip`, `vecnormalize.pkl`, `cmd.txt` and `lineage.json`. Nothing else is read, and no
+each run `model.zip`, `vecnormalize.pkl`, `cmd.txt` and `lineage.json`. All of them must be there even
+with `--only`, and with `pinned = true` each must have the sha256 listed in the config. Nothing else is read, and no
 network is used. **Lab hosts with the team's access guard accept only `cross_eval.py`: do not run this
 there unless the guard's owner agrees.**
 
@@ -46,13 +47,19 @@ $PY experiments/arena/run.py experiments/arena/config.toml --out OUT --models-ro
 $PY experiments/arena/aggregate.py experiments/arena/config.toml --out OUT
 ```
 
-- First on a new machine: `config_smoke.toml` (key 12, 132 trips, about 2 minutes) checks that Lucas's
+- First on a new machine: `config_smoke.toml` (key 12, 234 trips, T1, T4 and T8, a few minutes) checks that Lucas's
   final models load and play there next to Ryan's. It is a test, not a result.
 - `--only "A Ryan final"` or `--only "A Ryan final::Ryan script"` (ids or groups, repeatable) plays a
   part; `aggregate.py` takes the same option. `priority` in the config sets the playing order.
+  With `--only` it writes `arena_partial.csv` and `arena_partial_meta.json` (with the coverage);
+  `arena.csv` is only ever the complete arena.
+- The first start writes `OUT/manifest.json`: commit, config hash, sha256 of every model file, package
+  versions, all cells. Later starts and `aggregate.py` refuse any difference, so **do not commit or
+  edit the config between runs into one folder**. (`aggregate.py` does not read the models or compare
+  its own packages; it checks that all cells were played with those of the manifest.)
 - Interrupted? Run the same command again: finished pairs are skipped, a `.part` file is replayed.
   Use one running command per `--out` folder.
-- Results: `T1__A__B.jsonl` = a header (commit, config hash, versions, key, date), then one line per
+- Results: `T1__A__B.jsonl` = a header (commit, config, versions, manifest hash, key, date), then one line per
   trip. `ends` = [who held end 0, who held end 1]; `bar_xy` = bar centre every 0.2 s from the start,
   plus the last point.
 - `arena.csv`: `row_seat` is the end the row's policy held. With its own copy both seat orders are the
@@ -67,18 +74,35 @@ $PY experiments/arena/aggregate.py experiments/arena/config.toml --out OUT
 - **c** A Ryan + Lucas pair equals the earlier simulator comparison (outcome, time, decisions, touches).
 - **d** Killed in the middle and run again, the files equal an uninterrupted run (except the date);
   `aggregate.py` refuses the unfinished arena and names the cells.
-- **e** Forbidden keys, a key not in the config, sealed robots (by name, link or recorded root), missing
-  or exchanged files, and paths outside the models folder are refused.
+- **e** Forbidden keys, a key not in the config, more scenes than a key has, sealed robots (by name, link
+  or recorded root), missing files, missing, short or wrong hashes, and paths outside the models folder
+  are refused.
 - **f** No scene set is ever made without a key: the code's default keys are removed and it still runs.
+- **g** All six of Ryan's partner rows, on scenes his exam picks from key 12: his `v3._job` and the arena
+  set the partner up identically (role, switch points, forced sides) and play the same trip. For the
+  switching rows every scene has a decision, and leaving the forced sides out changes some trips.
+- **h** Results of another commit, config, package version or model file are refused by `run.py` and
+  `aggregate.py` before anything is written; `--only` never writes `arena.csv`.
 
 ## Good to know
 
 - `s2` in `V3_MB_keep_s2` is a training seed, but a sealed root is also called `s2`. Such an entry must
-  state its true `root`; it is refused unless the run's own `lineage.json` says the same.
+  state its true `root` and the hashes of all four files; it is refused unless the `lineage.json` that
+  belongs to these weights says the same.
 - Lucas's scripts have only a style; their personality is drawn per trip, the same in scene i for every
   partner. Ryan's exam plays `detour_strong` and the switching rows only on scenes with an obstacle to
   decide on. The arena plays all scenes; without such an obstacle his partner simply leads. In key 12
   that is 3, 4 and 13 of the first 16 scenes of T1, T4 and T8.
+- `cross_eval.play` turns all actions into float32 before the step; Ryan's `smoke_test.py` and `exam.py`
+  do not. The arena does not either, which matches both sides' references trip by trip.
+
+**Labels for any use of the results:**
+
+- The arena is an extra comparison outside Lucas's frozen evaluation plan.
+- `GB_g31`, `GP_all_s65` and `L_easy` were met by `keep` in training: not strangers to it.
+- The held-out group (`GB_s50`, `s53`, `s55`, `s57`) are validation robots, not the sealed test robots.
+- What Ryan's policies met in training is provisional until he confirms it.
+- The T8 cells here are not the frozen plan's T8 gate.
 
 ## Not checked
 
