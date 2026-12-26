@@ -200,7 +200,7 @@ def d_resume(out: Path, _) -> bool:
     same = content(killed) == content(whole)
     clean = not list(killed.glob("*.part"))
     print(f"  finished cell not replayed: {kept}; files equal except the date: {same}")
-    stopped = left == [first.name, part.name] and not orphan
+    stopped = left == [first.name, part.name, "manifest.json"] and not orphan
     return stopped and loud and kept and same and clean
 
 
