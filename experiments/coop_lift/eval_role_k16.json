@@ -1,0 +1,983 @@
+{
+ "model": "rl_models/rl_role_k16.zip",
+ "partners": [
+  {
+   "speed": 0.8728032269606036,
+   "delay": 32,
+   "role": "leader",
+   "side": 1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 1.4115056049011696,
+   "delay": 60,
+   "role": "leader",
+   "side": 1,
+   "kind": "held-out"
+  },
+  {
+   "speed": 1.317970504304628,
+   "delay": 8,
+   "role": "follower",
+   "side": 1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 1.7301634383239248,
+   "delay": 70,
+   "pause_stage": 6,
+   "pause_len": 20,
+   "role": "follower",
+   "side": 1,
+   "kind": "held-out"
+  },
+  {
+   "speed": 0.7150775227129345,
+   "delay": 10,
+   "role": "leader",
+   "side": -1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 0.433020243331823,
+   "delay": 18,
+   "role": "leader",
+   "side": -1,
+   "kind": "held-out"
+  },
+  {
+   "speed": 0.6979134834506497,
+   "delay": 30,
+   "pause_stage": 6,
+   "pause_len": 10,
+   "role": "follower",
+   "side": -1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 0.4289941583934242,
+   "delay": 19,
+   "role": "follower",
+   "side": -1,
+   "kind": "held-out"
+  },
+  {
+   "speed": 0.7553628914126403,
+   "delay": 3,
+   "role": "leader",
+   "side": 1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 0.5087172041638031,
+   "delay": 3,
+   "role": "leader",
+   "side": 1,
+   "kind": "held-out"
+  },
+  {
+   "speed": 1.6326615808719511,
+   "delay": 38,
+   "role": "follower",
+   "side": 1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 1.2554232108988237,
+   "delay": 59,
+   "role": "follower",
+   "side": 1,
+   "kind": "held-out"
+  },
+  {
+   "speed": 1.142134448969713,
+   "delay": 11,
+   "role": "leader",
+   "side": -1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 1.977656019592878,
+   "delay": 27,
+   "pause_stage": 6,
+   "pause_len": 9,
+   "role": "leader",
+   "side": -1,
+   "kind": "held-out"
+  },
+  {
+   "speed": 1.0265357759331433,
+   "delay": 2,
+   "role": "follower",
+   "side": -1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 0.44565825808293846,
+   "delay": 0,
+   "pause_stage": 5,
+   "pause_len": 14,
+   "role": "follower",
+   "side": -1,
+   "kind": "held-out"
+  },
+  {
+   "speed": 1.1290641730513418,
+   "delay": 7,
+   "pause_stage": 6,
+   "pause_len": 8,
+   "role": "leader",
+   "side": 1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 0.441860067972065,
+   "delay": 16,
+   "pause_stage": 5,
+   "pause_len": 6,
+   "role": "leader",
+   "side": 1,
+   "kind": "held-out"
+  },
+  {
+   "speed": 0.9126950549895572,
+   "delay": 34,
+   "pause_stage": 5,
+   "pause_len": 14,
+   "role": "follower",
+   "side": 1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 2.158646887452771,
+   "delay": 20,
+   "role": "follower",
+   "side": 1,
+   "kind": "held-out"
+  },
+  {
+   "speed": 0.8139593338142249,
+   "delay": 7,
+   "role": "leader",
+   "side": -1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 0.4373890854302369,
+   "delay": 33,
+   "role": "leader",
+   "side": -1,
+   "kind": "held-out"
+  },
+  {
+   "speed": 0.7026860783838695,
+   "delay": 17,
+   "role": "follower",
+   "side": -1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 1.9242614938752722,
+   "delay": 25,
+   "pause_stage": 6,
+   "pause_len": 8,
+   "role": "follower",
+   "side": -1,
+   "kind": "held-out"
+  },
+  {
+   "speed": 1.6500883209073516,
+   "delay": 28,
+   "role": "leader",
+   "side": 1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 0.431506443767268,
+   "delay": 27,
+   "pause_stage": 4,
+   "pause_len": 9,
+   "role": "leader",
+   "side": 1,
+   "kind": "held-out"
+  },
+  {
+   "speed": 1.6440008145259828,
+   "delay": 35,
+   "role": "follower",
+   "side": 1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 0.46131008482927827,
+   "delay": 39,
+   "pause_stage": 6,
+   "pause_len": 20,
+   "role": "follower",
+   "side": 1,
+   "kind": "held-out"
+  },
+  {
+   "speed": 0.8023546134341832,
+   "delay": 2,
+   "pause_stage": 5,
+   "pause_len": 17,
+   "role": "leader",
+   "side": -1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 2.0521845164177073,
+   "delay": 17,
+   "role": "leader",
+   "side": -1,
+   "kind": "held-out"
+  },
+  {
+   "speed": 1.000125356035543,
+   "delay": 6,
+   "pause_stage": 4,
+   "pause_len": 10,
+   "role": "follower",
+   "side": -1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 1.1781763869368223,
+   "delay": 79,
+   "role": "follower",
+   "side": -1,
+   "kind": "held-out"
+  },
+  {
+   "speed": 0.6328604663125426,
+   "delay": 39,
+   "pause_stage": 6,
+   "pause_len": 15,
+   "role": "leader",
+   "side": 1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 1.675824890459634,
+   "delay": 61,
+   "pause_stage": 5,
+   "pause_len": 10,
+   "role": "leader",
+   "side": 1,
+   "kind": "held-out"
+  },
+  {
+   "speed": 1.0162187492090293,
+   "delay": 27,
+   "pause_stage": 5,
+   "pause_len": 20,
+   "role": "follower",
+   "side": 1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 1.6531892754139403,
+   "delay": 64,
+   "pause_stage": 5,
+   "pause_len": 12,
+   "role": "follower",
+   "side": 1,
+   "kind": "held-out"
+  },
+  {
+   "speed": 1.5390857883838382,
+   "delay": 10,
+   "role": "leader",
+   "side": -1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 0.5152191754082365,
+   "delay": 39,
+   "role": "leader",
+   "side": -1,
+   "kind": "held-out"
+  },
+  {
+   "speed": 1.4109256995029835,
+   "delay": 14,
+   "role": "follower",
+   "side": -1,
+   "kind": "in-range"
+  },
+  {
+   "speed": 1.6400517475135454,
+   "delay": 52,
+   "pause_stage": 4,
+   "pause_len": 19,
+   "role": "follower",
+   "side": -1,
+   "kind": "held-out"
+  }
+ ],
+ "rows": [
+  [
+   0,
+   "in-range",
+   [
+    {
+     "success": true,
+     "tilt": 6.600904782154782,
+     "hit": false
+    },
+    {
+     "success": false,
+     "tilt": 34.785669675610464,
+     "hit": true
+    }
+   ]
+  ],
+  [
+   1,
+   "held-out",
+   [
+    {
+     "success": false,
+     "tilt": 31.783922650900045,
+     "hit": true
+    },
+    {
+     "success": true,
+     "tilt": 5.43354902593361,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   2,
+   "in-range",
+   [
+    {
+     "success": true,
+     "tilt": 8.127982774502147,
+     "hit": false
+    },
+    {
+     "success": true,
+     "tilt": 7.694784779594612,
+     "hit": true
+    }
+   ]
+  ],
+  [
+   3,
+   "held-out",
+   [
+    {
+     "success": false,
+     "tilt": 8.318262389350668,
+     "hit": true
+    },
+    {
+     "success": true,
+     "tilt": 12.909161745287173,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   4,
+   "in-range",
+   [
+    {
+     "success": true,
+     "tilt": 13.607599420101957,
+     "hit": false
+    },
+    {
+     "success": true,
+     "tilt": 17.138542736237415,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   5,
+   "held-out",
+   [
+    {
+     "success": false,
+     "tilt": 26.97272593045805,
+     "hit": true
+    },
+    {
+     "success": false,
+     "tilt": 21.550171199700394,
+     "hit": true
+    }
+   ]
+  ],
+  [
+   6,
+   "in-range",
+   [
+    {
+     "success": false,
+     "tilt": 63.54769526296915,
+     "hit": true
+    },
+    {
+     "success": false,
+     "tilt": 5.733498772898838,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   7,
+   "held-out",
+   [
+    {
+     "success": false,
+     "tilt": 5.842993486013594,
+     "hit": false
+    },
+    {
+     "success": false,
+     "tilt": 5.344221118252652,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   8,
+   "in-range",
+   [
+    {
+     "success": false,
+     "tilt": 44.021385602644024,
+     "hit": false
+    },
+    {
+     "success": true,
+     "tilt": 10.030676306792683,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   9,
+   "held-out",
+   [
+    {
+     "success": false,
+     "tilt": 54.03954389148455,
+     "hit": true
+    },
+    {
+     "success": true,
+     "tilt": 5.741525175966611,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   10,
+   "in-range",
+   [
+    {
+     "success": true,
+     "tilt": 23.928661842983644,
+     "hit": true
+    },
+    {
+     "success": false,
+     "tilt": 22.014484586550072,
+     "hit": true
+    }
+   ]
+  ],
+  [
+   11,
+   "held-out",
+   [
+    {
+     "success": false,
+     "tilt": 7.052328236868899,
+     "hit": false
+    },
+    {
+     "success": false,
+     "tilt": 6.254406724571288,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   12,
+   "in-range",
+   [
+    {
+     "success": false,
+     "tilt": 63.20769306282532,
+     "hit": true
+    },
+    {
+     "success": true,
+     "tilt": 10.823104978605969,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   13,
+   "held-out",
+   [
+    {
+     "success": true,
+     "tilt": 14.856292590983406,
+     "hit": false
+    },
+    {
+     "success": true,
+     "tilt": 17.80151941776082,
+     "hit": true
+    }
+   ]
+  ],
+  [
+   14,
+   "in-range",
+   [
+    {
+     "success": false,
+     "tilt": 61.589649042404346,
+     "hit": true
+    },
+    {
+     "success": true,
+     "tilt": 17.30439606125683,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   15,
+   "held-out",
+   [
+    {
+     "success": false,
+     "tilt": 5.2315073261926495,
+     "hit": false
+    },
+    {
+     "success": false,
+     "tilt": 6.493020133925258,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   16,
+   "in-range",
+   [
+    {
+     "success": true,
+     "tilt": 6.719115530949335,
+     "hit": false
+    },
+    {
+     "success": true,
+     "tilt": 5.17696049350662,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   17,
+   "held-out",
+   [
+    {
+     "success": true,
+     "tilt": 8.00381497347566,
+     "hit": false
+    },
+    {
+     "success": true,
+     "tilt": 6.269512593361764,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   18,
+   "in-range",
+   [
+    {
+     "success": true,
+     "tilt": 17.278975289034527,
+     "hit": false
+    },
+    {
+     "success": false,
+     "tilt": 7.572463498165954,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   19,
+   "held-out",
+   [
+    {
+     "success": false,
+     "tilt": 10.524672540075748,
+     "hit": true
+    },
+    {
+     "success": true,
+     "tilt": 10.670094597592401,
+     "hit": true
+    }
+   ]
+  ],
+  [
+   20,
+   "in-range",
+   [
+    {
+     "success": true,
+     "tilt": 8.828858787777902,
+     "hit": false
+    },
+    {
+     "success": true,
+     "tilt": 14.663692334926699,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   21,
+   "held-out",
+   [
+    {
+     "success": false,
+     "tilt": 0.0,
+     "hit": false
+    },
+    {
+     "success": false,
+     "tilt": 25.489741717886197,
+     "hit": true
+    }
+   ]
+  ],
+  [
+   22,
+   "in-range",
+   [
+    {
+     "success": false,
+     "tilt": 17.04768690750877,
+     "hit": true
+    },
+    {
+     "success": true,
+     "tilt": 16.676598013064197,
+     "hit": true
+    }
+   ]
+  ],
+  [
+   23,
+   "held-out",
+   [
+    {
+     "success": true,
+     "tilt": 11.48515342006563,
+     "hit": false
+    },
+    {
+     "success": true,
+     "tilt": 11.363527744343978,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   24,
+   "in-range",
+   [
+    {
+     "success": true,
+     "tilt": 10.582657626366473,
+     "hit": false
+    },
+    {
+     "success": true,
+     "tilt": 7.901394515440431,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   25,
+   "held-out",
+   [
+    {
+     "success": false,
+     "tilt": 0.0,
+     "hit": false
+    },
+    {
+     "success": true,
+     "tilt": 7.626271136509125,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   26,
+   "in-range",
+   [
+    {
+     "success": false,
+     "tilt": 67.43205454539404,
+     "hit": true
+    },
+    {
+     "success": false,
+     "tilt": 40.365173978154075,
+     "hit": true
+    }
+   ]
+  ],
+  [
+   27,
+   "held-out",
+   [
+    {
+     "success": false,
+     "tilt": 7.285084428726425,
+     "hit": true
+    },
+    {
+     "success": false,
+     "tilt": 5.529859888710552,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   28,
+   "in-range",
+   [
+    {
+     "success": true,
+     "tilt": 15.03801658371725,
+     "hit": true
+    },
+    {
+     "success": true,
+     "tilt": 14.120995825525124,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   29,
+   "held-out",
+   [
+    {
+     "success": true,
+     "tilt": 8.586011809940842,
+     "hit": false
+    },
+    {
+     "success": true,
+     "tilt": 9.871344060070799,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   30,
+   "in-range",
+   [
+    {
+     "success": true,
+     "tilt": 4.940813686345474,
+     "hit": false
+    },
+    {
+     "success": false,
+     "tilt": 63.64676090088627,
+     "hit": true
+    }
+   ]
+  ],
+  [
+   31,
+   "held-out",
+   [
+    {
+     "success": false,
+     "tilt": 0.0,
+     "hit": true
+    },
+    {
+     "success": false,
+     "tilt": 0.0,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   32,
+   "in-range",
+   [
+    {
+     "success": false,
+     "tilt": 0.0,
+     "hit": false
+    },
+    {
+     "success": true,
+     "tilt": 5.459690795885833,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   33,
+   "held-out",
+   [
+    {
+     "success": true,
+     "tilt": 10.348155707116284,
+     "hit": false
+    },
+    {
+     "success": true,
+     "tilt": 7.7460041488527205,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   34,
+   "in-range",
+   [
+    {
+     "success": true,
+     "tilt": 7.201822493129071,
+     "hit": false
+    },
+    {
+     "success": true,
+     "tilt": 5.276297943042773,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   35,
+   "held-out",
+   [
+    {
+     "success": true,
+     "tilt": 10.209548200840038,
+     "hit": true
+    },
+    {
+     "success": true,
+     "tilt": 16.07782402671824,
+     "hit": true
+    }
+   ]
+  ],
+  [
+   36,
+   "in-range",
+   [
+    {
+     "success": true,
+     "tilt": 10.427118774881425,
+     "hit": false
+    },
+    {
+     "success": true,
+     "tilt": 10.967300338921202,
+     "hit": false
+    }
+   ]
+  ],
+  [
+   37,
+   "held-out",
+   [
+    {
+     "success": false,
+     "tilt": 7.230974880508769,
+     "hit": true
+    },
+    {
+     "success": false,
+     "tilt": 0.0,
+     "hit": true
+    }
+   ]
+  ],
+  [
+   38,
+   "in-range",
+   [
+    {
+     "success": true,
+     "tilt": 27.681120491427226,
+     "hit": true
+    },
+    {
+     "success": false,
+     "tilt": 78.52109239158169,
+     "hit": true
+    }
+   ]
+  ],
+  [
+   39,
+   "held-out",
+   [
+    {
+     "success": true,
+     "tilt": 8.34848127086407,
+     "hit": true
+    },
+    {
+     "success": true,
+     "tilt": 13.15969707426188,
+     "hit": true
+    }
+   ]
+  ]
+ ],
+ "success_by_try": {
+  "in-range": [
+   0.65,
+   0.65
+  ],
+  "held-out": [
+   0.35,
+   0.6
+  ],
+  "all": [
+   0.5,
+   0.625
+  ],
+  "leader": [
+   0.55,
+   0.8
+  ],
+  "follower": [
+   0.45,
+   0.45
+  ]
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "BC-1": {
+  "success": 13,
+  "dropped / lost grasp": 3
+ },
+ "BC-3": {
+  "success": 12,
+  "dropped / lost grasp": 4
+ },
+ "BC-6": {
+  "dropped / lost grasp": 4,
+  "success": 12
+ },
+ "BC-7": {
+  "dropped / lost grasp": 7,
+  "success": 9
+ },
+ "BC-8": {
+  "success": 15,
+  "dropped / lost grasp": 1
+ },
+ "BC-9": {
+  "success": 12,
+  "dropped / lost grasp": 4
+ }
+}

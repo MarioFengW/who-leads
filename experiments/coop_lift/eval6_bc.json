@@ -1,0 +1,86 @@
+{
+ "pr2_force_hist": {
+  "each other": {
+   "success": 0.8,
+   "tilt": 25.1104,
+   "hit": 0.1667
+  },
+  "pool: 1.0x": {
+   "success": 0.9,
+   "tilt": 11.2097,
+   "hit": 0.1
+  },
+  "pool: 1.5x": {
+   "success": 1.0,
+   "tilt": 7.5498,
+   "hit": 0.0
+  },
+  "pool: late 30": {
+   "success": 0.5667,
+   "tilt": 63.0094,
+   "hit": 0.2333
+  },
+  "held-out: fast 2.0x": {
+   "success": 0.9667,
+   "tilt": 12.5789,
+   "hit": 0.0333
+  },
+  "held-out: very late 70": {
+   "success": 0.0333,
+   "tilt": 135.6888,
+   "hit": 0.4333
+  },
+  "held-out: pause 40 mid-carry": {
+   "success": 0.9667,
+   "tilt": 7.606,
+   "hit": 0.0667
+  },
+  "held-out: slow 0.5x": {
+   "success": 0.0,
+   "tilt": 134.805,
+   "hit": 0.4333
+  }
+ },
+ "pool_force_hist": {
+  "each other": {
+   "success": 0.9,
+   "tilt": 12.1815,
+   "hit": 0.0667
+  },
+  "pool: 1.0x": {
+   "success": 1.0,
+   "tilt": 5.5533,
+   "hit": 0.0
+  },
+  "pool: 1.5x": {
+   "success": 1.0,
+   "tilt": 7.3669,
+   "hit": 0.1
+  },
+  "pool: late 30": {
+   "success": 0.9,
+   "tilt": 6.4904,
+   "hit": 0.1333
+  },
+  "held-out: fast 2.0x": {
+   "success": 0.6,
+   "tilt": 25.1102,
+   "hit": 0.9333
+  },
+  "held-out: very late 70": {
+   "success": 0.9667,
+   "tilt": 5.1837,
+   "hit": 0.0333
+  },
+  "held-out: pause 40 mid-carry": {
+   "success": 1.0,
+   "tilt": 5.6423,
+   "hit": 0.0333
+  },
+  "held-out: slow 0.5x": {
+   "success": 0.5,
+   "tilt": 7.0327,
+   "hit": 0.6
+  }
+ }
+}

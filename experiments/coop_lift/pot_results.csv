@@ -1,0 +1,73 @@
+seed,method,partner,trials,successes
+0,BC-13,each other,30,23
+0,BC-13,pool: 1.0x,30,25
+0,BC-13,pool: 1.5x,30,29
+0,BC-13,pool: late 30,30,16
+0,BC-13,held-out: fast 2.0x,30,30
+0,BC-13,held-out: very late 70,30,0
+0,BC-13,held-out: pause 40 mid-carry,30,28
+0,BC-13,held-out: slow 0.5x,30,0
+0,RL-1,each other,30,20
+0,RL-1,pool: 1.0x,30,30
+0,RL-1,pool: 1.5x,30,30
+0,RL-1,pool: late 30,30,29
+0,RL-1,held-out: fast 2.0x,30,30
+0,RL-1,held-out: very late 70,30,30
+0,RL-1,held-out: pause 40 mid-carry,30,30
+0,RL-1,held-out: slow 0.5x,30,12
+0,BC-10,each other,30,29
+0,BC-10,pool: 1.0x,30,30
+0,BC-10,pool: 1.5x,30,28
+0,BC-10,pool: late 30,30,30
+0,BC-10,held-out: fast 2.0x,30,14
+0,BC-10,held-out: very late 70,30,29
+0,BC-10,held-out: pause 40 mid-carry,30,30
+0,BC-10,held-out: slow 0.5x,30,14
+1,BC-13,each other,30,24
+1,BC-13,pool: 1.0x,30,29
+1,BC-13,pool: 1.5x,30,30
+1,BC-13,pool: late 30,30,15
+1,BC-13,held-out: fast 2.0x,30,30
+1,BC-13,held-out: very late 70,30,0
+1,BC-13,held-out: pause 40 mid-carry,30,29
+1,BC-13,held-out: slow 0.5x,30,0
+1,RL-1,each other,30,24
+1,RL-1,pool: 1.0x,30,29
+1,RL-1,pool: 1.5x,30,30
+1,RL-1,pool: late 30,30,30
+1,RL-1,held-out: fast 2.0x,30,30
+1,RL-1,held-out: very late 70,30,29
+1,RL-1,held-out: pause 40 mid-carry,30,30
+1,RL-1,held-out: slow 0.5x,30,10
+1,BC-10,each other,30,28
+1,BC-10,pool: 1.0x,30,28
+1,BC-10,pool: 1.5x,30,28
+1,BC-10,pool: late 30,30,28
+1,BC-10,held-out: fast 2.0x,30,13
+1,BC-10,held-out: very late 70,30,30
+1,BC-10,held-out: pause 40 mid-carry,30,30
+1,BC-10,held-out: slow 0.5x,30,12
+2,BC-13,each other,30,28
+2,BC-13,pool: 1.0x,30,29
+2,BC-13,pool: 1.5x,30,30
+2,BC-13,pool: late 30,30,10
+2,BC-13,held-out: fast 2.0x,30,29
+2,BC-13,held-out: very late 70,30,1
+2,BC-13,held-out: pause 40 mid-carry,30,29
+2,BC-13,held-out: slow 0.5x,30,0
+2,RL-1,each other,30,22
+2,RL-1,pool: 1.0x,30,30
+2,RL-1,pool: 1.5x,30,30
+2,RL-1,pool: late 30,30,30
+2,RL-1,held-out: fast 2.0x,30,30
+2,RL-1,held-out: very late 70,30,30
+2,RL-1,held-out: pause 40 mid-carry,30,29
+2,RL-1,held-out: slow 0.5x,30,18
+2,BC-10,each other,30,29
+2,BC-10,pool: 1.0x,30,29
+2,BC-10,pool: 1.5x,30,25
+2,BC-10,pool: late 30,30,28
+2,BC-10,held-out: fast 2.0x,30,16
+2,BC-10,held-out: very late 70,30,27
+2,BC-10,held-out: pause 40 mid-carry,30,28
+2,BC-10,held-out: slow 0.5x,30,14

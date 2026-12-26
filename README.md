@@ -30,6 +30,8 @@ Both are the same question: who decides.
 | `src/who_leads/partners/` | Training partners: fixed, varied initiative, perturbed (state-coverage control) | empty | TBD |
 | `experiments/rigidity/` | Form 1 | plan only | TBD |
 | `experiments/symmetry/` | Form 2 | plan only | TBD |
+| [Coop Lift](experiments/coop_lift/) | Pot carrying with unfamiliar partners, camera tests and residual PPO | results | Sean |
+| [RoboFactory](experiments/robofactory_xpair/) | Timing experiments, communication and centralized diffusion policies | results | Sean |
 
 Definitions: [`docs/metrics.md`](docs/metrics.md). What an environment must provide:
 [`docs/env-contract.md`](docs/env-contract.md).
@@ -49,7 +51,8 @@ table).
 | Mario | in-air insertion probe | same repository | `feat/insertion-probe` | `dbcfe31` (2026-12-16) | Second task; findings in `docs/insertion_findings.md` |
 | Mario | sensing ablation | same repository | `feat/sensing-ablation` | `fcc2a6f` (2026-12-16) | Partner observation matters (-19.6 points when blinded) |
 | Mario | team figures and numbers | same repository | `feat/team-synthesis` | `123b3a7` (2026-12-14) | Cross-testbed figures |
-| Sean | robosuite pot carry, BC + residual RL | S3an0211/coop-lift (private, not visible to this repo's owner) | to confirm | to confirm | Form 1 (83% to 73% with the other learned arm) |
+| Sean | [robosuite pot carry](experiments/coop_lift/) | S3an0211/coop-lift | `claude/project-thread-kpe4mv` | `915e604` (2026-12-15) | Partner adaptation from object feedback |
+| Sean | [RoboFactory](experiments/robofactory_xpair/) | S3an0211/coop-lift | `claude/reactive-partner-demos` and related branches | `f2b115c` (2026-12-19) plus [later experiments](experiments/robofactory_xpair/results/communication/results.md) | Effects of timing, communication and joint control |
 
 ## Setup
 

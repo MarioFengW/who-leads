@@ -1,0 +1,42 @@
+{
+ "each other": {
+  "success": 0.6667,
+  "tilt": 37.8569,
+  "hit": 0.3
+ },
+ "pool: 1.0x": {
+  "success": 1.0,
+  "tilt": 6.8897,
+  "hit": 0.0
+ },
+ "pool: 1.5x": {
+  "success": 1.0,
+  "tilt": 8.3729,
+  "hit": 0.0
+ },
+ "pool: late 30": {
+  "success": 1.0,
+  "tilt": 6.7605,
+  "hit": 0.0
+ },
+ "held-out: fast 2.0x": {
+  "success": 1.0,
+  "tilt": 10.2875,
+  "hit": 0.0
+ },
+ "held-out: very late 70": {
+  "success": 0.9667,
+  "tilt": 9.257,
+  "hit": 0.0333
+ },
+ "held-out: pause 40 mid-carry": {
+  "success": 1.0,
+  "tilt": 7.0115,
+  "hit": 0.0
+ },
+ "held-out: slow 0.5x": {
+  "success": 0.5,
+  "tilt": 17.613,
+  "hit": 0.7
+ }
+}

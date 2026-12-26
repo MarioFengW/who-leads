@@ -1,0 +1,6 @@
+normal 100 LS 47/50 RX 6/50 RX wins 0 losses 41
+late1 100 LS 3/30 RX 3/30 RX wins 3 losses 3
+slow1 100 LS 0/30 RX 0/30 RX wins 0 losses 0
+slow1 200 LS 0/30 RX 0/30 RX wins 0 losses 0
+LS recovered after 100 []
+RX recovered after 100 []

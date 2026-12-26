@@ -1,0 +1,385 @@
+diff --git a/robofactory/planner/reactive.py b/robofactory/planner/reactive.py
+new file mode 100644
+index 0000000..8cf46fc
+--- /dev/null
++++ b/robofactory/planner/reactive.py
+@@ -0,0 +1,116 @@
++"""Reactive partner demos (RF_REACTIVE=1).
++
++Each episode picks one arm as the off-script "partner" and one way it goes off script:
++  late  - its first motion starts 0.5-2.5 s late (10-50 env steps at 20 Hz)
++  slow  - all its motions run at 0.5-0.8x speed
++  pause - each of its motions stops for 0.5-2 s at a random point, with probability 0.5
++  none  - on script (10% of episodes)
++The other arm's script reacts the correct way, which falls out of how the planner runs a joint
++motion: every arm in a joint segment runs its own path at normal speed and then holds its last pose
++until the slowest arm arrives. So the reacting arm waits at the end of each segment (pre-grasp or
++grasp pose) until its partner is there, both grippers close together, and the next segment starts
++only when both are done. In sequential tasks (Pass Shoe, Stack Cube) the second arm starts only
++after the first arm has actually finished.
++
++Segments where both arms carry one object (Lift Barrier's lift) are marked with `with rx.coupled():`
++and there the slowdown / pause is applied to both arms equally, so they move together.
++
++With RF_REACTIVE unset everything is a no-op and the demos are the original lockstep ones.
++"""
++import contextlib
++import os
++
++import numpy as np
++
++MODES = ("none", "late", "slow", "pause")
++MODE_P = (0.1, 0.3, 0.3, 0.3)
++
++
++def _stretch(arr, factor):
++    """Resample a (T, D) path to run at `factor` of its speed (factor < 1 = slower)."""
++    T = arr.shape[0]
++    if T < 2 or factor >= 1.0:
++        return arr
++    n = int(np.ceil((T - 1) / factor)) + 1
++    src = np.linspace(0, T - 1, n)
++    out = np.empty((n, arr.shape[1]), dtype=arr.dtype)
++    for d in range(arr.shape[1]):
++        out[:, d] = np.interp(src, np.arange(T), arr[:, d])
++    return out
++
++
++def _hold(arr, at, k):
++    """Insert k copies of row `at` (a pause)."""
++    return np.concatenate([arr[:at + 1], np.repeat(arr[at:at + 1], k, 0), arr[at + 1:]], 0)
++
++
++class Reactive:
++    def __init__(self, planner, seed=None):
++        self.planner = planner
++        self.on = os.environ.get("RF_REACTIVE", "0") == "1"
++        self._coupled = False
++        self.log = []
++        if not self.on:
++            return
++        s = seed if isinstance(seed, (int, np.integer)) else (seed[0] if seed is not None else None)
++        rng = np.random.RandomState(None if s is None else int(s) + 104729)
++        self.rng = rng
++        self.partner = int(rng.randint(2))
++        self.mode = MODES[rng.choice(len(MODES), p=MODE_P)]
++        self.late = int(rng.randint(10, 51))
++        self.speed = float(rng.uniform(0.5, 0.8))
++        self._late_used = False
++        self._orig_follow = planner.follow_path
++        planner.follow_path = self._follow
++        planner.reactive_info = dict(partner=self.partner, mode=self.mode, late=self.late, speed=self.speed)
++
++    @contextlib.contextmanager
++    def coupled(self):
++        self._coupled = True
++        try:
++            yield
++        finally:
++            self._coupled = False
++
++    def _apply(self, rg, idxs, allow_late):
++        """Apply this episode's perturbation to the arms at positions idxs of rg (same change for all)."""
++        keys = [k for k in ("position", "velocity") if k in rg[idxs[0]]]
++        if self.mode == "slow":
++            for i in idxs:
++                for k in keys:
++                    rg[i][k] = _stretch(rg[i][k], self.speed)
++                if "velocity" in rg[i]:
++                    rg[i]["velocity"] = rg[i]["velocity"] * self.speed
++        elif self.mode == "pause" and self.rng.rand() < 0.5:
++            T = rg[idxs[0]]["position"].shape[0]
++            if T > 2:
++                at, k = int(self.rng.randint(1, T - 1)), int(self.rng.randint(10, 41))
++                for i in idxs:
++                    at_i = min(at, rg[i]["position"].shape[0] - 1)
++                    for kk in keys:
++                        arr = rg[i][kk]
++                        if kk == "velocity":
++                            arr = arr.copy()
++                            arr[at_i] = 0
++                        rg[i][kk] = _hold(arr, at_i, k)
++                self.log.append(("pause", at, k))
++        elif self.mode == "late" and allow_late and not self._late_used:
++            self._late_used = True
++            for i in idxs:
++                pos = rg[i]["position"]
++                rg[i]["position"] = np.concatenate([np.repeat(pos[:1], self.late, 0), pos], 0)
++                if "velocity" in rg[i]:
++                    v = rg[i]["velocity"]
++                    rg[i]["velocity"] = np.concatenate([np.zeros_like(v[:1]).repeat(self.late, 0), v], 0)
++        return rg
++
++    def _follow(self, result_group, move_id, **kw):
++        move_id = list(move_id) if isinstance(move_id, (list, tuple)) else [move_id]
++        if self.partner in move_id:
++            rg = [dict(r) for r in result_group]
++            if self._coupled:
++                rg = self._apply(rg, list(range(len(move_id))), allow_late=False)
++            else:
++                rg = self._apply(rg, [move_id.index(self.partner)], allow_late=True)
++            result_group = rg
++        return self._orig_follow(result_group, move_id, **kw)
+diff --git a/robofactory/planner/run.py b/robofactory/planner/run.py
+index 3428ad2..da7a046 100644
+--- a/robofactory/planner/run.py
++++ b/robofactory/planner/run.py
+@@ -65,6 +65,8 @@ def _main(args, proc_id: int = 0, start_seed: int = 0) -> str:
+         human_render_camera_configs=dict(shader_pack=args.shader),
+         viewer_camera_configs=dict(shader_pack=args.shader),
+         sim_backend=args.sim_backend,
++        # [reactive] perturbed partners make episodes longer than the registered 500-step limit
++        **({"max_episode_steps": int(os.environ["RF_MAX_EP_STEPS"])} if os.environ.get("RF_MAX_EP_STEPS") else {}),
+         # macOS has no CUDA; ManiSkill's default render_backend="gpu" maps to a cuda device
+         render_backend=os.environ.get("RF_RENDER_BACKEND", "cpu" if platform.system() == "Darwin" else "gpu"),
+     )
+diff --git a/robofactory/planner/solutions/lift_barrier.py b/robofactory/planner/solutions/lift_barrier.py
+index a8a106d..8e5e2ae 100644
+--- a/robofactory/planner/solutions/lift_barrier.py
++++ b/robofactory/planner/solutions/lift_barrier.py
+@@ -4,6 +4,7 @@ import sapien
+ 
+ from robofactory.tasks import LiftBarrierEnv
+ from robofactory.planner.motionplanner import PandaArmMotionPlanningSolver
++from robofactory.planner.reactive import Reactive
+ 
+ def solve(env: LiftBarrierEnv, seed=None, debug=False, vis=False):
+     env.reset(seed=seed)
+@@ -16,6 +17,7 @@ def solve(env: LiftBarrierEnv, seed=None, debug=False, vis=False):
+         print_env_info=False,
+         is_multi_agent=True
+     )
++    rx = Reactive(planner, seed)  # [reactive] no-op unless RF_REACTIVE=1
+     env = env.unwrapped
+     pose1 = planner.get_grasp_pose_w_labeled_direction(actor=env.barrier, actor_data=env.annotation_data['barrier'], pre_dis=0, id=1)
+     pose2 = planner.get_grasp_pose_w_labeled_direction(actor=env.barrier, actor_data=env.annotation_data['barrier'], pre_dis=0, id=2)
+@@ -41,7 +43,8 @@ def solve(env: LiftBarrierEnv, seed=None, debug=False, vis=False):
+     planner.close_gripper(close_id=[0, 1])
+     pose1[2] += 0.2
+     pose2[2] += 0.2
+-    planner.move_to_pose_with_screw(pose=[pose1, pose2], move_id=[0, 1])
++    with rx.coupled():  # both hold the barrier: a slow/paused partner slows both arms together
++        planner.move_to_pose_with_screw(pose=[pose1, pose2], move_id=[0, 1])
+     res = planner.close_gripper()
+     planner.close()
+     return res
+diff --git a/robofactory/planner/solutions/pass_shoe.py b/robofactory/planner/solutions/pass_shoe.py
+index aa2b9eb..03e2ba5 100644
+--- a/robofactory/planner/solutions/pass_shoe.py
++++ b/robofactory/planner/solutions/pass_shoe.py
+@@ -4,6 +4,7 @@ import torch
+ 
+ from robofactory.tasks import PassShoeEnv
+ from robofactory.planner.motionplanner import PandaArmMotionPlanningSolver
++from robofactory.planner.reactive import Reactive
+ 
+ def solve(env: PassShoeEnv, seed=None, debug=False, vis=False):
+     env.reset(seed=seed)
+@@ -16,6 +17,7 @@ def solve(env: PassShoeEnv, seed=None, debug=False, vis=False):
+         print_env_info=False,
+         is_multi_agent=True
+     )
++    rx = Reactive(planner, seed)  # [reactive] no-op unless RF_REACTIVE=1
+     env = env.unwrapped
+     pose1 = planner.get_grasp_pose_w_labeled_direction(actor=env.shoe, actor_data=env.annotation_data['shoe'], pre_dis=0, id=1)
+     pose1[2] += 0.12
+diff --git a/robofactory/planner/solutions/place_food.py b/robofactory/planner/solutions/place_food.py
+index b34e93d..6710483 100644
+--- a/robofactory/planner/solutions/place_food.py
++++ b/robofactory/planner/solutions/place_food.py
+@@ -3,6 +3,7 @@ import sapien
+ 
+ from robofactory.tasks import PlaceFoodEnv
+ from robofactory.planner.motionplanner import PandaArmMotionPlanningSolver
++from robofactory.planner.reactive import Reactive
+ 
+ def solve(env: PlaceFoodEnv, seed=None, debug=False, vis=False):
+     env.reset(seed=seed)
+@@ -15,6 +16,7 @@ def solve(env: PlaceFoodEnv, seed=None, debug=False, vis=False):
+         print_env_info=False,
+         is_multi_agent=True
+     )
++    rx = Reactive(planner, seed)  # [reactive] no-op unless RF_REACTIVE=1
+     env = env.unwrapped
+     pose1 = planner.get_grasp_pose_w_labeled_direction(actor=env.pot, actor_data=env.annotation_data['pot'], pre_dis=0, id=3)
+     pose2 = planner.get_grasp_pose_w_labeled_direction(actor=env.meat, actor_data=env.annotation_data['meat'], pre_dis=0, id=0)
+diff --git a/robofactory/planner/solutions/two_robots_stack_cube.py b/robofactory/planner/solutions/two_robots_stack_cube.py
+index ab119a4..e43297f 100644
+--- a/robofactory/planner/solutions/two_robots_stack_cube.py
++++ b/robofactory/planner/solutions/two_robots_stack_cube.py
+@@ -3,6 +3,7 @@ import sapien
+ 
+ from robofactory.tasks import TwoRobotsStackCubeEnv
+ from robofactory.planner.motionplanner import PandaArmMotionPlanningSolver
++from robofactory.planner.reactive import Reactive
+ 
+ def solve(env: TwoRobotsStackCubeEnv, seed=101, debug=False, vis=False):
+     env.reset(seed=seed)
+@@ -15,6 +16,7 @@ def solve(env: TwoRobotsStackCubeEnv, seed=101, debug=False, vis=False):
+         print_env_info=False,
+         is_multi_agent=True
+     )
++    rx = Reactive(planner, seed)  # [reactive] no-op unless RF_REACTIVE=1
+     env = env.unwrapped
+     # Task decomposition
+     # Step 1: Two robots pick up the cubes
+diff --git a/robofactory/policy/Diffusion-Policy/diffusion_policy/dataset/robot_image_dataset.py b/robofactory/policy/Diffusion-Policy/diffusion_policy/dataset/robot_image_dataset.py
+index 847783a..436cbd7 100644
+--- a/robofactory/policy/Diffusion-Policy/diffusion_policy/dataset/robot_image_dataset.py
++++ b/robofactory/policy/Diffusion-Policy/diffusion_policy/dataset/robot_image_dataset.py
+@@ -21,7 +21,8 @@ class RobotImageDataset(BaseImageDataset):
+                  seed=42,
+                  val_ratio=0.0,
+                  batch_size=64,
+-                 max_train_episodes=None):
++                 max_train_episodes=None,
++                 aux_key=None):
+         """
+         初始化数据集对象，配置采样器，数据缓冲区等。
+ 
+@@ -39,8 +40,9 @@ class RobotImageDataset(BaseImageDataset):
+         super().__init__()
+         self.replay_buffer = ReplayBuffer.copy_from_path(
+             zarr_path,
+-            keys=['head_camera', 'state', 'action']  # 选择需要的字段
++            keys=['head_camera', 'state', 'action'] + ([aux_key] if aux_key else [])  # 选择需要的字段
+         )
++        self.aux_key = aux_key  # [reactive] e.g. 'partner_future' for the partner-prediction head
+             
+         # 生成验证集掩码
+         val_mask = get_val_mask(
+@@ -111,6 +113,8 @@ class RobotImageDataset(BaseImageDataset):
+             'action': self.replay_buffer['action'],
+             'agent_pos': self.replay_buffer['state']
+         }
++        if self.aux_key:
++            data[self.aux_key] = self.replay_buffer[self.aux_key]
+         # 创建并拟合归一化器
+         normalizer = LinearNormalizer()
+         normalizer.fit(data=data, last_n_dims=1, mode=mode, **kwargs)
+@@ -196,8 +200,10 @@ class RobotImageDataset(BaseImageDataset):
+         # left_cam = samples['left_camera'].to(device, non_blocking=True) / 255.0
+         # right_cam = samples['right_camera'].to(device, non_blocking=True) / 255.0
+         action = samples['action'].to(device, non_blocking=True)
+-        
+-        return {
++        extra = {}
++        if getattr(self, 'aux_key', None):
++            extra[self.aux_key] = samples[self.aux_key].to(device, non_blocking=True)
++        return {**extra,
+             'obs': {
+                 'head_cam': head_cam,  # B, T, 3, H, W
+                 # 'front_cam': front_cam, # B, T, 3, H, W
+diff --git a/robofactory/policy/Diffusion-Policy/diffusion_policy/policy/diffusion_unet_image_policy.py b/robofactory/policy/Diffusion-Policy/diffusion_policy/policy/diffusion_unet_image_policy.py
+index f728ee6..e1a085a 100644
+--- a/robofactory/policy/Diffusion-Policy/diffusion_policy/policy/diffusion_unet_image_policy.py
++++ b/robofactory/policy/Diffusion-Policy/diffusion_policy/policy/diffusion_unet_image_policy.py
+@@ -27,6 +27,9 @@ class DiffusionUnetImagePolicy(BaseImagePolicy):
+             kernel_size=5,
+             n_groups=8,
+             cond_predict_scale=True,
++            aux_weight=0.0,
++            aux_key='partner_future',
++            aux_dim=8,
+             # parameters passed to step
+             **kwargs):
+         super().__init__()
+@@ -58,6 +61,14 @@ class DiffusionUnetImagePolicy(BaseImagePolicy):
+ 
+         self.obs_encoder = obs_encoder
+         self.model = model
++        # [reactive] optional head: predict the partner's joint target ~0.5 s ahead from this arm's own
++        # observation features (training-only auxiliary loss; unused at inference)
++        self.aux_weight = aux_weight
++        self.aux_key = aux_key
++        if aux_weight > 0:
++            assert obs_as_global_cond
++            self.aux_head = nn.Sequential(
++                nn.Linear(global_cond_dim, 256), nn.Mish(), nn.Linear(256, aux_dim))
+         self.noise_scheduler = noise_scheduler
+         self.mask_generator = LowdimMaskGenerator(
+             action_dim=action_dim,
+@@ -258,6 +269,12 @@ class DiffusionUnetImagePolicy(BaseImagePolicy):
+         loss = reduce(loss, 'b ... -> b (...)', 'mean')
+         loss = loss.mean()
+ 
++        if self.aux_weight > 0 and self.aux_key in batch:
++            tgt = self.normalizer[self.aux_key].normalize(batch[self.aux_key][:, self.n_obs_steps - 1])
++            aux_loss = F.mse_loss(self.aux_head(global_cond), tgt)
++            self.last_aux_loss = aux_loss.detach()
++            loss = loss + self.aux_weight * aux_loss
++
+         if 'output_pred' in kwargs:
+             return loss, pred
+         return loss
+diff --git a/robofactory/policy/Diffusion-Policy/eval_multi_dp.py b/robofactory/policy/Diffusion-Policy/eval_multi_dp.py
+index 53e6493..3a600ef 100644
+--- a/robofactory/policy/Diffusion-Policy/eval_multi_dp.py
++++ b/robofactory/policy/Diffusion-Policy/eval_multi_dp.py
+@@ -99,6 +99,16 @@ class Args:
+ 
+     delay_steps: int = 0
+ 
++    late_agent: int = -1
++    """[reactive] this agent holds still for its first late_sub sub-actions (one policy step = 6 sub-actions, ~1.2 s at 20 Hz)"""
++
++    late_sub: int = 0
++
++    slow_agent: int = -1
++    """[reactive] this agent runs at slow_factor of its speed: each policy step it only covers that fraction of its predicted chunk"""
++
++    slow_factor: float = 1.0
++
+     ckpt_dirs: Optional[str] = None
+     """[cross-pairing] comma-separated checkpoint folder names under checkpoints/, one per agent (default: <task>_Agent<i>_<data_num>)"""
+ 
+@@ -222,6 +232,7 @@ def main(args: Args):
+         obs = get_model_input(raw_obs, initial_qpos, id)
+         dp_models[id].update_obs(obs)
+     cnt = 0
++    late_left = args.late_sub
+     while True:
+         if verbose:
+             print("Iteration:", cnt)
+@@ -234,8 +245,27 @@ def main(args: Args):
+             if (id == args.delay_agent or args.delay_agent == 99) and cnt <= args.delay_steps:  # 99 = both arms (control)
+                 hold_q = env.unwrapped.agent.agents[id].robot.get_qpos().squeeze(0)[:-2].cpu().numpy()
+                 action_list = [np.append(hold_q, planner.gripper_state[id])] * 6
++            elif id == args.late_agent and late_left > 0:
++                # [reactive] hold for the first m sub-actions, then start the chunk
++                m = min(6, late_left)
++                late_left -= m
++                hold_q = env.unwrapped.agent.agents[id].robot.get_qpos().squeeze(0)[:-2].cpu().numpy()
++                hold = np.append(hold_q, planner.gripper_state[id])
++                action_list = [hold] * m + (list(dp_models[id].get_action())[:6 - m] if m < 6 else [])
+             else:
+                 action_list = dp_models[id].get_action()
++            if id == args.slow_agent and args.slow_factor < 1.0:
++                # [reactive] walk the predicted chunk at slow_factor speed: sub-action i goes to chunk point i*f
++                cur_q = env.unwrapped.agent.agents[id].robot.get_qpos().squeeze(0)[:-2].cpu().numpy()
++                pts = [np.append(cur_q, action_list[0][-1])] + [np.asarray(a) for a in action_list[:6]]
++                slow_list = []
++                for i in range(6):
++                    x = (i + 1) * args.slow_factor
++                    lo = int(np.floor(x)); hi = min(lo + 1, 6); w = x - lo
++                    a = (1 - w) * pts[lo] + w * pts[hi]
++                    a[-1] = pts[hi][-1] if w > 0 else pts[lo][-1]  # gripper: no blending
++                    slow_list.append(a)
++                action_list = slow_list
+             for i in range(6):
+                 now_action = action_list[i]
+                 if args.fast:
+diff --git a/robofactory/policy/Diffusion-Policy/train.py b/robofactory/policy/Diffusion-Policy/train.py
+index 187294c..495d042 100644
+--- a/robofactory/policy/Diffusion-Policy/train.py
++++ b/robofactory/policy/Diffusion-Policy/train.py
+@@ -23,6 +23,9 @@ OmegaConf.register_new_resolver("eval", eval, replace=True)
+         'diffusion_policy','config'))
+ )
+ def main(cfg: OmegaConf):
++    import os, torch  # [reactive] cap this process's GPU memory so demo rendering can share the card
++    if os.environ.get('RF_GPU_FRAC'):
++        torch.cuda.set_per_process_memory_fraction(float(os.environ['RF_GPU_FRAC']), 0)
+     # resolve immediately so all the ${now:} resolvers
+     # will use the same time.
+     OmegaConf.resolve(cfg)

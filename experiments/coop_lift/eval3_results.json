@@ -1,0 +1,102 @@
+{
+ "pool_force_hist": {
+  "each other": {
+   "n": 10,
+   "success": 1.0,
+   "tilt": 5.302252983044922,
+   "hit": 0.0
+  },
+  "pool: 1.0x": {
+   "n": 10,
+   "success": 1.0,
+   "tilt": 5.2580725772684485,
+   "hit": 0.0
+  },
+  "pool: 1.5x": {
+   "n": 10,
+   "success": 1.0,
+   "tilt": 7.834913875530828,
+   "hit": 0.1
+  },
+  "pool: late 30": {
+   "n": 10,
+   "success": 1.0,
+   "tilt": 5.0562914971021025,
+   "hit": 0.0
+  },
+  "held-out: fast 2.0x": {
+   "n": 10,
+   "success": 0.3,
+   "tilt": 33.52412181564834,
+   "hit": 1.0
+  },
+  "held-out: very late 70": {
+   "n": 10,
+   "success": 1.0,
+   "tilt": 4.342249688945475,
+   "hit": 0.0
+  },
+  "held-out: pause 40 mid-carry": {
+   "n": 10,
+   "success": 1.0,
+   "tilt": 6.0661920247270045,
+   "hit": 0.0
+  },
+  "held-out: slow 0.5x": {
+   "n": 10,
+   "success": 0.4,
+   "tilt": 7.97262590841662,
+   "hit": 0.6
+  }
+ },
+ "pool_blind_hist": {
+  "each other": {
+   "n": 10,
+   "success": 0.5,
+   "tilt": 36.29344811395448,
+   "hit": 0.4
+  },
+  "pool: 1.0x": {
+   "n": 10,
+   "success": 0.6,
+   "tilt": 34.29661965098438,
+   "hit": 0.4
+  },
+  "pool: 1.5x": {
+   "n": 10,
+   "success": 0.8,
+   "tilt": 11.313272459800146,
+   "hit": 0.4
+  },
+  "pool: late 30": {
+   "n": 10,
+   "success": 1.0,
+   "tilt": 3.8096375523624126,
+   "hit": 0.0
+  },
+  "held-out: fast 2.0x": {
+   "n": 10,
+   "success": 0.6,
+   "tilt": 21.590698428454445,
+   "hit": 1.0
+  },
+  "held-out: very late 70": {
+   "n": 10,
+   "success": 0.9,
+   "tilt": 6.1211887186572005,
+   "hit": 0.1
+  },
+  "held-out: pause 40 mid-carry": {
+   "n": 10,
+   "success": 0.8,
+   "tilt": 9.5319537823808,
+   "hit": 0.2
+  },
+  "held-out: slow 0.5x": {
+   "n": 10,
+   "success": 0.3,
+   "tilt": 10.988668445372756,
+   "hit": 0.8
+  }
+ }
+}

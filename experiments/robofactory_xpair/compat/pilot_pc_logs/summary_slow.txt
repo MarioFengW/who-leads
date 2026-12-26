@@ -1,0 +1,5 @@
+first 0/10 changed=0.0% spread=0.0051
+mean 0/10 changed=77.9% spread=0.0050
+guided 0/10 changed=73.8% spread=0.0050
+guided vs first wins=0 losses=0 ties=10
+guided vs mean wins=0 losses=0 ties=10

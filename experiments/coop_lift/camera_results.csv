@@ -1,0 +1,425 @@
+experiment,evaluation,partner,trials,success_fraction,mean_tilt,hit_fraction
+p8_both,eval_both,each other,30,0.6666666666666666,22.543586670350766,0.43333333333333335
+p8_both,eval_both,pool: 1.0x,30,0.9666666666666667,7.734880074197409,0.03333333333333333
+p8_both,eval_both,pool: 1.5x,30,1.0,8.139062922988092,0.0
+p8_both,eval_both,pool: late 30,30,0.9666666666666667,9.312437969782916,0.03333333333333333
+p8_both,eval_both,held-out: fast 2.0x,30,0.9666666666666667,9.759514268801839,0.0
+p8_both,eval_both,held-out: very late 70,30,0.8,12.183299813517623,0.13333333333333333
+p8_both,eval_both,held-out: pause 40 mid-carry,30,0.9666666666666667,8.571437261858103,0.03333333333333333
+p8_both,eval_both,held-out: slow 0.5x,30,0.36666666666666664,14.615500220645943,0.7333333333333333
+p8_potcam,eval_potcam,each other,30,0.7666666666666667,29.108410181271335,0.3333333333333333
+p8_potcam,eval_potcam,pool: 1.0x,30,0.9666666666666667,6.505790474851287,0.0
+p8_potcam,eval_potcam,pool: 1.5x,30,1.0,8.532088365108745,0.0
+p8_potcam,eval_potcam,pool: late 30,30,1.0,6.646281476651074,0.0
+p8_potcam,eval_potcam,held-out: fast 2.0x,30,1.0,10.120657600463797,0.0
+p8_potcam,eval_potcam,held-out: very late 70,30,1.0,5.980171144136746,0.0
+p8_potcam,eval_potcam,held-out: pause 40 mid-carry,30,0.9666666666666667,7.2502096735974915,0.0
+p8_potcam,eval_potcam,held-out: slow 0.5x,30,0.7666666666666667,8.096392656354103,0.43333333333333335
+p8_potcam_s1,eval_potcam,each other,30,0.6666666666666666,26.31766312781051,0.4
+p8_potcam_s1,eval_potcam,pool: 1.0x,30,0.9666666666666667,6.643388204589131,0.0
+p8_potcam_s1,eval_potcam,pool: 1.5x,30,1.0,8.28579904015761,0.0
+p8_potcam_s1,eval_potcam,pool: late 30,30,1.0,5.703498337032643,0.0
+p8_potcam_s1,eval_potcam,held-out: fast 2.0x,30,1.0,9.90757164380813,0.0
+p8_potcam_s1,eval_potcam,held-out: very late 70,30,0.9666666666666667,7.282388015329455,0.03333333333333333
+p8_potcam_s1,eval_potcam,held-out: pause 40 mid-carry,30,1.0,7.19193195650245,0.0
+p8_potcam_s1,eval_potcam,held-out: slow 0.5x,30,0.4,16.102020898762696,0.5666666666666667
+p8_potcam_s2,eval_potcam,each other,30,0.8666666666666667,16.973847567720195,0.16666666666666666
+p8_potcam_s2,eval_potcam,pool: 1.0x,30,1.0,6.7517916913532945,0.0
+p8_potcam_s2,eval_potcam,pool: 1.5x,30,1.0,8.642253590235365,0.0
+p8_potcam_s2,eval_potcam,pool: late 30,30,1.0,6.918785260961526,0.0
+p8_potcam_s2,eval_potcam,held-out: fast 2.0x,30,1.0,10.468000668646035,0.0
+p8_potcam_s2,eval_potcam,held-out: very late 70,30,0.9333333333333333,8.362776067730882,0.06666666666666667
+p8_potcam_s2,eval_potcam,held-out: pause 40 mid-carry,30,1.0,7.719645610091103,0.0
+p8_potcam_s2,eval_potcam,held-out: slow 0.5x,30,0.6333333333333333,11.389039495364779,0.43333333333333335
+p8_sight,eval_sight,each other,30,0.6666666666666666,36.41907237402479,0.3
+p8_sight,eval_sight,pool: 1.0x,30,0.9666666666666667,7.198127643581127,0.06666666666666667
+p8_sight,eval_sight,pool: 1.5x,30,1.0,8.549790149132868,0.0
+p8_sight,eval_sight,pool: late 30,30,1.0,6.205083633695941,0.03333333333333333
+p8_sight,eval_sight,held-out: fast 2.0x,30,0.9666666666666667,11.074496823310422,0.03333333333333333
+p8_sight,eval_sight,held-out: very late 70,30,0.9,7.783115840708733,0.06666666666666667
+p8_sight,eval_sight,held-out: pause 40 mid-carry,30,0.9666666666666667,8.344341948450568,0.03333333333333333
+p8_sight,eval_sight,held-out: slow 0.5x,30,0.5,7.962089416072993,0.7
+p8_sight,eval_sight_rob_base,each other,10,0.7,24.02606422676282,0.4
+p8_sight,eval_sight_rob_base,pool: 1.0x,10,1.0,6.679201166647587,0.0
+p8_sight,eval_sight_rob_base,pool: 1.5x,10,1.0,9.049273393760881,0.0
+p8_sight,eval_sight_rob_base,pool: late 30,10,0.8,16.27890001553761,0.2
+p8_sight,eval_sight_rob_base,held-out: fast 2.0x,10,1.0,10.79707311281568,0.0
+p8_sight,eval_sight_rob_base,held-out: very late 70,10,0.7,13.107386624040412,0.2
+p8_sight,eval_sight_rob_base,held-out: pause 40 mid-carry,10,1.0,8.310335538375496,0.0
+p8_sight,eval_sight_rob_base,held-out: slow 0.5x,10,0.8,8.828474414242027,0.4
+p8_sight,eval_sight_rob_bright1.3,each other,10,0.6,29.96382680521369,0.6
+p8_sight,eval_sight_rob_bright1.3,pool: 1.0x,10,0.9,11.393763921438708,0.1
+p8_sight,eval_sight_rob_bright1.3,pool: 1.5x,10,1.0,8.651652447121482,0.0
+p8_sight,eval_sight_rob_bright1.3,pool: late 30,10,1.0,5.862285332451542,0.0
+p8_sight,eval_sight_rob_bright1.3,held-out: fast 2.0x,10,1.0,10.609514989047213,0.0
+p8_sight,eval_sight_rob_bright1.3,held-out: very late 70,10,1.0,6.263451834149636,0.0
+p8_sight,eval_sight_rob_bright1.3,held-out: pause 40 mid-carry,10,1.0,6.487712683648721,0.0
+p8_sight,eval_sight_rob_bright1.3,held-out: slow 0.5x,10,0.5,7.393731121390803,0.7
+p8_sight,eval_sight_rob_dark0.7,each other,10,0.3,76.23122327318245,0.9
+p8_sight,eval_sight_rob_dark0.7,pool: 1.0x,10,0.8,11.093357253157695,0.3
+p8_sight,eval_sight_rob_dark0.7,pool: 1.5x,10,0.6,17.74231664633877,0.1
+p8_sight,eval_sight_rob_dark0.7,pool: late 30,10,0.7,22.597436472188207,0.4
+p8_sight,eval_sight_rob_dark0.7,held-out: fast 2.0x,10,0.8,11.537198142550748,0.2
+p8_sight,eval_sight_rob_dark0.7,held-out: very late 70,10,0.0,32.10294203795313,0.5
+p8_sight,eval_sight_rob_dark0.7,held-out: pause 40 mid-carry,10,0.5,10.41853143713466,0.5
+p8_sight,eval_sight_rob_dark0.7,held-out: slow 0.5x,10,0.0,22.839001414354108,0.5
+p8_sight,eval_sight_rob_hide_partner,each other,10,0.5,53.20994641155145,0.4
+p8_sight,eval_sight_rob_hide_partner,pool: 1.0x,10,0.9,10.916598055548338,0.1
+p8_sight,eval_sight_rob_hide_partner,pool: 1.5x,10,1.0,9.165859536635491,0.0
+p8_sight,eval_sight_rob_hide_partner,pool: late 30,10,0.9,13.481248917395813,0.2
+p8_sight,eval_sight_rob_hide_partner,held-out: fast 2.0x,10,1.0,10.904334205617863,0.0
+p8_sight,eval_sight_rob_hide_partner,held-out: very late 70,10,0.9,12.400043552106245,0.2
+p8_sight,eval_sight_rob_hide_partner,held-out: pause 40 mid-carry,10,1.0,9.39597185224804,0.0
+p8_sight,eval_sight_rob_hide_partner,held-out: slow 0.5x,10,0.3,17.859827558623163,0.6
+p8_sight,eval_sight_rob_hide_pot,each other,10,0.0,91.82527489964252,1.0
+p8_sight,eval_sight_rob_hide_pot,pool: 1.0x,10,0.0,0.0,0.1
+p8_sight,eval_sight_rob_hide_pot,pool: 1.5x,10,0.0,5.394888742401634,0.2
+p8_sight,eval_sight_rob_hide_pot,pool: late 30,10,0.0,0.0,0.3
+p8_sight,eval_sight_rob_hide_pot,held-out: fast 2.0x,10,0.0,0.0,0.2
+p8_sight,eval_sight_rob_hide_pot,held-out: very late 70,10,0.0,2.690357412609763,0.2
+p8_sight,eval_sight_rob_hide_pot,held-out: pause 40 mid-carry,10,0.0,0.0,0.1
+p8_sight,eval_sight_rob_hide_pot,held-out: slow 0.5x,10,0.0,0.0,0.4
+p8_sight,eval_sight_rob_noise10,each other,10,0.6,37.88848529900013,0.4
+p8_sight,eval_sight_rob_noise10,pool: 1.0x,10,0.9,9.558520399618082,0.1
+p8_sight,eval_sight_rob_noise10,pool: 1.5x,10,1.0,8.49810539886384,0.0
+p8_sight,eval_sight_rob_noise10,pool: late 30,10,0.9,13.335512680116736,0.1
+p8_sight,eval_sight_rob_noise10,held-out: fast 2.0x,10,1.0,10.225285290255949,0.0
+p8_sight,eval_sight_rob_noise10,held-out: very late 70,10,0.9,6.001557029089373,0.1
+p8_sight,eval_sight_rob_noise10,held-out: pause 40 mid-carry,10,0.9,13.925227669190951,0.1
+p8_sight,eval_sight_rob_noise10,held-out: slow 0.5x,10,0.5,11.378363345105209,0.6
+p8_sight,eval_sight_rob_noise25,each other,10,0.7,40.18712729594089,0.3
+p8_sight,eval_sight_rob_noise25,pool: 1.0x,10,1.0,6.45113227151234,0.0
+p8_sight,eval_sight_rob_noise25,pool: 1.5x,10,1.0,7.910624377853321,0.0
+p8_sight,eval_sight_rob_noise25,pool: late 30,10,0.9,8.70057643330732,0.1
+p8_sight,eval_sight_rob_noise25,held-out: fast 2.0x,10,1.0,10.376891529550525,0.0
+p8_sight,eval_sight_rob_noise25,held-out: very late 70,10,1.0,7.550458700690531,0.0
+p8_sight,eval_sight_rob_noise25,held-out: pause 40 mid-carry,10,1.0,9.611267122512006,0.0
+p8_sight,eval_sight_rob_noise25,held-out: slow 0.5x,10,0.6,7.668795738873587,0.5
+p8_sight,eval_sight_rob_pitch5,each other,10,0.8,15.56247021925044,0.4
+p8_sight,eval_sight_rob_pitch5,pool: 1.0x,10,1.0,7.545618265111443,0.0
+p8_sight,eval_sight_rob_pitch5,pool: 1.5x,10,1.0,8.96984140594452,0.0
+p8_sight,eval_sight_rob_pitch5,pool: late 30,10,1.0,6.42055140291095,0.0
+p8_sight,eval_sight_rob_pitch5,held-out: fast 2.0x,10,1.0,10.828846927070867,0.0
+p8_sight,eval_sight_rob_pitch5,held-out: very late 70,10,0.9,10.330332948847223,0.1
+p8_sight,eval_sight_rob_pitch5,held-out: pause 40 mid-carry,10,1.0,7.1982980847039055,0.0
+p8_sight,eval_sight_rob_pitch5,held-out: slow 0.5x,10,0.7,6.421529516534763,0.7
+p8_sight,eval_sight_rob_shift_x5cm,each other,10,0.9,13.492914516158345,0.2
+p8_sight,eval_sight_rob_shift_x5cm,pool: 1.0x,10,1.0,6.87946812838734,0.0
+p8_sight,eval_sight_rob_shift_x5cm,pool: 1.5x,10,1.0,8.705541649120446,0.0
+p8_sight,eval_sight_rob_shift_x5cm,pool: late 30,10,0.9,9.763785302633247,0.2
+p8_sight,eval_sight_rob_shift_x5cm,held-out: fast 2.0x,10,1.0,10.719026894310776,0.0
+p8_sight,eval_sight_rob_shift_x5cm,held-out: very late 70,10,0.9,9.183856927201106,0.1
+p8_sight,eval_sight_rob_shift_x5cm,held-out: pause 40 mid-carry,10,0.9,10.640894762094016,0.1
+p8_sight,eval_sight_rob_shift_x5cm,held-out: slow 0.5x,10,0.5,16.99015579464521,0.7
+p8_sight,eval_sight_rob_shift_y5cm,each other,10,0.8,25.715471407842237,0.3
+p8_sight,eval_sight_rob_shift_y5cm,pool: 1.0x,10,1.0,7.1237402696880325,0.0
+p8_sight,eval_sight_rob_shift_y5cm,pool: 1.5x,10,1.0,8.745749740168135,0.0
+p8_sight,eval_sight_rob_shift_y5cm,pool: late 30,10,0.9,13.746323717644913,0.1
+p8_sight,eval_sight_rob_shift_y5cm,held-out: fast 2.0x,10,0.8,11.637586173653435,0.1
+p8_sight,eval_sight_rob_shift_y5cm,held-out: very late 70,10,0.7,17.595069438309057,0.2
+p8_sight,eval_sight_rob_shift_y5cm,held-out: pause 40 mid-carry,10,0.9,6.2055473653056294,0.1
+p8_sight,eval_sight_rob_shift_y5cm,held-out: slow 0.5x,10,0.4,12.649870646561201,0.7
+p8_sight,eval_sight_rob_shift_z10cm,each other,10,0.3,42.62124663169907,0.5
+p8_sight,eval_sight_rob_shift_z10cm,pool: 1.0x,10,1.0,8.405586386635493,0.2
+p8_sight,eval_sight_rob_shift_z10cm,pool: 1.5x,10,1.0,9.871409381457154,0.0
+p8_sight,eval_sight_rob_shift_z10cm,pool: late 30,10,0.6,16.791124585113884,0.5
+p8_sight,eval_sight_rob_shift_z10cm,held-out: fast 2.0x,10,1.0,11.510765148745582,0.0
+p8_sight,eval_sight_rob_shift_z10cm,held-out: very late 70,10,0.7,19.497997758111346,0.5
+p8_sight,eval_sight_rob_shift_z10cm,held-out: pause 40 mid-carry,10,0.8,7.8750665237160264,0.3
+p8_sight,eval_sight_rob_shift_z10cm,held-out: slow 0.5x,10,0.1,18.69030181648818,0.8
+p8_sight,eval_sight_rob_yaw10,each other,10,0.0,80.55100179207088,1.0
+p8_sight,eval_sight_rob_yaw10,pool: 1.0x,10,0.4,26.683825850839593,0.6
+p8_sight,eval_sight_rob_yaw10,pool: 1.5x,10,0.3,28.896703932215576,0.6
+p8_sight,eval_sight_rob_yaw10,pool: late 30,10,0.4,21.382943044610734,0.7
+p8_sight,eval_sight_rob_yaw10,held-out: fast 2.0x,10,0.6,12.277090028245565,0.3
+p8_sight,eval_sight_rob_yaw10,held-out: very late 70,10,0.1,22.944674458378877,0.7
+p8_sight,eval_sight_rob_yaw10,held-out: pause 40 mid-carry,10,0.2,41.925239913644646,0.9
+p8_sight,eval_sight_rob_yaw10,held-out: slow 0.5x,10,0.0,20.66579936388472,0.7
+p8_sight,eval_sight_rob_yaw5,each other,10,0.9,15.693261374537594,0.2
+p8_sight,eval_sight_rob_yaw5,pool: 1.0x,10,1.0,7.030718597236623,0.0
+p8_sight,eval_sight_rob_yaw5,pool: 1.5x,10,1.0,8.821725973152827,0.0
+p8_sight,eval_sight_rob_yaw5,pool: late 30,10,0.9,12.470211204729548,0.1
+p8_sight,eval_sight_rob_yaw5,held-out: fast 2.0x,10,1.0,10.523684814389759,0.0
+p8_sight,eval_sight_rob_yaw5,held-out: very late 70,10,0.6,5.7850012399041,0.3
+p8_sight,eval_sight_rob_yaw5,held-out: pause 40 mid-carry,10,0.9,12.225428789990632,0.1
+p8_sight,eval_sight_rob_yaw5,held-out: slow 0.5x,10,0.2,4.9667476270672655,0.8
+p8_sight_s1,eval_sight,each other,30,0.7666666666666667,21.72076724680029,0.2
+p8_sight_s1,eval_sight,pool: 1.0x,30,1.0,6.68900296289397,0.0
+p8_sight_s1,eval_sight,pool: 1.5x,30,1.0,8.788701605233602,0.0
+p8_sight_s1,eval_sight,pool: late 30,30,1.0,6.572906995890849,0.0
+p8_sight_s1,eval_sight,held-out: fast 2.0x,30,1.0,9.700123076825353,0.0
+p8_sight_s1,eval_sight,held-out: very late 70,30,1.0,5.956258168092943,0.0
+p8_sight_s1,eval_sight,held-out: pause 40 mid-carry,30,1.0,7.780518117892586,0.0
+p8_sight_s1,eval_sight,held-out: slow 0.5x,30,0.7,7.859034244472086,0.36666666666666664
+p8_sight_s1,eval_sight_rob_base,each other,10,0.8,25.011500146019912,0.2
+p8_sight_s1,eval_sight_rob_base,pool: 1.0x,10,1.0,7.385870149948619,0.0
+p8_sight_s1,eval_sight_rob_base,pool: 1.5x,10,1.0,8.479347164802252,0.0
+p8_sight_s1,eval_sight_rob_base,pool: late 30,10,1.0,6.341550131714795,0.0
+p8_sight_s1,eval_sight_rob_base,held-out: fast 2.0x,10,0.9,8.768744191960078,0.0
+p8_sight_s1,eval_sight_rob_base,held-out: very late 70,10,1.0,5.534224906409146,0.0
+p8_sight_s1,eval_sight_rob_base,held-out: pause 40 mid-carry,10,1.0,7.029688987676764,0.0
+p8_sight_s1,eval_sight_rob_base,held-out: slow 0.5x,10,0.8,6.9791462405624625,0.3
+p8_sight_s1,eval_sight_rob_bright1.3,each other,10,0.7,25.990393297403546,0.3
+p8_sight_s1,eval_sight_rob_bright1.3,pool: 1.0x,10,1.0,8.136584394485826,0.0
+p8_sight_s1,eval_sight_rob_bright1.3,pool: 1.5x,10,1.0,10.153624612169502,0.0
+p8_sight_s1,eval_sight_rob_bright1.3,pool: late 30,10,1.0,8.90993273027915,0.0
+p8_sight_s1,eval_sight_rob_bright1.3,held-out: fast 2.0x,10,1.0,11.495886159934537,0.0
+p8_sight_s1,eval_sight_rob_bright1.3,held-out: very late 70,10,1.0,6.181991364976869,0.0
+p8_sight_s1,eval_sight_rob_bright1.3,held-out: pause 40 mid-carry,10,1.0,8.554273382491687,0.0
+p8_sight_s1,eval_sight_rob_bright1.3,held-out: slow 0.5x,10,0.6,16.58567790732319,0.4
+p8_sight_s1,eval_sight_rob_dark0.7,each other,10,0.0,96.28636438859458,1.0
+p8_sight_s1,eval_sight_rob_dark0.7,pool: 1.0x,10,0.3,15.183188521427827,0.4
+p8_sight_s1,eval_sight_rob_dark0.7,pool: 1.5x,10,0.6,6.48279619293623,0.0
+p8_sight_s1,eval_sight_rob_dark0.7,pool: late 30,10,0.3,13.32254512865831,0.4
+p8_sight_s1,eval_sight_rob_dark0.7,held-out: fast 2.0x,10,0.5,5.351551576948646,0.0
+p8_sight_s1,eval_sight_rob_dark0.7,held-out: very late 70,10,0.3,12.155485740172134,0.2
+p8_sight_s1,eval_sight_rob_dark0.7,held-out: pause 40 mid-carry,10,0.4,9.408759008702463,0.4
+p8_sight_s1,eval_sight_rob_dark0.7,held-out: slow 0.5x,10,0.2,5.044066960538146,0.5
+p8_sight_s1,eval_sight_rob_hide_partner,each other,10,0.5,21.817917834296505,0.6
+p8_sight_s1,eval_sight_rob_hide_partner,pool: 1.0x,10,1.0,7.620578365529795,0.0
+p8_sight_s1,eval_sight_rob_hide_partner,pool: 1.5x,10,1.0,8.469109410571601,0.0
+p8_sight_s1,eval_sight_rob_hide_partner,pool: late 30,10,1.0,5.085203827505351,0.0
+p8_sight_s1,eval_sight_rob_hide_partner,held-out: fast 2.0x,10,1.0,10.010812887692103,0.0
+p8_sight_s1,eval_sight_rob_hide_partner,held-out: very late 70,10,0.9,5.237335569530118,0.0
+p8_sight_s1,eval_sight_rob_hide_partner,held-out: pause 40 mid-carry,10,0.9,11.839496167691186,0.2
+p8_sight_s1,eval_sight_rob_hide_partner,held-out: slow 0.5x,10,0.4,7.686215493342871,0.6
+p8_sight_s1,eval_sight_rob_hide_pot,each other,10,0.0,96.9457390450348,0.8
+p8_sight_s1,eval_sight_rob_hide_pot,pool: 1.0x,10,0.0,4.0464015346147475,0.5
+p8_sight_s1,eval_sight_rob_hide_pot,pool: 1.5x,10,0.0,0.0,0.1
+p8_sight_s1,eval_sight_rob_hide_pot,pool: late 30,10,0.0,10.360321133399776,0.2
+p8_sight_s1,eval_sight_rob_hide_pot,held-out: fast 2.0x,10,0.0,0.0,0.0
+p8_sight_s1,eval_sight_rob_hide_pot,held-out: very late 70,10,0.0,0.0,0.1
+p8_sight_s1,eval_sight_rob_hide_pot,held-out: pause 40 mid-carry,10,0.0,6.165939613044302,0.2
+p8_sight_s1,eval_sight_rob_hide_pot,held-out: slow 0.5x,10,0.0,0.0,0.3
+p8_sight_s1,eval_sight_rob_noise10,each other,10,0.8,20.137864631130803,0.4
+p8_sight_s1,eval_sight_rob_noise10,pool: 1.0x,10,1.0,5.7793385310371725,0.1
+p8_sight_s1,eval_sight_rob_noise10,pool: 1.5x,10,1.0,7.888933358813036,0.0
+p8_sight_s1,eval_sight_rob_noise10,pool: late 30,10,1.0,6.077383383985283,0.0
+p8_sight_s1,eval_sight_rob_noise10,held-out: fast 2.0x,10,1.0,9.520735444264991,0.0
+p8_sight_s1,eval_sight_rob_noise10,held-out: very late 70,10,0.8,4.796795321464152,0.0
+p8_sight_s1,eval_sight_rob_noise10,held-out: pause 40 mid-carry,10,1.0,7.364684020541025,0.0
+p8_sight_s1,eval_sight_rob_noise10,held-out: slow 0.5x,10,0.7,6.700943678814316,0.3
+p8_sight_s1,eval_sight_rob_noise25,each other,10,0.9,15.81222451701358,0.1
+p8_sight_s1,eval_sight_rob_noise25,pool: 1.0x,10,1.0,6.9594887783449675,0.0
+p8_sight_s1,eval_sight_rob_noise25,pool: 1.5x,10,1.0,7.518354507359803,0.0
+p8_sight_s1,eval_sight_rob_noise25,pool: late 30,10,1.0,6.508207513761621,0.0
+p8_sight_s1,eval_sight_rob_noise25,held-out: fast 2.0x,10,1.0,9.962687768177991,0.0
+p8_sight_s1,eval_sight_rob_noise25,held-out: very late 70,10,0.9,6.0446263138077345,0.0
+p8_sight_s1,eval_sight_rob_noise25,held-out: pause 40 mid-carry,10,1.0,6.9854734810110655,0.0
+p8_sight_s1,eval_sight_rob_noise25,held-out: slow 0.5x,10,0.4,7.311377872445867,0.2
+p8_sight_s1,eval_sight_rob_pitch5,each other,10,0.8,12.961423995061704,0.1
+p8_sight_s1,eval_sight_rob_pitch5,pool: 1.0x,10,1.0,6.993011809076931,0.0
+p8_sight_s1,eval_sight_rob_pitch5,pool: 1.5x,10,1.0,9.16634200894743,0.0
+p8_sight_s1,eval_sight_rob_pitch5,pool: late 30,10,0.9,6.3436535862729215,0.0
+p8_sight_s1,eval_sight_rob_pitch5,held-out: fast 2.0x,10,1.0,10.778079845447984,0.0
+p8_sight_s1,eval_sight_rob_pitch5,held-out: very late 70,10,1.0,7.6747822728616155,0.0
+p8_sight_s1,eval_sight_rob_pitch5,held-out: pause 40 mid-carry,10,1.0,9.008223736287828,0.0
+p8_sight_s1,eval_sight_rob_pitch5,held-out: slow 0.5x,10,0.4,5.635427535721407,0.4
+p8_sight_s1,eval_sight_rob_shift_x5cm,each other,10,0.7,36.56466698827815,0.6
+p8_sight_s1,eval_sight_rob_shift_x5cm,pool: 1.0x,10,1.0,8.27829017877632,0.1
+p8_sight_s1,eval_sight_rob_shift_x5cm,pool: 1.5x,10,1.0,9.249293277030684,0.0
+p8_sight_s1,eval_sight_rob_shift_x5cm,pool: late 30,10,1.0,7.867174315367483,0.0
+p8_sight_s1,eval_sight_rob_shift_x5cm,held-out: fast 2.0x,10,1.0,10.959058777332128,0.0
+p8_sight_s1,eval_sight_rob_shift_x5cm,held-out: very late 70,10,1.0,6.2791134408618365,0.0
+p8_sight_s1,eval_sight_rob_shift_x5cm,held-out: pause 40 mid-carry,10,1.0,7.962912707303329,0.0
+p8_sight_s1,eval_sight_rob_shift_x5cm,held-out: slow 0.5x,10,0.5,20.291696074031037,0.5
+p8_sight_s1,eval_sight_rob_shift_y5cm,each other,10,0.8,13.776810628802195,0.2
+p8_sight_s1,eval_sight_rob_shift_y5cm,pool: 1.0x,10,1.0,6.750603278533876,0.0
+p8_sight_s1,eval_sight_rob_shift_y5cm,pool: 1.5x,10,1.0,9.171675047838011,0.0
+p8_sight_s1,eval_sight_rob_shift_y5cm,pool: late 30,10,1.0,8.086344698576351,0.0
+p8_sight_s1,eval_sight_rob_shift_y5cm,held-out: fast 2.0x,10,1.0,10.655406319366943,0.0
+p8_sight_s1,eval_sight_rob_shift_y5cm,held-out: very late 70,10,0.9,10.211135520673077,0.0
+p8_sight_s1,eval_sight_rob_shift_y5cm,held-out: pause 40 mid-carry,10,1.0,7.671232537886579,0.0
+p8_sight_s1,eval_sight_rob_shift_y5cm,held-out: slow 0.5x,10,0.5,9.167577564390488,0.3
+p8_sight_s1,eval_sight_rob_shift_z10cm,each other,10,0.8,19.058873898617072,0.5
+p8_sight_s1,eval_sight_rob_shift_z10cm,pool: 1.0x,10,1.0,7.210891285863193,0.0
+p8_sight_s1,eval_sight_rob_shift_z10cm,pool: 1.5x,10,0.9,9.121823992375074,0.0
+p8_sight_s1,eval_sight_rob_shift_z10cm,pool: late 30,10,1.0,9.09242614921143,0.0
+p8_sight_s1,eval_sight_rob_shift_z10cm,held-out: fast 2.0x,10,1.0,10.958426104478397,0.0
+p8_sight_s1,eval_sight_rob_shift_z10cm,held-out: very late 70,10,0.9,8.02114243952314,0.1
+p8_sight_s1,eval_sight_rob_shift_z10cm,held-out: pause 40 mid-carry,10,1.0,9.664704497005268,0.2
+p8_sight_s1,eval_sight_rob_shift_z10cm,held-out: slow 0.5x,10,0.5,15.29195857302957,0.7
+p8_sight_s1,eval_sight_rob_yaw10,each other,10,0.0,77.91076911944744,1.0
+p8_sight_s1,eval_sight_rob_yaw10,pool: 1.0x,10,0.0,2.6133697240995675,0.2
+p8_sight_s1,eval_sight_rob_yaw10,pool: 1.5x,10,0.0,0.0,0.1
+p8_sight_s1,eval_sight_rob_yaw10,pool: late 30,10,0.0,2.4945833299254696,0.0
+p8_sight_s1,eval_sight_rob_yaw10,held-out: fast 2.0x,10,0.0,0.0,0.3
+p8_sight_s1,eval_sight_rob_yaw10,held-out: very late 70,10,0.1,3.847550529789577,0.0
+p8_sight_s1,eval_sight_rob_yaw10,held-out: pause 40 mid-carry,10,0.0,1.760507723966585,0.0
+p8_sight_s1,eval_sight_rob_yaw10,held-out: slow 0.5x,10,0.0,12.232916348497298,0.4
+p8_sight_s1,eval_sight_rob_yaw5,each other,10,1.0,6.2261195462294205,0.1
+p8_sight_s1,eval_sight_rob_yaw5,pool: 1.0x,10,1.0,7.6114549550600525,0.0
+p8_sight_s1,eval_sight_rob_yaw5,pool: 1.5x,10,1.0,8.822748171581683,0.0
+p8_sight_s1,eval_sight_rob_yaw5,pool: late 30,10,1.0,7.088205403729226,0.0
+p8_sight_s1,eval_sight_rob_yaw5,held-out: fast 2.0x,10,1.0,10.02628260207751,0.0
+p8_sight_s1,eval_sight_rob_yaw5,held-out: very late 70,10,0.9,13.1143991316279,0.1
+p8_sight_s1,eval_sight_rob_yaw5,held-out: pause 40 mid-carry,10,1.0,7.722463829387789,0.0
+p8_sight_s1,eval_sight_rob_yaw5,held-out: slow 0.5x,10,0.6,5.465525740380552,0.3
+p8_sight_s2,eval_sight,each other,30,0.8666666666666667,17.786565578306455,0.16666666666666666
+p8_sight_s2,eval_sight,pool: 1.0x,30,1.0,5.6624668296239005,0.0
+p8_sight_s2,eval_sight,pool: 1.5x,30,1.0,8.095437553956378,0.0
+p8_sight_s2,eval_sight,pool: late 30,30,1.0,5.057573754135011,0.0
+p8_sight_s2,eval_sight,held-out: fast 2.0x,30,1.0,9.588566399847025,0.0
+p8_sight_s2,eval_sight,held-out: very late 70,30,0.9333333333333333,6.416593451965875,0.0
+p8_sight_s2,eval_sight,held-out: pause 40 mid-carry,30,1.0,6.830279063447379,0.0
+p8_sight_s2,eval_sight,held-out: slow 0.5x,30,0.5,10.244873852458902,0.4666666666666667
+p8_sightaug,eval_sight_rob_base,each other,10,0.6,51.727348222966704,0.4
+p8_sightaug,eval_sight_rob_base,pool: 1.0x,10,0.9,6.397288587237164,0.0
+p8_sightaug,eval_sight_rob_base,pool: 1.5x,10,1.0,7.359309740702328,0.0
+p8_sightaug,eval_sight_rob_base,pool: late 30,10,1.0,6.939835998997419,0.0
+p8_sightaug,eval_sight_rob_base,held-out: fast 2.0x,10,0.9,8.797430344619626,0.0
+p8_sightaug,eval_sight_rob_base,held-out: very late 70,10,1.0,6.784414275657662,0.0
+p8_sightaug,eval_sight_rob_base,held-out: pause 40 mid-carry,10,0.9,7.267356855406822,0.0
+p8_sightaug,eval_sight_rob_base,held-out: slow 0.5x,10,0.3,16.044788144469265,0.7
+p8_sightaug,eval_sight_rob_bright1.3,each other,10,0.8,16.45050218015748,0.2
+p8_sightaug,eval_sight_rob_bright1.3,pool: 1.0x,10,1.0,5.532384648757086,0.0
+p8_sightaug,eval_sight_rob_bright1.3,pool: 1.5x,10,1.0,7.547891035064174,0.0
+p8_sightaug,eval_sight_rob_bright1.3,pool: late 30,10,1.0,5.987691294844291,0.0
+p8_sightaug,eval_sight_rob_bright1.3,held-out: fast 2.0x,10,1.0,10.10945205191067,0.0
+p8_sightaug,eval_sight_rob_bright1.3,held-out: very late 70,10,1.0,7.396422054493321,0.0
+p8_sightaug,eval_sight_rob_bright1.3,held-out: pause 40 mid-carry,10,1.0,6.987847247970537,0.0
+p8_sightaug,eval_sight_rob_bright1.3,held-out: slow 0.5x,10,0.3,11.95521096065894,0.7
+p8_sightaug,eval_sight_rob_dark0.7,each other,10,0.9,13.283631903914799,0.2
+p8_sightaug,eval_sight_rob_dark0.7,pool: 1.0x,10,1.0,6.861628575879112,0.0
+p8_sightaug,eval_sight_rob_dark0.7,pool: 1.5x,10,0.9,6.626789174529717,0.0
+p8_sightaug,eval_sight_rob_dark0.7,pool: late 30,10,1.0,7.340701501492956,0.0
+p8_sightaug,eval_sight_rob_dark0.7,held-out: fast 2.0x,10,1.0,10.23161903174005,0.0
+p8_sightaug,eval_sight_rob_dark0.7,held-out: very late 70,10,0.9,6.060244996799339,0.0
+p8_sightaug,eval_sight_rob_dark0.7,held-out: pause 40 mid-carry,10,1.0,7.401090466069334,0.0
+p8_sightaug,eval_sight_rob_dark0.7,held-out: slow 0.5x,10,0.3,15.330693882572252,0.8
+p8_sightaug,eval_sight_rob_hide_partner,each other,10,0.4,57.90573816076578,0.7
+p8_sightaug,eval_sight_rob_hide_partner,pool: 1.0x,10,0.8,6.458454106554411,0.1
+p8_sightaug,eval_sight_rob_hide_partner,pool: 1.5x,10,1.0,7.6920547799338195,0.0
+p8_sightaug,eval_sight_rob_hide_partner,pool: late 30,10,0.8,7.506494503024262,0.1
+p8_sightaug,eval_sight_rob_hide_partner,held-out: fast 2.0x,10,0.8,7.3985119228482485,0.0
+p8_sightaug,eval_sight_rob_hide_partner,held-out: very late 70,10,0.8,5.573461579745726,0.0
+p8_sightaug,eval_sight_rob_hide_partner,held-out: pause 40 mid-carry,10,0.9,8.88237751324721,0.0
+p8_sightaug,eval_sight_rob_hide_partner,held-out: slow 0.5x,10,0.0,7.1637166926999285,0.8
+p8_sightaug,eval_sight_rob_hide_pot,each other,10,0.1,70.90524474451209,1.0
+p8_sightaug,eval_sight_rob_hide_pot,pool: 1.0x,10,0.2,29.12838425804974,0.7
+p8_sightaug,eval_sight_rob_hide_pot,pool: 1.5x,10,0.6,15.075839021335653,0.3
+p8_sightaug,eval_sight_rob_hide_pot,pool: late 30,10,0.3,16.31023364920627,0.5
+p8_sightaug,eval_sight_rob_hide_pot,held-out: fast 2.0x,10,0.7,7.948017918890974,0.2
+p8_sightaug,eval_sight_rob_hide_pot,held-out: very late 70,10,0.1,20.285485452619554,0.6
+p8_sightaug,eval_sight_rob_hide_pot,held-out: pause 40 mid-carry,10,0.4,23.318355712923584,0.7
+p8_sightaug,eval_sight_rob_hide_pot,held-out: slow 0.5x,10,0.0,6.1307524933080595,0.8
+p8_sightaug,eval_sight_rob_noise10,each other,10,1.0,9.683737305959301,0.1
+p8_sightaug,eval_sight_rob_noise10,pool: 1.0x,10,0.9,6.375040992487008,0.0
+p8_sightaug,eval_sight_rob_noise10,pool: 1.5x,10,1.0,7.930451986226335,0.0
+p8_sightaug,eval_sight_rob_noise10,pool: late 30,10,1.0,8.377970568286013,0.0
+p8_sightaug,eval_sight_rob_noise10,held-out: fast 2.0x,10,1.0,9.830357250308285,0.0
+p8_sightaug,eval_sight_rob_noise10,held-out: very late 70,10,1.0,5.5309909953968885,0.0
+p8_sightaug,eval_sight_rob_noise10,held-out: pause 40 mid-carry,10,1.0,6.554871863586632,0.0
+p8_sightaug,eval_sight_rob_noise10,held-out: slow 0.5x,10,0.1,11.16926395550028,0.8
+p8_sightaug,eval_sight_rob_noise25,each other,10,0.7,16.88920684367742,0.3
+p8_sightaug,eval_sight_rob_noise25,pool: 1.0x,10,0.9,7.476408537036086,0.0
+p8_sightaug,eval_sight_rob_noise25,pool: 1.5x,10,0.9,6.967326926867969,0.0
+p8_sightaug,eval_sight_rob_noise25,pool: late 30,10,0.9,8.308078663676719,0.1
+p8_sightaug,eval_sight_rob_noise25,held-out: fast 2.0x,10,1.0,9.901030974067627,0.0
+p8_sightaug,eval_sight_rob_noise25,held-out: very late 70,10,0.9,12.0742008944593,0.1
+p8_sightaug,eval_sight_rob_noise25,held-out: pause 40 mid-carry,10,1.0,6.31398542023513,0.0
+p8_sightaug,eval_sight_rob_noise25,held-out: slow 0.5x,10,0.1,17.3135581430288,0.7
+p8_sightaug,eval_sight_rob_pitch5,each other,10,0.5,46.10597925990523,0.5
+p8_sightaug,eval_sight_rob_pitch5,pool: 1.0x,10,0.9,5.848295849728484,0.0
+p8_sightaug,eval_sight_rob_pitch5,pool: 1.5x,10,1.0,8.699301738527438,0.0
+p8_sightaug,eval_sight_rob_pitch5,pool: late 30,10,1.0,8.082814635982377,0.0
+p8_sightaug,eval_sight_rob_pitch5,held-out: fast 2.0x,10,1.0,9.775497584309354,0.0
+p8_sightaug,eval_sight_rob_pitch5,held-out: very late 70,10,0.9,6.200721956680878,0.0
+p8_sightaug,eval_sight_rob_pitch5,held-out: pause 40 mid-carry,10,1.0,7.904136338745126,0.0
+p8_sightaug,eval_sight_rob_pitch5,held-out: slow 0.5x,10,0.1,13.964136110661869,0.9
+p8_sightaug,eval_sight_rob_shift_x5cm,each other,10,0.5,36.910662974441095,0.5
+p8_sightaug,eval_sight_rob_shift_x5cm,pool: 1.0x,10,1.0,6.276168375713079,0.0
+p8_sightaug,eval_sight_rob_shift_x5cm,pool: 1.5x,10,0.9,6.722663939761324,0.0
+p8_sightaug,eval_sight_rob_shift_x5cm,pool: late 30,10,0.9,6.516505391848446,0.0
+p8_sightaug,eval_sight_rob_shift_x5cm,held-out: fast 2.0x,10,1.0,10.088931762470654,0.0
+p8_sightaug,eval_sight_rob_shift_x5cm,held-out: very late 70,10,0.9,7.969597755566673,0.1
+p8_sightaug,eval_sight_rob_shift_x5cm,held-out: pause 40 mid-carry,10,1.0,8.912565081738077,0.0
+p8_sightaug,eval_sight_rob_shift_x5cm,held-out: slow 0.5x,10,0.0,10.265147415018422,0.9
+p8_sightaug,eval_sight_rob_shift_y5cm,each other,10,0.5,45.889499285881726,0.4
+p8_sightaug,eval_sight_rob_shift_y5cm,pool: 1.0x,10,0.8,5.7379075960845025,0.0
+p8_sightaug,eval_sight_rob_shift_y5cm,pool: 1.5x,10,1.0,7.682964386341713,0.0
+p8_sightaug,eval_sight_rob_shift_y5cm,pool: late 30,10,0.9,6.36208487308524,0.1
+p8_sightaug,eval_sight_rob_shift_y5cm,held-out: fast 2.0x,10,1.0,9.209941591966139,0.0
+p8_sightaug,eval_sight_rob_shift_y5cm,held-out: very late 70,10,0.8,6.658454132394651,0.0
+p8_sightaug,eval_sight_rob_shift_y5cm,held-out: pause 40 mid-carry,10,0.9,7.1982909410667535,0.0
+p8_sightaug,eval_sight_rob_shift_y5cm,held-out: slow 0.5x,10,0.1,10.077408628637162,0.8
+p8_sightaug,eval_sight_rob_shift_z10cm,each other,10,0.9,17.323734294150814,0.3
+p8_sightaug,eval_sight_rob_shift_z10cm,pool: 1.0x,10,1.0,8.03595356521625,0.0
+p8_sightaug,eval_sight_rob_shift_z10cm,pool: 1.5x,10,1.0,8.52838325588392,0.0
+p8_sightaug,eval_sight_rob_shift_z10cm,pool: late 30,10,1.0,6.243386463224357,0.0
+p8_sightaug,eval_sight_rob_shift_z10cm,held-out: fast 2.0x,10,1.0,11.211495953437213,0.0
+p8_sightaug,eval_sight_rob_shift_z10cm,held-out: very late 70,10,1.0,7.079552489934075,0.0
+p8_sightaug,eval_sight_rob_shift_z10cm,held-out: pause 40 mid-carry,10,1.0,6.789387678958763,0.0
+p8_sightaug,eval_sight_rob_shift_z10cm,held-out: slow 0.5x,10,0.3,5.400433031149838,0.6
+p8_sightaug,eval_sight_rob_yaw10,each other,10,0.4,42.23979365636594,0.7
+p8_sightaug,eval_sight_rob_yaw10,pool: 1.0x,10,1.0,5.959385217051462,0.0
+p8_sightaug,eval_sight_rob_yaw10,pool: 1.5x,10,1.0,7.65508778498843,0.0
+p8_sightaug,eval_sight_rob_yaw10,pool: late 30,10,1.0,6.283417368557165,0.0
+p8_sightaug,eval_sight_rob_yaw10,held-out: fast 2.0x,10,0.9,9.36787912752297,0.0
+p8_sightaug,eval_sight_rob_yaw10,held-out: very late 70,10,0.9,8.946900490564149,0.0
+p8_sightaug,eval_sight_rob_yaw10,held-out: pause 40 mid-carry,10,1.0,7.5468142166679915,0.0
+p8_sightaug,eval_sight_rob_yaw10,held-out: slow 0.5x,10,0.1,7.678103764516884,0.8
+p8_sightaug,eval_sight_rob_yaw5,each other,10,0.5,41.56838951509833,0.5
+p8_sightaug,eval_sight_rob_yaw5,pool: 1.0x,10,1.0,7.821997880160967,0.0
+p8_sightaug,eval_sight_rob_yaw5,pool: 1.5x,10,1.0,7.1935839705724955,0.0
+p8_sightaug,eval_sight_rob_yaw5,pool: late 30,10,1.0,7.555772348102094,0.0
+p8_sightaug,eval_sight_rob_yaw5,held-out: fast 2.0x,10,1.0,9.577711139133317,0.0
+p8_sightaug,eval_sight_rob_yaw5,held-out: very late 70,10,0.9,6.379798586570475,0.0
+p8_sightaug,eval_sight_rob_yaw5,held-out: pause 40 mid-carry,10,1.0,7.945122907988548,0.0
+p8_sightaug,eval_sight_rob_yaw5,held-out: slow 0.5x,10,0.2,17.141556157852285,0.6
+p8_touch,eval_touch,each other,30,0.4666666666666667,43.13993913665341,0.7
+p8_touch,eval_touch,pool: 1.0x,30,0.8666666666666667,9.410083806480591,0.06666666666666667
+p8_touch,eval_touch,pool: 1.5x,30,0.8333333333333334,7.468154153993877,0.06666666666666667
+p8_touch,eval_touch,pool: late 30,30,0.9,9.12163690774981,0.03333333333333333
+p8_touch,eval_touch,held-out: fast 2.0x,30,0.8333333333333334,14.03313277643577,0.1
+p8_touch,eval_touch,held-out: very late 70,30,0.5333333333333333,14.86978468428156,0.4
+p8_touch,eval_touch,held-out: pause 40 mid-carry,30,0.8333333333333334,12.21744171556188,0.2
+p8_touch,eval_touch,held-out: slow 0.5x,30,0.0,21.524135536525254,0.9
+q3_sight_n100,eval_sight,each other,30,0.4666666666666667,43.46172321732753,0.5
+q3_sight_n100,eval_sight,pool: 1.0x,30,0.6666666666666666,20.005512244964354,0.3
+q3_sight_n100,eval_sight,pool: 1.5x,30,0.7333333333333333,12.496065296970325,0.13333333333333333
+q3_sight_n100,eval_sight,pool: late 30,30,0.5666666666666667,10.848184185634128,0.26666666666666666
+q3_sight_n100,eval_sight,held-out: fast 2.0x,30,0.8333333333333334,14.494254615182397,0.06666666666666667
+q3_sight_n100,eval_sight,held-out: very late 70,30,0.2,8.019797947314567,0.5666666666666667
+q3_sight_n100,eval_sight,held-out: pause 40 mid-carry,30,0.5,22.55446192047286,0.43333333333333335
+q3_sight_n100,eval_sight,held-out: slow 0.5x,30,0.0,20.318779851824637,0.5666666666666667
+q3_sight_n200,eval_sight,each other,30,0.43333333333333335,42.7723302979044,0.6666666666666666
+q3_sight_n200,eval_sight,pool: 1.0x,30,0.7666666666666667,6.843307019977575,0.16666666666666666
+q3_sight_n200,eval_sight,pool: 1.5x,30,0.9333333333333333,12.512302157676517,0.06666666666666667
+q3_sight_n200,eval_sight,pool: late 30,30,0.7666666666666667,10.910444201910474,0.16666666666666666
+q3_sight_n200,eval_sight,held-out: fast 2.0x,30,0.9333333333333333,10.739525885604271,0.03333333333333333
+q3_sight_n200,eval_sight,held-out: very late 70,30,0.13333333333333333,31.07208460980085,0.6666666666666666
+q3_sight_n200,eval_sight,held-out: pause 40 mid-carry,30,0.7,8.496653838766461,0.23333333333333334
+q3_sight_n200,eval_sight,held-out: slow 0.5x,30,0.0,17.2015097701343,0.8333333333333334
+q3_sight_n25,eval_sight,each other,30,0.26666666666666666,58.026718528932044,0.9
+q3_sight_n25,eval_sight,pool: 1.0x,30,0.43333333333333335,20.67785343872455,0.5333333333333333
+q3_sight_n25,eval_sight,pool: 1.5x,30,0.43333333333333335,11.15828366965478,0.36666666666666664
+q3_sight_n25,eval_sight,pool: late 30,30,0.36666666666666664,19.993139872733117,0.4666666666666667
+q3_sight_n25,eval_sight,held-out: fast 2.0x,30,0.6333333333333333,12.714400005358613,0.2
+q3_sight_n25,eval_sight,held-out: very late 70,30,0.16666666666666666,4.157430817005496,0.43333333333333335
+q3_sight_n25,eval_sight,held-out: pause 40 mid-carry,30,0.4666666666666667,13.91281545297298,0.43333333333333335
+q3_sight_n25,eval_sight,held-out: slow 0.5x,30,0.0,10.070768398293394,0.4666666666666667
+q3_sight_n300,eval_sight,each other,30,0.7333333333333333,20.751065287580204,0.43333333333333335
+q3_sight_n300,eval_sight,pool: 1.0x,30,0.9666666666666667,9.308227143269148,0.03333333333333333
+q3_sight_n300,eval_sight,pool: 1.5x,30,0.9333333333333333,9.090121978546339,0.03333333333333333
+q3_sight_n300,eval_sight,pool: late 30,30,0.8666666666666667,8.577920527663558,0.06666666666666667
+q3_sight_n300,eval_sight,held-out: fast 2.0x,30,0.8,11.53322739747345,0.03333333333333333
+q3_sight_n300,eval_sight,held-out: very late 70,30,0.6666666666666666,14.611502854660591,0.3
+q3_sight_n300,eval_sight,held-out: pause 40 mid-carry,30,0.8666666666666667,8.502706582838416,0.06666666666666667
+q3_sight_n300,eval_sight,held-out: slow 0.5x,30,0.3,11.831204303217909,0.7666666666666667
+q3_sight_n50,eval_sight,each other,30,0.26666666666666666,51.75367400740751,0.8
+q3_sight_n50,eval_sight,pool: 1.0x,30,0.3333333333333333,39.042104836824066,0.5666666666666667
+q3_sight_n50,eval_sight,pool: 1.5x,30,0.6,22.69490324814331,0.26666666666666666
+q3_sight_n50,eval_sight,pool: late 30,30,0.6666666666666666,22.95252256191608,0.26666666666666666
+q3_sight_n50,eval_sight,held-out: fast 2.0x,30,0.6333333333333333,23.21480830250825,0.26666666666666666
+q3_sight_n50,eval_sight,held-out: very late 70,30,0.2,25.03215237999654,0.43333333333333335
+q3_sight_n50,eval_sight,held-out: pause 40 mid-carry,30,0.4,20.80530357181199,0.5
+q3_sight_n50,eval_sight,held-out: slow 0.5x,30,0.0,24.948178313460264,0.6666666666666666
+q3_sight_n600,eval_sight,each other,30,0.6,27.0449933870229,0.6
+q3_sight_n600,eval_sight,pool: 1.0x,30,1.0,7.239505041803909,0.0
+q3_sight_n600,eval_sight,pool: 1.5x,30,1.0,8.210711462406476,0.0
+q3_sight_n600,eval_sight,pool: late 30,30,0.9666666666666667,7.674050576171741,0.13333333333333333
+q3_sight_n600,eval_sight,held-out: fast 2.0x,30,0.8666666666666667,11.054928547329663,0.0
+q3_sight_n600,eval_sight,held-out: very late 70,30,0.8333333333333334,14.889876255693613,0.1
+q3_sight_n600,eval_sight,held-out: pause 40 mid-carry,30,0.9666666666666667,7.550242415052707,0.06666666666666667
+q3_sight_n600,eval_sight,held-out: slow 0.5x,30,0.36666666666666664,9.827317642747401,0.7666666666666667

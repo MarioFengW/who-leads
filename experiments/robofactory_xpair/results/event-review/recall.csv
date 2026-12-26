@@ -1,0 +1,5 @@
+Target,Ground truth window,Correct,Positive frames
+Gripper command,2–5 steps away,34,60
+Gripper command,0–1 steps away,0,30
+Arm arrival,2–5 steps away,49,60
+Arm arrival,0–1 steps away or at pose,286,306
