@@ -1,4 +1,4 @@
-# Poster agent handoff (written Dec 27, 2026, about 03:10)
+# Poster agent handoff (written Dec 27, 2026, about 03:10; updated 04:10)
 
 You take over as **the poster agent** for the NTU RPL2026 final project "who-leads" (team: Lucas = the user, Mario,
 Ryan, Sean). The poster session is **Dec 28**. Your worktree is this one: `~/agent-workbench/worktrees/who-leads/final`,
@@ -10,10 +10,10 @@ context first; he is overloaded and asked for less detail and only the important
 | Thing | State |
 |---|---|
 | Poster | Draft v0.3 builds to one A0 page: `poster/build.py` -> `poster/out/poster.pdf`. The centre (the arena) is an empty placeholder: **no arena data exists yet**. Marked DRAFT. |
-| Arena program | Branch `crasni/arena` (pushed at 9b022cb), worktree `~/agent-workbench/worktrees/who-leads/arena`, code in `experiments/arena/`. An independent review **failed** it with four findings (section 4). A subagent of the previous session was fixing them; check `git -C ../arena log` for commits after 9b022cb and its status. |
-| Arena staging | Done by the work orchestrator on a lab machine (clean folder, own environment, 56 model files, smoke test passed with 1 and 4 workers) at commit 9b022cb. **Key 2026 has not been played.** A new commit needs a fresh copy there (the orchestrator brings it). |
+| Arena program | Branch `crasni/arena` (pushed at ee24cc6), worktree `~/agent-workbench/worktrees/who-leads/arena`, code in `experiments/arena/`. An independent review **failed** 9b022cb with four findings (section 4). They are fixed in ee24cc6 (checks a to h pass on the laptop, `~/agent-workbench/scratch/who-leads/poster/arena-dev/checks-final3.log`). **Review round 2 was asked of the work orchestrator at 04:00 (mail msg_ec0539813c3b); its verdict is pending.** |
+| Arena staging | Done by the work orchestrator on a lab machine (clean folder, own environment, 56 model files, smoke test passed with 1 and 4 workers) at commit 9b022cb. **Key 2026 has not been played.** After review round 2 it refreshes the copy to ee24cc6 and reruns the smoke test (asked in the same mail). |
 | Ryan | Was sent the protocol reply and asked to review `crasni/arena` and confirm three points (section 3). He continues in the morning. |
-| Numbers of Lucas's line | In `poster/data/pairs.csv` (built by `poster/data/build_dataset.py` from the scratch results). Round 6 Part 1 is in. Parts 2-4 and the **freeze on Dec 27 12:00** are still to come: rebuild and recount then. |
+| Numbers of Lucas's line | In `poster/data/pairs.csv` (built by `poster/data/build_dataset.py` from the scratch results). Round 6 Parts 1 and 2 are in (Part 2, the second starting robot, is one sentence in the ablation caption; commit 35cf32c). Part 4 (trained from the floor, own pairs only) is not used. Part 3 and the **freeze on Dec 27 12:00** are still to come: rebuild and recount then. |
 | Print | The user phones a print shop during Dec 27 (Sunday). File name asked by the TA: `EV_groupX.pdf`; group number unknown. |
 
 ## 2. People and agents
@@ -54,9 +54,12 @@ context first; he is overloaded and asked for less detail and only the important
 3. A run manifest; resume and aggregate refuse cells from another commit, config or environment; a partial aggregate never writes `arena.csv`.
 4. Parity: stacked actions as float32 like `cross_eval.play`; Ryan's `L>F>L` row set up exactly as his exam does.
 
-When the fix is committed and its checks pass: read the diff, push `crasni/arena` (the user allowed pushing this branch), mail the
-orchestrator the commit for review round 2 and the fresh lab copy. After the arena has run and the code is settled, merge `crasni/arena`
-into `crasni/final-final` and delete the arena branch and worktree.
+State at ee24cc6: 1 to 3 fixed. 4a was deliberately not applied: with the cast, 24 of 140 trips differ from Ryan's own `smoke_test` and
+`exam.py` (his scripts act in float64; Lucas's agents already return float32), so without it every reference of both sides matches;
+the reviewer was asked to judge this (`arena-dev/checks-f32.log`). 4b was no defect: Ryan's `v3.py` passes forced sides for `L>F>L` and
+the arena does the same (new check g, 108 of 108). If round 2 finds something, fix it in the arena worktree, rerun `check.py`, push and resend.
+The manifest binds results to one commit and config: never edit or commit in the lab copy between runs into one output folder.
+After the arena has run and the code is settled, merge `crasni/arena` into `crasni/final-final` and delete the arena branch and worktree.
 
 ## 5. The poster
 
