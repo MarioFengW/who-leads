@@ -12,6 +12,7 @@ import re
 import statistics
 import subprocess
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -26,6 +27,9 @@ NUMBERS_FIXED = {
     "x_T1": "92", "x_T4": "45", "x_T8": "6", "x_trips": "1,024", "x_plain": "2",
     # Mario, handover imitation: rpl-bimanual-chunk-commitment figures/poster/poster_numbers.md
     "ho_come_a": "31", "ho_come_b": "91", "ho_stay_a": "7", "ho_stay_b": "95",
+    # Sean, pot carry with two arms, 3 seeds: origin/S3an0211/coop-lift-robofactory (6c383c6)
+    # experiments/coop_lift/RESULTS.md, table "BC-13 ... 64 +- 1%" and "RL ... 89 +- 2%"
+    "pot_a": "64", "pot_b": "89",
 }
 
 ARMS = {"ctl": "PL_B", "ours": "keep", "v1": "LGM_B", "plain": "plain", "nomem": "nomem", "nopool": "nopool"}
@@ -98,9 +102,42 @@ def ablation(rows) -> tuple[str, str]:
     return "\n".join(out), runs
 
 
+def pct(x: float) -> str:
+    """Share 0-1 as a whole percent, halves rounded up (0.745 -> 75, as Ryan's own text prints it)."""
+    return str(int(Decimal(str(x)) * 100 + Decimal("0.5")))
+
+
+def ryan_numbers() -> dict[str, str]:
+    """Ryan's line, read only from the copy of his numbers.json (data/rolecarry/SOURCE.txt)."""
+    d = json.loads((HERE / "data" / "rolecarry" / "numbers.json").read_text())
+    roles, n = d["final_roles"], {}
+    # columns: leads, (passive all the way), (leads then quits), follows, leader changes twice
+    for tag, key in (("r", "Our policy (P5H, 4 seeds)"), ("r_led", "Only ever led (B640x4, 2 seeds)"),
+                     ("r_fol", "Only follows (comply, script)")):
+        v = roles[key]
+        n[f"{tag}_leads"], n[f"{tag}_follows"], n[f"{tag}_twice"] = pct(v[0]), pct(v[3]), pct(v[4])
+    lo, hi = d["final_intervals_95"]["P5H F>L>F"][1:]
+    n["r_twice_lo"], n["r_twice_hi"] = pct(lo), pct(hi)
+    sense = d["final_sensing_test"]
+    n["r_yields"] = pct(sense["partner really pushes: yields within 3 s"])
+    n["r_yields_fake"] = pct(next(v for k, v in sense.items() if k.startswith("of those same episodes")))
+    by = {r[0]: r for r in d["journey_stage2"]["rows"]}  # development rooms: arm -> row, leads / follows at 7, 8
+    for tag, arm in (("r_var", "S2P"), ("r_both", "S2IB")):
+        n[f"{tag}_leads"], n[f"{tag}_follows"] = pct(by[arm][7]), pct(by[arm][8])
+    # the values Ryan's CONTEXT.md prints; a mismatch means the copy or the reading is wrong
+    want = {"r_leads": "70", "r_follows": "75", "r_twice": "43", "r_twice_lo": "37", "r_twice_hi": "50",
+            "r_led_leads": "47", "r_led_follows": "3", "r_led_twice": "9", "r_fol_leads": "0",
+            "r_fol_follows": "71", "r_fol_twice": "0", "r_yields": "94", "r_yields_fake": "14",
+            "r_var_leads": "1", "r_var_follows": "68", "r_both_leads": "60", "r_both_follows": "71"}
+    bad = {k: (n[k], v) for k, v in want.items() if n[k] != v}
+    assert not bad, bad
+    return n
+
+
 def main() -> None:
     OUT.mkdir(exist_ok=True)
     n = numbers()
+    n.update(ryan_numbers())
     n["ablation_rows"], n["nopool_runs"] = ablation(load())
     (OUT / "numbers.json").write_text(json.dumps(n, indent=1, sort_keys=True))
     src = (HERE / "poster.src.html").read_text()

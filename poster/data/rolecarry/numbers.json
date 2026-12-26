@@ -1,0 +1,869 @@
+{
+ "about": "Every number the poster may use from the rolecarry line. Shares are 0-1. 'final_*' = key 4, the single final read on unseen rooms (Dec 25). All numbers come from the shared TidyCarry world unless an entry says '2D'. 'journey_*' = key 1, the development rooms: use it only for the story of how we got there, never as the final result. D = results/rolecarry/diag.",
+ "final_policy": {
+  "source": "docs/rolecarry/PLAN.md Dec 25; results/rolecarry/checkpoints/P5H_s*/config.json",
+  "name": "P5H",
+  "training_seeds": [
+   72,
+   73,
+   78,
+   79
+  ],
+  "demo_seed": 79,
+  "checkpoint": "final.pt (the last one of the run)",
+  "actor_only_copies": "docs/poster_context/rolecarry/models/",
+  "baseline": {
+   "name": "B640x4",
+   "training_seeds": [
+    26,
+    27
+   ],
+   "meaning": "trained the same way but only with a passive partner: it only ever led"
+  },
+  "bytes_per_actor_only_model": 452105,
+  "actor_parameters": 112135
+ },
+ "final_roles": {
+  "source": "D/AL_key4/read_key4.log (recomputed from D/AL_key4/raw.tar.gz)",
+  "episodes": "288 per training seed and row; mean over training seeds",
+  "columns": [
+   "leads: mean of the next two",
+   "partner passive the whole way",
+   "partner leads, then quits",
+   "follows: takes the partner's longer way",
+   "leader changes twice (F>L>F)"
+  ],
+  "Our policy (P5H, 4 seeds)": [
+   0.697,
+   0.817,
+   0.576,
+   0.745,
+   0.433
+  ],
+  "Only ever led (B640x4, 2 seeds)": [
+   0.473,
+   0.873,
+   0.073,
+   0.033,
+   0.09
+  ],
+  "Only follows (comply, script)": [
+   0.002,
+   0.0,
+   0.003,
+   0.705,
+   0.0
+  ],
+  "Previous version (P3S, 4 seeds)": [
+   0.624,
+   0.759,
+   0.489,
+   0.738,
+   0.382
+  ],
+  "Stage-2 winner (S2IB, 4 seeds)": [
+   0.602,
+   0.72,
+   0.484,
+   0.758,
+   0.351
+  ],
+  "P5H_per_seed_leads_follows": {
+   "72": [
+    0.719,
+    0.757
+   ],
+   "73": [
+    0.715,
+    0.743
+   ],
+   "78": [
+    0.642,
+    0.712
+   ],
+   "79": [
+    0.71,
+    0.767
+   ]
+  }
+ },
+ "final_intervals_95": {
+  "source": "D/AL_key4/read_key4.log",
+  "P5H F>L>F": [
+   0.433,
+   0.372,
+   0.497
+  ],
+  "P5H minus P3S, success over 3 rows": [
+   0.066,
+   0.027,
+   0.101
+  ],
+  "P5H minus P3S, F>L>F (not shown to be better)": [
+   0.051,
+   -0.013,
+   0.116
+  ],
+  "P5H minus S2IB, F>L>F": [
+   0.082,
+   0.019,
+   0.149
+  ],
+  "P3S minus only-ever-led, F>L>F": [
+   0.292,
+   0.24,
+   0.341
+  ]
+ },
+ "final_by_room": {
+  "source": "D/SUMMARY.md AL",
+  "measure": "P5H success over follower + leader>follower + F>L>F",
+  "1 obstacle (T1)": 0.75,
+  "4 obstacles (T4)": 0.61,
+  "8 obstacles (T8)": 0.47
+ },
+ "final_timing": {
+  "source": "read_key4.log A4",
+  "yield_s_after_push": 1.27,
+  "take_back_s_after_release": 1.85,
+  "peak_wrist_force_N": 17.3,
+  "wrist_limit_N": 22
+ },
+ "final_insistence": {
+  "source": "read_key4.log, sideways shift of the bar in 4 s, metres; same order in 4 of 4 seeds",
+  "one tap": 0.021,
+  "repeated taps": 0.134,
+  "key held": 0.754
+ },
+ "final_sensing_test": {
+  "source": "read_key4.log part C",
+  "partner really pushes: yields within 3 s": 0.941,
+  "of those same episodes, still yields when force and motion are replaced by those of a passive partner": 0.144,
+  "partner passive: the yield criterion is met anyway (noise floor)": 0.207
+ },
+ "final_safety": {
+  "source": "read_key4.log",
+  "bar torn loose without a contact, 8 ordinary rows": 0.035,
+  "aim (missed)": 0.03,
+  "collisions, 8 ordinary rows": 0.165,
+  "torn loose by a partner who only turns the bar (held-out H3)": 0.393,
+  "torn loose by a partner who walks curves (held-out H2)": 0.234
+ },
+ "journey_stage1": {
+  "source": "D/SUMMARY.md E, G, H, O, P; batch1/SUMMARY.md",
+  "measure": "success at leading a passive partner; key 1, partner tier val, 96 episodes per seed (first step 192)",
+  "steps": [
+   [
+    "First batch: nothing learned",
+    0.0,
+    "B1_axis, 2 seeds"
+   ],
+   [
+    "Start near the goal, work backwards",
+    0.09,
+    "E_rep3_rev, 1 seed"
+   ],
+   [
+    "Show the critic the goal and reward holding still",
+    0.32,
+    "F_cur_cg_hold, 1 seed"
+   ],
+   [
+    "Start from the real start, shrink the noise",
+    0.57,
+    "G_anneal, 1 seed"
+   ],
+   [
+    "Distance rays and a cost for near misses",
+    0.753,
+    "R, 3 seeds, trained from scratch"
+   ],
+   [
+    "Four times the rooms per update",
+    0.859,
+    "B640x4, 2 seeds"
+   ]
+  ],
+  "script_that_knows_the_route": 0.75
+ },
+ "journey_stage2": {
+  "source": "D/V3_scorecard/cal2.log; D/V4_eval/{cand_v3,p5h_v3}.jsonl; same 96 episodes per seed and row on key 1",
+  "columns": [
+   "arm",
+   "seeds",
+   "varied partners",
+   "penalty for not leading when nobody leads",
+   "4x rooms and steps",
+   "smooth role changes in training",
+   "pay for the last metre",
+   "leads",
+   "follows",
+   "F>L>F"
+  ],
+  "rows": [
+   [
+    "B640x4_s27",
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0.49,
+    0.0,
+    0.06
+   ],
+   [
+    "S2P",
+    2,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0.01,
+    0.68,
+    0.02
+   ],
+   [
+    "S2I",
+    4,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0.24,
+    0.53,
+    0.12
+   ],
+   [
+    "S2B",
+    2,
+    1,
+    0,
+    1,
+    0,
+    0,
+    0.08,
+    0.74,
+    0.03
+   ],
+   [
+    "S2IB",
+    4,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0.6,
+    0.71,
+    0.34
+   ],
+   [
+    "P3S",
+    4,
+    1,
+    1,
+    1,
+    1,
+    0,
+    0.64,
+    0.7,
+    0.38
+   ],
+   [
+    "P5C (P3S + 40M more steps, control)",
+    4,
+    1,
+    1,
+    1,
+    1,
+    0,
+    0.63,
+    0.67,
+    0.42
+   ],
+   [
+    "P5H (P3S + 40M more steps)",
+    4,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0.7,
+    0.67,
+    0.42
+   ]
+  ],
+  "privileged_script_role_oracle": [
+   0.61,
+   0.69,
+   0.11
+  ]
+ },
+ "journey_registered_bets": {
+  "source": "docs/rolecarry/PLAN.md Dec 22-25",
+  "columns": [
+   "arm",
+   "change",
+   "target",
+   "needed",
+   "got",
+   "95% interval",
+   "verdict"
+  ],
+  "rows": [
+   [
+    "P5F",
+    "pay for going along with a partner who leads away",
+    "opening drops",
+    "-0.08",
+    "-0.047",
+    [
+     -0.122,
+     0.029
+    ],
+    "missed"
+   ],
+   [
+    "P5G",
+    "training partners stop dragging at obstacles",
+    "opening drops",
+    "-0.08",
+    "-0.072",
+    [
+     -0.122,
+     -0.02
+    ],
+    "missed by 0.008"
+   ],
+   [
+    "P5H",
+    "pay for the last metre",
+    "success over 3 rows, against its control P5C",
+    "+0.04 and above 0",
+    "+0.032",
+    [
+     -0.019,
+     0.083
+    ],
+    "missed"
+   ]
+  ]
+ },
+ "effort": {
+  "source": "runs/rolecarry/*/log.csv (103 runs with a log, tests excluded); read_key4.log; git log; tests/",
+  "training_runs_3d": 103,
+  "decisions": 6340000000.0,
+  "simulated_carrying_years": 23.9,
+  "final_read_episodes": 75040,
+  "days_3d": "Dec 19-26",
+  "days_2d_before": "Dec 12-17"
+ },
+ "cross_play": {
+  "source": "branch feat/cross-team-ablations, experiments/cross_team/results/report.md (Mario); policies: our P3S and S2IB, NOT P5H; Lucas's G2 and W4c; 1024 trips per cell",
+  "1 obstacle": [
+   0.924,
+   0.883,
+   0.959
+  ],
+  "4 obstacles": [
+   0.45,
+   0.347,
+   0.552
+  ],
+  "8 obstacles": [
+   0.06,
+   0.022,
+   0.106
+  ],
+  "caveat": "Lucas's policies were trained with one obstacle, so the drop is at least partly task range, not strangeness.",
+  "same scenes, our own pairs of two seeds (P3S x P3S; 1, 4, 8 obstacles)": [
+   0.93,
+   "0.74-0.75",
+   "0.41-0.45"
+  ],
+  "source of the row above": "FINDINGS.md on the same branch; looked at after the results",
+  "our only-ever-led policy in our place, 1 obstacle, by teammate policy": [
+   0.148,
+   0.68
+  ]
+ },
+ "setup": {
+  "source": "src/who_leads/envs/tidycarry/params.py, obs.py; src/who_leads/rolecarry/features.py; checkpoints' config.json",
+  "room_m": [
+   14,
+   10
+  ],
+  "bar_m": 1.8,
+  "obstacles_by_task": {
+   "T1": 1,
+   "T4": 4,
+   "T8": 8
+  },
+  "time_limit_s": 45,
+  "wrist_limit_N": 22,
+  "wrist_limit_Nm": 3.8,
+  "wrist_limit_ms": 20,
+  "success": {
+   "distance_m": 0.25,
+   "speed_m_s": 0.05,
+   "hold_s": 2
+  },
+  "collision": {
+   "closing_speed_m_s": 0.15,
+   "or_contact_longer_than_s": 1.0
+  },
+  "max_speed_m_s": 0.5,
+  "max_acceleration_m_s2": 0.5,
+  "simulator_Hz": 25,
+  "policy_action_every_s": 0.12,
+  "obstacle_range_m": 4,
+  "wrist_noise_N": 0.5,
+  "policy_inputs": 176,
+  "distance_rays": 16,
+  "force_memory_s": 1.1
+ },
+ "method": {
+  "source": "results/rolecarry/checkpoints/P5H_s*/config.json; docs/rolecarry/RECIPE.md; src/who_leads/rolecarry/partners.py",
+  "algorithm": "PPO, own implementation, CPU",
+  "network": "MLP, 2 hidden layers of 256",
+  "parallel_rooms": 640,
+  "decisions": 120000000.0,
+  "then_decisions": 40000000.0,
+  "seeds": 4,
+  "training_rooms": 1536,
+  "partner_mix": {
+   "leads": 0.5,
+   "passive": 0.35,
+   "hesitates": 0.15,
+   "share of passive partners who take over later": 0.5
+  },
+  "penalties_per_s": {
+   "pushing against a leading partner": 0.2,
+   "idling while nobody leads": 0.2
+  },
+  "free_seconds_before_a_penalty": 1.0
+ },
+ "evaluation": {
+  "source": "docs/rolecarry/EVAL_V4.md; docs/rolecarry/PLAN.md Dec 25 04:14; results/rolecarry/diag/AL_key4/read_key4.log; results/rolecarry/diag/V3_scorecard/cal2.log",
+  "scenes_per_task": 48,
+  "tasks": 3,
+  "ends_of_the_bar": 2,
+  "episodes_per_seed_and_row": 288,
+  "scenes_per_task_development": 16,
+  "episodes_per_seed_and_row_development": 96,
+  "bootstrap_draws": 4000,
+  "interval": "95%, resamples scenes and training seeds together",
+  "sensing_test_records": 12287,
+  "stored_development_episodes_and_records": "about 310,000 (all jsonl files in results/rolecarry except the final read; repeated reads count again)",
+  "scorecard_versions": 3,
+  "calibration_leads_follows": {
+   "always leads (script)": [
+    0.44,
+    0.02
+   ],
+   "always follows (script)": [
+    0.0,
+    0.67
+   ],
+   "script told the partner's role": [
+    0.61,
+    0.69
+   ]
+  }
+ },
+ "final_seed_range": {
+  "source": "assets/final_by_seed.csv; read_key4.log",
+  "conditions": "P5H, unseen rooms, lowest and highest of 4 training seeds",
+  "leads": [
+   0.642,
+   0.719
+  ],
+  "follows": [
+   0.712,
+   0.767
+  ],
+  "leader changes twice": [
+   0.396,
+   0.497
+  ],
+  "leads and follows in the same room": [
+   0.597,
+   0.635
+  ],
+  "leads and follows in the same room, mean": 0.62
+ },
+ "final_all_partner_scripts": {
+  "source": "assets/final_by_seed.csv (from D/AL_key4/raw.tar.gz)",
+  "conditions": "success, unseen rooms, 288 episodes per seed",
+  "columns": [
+   "passive",
+   "leads then quits",
+   "insists on the longer way",
+   "slow leader, longer way",
+   "tapping leader, longer way",
+   "passive then insists",
+   "passive, insists, passive",
+   "insists, passive, insists"
+  ],
+  "Our policy (P5H, 4 seeds)": [
+   0.817,
+   0.576,
+   0.684,
+   0.135,
+   0.637,
+   0.764,
+   0.433,
+   0.608
+  ],
+  "Only ever led (B640x4, 2 seeds)": [
+   0.873,
+   0.073,
+   0.0,
+   0.012,
+   0.566,
+   0.24,
+   0.09,
+   0.057
+  ],
+  "Only follows (comply, script)": [
+   0.0,
+   0.003,
+   0.649,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.007
+  ]
+ },
+ "shared_claim": {
+  "claim": "A policy trained with one fixed kind of partner fails with a new partner; training with varied partners fixes much of that.",
+  "for": [
+   {
+    "what": "leads / follows / leader changes twice, trained only with a passive partner against the final policy",
+    "conditions": "unseen rooms, 2 and 4 seeds; the two also differ in role penalties, smooth role changes, last-metre pay and 40M more steps",
+    "source": "final_roles",
+    "one kind": [
+     0.473,
+     0.033,
+     0.09
+    ],
+    "varied": [
+     0.697,
+     0.745,
+     0.433
+    ]
+   },
+   {
+    "what": "success with a teammate's adaptive policy never met in training, 1 obstacle",
+    "conditions": "scene key 42; ours that only ever led against ours trained with varied partners (P3S, S2IB, not the final P5H); 128 and 256 trips per cell",
+    "source": "branch feat/cross-team-ablations, experiments/cross_team/results/report.md",
+    "one kind": [
+     0.148,
+     0.68
+    ],
+    "varied": [
+     0.914,
+     0.941,
+     0.926,
+     0.914
+    ]
+   }
+  ],
+  "against": [
+   {
+    "what": "varied partners alone, same training: leads / follows",
+    "conditions": "development rooms, 2 seeds each",
+    "source": "journey_stage2",
+    "small batch": [
+     0.01,
+     0.68
+    ],
+    "4x data": [
+     0.08,
+     0.74
+    ]
+   },
+   {
+    "what": "the specialist stays better with its own kind of partner",
+    "conditions": "unseen rooms, passive partner",
+    "source": "final_roles",
+    "specialist": 0.873,
+    "ours": 0.817
+   },
+   {
+    "what": "2D: partners varied, but always pushing at full force: follows a gently tapping player, two seeds",
+    "conditions": "2D prototype, held-out player style",
+    "source": "docs/rolecarry/legacy-2d/FINDINGS-2D.md section 2, HISTORY-2D.md",
+    "value": [
+     0.05,
+     0.01
+    ]
+   },
+   {
+    "what": "new partner styles still tear the bar loose (turner, curve walker)",
+    "conditions": "unseen rooms, 96 episodes per seed",
+    "source": "final_safety",
+    "value": [
+     0.393,
+     0.234
+    ]
+   }
+  ]
+ },
+ "inside_the_policy": {
+  "source": "D/SUMMARY.md S, U2, AF, AI, AJ, AK",
+  "conditions": "development or training rooms, existing checkpoints, exploratory",
+  "only-following policy still tells leaders from others (AUC, 0.5 = chance)": 0.8,
+  "final parent P3S and siblings, same AUC": [
+   0.85,
+   0.87
+  ],
+  "its push along the route with a passive partner, share of full speed": 0.27,
+  "the same for the policy that only ever led": 0.63,
+  "following a leader who drags away ends in a collision even when done right": [
+   0.54,
+   0.6
+  ],
+  "leader changes twice, P3S, 45 s limit": 0.38,
+  "the same with 90 s": 0.586,
+  "timeouts within 1.5 m of the goal, share of episodes, P3S over 3 rows": 0.19,
+  "ends stuck when the goal lies to the side, P5H": [
+   0.52,
+   0.59
+  ],
+  "ends stuck when the goal lies behind it, P5H": 0.11,
+  "success radius_m": 0.25
+ },
+ "tried_and_dropped": {
+  "source": "D/SUMMARY.md O, K2, K3, U1, V1, X, Y, AA, AB; V3_scorecard/cal2.log",
+  "conditions": "development rooms unless noted",
+  "rows": [
+   [
+    "640 rooms but the same number of decisions",
+    "4 times fewer updates",
+    "leads a passive partner 27% against 75%",
+    [
+     0.27,
+     0.753
+    ]
+   ],
+   [
+    "A strong price for coming near obstacles",
+    "it stopped instead of driving round",
+    "timeouts 46% against 12%",
+    [
+     0.46,
+     0.12
+    ]
+   ],
+   [
+    "Start from the best leader",
+    "it kept its habit of driving at full speed",
+    "kept the bar with an insisting partner in 66%, against 91% from scratch",
+    [
+     0.66,
+     0.91
+    ]
+   ],
+   [
+    "No partner that takes over from a waiting policy",
+    "waiting was not caused by the rescue",
+    "leads 3%, against 1%",
+    [
+     0.03,
+     0.01
+    ]
+   ],
+   [
+    "Penalty for idling up to the goal",
+    "leads more, but gives way too late",
+    "on fresh rooms (scene key 3) 14.3% torn within 1 s of a take-over, limit 12%",
+    [
+     0.143,
+     0.12
+    ]
+   ],
+   [
+    "A price for wrist force above 14.3 N",
+    "keeps the bar better, leads worse",
+    "bar kept 96% against 90%; score (weaker of leads and follows) 57% against 64%",
+    [
+     0.964,
+     0.9,
+     0.573,
+     0.635
+    ]
+   ],
+   [
+    "Training partners that turn the bar",
+    "did not cure the drops with turning partners",
+    "bar kept 78% against 77%",
+    [
+     0.781,
+     0.768
+    ]
+   ]
+  ]
+ },
+ "two_d_prototype": {
+  "source": "docs/rolecarry/legacy-2d/FINDINGS-2D.md, HISTORY-2D.md",
+  "conditions": "2D point robots, another task: never on one axis with the 3D numbers",
+  "trained together, with each other / with strangers": [
+   1.0,
+   0.4
+  ],
+  "two policies that never yield, successes of 16": 0,
+  "follower that is not told the goal, trained on its own, with a new partner": [
+   0.94,
+   0.99
+  ],
+  "the same, trained together with its leader": 0.31,
+  "follower trained against many leaders, with 15 unseen leaders": 1.0
+ },
+ "demo_checks": {
+  "source": "docs/rolecarry/PROGRESS.md Dec 25 14:19 and Dec 26 21:11",
+  "conditions": "scripted keys, headless, server; not people",
+  "T4 1001: ours finished": [
+   6,
+   6
+  ],
+  "T4 1001: ours, time_s": [
+   24,
+   37
+  ],
+  "T4 1001: always follows finished": [
+   0,
+   6
+  ],
+  "T4 1001: always leads, pushed, lost the bar": [
+   4,
+   4
+  ],
+  "nine built-in maps: ours finished": [
+   29,
+   36
+  ]
+ },
+ "final_opening_conflict": {
+  "source": "read_key4.log B4",
+  "conditions": "P5H, unseen rooms, partner presses from the first moment",
+  "lost bar, pressed 135 / 180 degrees off the route": [
+   0.25,
+   0.32
+  ]
+ },
+ "main_environment_check": {
+  "source": "assets/main_env_check.csv",
+  "conditions": "development rooms, the same 96 episodes per seed and row in both environments; run on Dec 26; origin/main at c83e739",
+  "result": {
+   "final policy (4 seeds)": {
+    "this branch": {
+     "leads": 0.704,
+     "follows": 0.672,
+     "leader changes twice": 0.424,
+     "collisions, mean of the four rows": 0.156
+    },
+    "merged with origin/main": {
+     "leads": 0.697,
+     "follows": 0.672,
+     "leader changes twice": 0.383,
+     "collisions, mean of the four rows": 0.219
+    }
+   },
+   "only ever led (seed 27)": {
+    "this branch": {
+     "leads": 0.495,
+     "follows": 0.0,
+     "leader changes twice": 0.062,
+     "collisions, mean of the four rows": 0.039
+    },
+    "merged with origin/main": {
+     "leads": 0.489,
+     "follows": 0.0,
+     "leader changes twice": 0.062,
+     "collisions, mean of the four rows": 0.055
+    }
+   },
+   "only follows (script)": {
+    "this branch": {
+     "leads": 0.0,
+     "follows": 0.667,
+     "leader changes twice": 0.0,
+     "collisions, mean of the four rows": 0.177
+    },
+    "merged with origin/main": {
+     "leads": 0.0,
+     "follows": 0.656,
+     "leader changes twice": 0.0,
+     "collisions, mean of the four rows": 0.216
+    }
+   }
+  },
+  "scenes that differ, of 48 per task, key 1 (T1, T4, T8)": [
+   0,
+   0,
+   1
+  ],
+  "scenes that differ, of 48 per task, key 42": [
+   0,
+   1,
+   0
+  ]
+ },
+ "arena": {
+  "source": "docs/poster_context/rolecarry/{smoke_test,exam}.py runs of Dec 26",
+  "scene_keys_used": {
+   "1": "development",
+   "2": "spent",
+   "3": "spent",
+   "4": "spent, final test"
+  },
+  "scene_key_sealed_never_run": 0,
+  "scene_keys_used_by_cross_play": [
+   7,
+   42
+  ],
+  "training_scene_seeds": [
+   0,
+   511
+  ],
+  "demo_scene_seeds": [
+   1001,
+   1002,
+   1003
+  ],
+  "exam_episodes_checked_against_our_record": [
+   48,
+   48
+  ],
+  "exam_default_carries_per_agent": 576,
+  "exam_cpu_seconds_per_carry": 2.3,
+  "adapter_on_main_largest_action_difference": 0
+ },
+ "journey_success_hid_it": {
+  "source": "D/V3_scorecard/cal2.log (kept_d of B640x4_s27: 0.04)",
+  "conditions": "development rooms, 96 episodes, partner insists on the longer way",
+  "best leader of stage 1 lost the bar": 0.96,
+  "its score, the weaker of leads and follows": 0.0
+ },
+ "one_game": {
+  "source": "assets/one_game_trace.csv, one_game_scene.json",
+  "conditions": "P5H_s79 on T4 1001, one real game",
+  "partner_pushes_s": [
+   5,
+   11
+  ],
+  "success_at_s": 33
+ },
+ "replays": {
+  "source": "docs/poster_context/rolecarry/assets/replays",
+  "1: bar torn after_s": 2,
+  "3b: runs out of time, distance to the goal_m": 0.9
+ }
+}

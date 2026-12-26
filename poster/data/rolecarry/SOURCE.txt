@@ -1,0 +1,4 @@
+Copies of Ryan's files, unchanged, from branch uuuu9923/zsc-carry at commit 81f76c0 (Dec 26, 2026):
+  docs/poster_context/rolecarry/numbers.json
+  docs/poster_context/rolecarry/assets/final_by_seed.csv
+The poster reads Ryan's numbers only from these two files. Refresh with: git show <commit>:<path> > <file>.

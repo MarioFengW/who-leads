@@ -15,14 +15,14 @@ VAL = ["s50", "s57", "s53", "s55"]
 AUD = ["s13", "s64", "s66", "g32", "g33", "all_s1"]
 
 
-def main(w=370, h=185, task="T1"):
+def main(w=370, h=185, task="T1", arms=ARMS, name="partners", box=(0.20, 0.02, 0.795, 0.80)):
     rows = load()
     cmap = mc.LinearSegmentedColormap.from_list("b", ["#ffffff", *BLUES[:7]])
     fig = fig_mm(w, h)
-    ax = fig.add_axes([0.20, 0.02, 0.795, 0.80])
+    ax = fig.add_axes(list(box))
     cols = [("val", p) for p in VAL] + [("aud", p) for p in AUD]
     xs = [i + (0.35 if kind == "aud" else 0) for i, (kind, _) in enumerate(cols)]
-    for j, (arm, label) in enumerate(ARMS):
+    for j, (arm, label) in enumerate(arms):
         fam = {"val": by_family(rows, arm, task, EXAM), "aud": by_family(rows, arm, task, AUDIT, marks=("48",))}
         for x, (kind, p) in zip(xs, cols):
             v = fam[kind][p][0]
@@ -42,10 +42,13 @@ def main(w=370, h=185, task="T1"):
     ax.plot([0.05, 3.95], [-0.52, -0.52], color=INK2, lw=1.5, clip_on=False)
     ax.plot([4.4, 10.3], [-0.52, -0.52], color=INK2, lw=1.5, clip_on=False)
     ax.set_xlim(0, 10.36)
-    ax.set_ylim(len(ARMS), 0)
+    ax.set_ylim(len(arms), 0)
     ax.axis("off")
-    save(fig, "partners")
+    save(fig, name)
 
 
 if __name__ == "__main__":
     main()
+    # two rows for the arena layout: the control and the final recipe
+    main(h=88, arms=[("PL_B", "D  itself only"), ("keep", "B  many partners")], name="partners2",
+         box=(0.235, 0.03, 0.76, 0.62))

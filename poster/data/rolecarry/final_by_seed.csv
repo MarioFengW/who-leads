@@ -1,0 +1,121 @@
+agent,arm,seed,partner_script,episodes,success,took_partners_way,timeout,collision,bar_torn_loose
+only ever led,B640x4,26,F>L>F,288,0.0903,,0.0035,0.059,0.8472
+only ever led,B640x4,26,L>F>L,288,0.066,,0.0,0.0521,0.8819
+only ever led,B640x4,26,detour_strong,288,0.0,0.0451,0.0,0.0556,0.9444
+only ever led,B640x4,26,detour_tap,288,0.5764,,0.0035,0.2014,0.2188
+only ever led,B640x4,26,detour_weak,288,0.0069,,0.0,0.0312,0.9618
+only ever led,B640x4,26,follower,288,0.8542,,0.0347,0.0764,0.0347
+only ever led,B640x4,26,follower>leader,288,0.2604,,0.0,0.059,0.6806
+only ever led,B640x4,26,leader>follower,288,0.0764,,0.0035,0.0417,0.8785
+only ever led,B640x4,27,F>L>F,288,0.0903,,0.0035,0.066,0.8403
+only ever led,B640x4,27,L>F>L,288,0.0486,,0.0,0.0312,0.9201
+only ever led,B640x4,27,detour_strong,288,0.0,0.0208,0.0,0.0312,0.9688
+only ever led,B640x4,27,detour_tap,288,0.5556,,0.0035,0.1701,0.2708
+only ever led,B640x4,27,detour_weak,288,0.0174,,0.0,0.0139,0.9688
+only ever led,B640x4,27,follower,288,0.8924,,0.0243,0.059,0.0243
+only ever led,B640x4,27,follower>leader,288,0.2188,,0.0,0.0694,0.7118
+only ever led,B640x4,27,leader>follower,288,0.0694,,0.0035,0.0312,0.8958
+previous version,P3S,72,F>L>F,288,0.3819,,0.25,0.1667,0.2014
+previous version,P3S,72,L>F>L,288,0.5556,,0.0521,0.2674,0.125
+previous version,P3S,72,detour_strong,288,0.6944,0.75,0.0312,0.2153,0.059
+previous version,P3S,72,detour_tap,288,0.6042,,0.0486,0.2778,0.0694
+previous version,P3S,72,detour_weak,288,0.0694,,0.8368,0.0729,0.0208
+previous version,P3S,72,follower,288,0.7465,,0.1424,0.0729,0.0382
+previous version,P3S,72,follower>leader,288,0.7361,,0.0521,0.0764,0.1354
+previous version,P3S,72,leader>follower,288,0.434,,0.2639,0.2118,0.0903
+previous version,P3S,73,F>L>F,288,0.3889,,0.2708,0.2049,0.1354
+previous version,P3S,73,L>F>L,288,0.5417,,0.0382,0.2535,0.1667
+previous version,P3S,73,detour_strong,288,0.6597,0.7118,0.0243,0.2396,0.0764
+previous version,P3S,73,detour_tap,288,0.6007,,0.0174,0.2812,0.1007
+previous version,P3S,73,detour_weak,288,0.0868,,0.7326,0.1458,0.0347
+previous version,P3S,73,follower,288,0.8056,,0.1111,0.0486,0.0347
+previous version,P3S,73,follower>leader,288,0.7083,,0.0694,0.0833,0.1389
+previous version,P3S,73,leader>follower,288,0.5347,,0.1562,0.2465,0.0625
+previous version,P3S,78,F>L>F,288,0.4132,,0.2812,0.1319,0.1736
+previous version,P3S,78,L>F>L,288,0.5694,,0.0312,0.2257,0.1736
+previous version,P3S,78,detour_strong,288,0.691,0.7361,0.0312,0.1944,0.0833
+previous version,P3S,78,detour_tap,288,0.625,,0.0139,0.2847,0.0764
+previous version,P3S,78,detour_weak,288,0.184,,0.6667,0.125,0.0243
+previous version,P3S,78,follower,288,0.7361,,0.1493,0.0521,0.0625
+previous version,P3S,78,follower>leader,288,0.75,,0.0764,0.066,0.1076
+previous version,P3S,78,leader>follower,288,0.4792,,0.191,0.2361,0.0938
+previous version,P3S,79,F>L>F,288,0.3438,,0.3681,0.1424,0.1458
+previous version,P3S,79,L>F>L,288,0.5799,,0.0417,0.2292,0.1493
+previous version,P3S,79,detour_strong,288,0.691,0.7535,0.0278,0.1771,0.1042
+previous version,P3S,79,detour_tap,288,0.6007,,0.0417,0.2708,0.0868
+previous version,P3S,79,detour_weak,288,0.0556,,0.8681,0.0556,0.0208
+previous version,P3S,79,follower,288,0.7465,,0.1389,0.0694,0.0451
+previous version,P3S,79,follower>leader,288,0.7188,,0.0868,0.0903,0.1042
+previous version,P3S,79,leader>follower,288,0.5069,,0.1875,0.2153,0.0903
+our final policy,P5H,72,F>L>F,288,0.3993,,0.2361,0.1632,0.2014
+our final policy,P5H,72,L>F>L,288,0.6007,,0.0104,0.2396,0.1493
+our final policy,P5H,72,detour_strong,288,0.7049,0.7569,0.0208,0.1806,0.0938
+our final policy,P5H,72,detour_tap,288,0.6806,,0.0278,0.2188,0.0729
+our final policy,P5H,72,detour_weak,288,0.2049,,0.7118,0.066,0.0174
+our final policy,P5H,72,follower,288,0.8229,,0.0903,0.0556,0.0312
+our final policy,P5H,72,follower>leader,288,0.7361,,0.0382,0.0764,0.1493
+our final policy,P5H,72,leader>follower,288,0.6146,,0.0833,0.2188,0.0833
+our final policy,P5H,73,F>L>F,288,0.4965,,0.2153,0.1597,0.1285
+our final policy,P5H,73,L>F>L,288,0.5903,,0.0208,0.2708,0.1181
+our final policy,P5H,73,detour_strong,288,0.6875,0.7431,0.0278,0.2014,0.0833
+our final policy,P5H,73,detour_tap,288,0.6007,,0.0139,0.2847,0.1007
+our final policy,P5H,73,detour_weak,288,0.1215,,0.7812,0.066,0.0312
+our final policy,P5H,73,follower,288,0.8229,,0.0764,0.0556,0.0451
+our final policy,P5H,73,follower>leader,288,0.7535,,0.0486,0.1007,0.0972
+our final policy,P5H,73,leader>follower,288,0.6076,,0.0868,0.2465,0.059
+our final policy,P5H,78,F>L>F,288,0.3958,,0.2917,0.1215,0.191
+our final policy,P5H,78,L>F>L,288,0.5938,,0.0243,0.2465,0.1354
+our final policy,P5H,78,detour_strong,288,0.6528,0.7118,0.0347,0.2292,0.0833
+our final policy,P5H,78,detour_tap,288,0.6319,,0.0069,0.2674,0.0938
+our final policy,P5H,78,detour_weak,288,0.1597,,0.7396,0.0868,0.0139
+our final policy,P5H,78,follower,288,0.7778,,0.1146,0.0729,0.0347
+our final policy,P5H,78,follower>leader,288,0.7778,,0.0451,0.0764,0.1007
+our final policy,P5H,78,leader>follower,288,0.5069,,0.1181,0.2743,0.1007
+our final policy,P5H,79,F>L>F,288,0.441,,0.2847,0.1667,0.1076
+our final policy,P5H,79,L>F>L,288,0.6458,,0.0312,0.2292,0.0938
+our final policy,P5H,79,detour_strong,288,0.691,0.7674,0.0312,0.1771,0.1007
+our final policy,P5H,79,detour_tap,288,0.6354,,0.0069,0.2778,0.0799
+our final policy,P5H,79,detour_weak,288,0.0521,,0.8403,0.0764,0.0312
+our final policy,P5H,79,follower,288,0.8438,,0.0486,0.0694,0.0382
+our final policy,P5H,79,follower>leader,288,0.7882,,0.0625,0.0903,0.059
+our final policy,P5H,79,leader>follower,288,0.5764,,0.1285,0.2118,0.0833
+stage-2 winner,S2IB,52,F>L>F,288,0.3194,,0.3611,0.1667,0.1528
+stage-2 winner,S2IB,52,L>F>L,288,0.5729,,0.059,0.2639,0.1042
+stage-2 winner,S2IB,52,detour_strong,288,0.7292,0.7917,0.0347,0.2014,0.0347
+stage-2 winner,S2IB,52,detour_tap,288,0.6701,,0.0278,0.2188,0.0833
+stage-2 winner,S2IB,52,detour_weak,288,0.0729,,0.816,0.0938,0.0174
+stage-2 winner,S2IB,52,follower,288,0.7326,,0.1771,0.066,0.0243
+stage-2 winner,S2IB,52,follower>leader,288,0.7014,,0.0938,0.125,0.0799
+stage-2 winner,S2IB,52,leader>follower,288,0.4583,,0.25,0.2326,0.059
+stage-2 winner,S2IB,53,F>L>F,288,0.3403,,0.316,0.1944,0.1493
+stage-2 winner,S2IB,53,L>F>L,288,0.5799,,0.0347,0.2847,0.1007
+stage-2 winner,S2IB,53,detour_strong,288,0.6701,0.7396,0.0347,0.2326,0.0625
+stage-2 winner,S2IB,53,detour_tap,288,0.6076,,0.0243,0.2743,0.0938
+stage-2 winner,S2IB,53,detour_weak,288,0.0764,,0.8125,0.0868,0.0243
+stage-2 winner,S2IB,53,follower,288,0.7326,,0.1701,0.066,0.0312
+stage-2 winner,S2IB,53,follower>leader,288,0.7049,,0.0694,0.125,0.1007
+stage-2 winner,S2IB,53,leader>follower,288,0.4931,,0.2222,0.2049,0.0799
+stage-2 winner,S2IB,66,F>L>F,288,0.3576,,0.3194,0.1424,0.1806
+stage-2 winner,S2IB,66,L>F>L,288,0.5729,,0.0451,0.2778,0.1042
+stage-2 winner,S2IB,66,detour_strong,288,0.691,0.75,0.0347,0.2153,0.059
+stage-2 winner,S2IB,66,detour_tap,288,0.5972,,0.0278,0.2535,0.1215
+stage-2 winner,S2IB,66,detour_weak,288,0.1111,,0.7326,0.1493,0.0069
+stage-2 winner,S2IB,66,follower,288,0.6944,,0.1875,0.0833,0.0347
+stage-2 winner,S2IB,66,follower>leader,288,0.7396,,0.059,0.0833,0.1181
+stage-2 winner,S2IB,66,leader>follower,288,0.4549,,0.2569,0.2326,0.0556
+stage-2 winner,S2IB,67,F>L>F,288,0.3854,,0.2569,0.1806,0.1771
+stage-2 winner,S2IB,67,L>F>L,288,0.5764,,0.0243,0.2917,0.1076
+stage-2 winner,S2IB,67,detour_strong,288,0.691,0.75,0.0312,0.2153,0.0625
+stage-2 winner,S2IB,67,detour_tap,288,0.6146,,0.0278,0.2431,0.1146
+stage-2 winner,S2IB,67,detour_weak,288,0.0972,,0.8056,0.0833,0.0139
+stage-2 winner,S2IB,67,follower,288,0.7188,,0.1771,0.0729,0.0312
+stage-2 winner,S2IB,67,follower>leader,288,0.7118,,0.0625,0.0833,0.1424
+stage-2 winner,S2IB,67,leader>follower,288,0.5278,,0.1979,0.2083,0.066
+only follows (script),comply,,F>L>F,288,0.0,,1.0,0.0,0.0
+only follows (script),comply,,L>F>L,288,0.0069,,0.5278,0.4236,0.0417
+only follows (script),comply,,detour_strong,288,0.6493,0.7049,0.0312,0.2882,0.0312
+only follows (script),comply,,detour_tap,288,0.0,,0.3715,0.5243,0.1042
+only follows (script),comply,,detour_weak,288,0.0,,0.6736,0.3264,0.0
+only follows (script),comply,,follower,288,0.0,,1.0,0.0,0.0
+only follows (script),comply,,follower>leader,288,0.0,,1.0,0.0,0.0
+only follows (script),comply,,leader>follower,288,0.0035,,0.566,0.4062,0.0243
