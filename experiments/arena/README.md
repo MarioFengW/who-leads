@@ -1,0 +1,85 @@
+# Arena: every policy with every partner, in one simulator
+
+`run.py` puts two agents on the two ends of the bar and plays the same scenes for every pair, in both
+seat orders. It loads Lucas's and Ryan's trained policies and both sides' scripted partners through
+their own code. `aggregate.py` counts the outcomes for the poster heatmap.
+
+| File | What |
+|---|---|
+| `config.toml`, `config_test.toml` | the real arena (key 2026); a small laptop test (key 11) |
+| `plan.py` | reads the config, refuses forbidden keys and sealed robots, lists the pairs |
+| `agents.py` | one seat interface for the five kinds of agent |
+| `run.py`, `aggregate.py`, `check.py` | play; count; check |
+
+## Environment
+
+Python 3.12, mujoco 4.1.0 (anything else is refused), torch 2.11.0 (CPU), stable_baselines3 2.9.2,
+numpy 2.5.5, gymnasium 1.4.0, scipy 1.18.1. Make a new environment; never `uv sync` into an old one:
+
+```bash
+uv venv --python 3.12 ARENA_VENV
+uv pip install --python ARENA_VENV/bin/python --torch-backend cpu mujoco==4.1.0 torch==2.11.0 \
+    stable_baselines3==2.9.2 numpy==2.5.5 gymnasium==1.4.0 scipy==1.18.1
+export PY=ARENA_VENV/bin/python PYTHONPATH=$PWD/src OMP_NUM_THREADS=1   # in the repo root
+```
+
+## Laptop test (about 2 minutes) and checks (about 6 minutes)
+
+```bash
+$PY experiments/arena/run.py experiments/arena/config_test.toml --out SCRATCH/test
+$PY experiments/arena/aggregate.py experiments/arena/config_test.toml --out SCRATCH/test
+$PY experiments/arena/check.py --out SCRATCH/checks --q4 SIM_COMPARE/out/q4.json
+```
+
+## The real arena
+
+Needed on the machine: a git clone of this branch (Ryan's six models are in it), the environment above,
+and one folder with Lucas's run folders. `--list-files` prints exactly what that folder must hold: for
+each run `model.zip`, `vecnormalize.pkl`, `cmd.txt` and `lineage.json`. Nothing else is read, and no
+network is used. **Lab hosts with the team's access guard accept only `cross_eval.py`: do not run this
+there unless the guard's owner agrees.**
+
+```bash
+$PY experiments/arena/run.py experiments/arena/config.toml --out OUT --list-files
+$PY experiments/arena/run.py experiments/arena/config.toml --out OUT --dry-run    # plan, trips per group
+$PY experiments/arena/run.py experiments/arena/config.toml --out OUT --models-root DIR --workers N
+$PY experiments/arena/aggregate.py experiments/arena/config.toml --out OUT
+```
+
+- `--only "A Ryan final"` or `--only "A Ryan final::Ryan script"` (ids or groups, repeatable) plays a
+  part; `aggregate.py` takes the same option. `priority` in the config sets the playing order.
+- Interrupted? Run the same command again: finished pairs are skipped, a `.part` file is replayed.
+  Use one running command per `--out` folder.
+- Results: `T1__A__B.jsonl` = a header (commit, config hash, versions, key, date), then one line per
+  trip. `ends` = [who held end 0, who held end 1]; `bar_xy` = bar centre every 0.2 s from the start,
+  plus the last point.
+- `arena.csv`: `row_seat` is the end the row's policy held. With its own copy both seat orders are the
+  same trips, so they are played once: one line, `row_seat` = both, `own_copy` = 1.
+
+## What each check proves
+
+- **a** Lucas's models (with memory, without, mirrored) and `firm` give the same outcome and time, trip
+  by trip, as his `cross_eval.play`.
+- **b** `P5H_s79` with Ryan's two simple scripts equals `smoke_test.play` (time to 0.1 s), and with all
+  six of his partner rows equals `exam.py`.
+- **c** A Ryan + Lucas pair equals the earlier simulator comparison (outcome, time, decisions, touches).
+- **d** Killed in the middle and run again, the files equal an uninterrupted run (except the date);
+  `aggregate.py` refuses the unfinished arena and names the cells.
+- **e** Forbidden keys, a key not in the config, sealed robots (by name, link or recorded root), missing
+  or exchanged files, and paths outside the models folder are refused.
+- **f** No scene set is ever made without a key: the code's default keys are removed and it still runs.
+
+## Good to know
+
+- `s2` in `V3_MB_keep_s2` is a training seed, but a sealed root is also called `s2`. Such an entry must
+  state its true `root`; it is refused unless the run's own `lineage.json` says the same.
+- Lucas's scripts have only a style; their personality is drawn per trip, the same in scene i for every
+  partner. Ryan's exam plays `detour_strong` and the switching rows only on scenes with an obstacle to
+  decide on. The arena plays all scenes; without such an obstacle his partner simply leads. In key 12
+  that is 3, 4 and 13 of the first 16 scenes of T1, T4 and T8.
+
+## Not checked
+
+- Lucas's final (`keep`) models: they were not on the laptop. Stand-ins with the same input were used.
+- More than one worker, other machines, long runs, and key 2026.
+- Whether the partners in `met_in_training` are right; the runner only copies them.
