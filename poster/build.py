@@ -48,6 +48,12 @@ def numbers() -> dict[str, str]:
                 n[f"{tag}_{task}_{w}_1"] = f"{statistics.mean(v):.1f}"
                 n[f"{tag}_{task}_{w}_sd"] = f"{statistics.stdev(v):.1f}" if len(v) > 1 else "-"
                 n[f"{tag}_{task}_{w}_n"] = str(len(v))
+    # second starting robot (round 6 part 2): the same recipe (4 runs) and plain continuation (2)
+    for tag, arm, k in (("p65", "p65", 4), ("b65", "RP_b65", 2)):
+        for task in ("T1", "T4", "T8"):
+            v = list(per_seed(rows, arm, task, "partners").values())
+            assert len(v) == k, (arm, task, v)
+            n[f"{tag}_{task}_str"] = f"{statistics.mean(v):.0f}"
     for tag in ("ctl", "ours", "v1"):  # fresh scenes (key 9); 4 runs each or no number
         for task in ("T1", "T4"):
             v = list(per_seed(rows, ARMS[tag], task, "partners", sources=CONFIRM).values())
