@@ -1,6 +1,7 @@
 # Laptop test: complete and small. Scene key 11 only. Lucas's models here are stand-ins, not his
 # final ones.
 key = 11
+pinned = false  # a test: stand-ins, no hashes
 models_root = "~/agent-workbench/scratch/who-leads/t148-next/data/models"
 tasks = ["T1", "T4"]
 scenes_per_task = 2

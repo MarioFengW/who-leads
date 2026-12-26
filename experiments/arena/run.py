@@ -18,16 +18,18 @@ import argparse  # noqa: E402
 import functools  # noqa: E402
 import json  # noqa: E402
 import multiprocessing as mp  # noqa: E402
-import subprocess  # noqa: E402
+import platform  # noqa: E402
 import time  # noqa: E402
 from collections import Counter  # noqa: E402
 from concurrent.futures import ProcessPoolExecutor, as_completed  # noqa: E402
 from datetime import datetime  # noqa: E402
 from pathlib import Path  # noqa: E402
 
+import gymnasium  # noqa: E402
 import mujoco  # noqa: E402
 import numpy as np  # noqa: E402
 import plan  # noqa: E402
+import scipy  # noqa: E402
 import stable_baselines3  # noqa: E402
 import torch  # noqa: E402
 from agents import Trip, cross_eval, make_seat  # noqa: E402
@@ -48,6 +50,8 @@ def play_trip(env, seats, trip: Trip) -> dict:
     bar, decisions, done = [env.raw_state()["bar_pos"][:2]], 0, False
     while not done:
         seen = cross_eval.policy_obs(env, obs, None)
+        # not cast to float32 as in cross_eval.play: Lucas's agents return float32 anyway, and
+        # Ryan's own loops keep his scripts' float64 (a cast changes some of his trips)
         actions = np.stack([seat.act(env, seen) for seat in seats])
         obs, _, terminated, truncated, info = env.step(actions)
         for seat in seats:
@@ -75,6 +79,7 @@ def scenes_of(task: str, n: int, key: int) -> list:
 
 def play_cell(cfg: dict, cell: plan.Cell, out: Path, header: dict) -> str:
     """Play one cell and write its file; returns a line for the log."""
+    plan.check_scenes(cfg["scenes_per_task"])
     t0, cpu0, outcomes = time.time(), time.process_time(), Counter()
     torch.set_num_threads(1)
     plan.check_key(header["key"], cfg["key"])
@@ -84,7 +89,7 @@ def play_cell(cfg: dict, cell: plan.Cell, out: Path, header: dict) -> str:
     env = TidyCarryEnv(cell.task, PARAMS)
     part = out / f"{cell.name}.part"
     with open(part, "w") as f:
-        f.write(json.dumps({"task": cell.task, "entries": entries, **header}) + "\n")
+        f.write(json.dumps(header) + "\n")
         for ends in cell.orders:
             seats = [first, second] if ends == (cell.a, cell.b) else [second, first]
             # as cross_eval.play: one stream per seat order, so a Lucas script has the same
@@ -102,19 +107,38 @@ def play_cell(cfg: dict, cell: plan.Cell, out: Path, header: dict) -> str:
     return f"{cell.name}: {dict(outcomes)}, {cpu:.1f} CPU s, {wall:.1f} s"
 
 
-def header_of(cfg: dict) -> dict:
-    def git(*args: str) -> str:
-        return subprocess.check_output(["git", "-C", str(plan.REPO), *args], text=True).strip()
-
-    changed = git("status", "--porcelain", "--untracked-files=no")
+def manifest_of(cfg: dict) -> dict:
+    """Everything the results depend on. Checks and hashes the files of every model."""
+    models = [e for e in cfg["entries"].values() if e["kind"] in plan.MODELS]
+    packages = (mujoco, torch, stable_baselines3, np, gymnasium, scipy)
     return {
-        "key": cfg["key"],
-        "scenes_per_task": cfg["scenes_per_task"],
-        "commit": git("rev-parse", "HEAD") + ("+uncommitted changes" if changed else ""),
-        "config_sha256": cfg["sha256"],
-        "versions": {m.__name__: m.__version__ for m in (mujoco, torch, stable_baselines3, np)},
-        "date": datetime.now().astimezone().isoformat(timespec="seconds"),
+        **plan.identity(cfg),
+        "versions": {
+            "python": platform.python_version(),
+            **{m.__name__: m.__version__ for m in packages},
+        },
+        "files": {e["id"]: plan.check_files(cfg, e) for e in models},
     }
+
+
+def play_and_log(cfg: dict, todo: list[plan.Cell], out: Path, manifest: dict, workers: int) -> None:
+    date = {"date": datetime.now().astimezone().isoformat(timespec="seconds")}
+    jobs = [(cfg, c, out, plan.header_of(cfg, c, manifest) | date) for c in todo]
+    if workers == 0:
+        for k, job in enumerate(jobs, 1):
+            print(f"[{k}/{len(jobs)}] {play_cell(*job)}", flush=True)
+        return
+    failed = []
+    with ProcessPoolExecutor(workers, mp_context=mp.get_context("spawn")) as pool:
+        names = {pool.submit(play_cell, *job): job[1].name for job in jobs}
+        for k, done in enumerate(as_completed(names), 1):
+            error = done.exception()
+            if error:
+                failed.append(names[done])
+            line = f"{names[done]}: FAILED {error!r}" if error else done.result()
+            print(f"[{k}/{len(jobs)}] {line}", flush=True)
+    if failed:
+        raise SystemExit(f"{len(failed)} cells FAILED; rerun the same command: {failed}")
 
 
 def print_plan(cfg: dict, todo: list[plan.Cell], finished: set[plan.Cell]) -> None:
@@ -156,10 +180,14 @@ def main() -> None:
             for f in plan.model_files(cfg, e) if e["kind"] == "lucas_model" else []:
                 print(f.relative_to(plan.root_of(cfg, e)))
         return
-    finished = set()
-    for c in cells:
+    if a.dry_run and not (out / "manifest.json").exists():
+        print_plan(cfg, cells, set())  # needs no model files
+        return
+    expected = manifest_of(cfg)
+    manifest, finished = plan.read_manifest(out, expected), set()
+    for c in cells if manifest else []:
         try:
-            plan.read_cell(cfg, c, out)
+            plan.read_cell(cfg, c, out, manifest)
             finished.add(c)
         except plan.Partial:
             pass
@@ -167,23 +195,13 @@ def main() -> None:
     if a.dry_run:
         return
     for e in used:
-        make_seat(cfg, e)  # a missing file or a wrong script name fails here, not hours later
-    out.mkdir(parents=True, exist_ok=True)
-    todo, header, failed = [c for c in cells if c not in finished], header_of(cfg), []
-    if a.workers == 0:
-        for k, c in enumerate(todo, 1):
-            print(f"[{k}/{len(todo)}] {play_cell(cfg, c, out, header)}", flush=True)
-        return
-    with ProcessPoolExecutor(a.workers, mp_context=mp.get_context("spawn")) as pool:
-        jobs = {pool.submit(play_cell, cfg, c, out, header): c for c in todo}
-        for k, job in enumerate(as_completed(jobs), 1):
-            error = job.exception()
-            if error:
-                failed.append(jobs[job].name)
-            line = f"{jobs[job].name}: FAILED {error!r}" if error else job.result()
-            print(f"[{k}/{len(todo)}] {line}", flush=True)
-    if failed:
-        raise SystemExit(f"{len(failed)} cells FAILED; rerun the same command: {failed}")
+        make_seat(cfg, e)  # a wrong script name fails here, not hours later
+    if manifest is None:
+        manifest = expected
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "manifest.tmp").write_text(json.dumps(manifest, indent=1) + "\n")
+        (out / "manifest.tmp").replace(out / "manifest.json")
+    play_and_log(cfg, [c for c in cells if c not in finished], out, manifest, a.workers)
 
 
 if __name__ == "__main__":

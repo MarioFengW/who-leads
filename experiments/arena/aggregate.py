@@ -3,7 +3,9 @@
     python experiments/arena/aggregate.py CONFIG.toml --out DIR [--only X | X::Y]
 
 Reads DIR/*.jsonl and writes DIR/arena.csv (one line per task, row entry, column entry and end held
-by the row entry) and DIR/arena_meta.json. Stops with a list if any cell is missing or partial.
+by the row entry) and DIR/arena_meta.json. Stops with a list if any cell is missing or partial, and
+if anything was played with other code, config, models or packages than DIR/manifest.json says.
+With --only it writes arena_partial.csv and arena_partial_meta.json instead.
 """
 
 from __future__ import annotations
@@ -26,10 +28,15 @@ def main() -> None:
     ap.add_argument("--only", action="append", default=[], help="count these cells only")
     a = ap.parse_args()
     cfg, out = plan.load_config(a.config), Path(a.out)
-    found, bad = {}, []
+    manifest, found, bad = plan.read_manifest(out, plan.identity(cfg)), {}, []
+    if manifest is None:
+        plan.refuse(f"{out} has no manifest.json: nothing was played there")
+    pinned = {name: h for files in manifest["files"].values() for name, h in files.items()}
+    if cfg["pinned"] and pinned != cfg["sha256"]:
+        plan.refuse("the manifest's model files are not the ones the config expects")
     for cell in plan.cells(cfg, a.only):
         try:
-            found[cell] = plan.read_cell(cfg, cell, out)
+            found[cell] = plan.read_cell(cfg, cell, out, manifest)
         except plan.Partial as e:
             bad.append(str(e))
     if bad or not found:
@@ -44,7 +51,7 @@ def main() -> None:
                     continue
                 row, col = cfg["entries"][r], cfg["entries"][c]
                 for end in ["both"] if r == c else [0, 1]:  # own copy: each trip has it at both
-                    trips = [t for t in found[cell][1] if r == c or t["ends"][end] == r]
+                    trips = [t for t in found[cell] if r == c or t["ends"][end] == r]
                     count = Counter(t["outcome"] for t in trips)
                     if set(count) - set(OUTCOMES):
                         raise SystemExit(f"{cell.name}: unknown outcome in {dict(count)}")
@@ -63,17 +70,12 @@ def main() -> None:
                             **{o: count[o] for o in OUTCOMES},
                         }
                     )
-    with open(out / "arena.csv", "w", newline="") as f:
+    name = "arena_partial" if a.only else "arena"
+    with open(out / f"{name}.csv", "w", newline="") as f:
         w = csv.DictWriter(f, list(lines[0]))
         w.writeheader()
         w.writerows(lines)
 
-    headers = [h for h, _ in found.values()]
-    same = ("commit", "config_sha256", "versions")
-    seen = {k: sorted({json.dumps(h[k]) for h in headers}) for k in same}
-    for k, values in seen.items():
-        if len(values) > 1:
-            print(f"WARNING: the cells were played with {len(values)} different {k}: {values}")
     groups = {}
     for e in cfg["entries"].values():
         groups.setdefault(e["group"], []).append(e["id"])
@@ -85,11 +87,11 @@ def main() -> None:
         "groups": groups,
         "entries": cfg["entries"],
         "met_in_training": cfg["met_in_training"],
-        "dates": [min(h["date"] for h in headers), max(h["date"] for h in headers)],
-        **{k: [json.loads(v) for v in values] for k, values in seen.items()},
+        "coverage": {"cells": len(found), "cells_of_full_config": len(manifest["cells"])},
+        "manifest": manifest,
     }
-    (out / "arena_meta.json").write_text(json.dumps(meta, indent=1) + "\n")
-    print(f"{out / 'arena.csv'}: {len(lines)} lines from {len(found)} cells")
+    (out / f"{name}_meta.json").write_text(json.dumps(meta, indent=1) + "\n")
+    print(f"{out / name}.csv: {len(lines)} lines from {len(found)} cells")
 
 
 if __name__ == "__main__":
