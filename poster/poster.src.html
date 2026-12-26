@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Who Leads? poster</title>
+<style>
+@page { size: 841mm 1189mm; margin: 0; }
+:root {
+  --ink: #191919; --ink2: #5c5c5c; --line: #d9dde3; --wash: #f3f6fa;
+  --blue: #257de0; --navy: #12305c; --orange: #f47230; --good: #0aac23; --crit: #dc3c3d;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  width: 841mm; padding: 14mm 22mm 0 22mm;
+  font-family: Lato, sans-serif; color: var(--ink); font-size: 34pt; line-height: 1.24;
+}
+p { margin: 0 0 4mm 0; }
+b, strong { font-weight: 900; }
+.num { font-weight: 900; }
+
+/* header */
+header { display: grid; grid-template-columns: 1fr auto; gap: 14mm; align-items: end; }
+h1 { font-size: 120pt; line-height: 0.95; margin: 0; font-weight: 900; color: var(--navy); letter-spacing: -1pt; }
+.sub { font-size: 58pt; line-height: 1.08; font-weight: 700; margin-top: 3mm; }
+.authors { font-size: 34pt; color: var(--ink2); margin-top: 4mm; }
+.authors b { color: var(--ink); font-weight: 700; }
+.badge { display: grid; grid-template-columns: auto auto; gap: 8mm; align-items: end; }
+.qr, .logo { width: 56mm; height: 56mm; border: 1.5pt dashed var(--ink2); display: grid; place-items: center;
+  font-size: 24pt; color: var(--ink2); text-align: center; }
+.take { margin-top: 5mm; background: var(--navy); color: #fff; padding: 7mm 12mm; font-size: 43pt; line-height: 1.16; font-weight: 700; }
+.take .hl { color: #ffd27a; font-weight: 900; }
+
+/* grid */
+main { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm 14mm; margin-top: 6mm; }
+section { border-top: 3pt solid var(--navy); padding-top: 4mm; min-width: 0; }
+section.full { grid-column: 1 / -1; }
+h2 { font-size: 48pt; line-height: 1.06; margin: 0 0 3mm 0; font-weight: 900; }
+h2 .n { display: inline-grid; place-items: center; width: 20mm; height: 20mm; border-radius: 50%;
+  background: var(--navy); color: #fff; font-size: 40pt; margin-right: 4mm; vertical-align: 2mm; }
+img { display: block; }
+.cap { font-size: 28pt; color: var(--ink2); line-height: 1.2; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; align-items: start; }
+
+/* chips, lists */
+.chips { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm 6mm; margin-top: 3mm; }
+.chip { background: var(--wash); padding: 3mm 5mm; font-size: 30pt; line-height: 1.15; }
+
+ol.ladder { list-style: none; margin: 2mm 0 0 0; padding: 0; counter-reset: l; }
+ol.ladder li { counter-increment: l; display: grid; grid-template-columns: 13mm 1fr; gap: 3mm; padding: 2.2mm 0;
+  border-bottom: 1pt solid var(--line); font-size: 32pt; }
+ol.ladder li::before { content: counter(l); font-weight: 900; color: var(--blue); font-size: 38pt; }
+ul.tick { list-style: none; margin: 0; padding: 0; }
+ul.tick li { display: grid; grid-template-columns: 12mm 1fr; gap: 2mm; padding: 1.6mm 0; font-size: 32pt; }
+ul.tick li::before { font-weight: 900; }
+ul.do li::before { content: "✓"; color: var(--good); }
+ul.dont li::before { content: "✗"; color: var(--crit); }
+ul.open li::before { content: "?"; color: var(--orange); }
+
+/* table: no full borders */
+table { border-collapse: collapse; width: 100%; font-size: 30pt; font-variant-numeric: tabular-nums; }
+th, td { padding: 2.2mm 2mm; text-align: center; }
+thead th { font-weight: 700; border-bottom: 2pt solid var(--ink); vertical-align: bottom; line-height: 1.05; font-size: 26pt; }
+thead tr.grp th { border-bottom: 1pt solid var(--ink2); font-size: 28pt; }
+tbody tr { border-bottom: 1pt solid var(--line); }
+tbody tr:last-child { border-bottom: 2pt solid var(--ink); }
+td.name, th.name { text-align: left; }
+td .sd { font-size: 22pt; color: var(--ink2); }
+td.best { font-weight: 900; }
+td.second span.v { text-decoration: underline; text-underline-offset: 2mm; }
+td.ck { color: var(--ink); font-weight: 900; }
+td.no { color: #b6bcc6; }
+tr.ours { background: #eaf3fd; }
+
+.stat { display: grid; grid-template-columns: auto 1fr; gap: 6mm; align-items: center; margin: 2mm 0 4mm 0; }
+.stat .big { font-size: 120pt; font-weight: 900; line-height: 0.9; color: var(--navy); }
+.stat .big small { font-size: 56pt; }
+.bar3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm; margin: 2mm 0 3mm 0; }
+.bar3 div { background: var(--wash); padding: 3mm 4mm; font-size: 28pt; line-height: 1.12; }
+.bar3 b { font-size: 54pt; display: block; line-height: 1; }
+.pend { border: 1.5pt dashed var(--orange); padding: 3mm 5mm; font-size: 28pt; color: var(--ink2); }
+
+footer { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12mm; margin-top: 9mm; background: var(--wash); padding: 7mm 10mm; }
+footer h3 { font-size: 40pt; margin: 0 0 2mm 0; font-weight: 900; }
+.fine { font-size: 22pt; color: var(--ink2); margin: 4mm 0 0 0; }
+.draft { position: absolute; top: 6mm; right: 22mm; font-size: 26pt; color: var(--crit); font-weight: 900; }
+</style>
+</head>
+<body>
+<div class="draft">DRAFT v0, not for print</div>
+
+<header>
+  <div>
+    <h1>Who Leads?</h1>
+    <div class="sub">Training robots to carry a load with a partner they have never met</div>
+    <div class="authors"><b>Lucas · Mario · Ryan · Sean</b> &nbsp;|&nbsp; Group 8 &nbsp;|&nbsp; Robot Perception and Learning 2026, National Taiwan University</div>
+  </div>
+  <div class="badge">
+    <div class="logo">course / NTU logo</div>
+    <div class="qr">QR: videos</div>
+  </div>
+</header>
+
+<div class="take">
+  Trained only with copies of itself, a robot succeeds <span class="hl">{{ctl_T1_own}}%</span> with its copy but
+  <span class="hl">{{ctl_T1_str}}%</span> with a robot it has never met. Varied practice partners raise that to
+  <span class="hl">{{ours_T1_str}}%</span>. Who the stranger is decides the rest.
+</div>
+
+<main>
+
+<section>
+  <h2><span class="n">1</span>Two robots, one bar, no talking</h2>
+  <div class="two">
+    <div><img src="assets/hero.jpg" style="width:100%"><p class="cap" style="font-size:22pt;margin:1mm 0 0 0">Arms drawn for illustration.</p></div>
+    <div>
+      <p>Two people can carry a table without planning every step. Robots from different makers will need the same skill.</p>
+      <p>Each robot holds one end of a 1.8 m bar. It gets no message and never sees its partner: it feels the partner <b>only through the bar</b>.</p>
+    </div>
+  </div>
+  <div class="chips">
+    <div class="chip"><b>Same robot, same senses:</b> own motion, the bar, wrist force, obstacles within 4 m</div>
+    <div class="chip"><b>Same limit:</b> the grip lets go above 22 N, so a tug of war drops the bar</div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="n">2</span>One exam for every robot</h2>
+  <img src="assets/scenes_half.svg" style="width:100%">
+  <p class="cap" style="margin:1mm 0 2mm 0">Three tasks: 1, 4 and 8 obstacles. Success = the bar rests at the goal within 45 s.</p>
+  <ol class="ladder">
+    <li><span><b>Its own copy.</b> What most training reports.</span></li>
+    <li><span><b>Robots it has never met</b>, trained from other starting points and kept out of training and model choice.</span></li>
+    <li><span><b>Another designer's robots</b>: two of us trained apart, then met.</span></li>
+  </ol>
+  <p class="cap" style="margin-top:2mm">Each recipe is trained 4 times; we report the mean over runs and sort every failure by type.</p>
+</section>
+
+<section>
+  <h2><span class="n">3</span>Self-practice fails with a stranger</h2>
+  <img src="figs/out/gap.svg" style="width:370mm">
+  <p style="margin-top:1mm">With its own copy the control looks fine; with a stranger it collapses on every task. Our recipe more than doubles the stranger score.</p>
+  <p class="cap">Thin lines: single runs. <b>Confirmed on fresh scenes</b>, same partners: {{ours_T1_str_k9}}% against {{ctl_T1_str_k9}}% (1 obstacle), {{ours_T4_str_k9}}% against {{ctl_T4_str_k9}}% (4 obstacles).</p>
+</section>
+
+<section>
+  <h2><span class="n">4</span>The recipe, one ingredient at a time</h2>
+  <table>
+    <thead>
+      <tr class="grp"><th></th><th colspan="5">practises with / has</th><th colspan="3">success with never-met partners ↑</th></tr>
+      <tr><th class="name">recipe</th><th>earlier<br>robots</th><th>scripted<br>partners</th><th>own<br>mirror</th><th>guess<br>head</th><th>memory</th>
+          <th>1 obst.</th><th>4 obst.</th><th>8 obst.</th></tr>
+    </thead>
+    <tbody>
+{{ablation_rows}}
+    </tbody>
+  </table>
+  <p class="cap" style="margin-top:2mm">% of trips, mean ± s.d. over 4 training runs. Bold best, underlined second. <b>Guess head</b>: extra training target, predict the partner's next move. <b>Memory</b>: a short window of past wrist readings.</p>
+  <p style="margin-top:1mm"><b>Varied partners give most of the gain,</b> and the earlier robots matter most on four obstacles. The guess head and memory add little on one obstacle and some on four.</p>
+</section>
+
+<section>
+  <h2><span class="n">5</span>The gain depends on who the stranger is</h2>
+  <img src="figs/out/partners.svg" style="width:370mm">
+  <p class="cap" style="margin:0 0 2mm 0">Success with each never-met partner (P1 to P10), 1 obstacle, % of trips.</p>
+  <p><b>New partners open up:</b> P1 goes from {{ctl_fam_s50}}% to {{ours_fam_s50}}%. <b>Some old ones fade:</b> P6, which the control already matched, falls from {{ctl_fam_s64}}% to {{ours_fam_s64}}%; one training partner of its kind brings it to {{b66_fam_s64}}%. <b>Three stay near 0%</b> for every recipe.</p>
+</section>
+
+<section>
+  <h2><span class="n">6</span>What still fails is steering, not agreeing</h2>
+  <img src="figs/out/failures.svg" style="width:370mm">
+  <p style="margin-top:1mm">With strangers, failures to agree drop from {{ctl_T1_agree}}% to {{ours_T1_agree}}% of trips. Collisions stay at {{ours_T1_hit}}%, and with 8 obstacles they end {{ours_T8_hit}}% of trips.</p>
+</section>
+
+<section>
+  <h2><span class="n">7</span>Two designers, one meeting</h2>
+  <p>Lucas and Ryan each trained a robot with their own method. The robots first met in the exam.</p>
+  <div class="bar3">
+    <div><b>{{x_T1}}%</b>1 obstacle<br>({{x_trips}} trips)</div>
+    <div><b>{{x_T4}}%</b>4 obstacles</div>
+    <div><b>{{x_T8}}%</b>8 obstacles</div>
+  </div>
+  <p class="cap">Earlier one-obstacle robots, one training run per side. A robot that practised only with itself scores {{x_plain}}% with the same partners.</p>
+  <p style="margin-top:3mm"><b>The same lesson in a handover.</b> A receiver trained by imitation on varied givers: {{ho_come_a}}% → {{ho_come_b}}% and {{ho_stay_a}}% → {{ho_stay_b}}% success with two giver styles (Mario).</p>
+  <div class="pend">PENDING: Ryan's final robot on this exam; Sean's lifting result; one figure for this panel.</div>
+</section>
+
+<section>
+  <h2><span class="n">8</span>A playbook, and what is still open</h2>
+  <ul class="tick do">
+    <li><span><b>Practise with a few earlier robots</b> and simple scripted partners.</span></li>
+    <li><span><b>Add the robot's own mirror image.</b></span></li>
+    <li><span><b>Charge for grip strain, fewer partner lanes:</b> own-copy score on 4 obstacles {{v1_T4_own}}% → {{ours_T4_own}}%.</span></li>
+    <li><span><b>Score per partner,</b> not one average.</span></li>
+  </ul>
+  <ul class="tick dont">
+    <li><span><b>Self-practice alone</b> does not transfer.</span></li>
+    <li><span><b>A pool of robots that cannot work with each other</b> made it worse in an earlier test.</span></li>
+  </ul>
+  <ul class="tick open">
+    <li><span><b>Partners with very different habits:</b> 0%.</span></li>
+    <li><span><b>Picking a side from the obstacles:</b> moving the post changed the side in under 10% of pairs.</span></li>
+  </ul>
+</section>
+
+</main>
+<p class="fine">MuJoCo simulation, PPO. All results use validation partners and scenes; every recipe continues from the same starting robot. The test partners stay closed for this poster; the test scene layouts are not untouched (every training run ends with self-play on them, and six test-side robots were played on them on Dec 19-20). Robot models: TidyBot (MIT), Kinova Gen3 (BSD-3), Robotiq 2F-85 (BSD-2).</p>
+
+</body>
+</html>
