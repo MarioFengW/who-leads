@@ -1,0 +1,31 @@
+# Laptop test: complete and small. Scene key 11 only. Lucas's models here are stand-ins, not his
+# final ones.
+key = 11
+models_root = "~/agent-workbench/scratch/who-leads/t148-next/data/models"
+tasks = ["T1", "T4"]
+scenes_per_task = 2
+
+rows = ["P5H_s79", "B640x4_s27", "LGM_B_s1"]
+columns = [
+    "P5H_s79", "B640x4_s27", "LGM_B_s1", "GB_s50",
+    "R_leads", "R_follows", "R_insists", "R_switches", "L_easy", "L_firm",
+]
+priority = [["A Ryan final", "B Lucas final"]]
+
+entries = [
+    { id = "P5H_s79", group = "A Ryan final", kind = "ryan_model", run = "79", path = "docs/poster_context/rolecarry/models/P5H_s79.pt" },
+    { id = "B640x4_s27", group = "C Ryan only-led", kind = "ryan_model", run = "27", path = "docs/poster_context/rolecarry/models/B640x4_s27.pt" },
+    { id = "LGM_B_s1", group = "B Lucas final", kind = "lucas_model", run = "1", path = "V3_MA_LGM_B_s1/model.zip" },
+    { id = "GB_s50", group = "Lucas held-out robot", kind = "lucas_model", run = "50", path = "V3_GB_s50/model.zip", tasks = ["T4"] },
+    { id = "R_leads", group = "Ryan script", kind = "ryan_script", script = "route" },
+    { id = "R_follows", group = "Ryan script", kind = "ryan_script", script = "comply" },
+    { id = "R_insists", group = "Ryan script", kind = "ryan_role_script", row = "detour_strong" },
+    { id = "R_switches", group = "Ryan script", kind = "ryan_role_script", row = "F>L>F" },
+    { id = "L_easy", group = "Lucas script", kind = "lucas_script", style = "easy" },
+    { id = "L_firm", group = "Lucas script", kind = "lucas_script", style = "firm" },
+]
+
+[met_in_training]  # row group -> groups or ids it trained with; copied to the output, not used
+"A Ryan final" = ["Ryan script"]
+"B Lucas final" = ["own copy", "L_easy"]
+"C Ryan only-led" = ["R_follows"]

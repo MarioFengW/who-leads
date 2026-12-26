@@ -1,0 +1,83 @@
+# The real arena. Key 2026 has never been played: do not play it for tests.
+key = 2026
+tasks = ["T1", "T4", "T8"]
+scenes_per_task = 64
+# Placeholder: the folder with Lucas's run folders. Give the real one with --models-root DIR.
+models_root = "TODO_models_root"
+
+rows = [  # policies under test
+    "P5H_s72", "P5H_s73", "P5H_s78", "P5H_s79",
+    "keep_s1", "keep_s2", "keep_s3", "keep_s4",
+    "B640x4_s26", "B640x4_s27",
+    "PLB_s1", "PLB_s2", "PLB_s3", "PLB_s4",
+]
+columns = [  # partners: the same 14, then partners that are not under test
+    "P5H_s72", "P5H_s73", "P5H_s78", "P5H_s79",
+    "keep_s1", "keep_s2", "keep_s3", "keep_s4",
+    "B640x4_s26", "B640x4_s27",
+    "PLB_s1", "PLB_s2", "PLB_s3", "PLB_s4",
+    "R_leads", "R_follows", "R_insists", "R_switches",
+    "L_easy", "L_firm",
+    "GB_g31", "GP_all_s65",
+    "GB_s50", "GB_s53", "GB_s55", "GB_s57",
+]
+priority = [  # pairs of groups to play first, in this order; the rest follows
+    ["A Ryan final", "B Lucas final"],
+    ["A Ryan final", "A Ryan final"],
+    ["B Lucas final", "B Lucas final"],
+    ["A Ryan final", "Ryan script"],
+    ["B Lucas final", "Ryan script"],
+    ["A Ryan final", "Lucas script"],
+    ["B Lucas final", "Lucas script"],
+    ["A Ryan final", "Lucas held-out robot"],
+    ["B Lucas final", "Lucas held-out robot"],
+]
+
+# run = training seed. path: Ryan's models from the repo root, Lucas's from models_root.
+# root: only where the training seed in the name (s2) looks like a sealed root (also s2); the run's
+# own lineage.json must agree.
+# sha256 = first digits for the model and for its vecnormalize.pkl (from the run manager's list).
+entries = [
+    { id = "P5H_s72", group = "A Ryan final", kind = "ryan_model", run = "72", path = "docs/poster_context/rolecarry/models/P5H_s72.pt" },
+    { id = "P5H_s73", group = "A Ryan final", kind = "ryan_model", run = "73", path = "docs/poster_context/rolecarry/models/P5H_s73.pt" },
+    { id = "P5H_s78", group = "A Ryan final", kind = "ryan_model", run = "78", path = "docs/poster_context/rolecarry/models/P5H_s78.pt" },
+    { id = "P5H_s79", group = "A Ryan final", kind = "ryan_model", run = "79", path = "docs/poster_context/rolecarry/models/P5H_s79.pt" },
+
+    { id = "keep_s1", group = "B Lucas final", kind = "lucas_model", run = "1", path = "V3_MB_keep_s1/model.zip", sha256 = ["496c1302f421", "3d4bb1eeec1c"] },
+    { id = "keep_s2", group = "B Lucas final", kind = "lucas_model", run = "2", root = "s30", path = "V3_MB_keep_s2/model.zip", sha256 = ["5319a8b94cbd", "ea3f961b8328"] },
+    { id = "keep_s3", group = "B Lucas final", kind = "lucas_model", run = "3", path = "V3_MB_keep_s3/model.zip", sha256 = ["db4d9d9879fc", "4044a1416616"] },
+    { id = "keep_s4", group = "B Lucas final", kind = "lucas_model", run = "4", path = "V3_MB_keep_s4/model.zip", sha256 = ["810f3d7bf2bc", "f8e572f3ae51"] },
+
+    { id = "B640x4_s26", group = "C Ryan only-led", kind = "ryan_model", run = "26", path = "docs/poster_context/rolecarry/models/B640x4_s26.pt" },
+    { id = "B640x4_s27", group = "C Ryan only-led", kind = "ryan_model", run = "27", path = "docs/poster_context/rolecarry/models/B640x4_s27.pt" },
+
+    { id = "PLB_s1", group = "D Lucas self-play", kind = "lucas_model", run = "1", path = "V3_MA_PL_B_s1/model.zip", sha256 = ["40dc3c11826b", "8d1dbc4e4e63"] },
+    { id = "PLB_s2", group = "D Lucas self-play", kind = "lucas_model", run = "2", root = "s30", path = "V3_MA_PL_B_s2/model.zip", sha256 = ["d203f67e1911", "221c28e26d8e"] },
+    { id = "PLB_s3", group = "D Lucas self-play", kind = "lucas_model", run = "3", path = "V3_MA_PL_B_s3/model.zip", sha256 = ["4bf403f76aff", "3439c69f213b"] },
+    { id = "PLB_s4", group = "D Lucas self-play", kind = "lucas_model", run = "4", path = "V3_MA_PL_B_s4/model.zip", sha256 = ["4d0c166bdb18", "b0398f3e488f"] },
+
+    { id = "R_leads", group = "Ryan script", kind = "ryan_script", script = "route" },
+    { id = "R_follows", group = "Ryan script", kind = "ryan_script", script = "comply" },
+    { id = "R_insists", group = "Ryan script", kind = "ryan_role_script", row = "detour_strong" },
+    { id = "R_switches", group = "Ryan script", kind = "ryan_role_script", row = "F>L>F" },
+
+    { id = "L_easy", group = "Lucas script", kind = "lucas_script", style = "easy" },
+    { id = "L_firm", group = "Lucas script", kind = "lucas_script", style = "firm" },
+
+    { id = "GB_g31", group = "Lucas practice robot", kind = "lucas_model", run = "31", path = "V3_GB_g31/model.zip", sha256 = ["54cd3cf29ee2", "c9f0cc37558e"] },
+    { id = "GP_all_s65", group = "Lucas practice robot", kind = "lucas_model", run = "65", path = "V3_GP_all_s65/model.zip", sha256 = ["a78d6c14566f", "3e0fffa90873"] },
+
+    # tasks: only those the robot passed with its own copy
+    { id = "GB_s50", group = "Lucas held-out robot", kind = "lucas_model", run = "50", tasks = ["T1", "T4", "T8"], path = "V3_GB_s50/model.zip", sha256 = ["555173cffd4f", "df8cff9c5c54"] },
+    { id = "GB_s53", group = "Lucas held-out robot", kind = "lucas_model", run = "53", tasks = ["T1", "T8"], path = "V3_GB_s53/model.zip", sha256 = ["7e37b0846103", "e6f57ae2a533"] },
+    { id = "GB_s55", group = "Lucas held-out robot", kind = "lucas_model", run = "55", tasks = ["T1"], path = "V3_GB_s55/model.zip", sha256 = ["a2d89c1eb767", "fa27d452d1c3"] },
+    { id = "GB_s57", group = "Lucas held-out robot", kind = "lucas_model", run = "57", tasks = ["T1", "T4", "T8"], path = "V3_GB_s57/model.zip", sha256 = ["194834e7f418", "dedba7147e31"] },
+]
+
+[met_in_training]  # row group -> what it trained with ("own copy", ids, groups); not used here
+# Ryan, please confirm your two lines: training used your scripted partner families, never a learned
+# partner or an own copy; the four scripts below are your exam's versions, not the training ones.
+"A Ryan final" = ["Ryan script"]
+"C Ryan only-led" = ["R_follows"]
+"B Lucas final" = ["own copy", "L_easy", "Lucas practice robot"]
+"D Lucas self-play" = ["own copy"]
