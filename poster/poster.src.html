@@ -123,7 +123,7 @@ h2 .tag { display: inline-block; padding: 0 4mm; margin-right: 4mm; color: #fff;
 .side { display: grid; grid-template-columns: 205mm 1fr; gap: 8mm; align-items: start; }
 
 /* v0.4 */
-main { gap: 5.5mm 14mm; } .col { align-content: start; } .low td, .low th { padding: 1mm 2mm; } .low ul.tick li { padding: .8mm 0; }
+main { gap: 4.5mm 14mm; } .col { align-content: start; } .low td, .low th { padding: 1mm 2mm; } .low ul.tick li { padding: .8mm 0; }
 .cases { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2mm; align-items: start; text-align: center; font-size: 27pt; line-height: 1.12; }
 .cases svg { width: 76mm; display: block; margin: 0 auto; }
 .cases b { display: block; }
@@ -216,13 +216,18 @@ main { gap: 5.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
 .cl i { display: inline-grid; place-items: center; width: 13mm; height: 13mm; border-radius: 50%; background: #ffd27a; color: var(--navy); font-style: normal; font-weight: 900; font-size: 29pt; margin-top: 0.5mm; }
 .cl p { margin: 0; font-size: 32pt; line-height: 1.17; } .cl p b { color: #ffd27a; }
 .concl .next { margin: 4.5mm 0 0 0; padding-top: 3.5mm; border-top: 1.5pt solid #5f7aa6; font-size: 31pt; line-height: 1.17; }
-.bars.three { grid-template-columns: 2fr 1fr; } .bars.three .in2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
-.bars.three { gap: 8mm; } .bars.three .hb { grid-template-columns: calc(var(--v) * 0.72mm) auto; } .bars.three h3 { font-size: 31pt; white-space: nowrap; } .bars.three .hb { height: 10.5mm; margin-top: 1.5mm; font-size: 31pt; } .bars.three .key { margin-top: 4mm; } .bars.three .in2 { gap: 6mm; }
+.bars.other { grid-template-columns: 112mm 1fr; gap: 9mm; }
+.bars.other h3 { font-size: 30pt; white-space: nowrap; margin-bottom: 0; } .bars.other .g { font-size: 27pt; margin-top: 1.5mm; }
+.bars.other .hb { height: 8.5mm; margin-top: 0.8mm; font-size: 28pt; grid-template-columns: calc(var(--v) * 0.88mm) auto; }
+.bars.other .in2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; } .bars.other .in2 .hb { grid-template-columns: calc(var(--v) * 1.05mm) auto; }
+.hb.one::before { background: var(--navy); }
+.bars.other .key { margin-top: 2mm; gap: 1mm 5mm; font-size: 25pt; white-space: nowrap; } .bars.other .key i { width: 9mm; margin-right: 2mm; }
+.bars.other .cap { font-size: 25pt; line-height: 1.15; margin: 1.5mm 0 0 0; }
 .wm { position: absolute; left: 0; width: 841mm; text-align: center; font-size: 210pt; font-weight: 900; color: rgba(220,60,61,.13); transform: rotate(-14deg); z-index: 9; }
 </style>
 </head>
 <body>
-<div class="draft">DRAFT v0.20, not for print. {{draft_note}}</div>
+<div class="draft">DRAFT v0.21, not for print. {{draft_note}}</div>
 {{watermark}}
 
 <header>
@@ -393,36 +398,40 @@ main { gap: 5.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
 
 <section class="s7 concl">
   <h2>Conclusion: what makes zero-shot coordination better?</h2>
-  <p class="ans">A good judgment of the task, before any training.</p>
+  <p class="ans">Understand the task itself, not just the partner.</p>
   <div class="cl">
-    <i>1</i><p>Like a good reward, a design must hold what stays true with any partner.</p>
-    <i>2</i><p>In carrying together, that is knowing when to give way and when to lead.</p>
-    <i>3</i><p>What we designed in carried over to strangers; what we left out did not.</p>
+    <i>1</i><p>Like RL reward design, good training captures the core of the task.</p>
+    <i>2</i><p>Two people carrying a bar know when to lead, give way, and stop.</p>
+    <i>3</i><p>Skills we train for work with strangers, but untrained ones stay weak.</p>
   </div>
 </section>
 
 <section class="s5 low">
   <h2>Same question, other tasks</h2>
-  <div class="bars three">
+  <div class="bars other">
     <div>
       <h3>A handover (Mario)</h3>
-      <div class="in2">
-        <div>
-          <div class="g">giver stays and waits</div>
-          <div class="hb" style="--v:{{ho_stay_a}}">{{ho_stay_a}}%</div><div class="hb after" style="--v:{{ho_stay_b}}">{{ho_stay_b}}%</div>
-        </div>
-        <div>
-          <div class="g">giver comes closer</div>
-          <div class="hb" style="--v:{{ho_come_a}}">{{ho_come_a}}%</div><div class="hb after" style="--v:{{ho_come_b}}">{{ho_come_b}}%</div>
-        </div>
-      </div>
+      <div class="g">giver stays and waits</div>
+      <div class="hb" style="--v:{{ho_stay_a}}">{{ho_stay_a}}%</div><div class="hb after" style="--v:{{ho_stay_b}}">{{ho_stay_b}}%</div>
+      <div class="g">giver comes closer</div>
+      <div class="hb" style="--v:{{ho_come_a}}">{{ho_come_a}}%</div><div class="hb after" style="--v:{{ho_come_b}}">{{ho_come_b}}%</div>
       <div class="key"><span><i style="background:#8a8f98"></i>one kind of giver</span><span><i style="background:#6a4ce2"></i>varied givers</span></div>
+      <p class="cap">Imitation; {{ho_trips}} trials per bar.</p>
     </div>
     <div>
-      <h3>Pot carry (Sean)</h3>
-      <div class="g">eight partners</div>
-      <div class="hb" style="--v:{{pot_a}}">{{pot_a}}%</div><div class="hb after" style="--v:{{pot_b}}">{{pot_b}}%</div>
-      <div class="key"><span><i style="background:#8a8f98"></i>imitation</span><span><i style="background:#6a4ce2"></i>then RL</span></div>
+      <h3>Do two arms gain by sharing? (Sean)</h3>
+      <div class="in2">
+        <div>
+          <div class="g">stack two cubes</div>
+          <div class="hb" style="--v:{{sh_stack_ind}}">{{sh_stack_ind}}%</div><div class="hb after" style="--v:{{sh_stack_share}}">{{sh_stack_share}}%</div><div class="hb one" style="--v:{{sh_stack_one}}">{{sh_stack_one}}%</div>
+        </div>
+        <div>
+          <div class="g">place food in a pot</div>
+          <div class="hb" style="--v:{{sh_food_ind}}">{{sh_food_ind}}%</div><div class="hb after" style="--v:{{sh_food_share}}">{{sh_food_share}}%</div><div class="hb one" style="--v:{{sh_food_one}}">{{sh_food_one}}%</div>
+        </div>
+      </div>
+      <div class="key"><span><i style="background:#8a8f98"></i>independent</span><span><i style="background:#6a4ce2"></i>share commands</span><span><i style="background:var(--navy)"></i>one policy</span></div>
+      <p class="cap"><b>Sharing past commands: no consistent gain.</b> Diffusion Policy, RoboFactory; {{sh_scenes}} matched scenes, {{sh_runs}} training run.</p>
     </div>
   </div>
 </section>

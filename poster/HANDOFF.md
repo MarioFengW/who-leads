@@ -409,3 +409,15 @@ On Lucas's word picture 4 of "Looking inside the arena" keeps 7% and 49% and sho
 the bar keeps turning" (702 x 400 px each, enlarged three times): about 140 dpi at 130 mm, and the words inside the maps are
 smaller than 24 pt. His source file is needed before print. The bar "a passive partner instead" (83%) is off the sheet.
 Pictures 1 to 3 are 160 mm wide, picture 4 is 266 mm.
+
+## 26. Draft v0.21 (Dec 27, night): Sean's sharing result bottom right; the conclusion written by neon
+
+- **Bottom right, as Lucas showed it:** "A handover (Mario)" with its two pairs of bars under each other and the line
+  "Imitation; 900 trials per bar."; "Do two arms gain by sharing? (Sean)": stack two cubes and place food in a pot, three bars
+  each (independent, share commands, one policy), "Sharing past commands: no consistent gain. Diffusion Policy, RoboFactory;
+  50 matched scenes, 1 training run." Numbers `sh_*` in `NUMBERS_FIXED` from Sean's branch
+  origin/S3an0211/coop-lift-robofactory (6c383c6), `experiments/robofactory_xpair/results/communication/results.md`
+  (6, 3, 29 and 14, 16, 9 of 50 scenes). The pot-carry bars (`pot_a`, `pot_b`) are off the sheet.
+- **Conclusion:** Lucas could not understand the orchestrator's three sentences and had the adviser neon (Antigravity,
+  gemini-4-neon) write them. On the sheet is neon's recommended set; its two other sets and its reasons are in
+  `~/agent-workbench/scratch/who-leads/orch/neon_conclusion/CONCLUSION.md`.

@@ -43,6 +43,11 @@ NUMBERS_FIXED = {
     # Sean, pot carry with two arms, 3 seeds: origin/S3an0211/coop-lift-robofactory (6c383c6)
     # experiments/coop_lift/RESULTS.md, table "BC-13 ... 64 +- 1%" and "RL ... 89 +- 2%"
     "pot_a": "64", "pot_b": "89",
+    # Sean, sharing past commands between two arms (Diffusion Policy on RoboFactory): origin/S3an0211/coop-lift-robofactory
+    # (6c383c6) experiments/robofactory_xpair/results/communication/results.md, table "Independent / Command sharing /
+    # Centralized": Stack Cube 6/50, 3/50, 29/50; Place Food 14/50, 16/50, 9/50; same 50 scenes, one training seed
+    "sh_stack_ind": "12", "sh_stack_share": "6", "sh_stack_one": "58",
+    "sh_food_ind": "28", "sh_food_share": "32", "sh_food_one": "18", "sh_scenes": "50", "sh_runs": "1",
     # same file: 3 seeds, 8 partners, "n = 30 per partner"
     "pot_runs": "3", "pot_trips": "720",
     # Mario, same file as above (origin/main 1751b60): 3 receiver x 3 giver seeds x 100 episodes per cell
