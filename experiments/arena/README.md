@@ -26,7 +26,7 @@ uv pip install --python ARENA_VENV/bin/python --torch-backend cpu mujoco==4.1.0 
 export PY=ARENA_VENV/bin/python PYTHONPATH=$PWD/src OMP_NUM_THREADS=1   # in the repo root
 ```
 
-## Laptop test (about 2 minutes) and checks (about 11 minutes)
+## Laptop test (about 2 minutes) and checks (about 14 minutes)
 
 ```bash
 $PY experiments/arena/run.py experiments/arena/config_test.toml --out SCRATCH/test
@@ -65,6 +65,9 @@ $PY experiments/arena/sides.py experiments/arena/config.toml --out OUT
   manifest.)
 - Interrupted? Run the same command again: finished pairs are skipped, a `.part` file is replayed.
   Use one running command per `--out` folder.
+- Run `aggregate.py` and `sides.py` on the machine and in the environment that played the arena, with
+  the same commit checked out and no edit in between: `sides.py` computes the partner's sides again
+  (rule 2 below), and the code identity in the manifest includes the commit.
 - Results: `T1__A__B.jsonl` = a header (commit, config, versions, manifest hash, key, date), then one line per
   trip. `ends` = [who held end 0, who held end 1]; `bar_xy` = bar centre every 0.2 s from the start,
   plus the last point.
@@ -85,8 +88,11 @@ side and is not counted here.) `sides.py` applies exactly these rules.
    (`RouteCache().get(scene).n_decisions > 0`). This depends on the scene alone, so it is the same
    set of scenes for every pair.
 2. **The partner's side** of a decision is the longer one: the side on which the route from the
-   start is longer; if both are equally long, the right side (+1). It is computed by the function
-   the seat itself uses for its forced sides (`agents.forced_sides`).
+   start is longer. The two computed lengths are compared exactly: when the left one is not longer,
+   the side is the right one (+1). Routes that are equal up to rounding can therefore fall on either
+   side. The seat and `sides.py` call the same function (`agents.forced_sides`), so the count uses
+   the side the partner insisted on as long as `sides.py` runs on the machine and in the environment
+   that played the arena.
 3. **The side the pair took** is found by feeding the trip's recorded `bar_xy` points, in order, to
    Ryan's `DecisionTracker`. A decision is passed at the first recorded point that is level with or
    beyond the centre of its obstacles along the line from start to goal; the side is where that
@@ -99,9 +105,11 @@ side and is not counted here.) `sides.py` applies exactly these rules.
    the partner's way and still fail. His exam computes `followed` only for `R_insists`' row; for
    the two switching partners the arena applies the same rule to every decision of the scene, also
    those passed while the partner was in its passive phase.
-5. **What is reported.** `R_insists`: scenes with a choice only (trips, successes, trips that went
-   the partner's way). `R_switch_A` and `R_switch_B`: the numbers on all scenes stay, and the
-   scenes with a choice are listed separately.
+5. **What is reported.** `R_insists`: scenes with a choice only, that is `n_choice`,
+   `success_choice` and `followed_choice` (trips, successes, trips that went the partner's way);
+   `n_choice` is shown next to the T8 numbers, because few T8 scenes have a choice. `R_switch_A`
+   and `R_switch_B`: the numbers on all scenes stay, and the scenes with a choice are listed
+   separately.
 
 `arena_sides.csv` holds the same six numbers for all three partners: `n_all`, `success_all` (all
 scenes, equal to `arena.csv`), `n_choice`, `success_choice` (scenes with a choice),
