@@ -1,9 +1,9 @@
-"""The three pictures of "Looking inside the arena", from arena_front.json (arena_front.py). All three are looks made
-after the results were opened (exploratory). A trip has three places where it can go wrong, one picture each:
+"""The pictures of "Looking inside the arena", from arena_front.json (arena_front.py). All are looks made after the
+results were opened (exploratory), one for each place of a trip:
 
-    meet.svg    at the start: the bar torn loose (C at the rear, A with B), and whose side A and B take where they differ
-    front.svg   on the way: A with B by who starts in front, and how often the robot in front itself hits
-    stop.svg    at the goal: B and its control D with the held-out robots: trips that arrive, and arrivals that come to rest
+    lead.svg    at the first obstacle: where A and B each prefer another side, the side the pair takes (who leads)
+    front.svg   on the way: A with B by who starts in front
+    stop.svg    at the goal: B and its control D with the held-out robots, the arrivals that come to rest
 
 Without arena_front.json the figures are drawn empty. build.py calls draw() itself.
 """
@@ -11,16 +11,18 @@ Without arena_front.json the figures are drawn empty. build.py calls draw() itse
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
-from matplotlib.patches import Rectangle
+from matplotlib.patches import Circle, FancyBboxPatch, Rectangle
 
 import style
 from fig_arena import NAVY, TASKS, canvas, tag
 from fig_questions import axis
-from style import BLUE, CRIT, INK, INK2, LABEL, ORANGE, SMALL, save
+from style import BLUE, GOOD, INK2, LABEL, ORANGE, SMALL, save
 
-W, H = 250, 88
+H = 88
+DARK = "#b3460c"  # orange text on white
 TOP, BOTTOM = 30, 66  # the 100% and the 0% line, mm from the top; two lines of text fit above
 ROW1, ROW2 = 5, 15  # the two text lines above the chart
 TAGS, TICKS = BOTTOM + 6, BOTTOM + 15.5  # the letters under the bars, the number of obstacles
@@ -51,88 +53,67 @@ def shares(d, task, cells, what):
     return 100 * sum(e[c].get(what, 0) for c in cells) / sum(e[c]["trips"] for c in cells)
 
 
-def meet(d):
-    """Left: the bar torn loose, with C at the rear and for A with B. Right: where A and B each prefer another side of an
-    obstacle, the side the pair takes, for all such trips and by who starts in front (arena_front.py, look "ways")."""
-    fig, ax = canvas(W, H)
-    lx0, lx1, rx0 = 18, 116, 140
-    y = axis(ax, lx0, lx1, TOP, BOTTOM, numbers=True)
-    ax.text(lx0, ROW1, "bar torn loose, % of trips", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold")
-    key(ax, lx0, ROW2, [(CRIT, "C at the rear", 66), (NAVY, "A with B", 0)])
-    gw = (lx1 - lx0) / 3
+def lead(d, w=290):
+    """Who leads: where A and B each prefer another side of the first obstacle, the two ways round it as wide as the share of
+    trips that take them (arena_front.py, look "ways"), the share as a number, and the same by who starts in front."""
+    fig, ax = canvas(w, H)
+    y0, x0, x1, total = 46, 22, 150, 24
+    ax.plot([14, 14], [y0 - 11, y0 + 11], color="#333333", lw=5, zorder=5, solid_capstyle="butt")
+    for dy, color, letter, ly in ((-11, BLUE, "B", 30), (11, ORANGE, "A", 63)):
+        ax.add_patch(FancyBboxPatch((10, y0 + dy - 4), 8, 8, boxstyle="round,pad=0,rounding_size=1.5", fc=color, ec="white", lw=1.5, zorder=6))
+        ax.text(5, ly, letter, ha="center", va="center_baseline", fontsize=LABEL, fontweight="bold", color=BLUE if letter == "B" else DARK)
+    ax.add_patch(Circle(((x0 + x1) / 2, y0 + 1), 12, fc="#8a8f98", ec="none", zorder=4))
+    ax.add_patch(Circle((x1 + 12, y0 + 2), 6, fc="none", ec=GOOD, lw=5))
+    ax.add_patch(Circle((x1 + 12, y0 + 2), 2, fc=GOOD, ec="none"))
+    ax.text((x0 + x1) / 2, 7, "the side B prefers", ha="center", va="center_baseline", fontsize=LABEL, fontweight="bold", color=BLUE)
+    ax.text((x0 + x1) / 2, 83, "the side A prefers", ha="center", va="center_baseline", fontsize=LABEL, fontweight="bold", color=DARK)
+    if not d:
+        ax.add_patch(Rectangle((x0, y0 - 22), x1 - x0, 44, fc=EMPTY, ec="none", zorder=1))
+        return save(fig, "lead")
+    ways = d["ways"]["A with B"]
+    b_side = {place: 100 * (1 - v["on_first"] / v["passed"]) for place, v in ways.items()}  # A is the first of the pair
+    tb, ta = total * b_side["all"] / 100, total * (100 - b_side["all"]) / 100
+    x = [x0 + i * (x1 - x0) / 80 for i in range(81)]
+    for centre, off, thick, color in ((y0 + total / 2 - ta - tb / 2, -19, tb, BLUE), (y0 + total / 2 - ta / 2, 17, ta, ORANGE)):
+        c = [centre + off * math.sin(math.pi * i / 80) for i in range(81)]
+        ax.fill_between(x, [v - thick / 2 for v in c], [v + thick / 2 for v in c], color=color, lw=0, zorder=2)
+    hx = 182
+    ax.text(hx, 22, f"{b_side['all']:.0f}%", va="center_baseline", fontsize=92, fontweight="bold", color=BLUE)
+    ax.text(hx, 44, "go B's side", va="center_baseline", fontsize=34, fontweight="bold")
+    ax.text(hx, 57, f"with A in front: {b_side['first in front']:.0f}%", va="center_baseline", fontsize=LABEL)
+    ax.text(hx, 67.5, f"with B in front: {b_side['second in front']:.0f}%", va="center_baseline", fontsize=LABEL)
+    ax.text(hx, 80, f"bar torn loose: {100 * ways['all']['torn_loose'] / ways['all']['sides_differ']:.0f}%", va="center_baseline", fontsize=LABEL, color=INK2)
+    save(fig, "lead")
+
+
+def front(d, w=150):
+    """A with B: success by who starts at the front end of the bar."""
+    fig, ax = canvas(w, H)
+    x0, x1 = 18, w - 2
+    y = axis(ax, x0, x1, TOP, BOTTOM, numbers=True)
+    ax.text(x0, ROW1, "A with B, success %", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold")
+    key(ax, x0, ROW2, [(ORANGE, "A in front", 54), (BLUE, "B in front", 0)])
+    gw = (x1 - x0) / 3
     for t, (task, title) in enumerate(TASKS):
-        c = lx0 + (t + 0.5) * gw
+        c = x0 + (t + 0.5) * gw
         ax.text(c, BOTTOM + 8, title.split()[0], ha="center", va="center_baseline", fontsize=SMALL)
         if not d:
             empty(ax, c - 0.4 * gw, c + 0.4 * gw, y)
             continue
-        for i, (color, cells) in enumerate(((CRIT, [f"{x} in front of C" for x in "ABD"]), (NAVY, ["A in front of B", "B in front of A"]))):
-            v = shares(d, task, cells, "detach")
-            bar(ax, c + (i - 0.5) * 0.44 * gw, 0.38 * gw, y, v, color, label=f"{v:.0f}")
-    ax.text((lx0 + lx1) / 2, TICKS + 1.5, "obstacles", ha="center", va="center_baseline", fontsize=SMALL, color=INK2)
-
-    # whose side: one bar per row, B's side from the left, A's side at the right end
-    ax.text(rx0, ROW1, "A and B prefer different", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold")
-    ax.text(rx0, ROW2, "sides: the side taken, %", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold")
-    bx0, bx1, bh = rx0 + 44, W - 13, 9.5
-    rows = (("all trips", "all"), ("A in front", "first in front"), ("B in front", "second in front"))
-    for i, (name, place) in enumerate(rows):
-        yy = TOP + 1 + i * 12.5
-        ax.text(rx0, yy + bh / 2, name, ha="left", va="center_baseline", fontsize=SMALL)
-        if not d:
-            ax.add_patch(Rectangle((bx0, yy), bx1 - bx0, bh, fc=EMPTY, ec="none"))
-            continue
-        w = d["ways"]["A with B"][place]
-        a_side = 100 * w["on_first"] / w["passed"]
-        cut = bx0 + (bx1 - bx0) * (100 - a_side) / 100
-        ax.add_patch(Rectangle((bx0, yy), cut - bx0, bh, fc=BLUE, ec="none"))
-        ax.add_patch(Rectangle((cut, yy), bx1 - cut, bh, fc=ORANGE, ec="none"))
-        ax.text(bx0 + 2.5, yy + bh / 2, f"{100 - a_side:.0f}", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold", color="white")
-        ax.text(bx1 + 2, yy + bh / 2, f"{a_side:.0f}", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold", color="#b3460c")
-    mid, bottom = (bx0 + bx1) / 2, TOP + 1 + 2 * 12.5 + bh
-    ax.plot([mid, mid], [TOP - 1, bottom + 2], color=INK, lw=1.5, ls=(0, (3, 2)), zorder=5)
-    ax.text(mid, bottom + 7, "even", ha="center", va="center_baseline", fontsize=SMALL, color=INK2)
-    key(ax, rx0, TICKS + 1.5, [(BLUE, "B's side", 52), (ORANGE, "A's side", 0)])
-    save(fig, "meet")
-
-
-def front(d):
-    fig, ax = canvas(W, H)
-    # left: success of A with B by who starts in front; right: how often the robot in front itself hits
-    lx0, lx1, rx0, rx1 = 18, 112, 136, W - 1
-    y = axis(ax, lx0, lx1, TOP, BOTTOM, numbers=True)
-    axis(ax, rx0, rx1, TOP, BOTTOM, numbers=False)
-    ax.text(lx0, ROW1, "A with B, success %", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold")
-    key(ax, lx0, ROW2, [(ORANGE, "A in front", 54), (BLUE, "B in front", 0)])
-    ax.text(rx0, ROW1, "the robot in front hits", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold")
-    ax.text(rx0, ROW2, "an obstacle itself, %", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold")
-    lg, rg = (lx1 - lx0) / 3, (rx1 - rx0) / 3
-    for t, (task, title) in enumerate(TASKS):
-        lc, rc = lx0 + (t + 0.5) * lg, rx0 + (t + 0.5) * rg
-        ax.text(lc, BOTTOM + 8, title.split()[0], ha="center", va="center_baseline", fontsize=SMALL)
-        ax.text(rc, TICKS, title.split()[0], ha="center", va="center_baseline", fontsize=SMALL)
-        if not d:
-            empty(ax, lc - 0.4 * lg, lc + 0.4 * lg, y), empty(ax, rc - 0.4 * rg, rc + 0.4 * rg, y)
-            continue
-        p = d["pairs"][task]
         for i, (cell, color) in enumerate((("A in front of B", ORANGE), ("B in front of A", BLUE))):
-            v = p[cell]["rate"]
-            bar(ax, lc + (i - 0.5) * 0.42 * lg, 0.36 * lg, y, v, color, label=f"{v:.0f}")
-        for i, s in enumerate("ABD"):
-            v = d["hits"][task][f"{s} at the front"]["rate"]
-            x = rc + (i - 1) * 0.31 * rg
-            bar(ax, x, 0.24 * rg, y, v, ORANGE if s == "A" else BLUE, fill=s != "D", label=f"{v:.0f}", size=SMALL)
-            tag(ax, x, TAGS, s, 7)
-    ax.text((lx0 + lx1) / 2, TICKS + 1.5, "obstacles", ha="center", va="center_baseline", fontsize=SMALL, color=INK2)
+            v = d["pairs"][task][cell]["rate"]
+            bar(ax, c + (i - 0.5) * 0.42 * gw, 0.36 * gw, y, v, color, label=f"{v:.0f}")
+    ax.text((x0 + x1) / 2, TICKS + 1.5, "obstacles", ha="center", va="center_baseline", fontsize=SMALL, color=INK2)
     save(fig, "front")
 
 
-def stop(d):
-    fig, ax = canvas(W, H)
-    x0, x1 = 18, 144
+def stop(d, w=150):
+    """B and its control D with the held-out robots: of the trips that arrive within 1 m of the goal, the share that succeeds."""
+    fig, ax = canvas(w, H)
+    x0, x1 = 18, w - 2
     y = axis(ax, x0, x1, TOP, BOTTOM, numbers=True)
-    ax.text(x0, ROW1, "B and D with held-out robots,", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold")
-    ax.text(x0, ROW2, "% of trips; 1, 4, 8 obstacles", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold")
+    ax.text(x0, ROW1, "B, D with held-out robots:", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold")
+    ax.text(x0, ROW2, "arrivals that come to rest, %", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold")
     gw = (x1 - x0) / 3
     for t, (task, title) in enumerate(TASKS):
         c = x0 + (t + 0.5) * gw
@@ -141,20 +122,10 @@ def stop(d):
             empty(ax, c - 0.4 * gw, c + 0.4 * gw, y)
             continue
         for i, s in enumerate("BD"):
-            r = d["settle"][task][f"{s} with {HELD}"]
-            x, w = c + (i - 0.5) * 0.46 * gw, 0.36 * gw
-            bar(ax, x, w, y, r["arrived_rate"], BLUE, fill=False, label=f"{r['settled_of_arrived']:.0f}%", size=SMALL)
-            done = 100 * r["success"] / r["trips"]
-            ax.add_patch(Rectangle((x - w / 2, y(done)), w, y(0) - y(done), fc=BLUE, ec="none", alpha=1 if s == "B" else 0.45, zorder=3))
-            tag(ax, x, TAGS, s, 7)
-    # how to read one bar
-    kx, kw = 160, 13
-    ax.add_patch(Rectangle((kx, TOP + 4), kw, BOTTOM - TOP - 4, fc="white", ec=BLUE, lw=3))
-    ax.add_patch(Rectangle((kx, TOP + 18), kw, BOTTOM - TOP - 18, fc=BLUE, ec="none"))
-    ax.text(kx + kw / 2, TOP + 2.6, "%", ha="center", va="bottom", fontsize=SMALL, fontweight="bold")
-    for yy, text in ((TOP - 10, "of those that\narrive, succeed"), (TOP + 11, "arrive: within\n1 m of the goal"), (BOTTOM - 9, "succeed: at rest\nat the goal")):
-        ax.text(kx + kw + 4, yy, text, ha="left", va="center", fontsize=SMALL, linespacing=1.0)
-    ax.plot([kx + kw - 1, kx + kw + 3], [TOP - 3, TOP - 8], color=INK2, lw=1.2)
+            v = d["settle"][task][f"{s} with {HELD}"]["settled_of_arrived"]
+            xx = c + (i - 0.5) * 0.42 * gw
+            bar(ax, xx, 0.34 * gw, y, v, BLUE, fill=s == "B", label=f"{v:.0f}")
+            tag(ax, xx, TAGS, s, 7)
     save(fig, "stop")
 
 
@@ -164,5 +135,5 @@ def draw(folder: Path, out: Path | None = None) -> dict | None:
     d = json.loads(path.read_text()) if path.exists() else None
     if d and not {"ends", "ways"} <= set(d):
         raise SystemExit("fig_inside: arena_front.json is from an older arena_front.py (no 'ends' or 'ways'); run it again")
-    meet(d), front(d), stop(d)
+    lead(d), front(d), stop(d)
     return d

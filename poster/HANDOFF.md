@@ -354,3 +354,21 @@ On Lucas's word about v0.12 ("the summary cannot be understood", "no conclusion 
 - **Looking inside the arena:** the three conclusion cards are gone; each picture has one answer under it (an observation), the
   reading of them is in the conclusion box. Ryan's two own numbers (helper script) are off the sheet and out of `NUMBERS_FIXED`.
 - "Same question, other tasks" sits beside the conclusion. One A0 page.
+
+## 19. Draft v0.14 (Dec 27, night): who leads as a picture, the eager helper, a conclusion of one line each
+
+On Lucas's word about v0.13:
+
+- **Two charts are off the sheet:** the bar torn loose (C at the rear, A with B) and how often the robot in front itself hits.
+  `arena_front.json` still holds their counts ("ends", "hits").
+- **"Looking inside the arena" has four pictures:** 1 who leads at the first obstacle (`lead.svg`: the two ways round an
+  obstacle as wide as their share, the share as a big number, the same by who starts in front), 2 A with B by who starts in
+  front (`front.svg`, now 150 mm), 3 B and D with the held-out robots, the arrivals that come to rest (`stop.svg`, now 150 mm,
+  one number per bar), 4 the eager helper (bars in HTML).
+- **The eager helper is Ryan's own result** (`ry_help`, `ry_help_fix`, `ry_passive` in `NUMBERS_FIXED`, from his report of
+  Dec 27, scene key 1228, other rooms than the arena; his files are not in this repo). In the arena the same pair (A with
+  Lucas's follower script) is the cell 5 ± 2 of the lower table.
+- **Picture 1 is one of four candidates** shown to Lucas (the others: a rope with A with A, A with B, A with D; ten small
+  trips per row; a scale of how often each design goes along with a script that insists). They are drawn by
+  `~/agent-workbench/scratch/who-leads/orch/acard/wholeads/cands.py` from the same files; Lucas chooses.
+- **Conclusion:** each of the three points is one line.

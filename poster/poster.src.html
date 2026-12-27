@@ -123,7 +123,7 @@ h2 .tag { display: inline-block; padding: 0 4mm; margin-right: 4mm; color: #fff;
 .side { display: grid; grid-template-columns: 205mm 1fr; gap: 8mm; align-items: start; }
 
 /* v0.4 */
-main { gap: 3.5mm 14mm; } .col { align-content: start; } .low td, .low th { padding: 1mm 2mm; } .low ul.tick li { padding: .8mm 0; }
+main { gap: 5.5mm 14mm; } .col { align-content: start; } .low td, .low th { padding: 1mm 2mm; } .low ul.tick li { padding: .8mm 0; }
 .cases { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2mm; align-items: start; text-align: center; font-size: 27pt; line-height: 1.12; }
 .cases svg { width: 76mm; display: block; margin: 0 auto; }
 .cases b { display: block; }
@@ -203,19 +203,22 @@ main { gap: 3.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
 .read div { display: grid; grid-template-columns: auto 1fr; gap: 4mm; align-items: start; background: #e8eef7; padding: 2.5mm 5mm; }
 .read i { display: inline-grid; place-items: center; width: 12mm; height: 12mm; border-radius: 50%; background: var(--navy); color: #fff; font-style: normal; font-weight: 900; font-size: 27pt; }
 .read p { margin: 0; font-size: 28pt; line-height: 1.16; }
+.ask.four { grid-template-columns: 290mm 150mm 150mm 150mm; }
+.help { height: 88mm; padding-top: 1mm; } .help .t { font-size: 24pt; line-height: 1.12; font-weight: 700; margin-bottom: 2mm; } .help .g { font-size: 25pt; line-height: 1.1; margin-top: 2mm; }
+.help .hb { height: 8.5mm; margin-top: 0.5mm; grid-template-columns: calc(var(--v) * 1.3mm) auto; font-size: 28pt; }
 .concl { background: var(--navy); color: #fff; border: 0; padding: 4mm 9mm 4.5mm 9mm; }
-.concl h2 { font-size: 46pt; margin-bottom: 3mm; }
-.cl { display: grid; grid-template-columns: auto 1fr; gap: 3mm 5mm; align-items: start; }
+.concl h2 { font-size: 48pt; margin-bottom: 4.5mm; }
+.cl { display: grid; grid-template-columns: auto 1fr; gap: 4.5mm 5mm; align-items: start; }
 .cl i { display: inline-grid; place-items: center; width: 13mm; height: 13mm; border-radius: 50%; background: #ffd27a; color: var(--navy); font-style: normal; font-weight: 900; font-size: 29pt; margin-top: 0.5mm; }
-.cl p { margin: 0; font-size: 31pt; line-height: 1.17; } .cl p b { color: #ffd27a; }
-.concl .next { margin: 3.5mm 0 0 0; padding-top: 2.5mm; border-top: 1.5pt solid #5f7aa6; font-size: 31pt; line-height: 1.17; }
+.cl p { margin: 0; font-size: 33pt; line-height: 1.17; white-space: nowrap; } .cl p b { color: #ffd27a; }
+.concl .next { margin: 4.5mm 0 0 0; padding-top: 3.5mm; border-top: 1.5pt solid #5f7aa6; font-size: 31pt; line-height: 1.17; }
 .bars.three { grid-template-columns: 2fr 1fr; } .bars.three .in2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
 .bars.three { gap: 8mm; } .bars.three .hb { grid-template-columns: calc(var(--v) * 0.72mm) auto; } .bars.three h3 { font-size: 31pt; white-space: nowrap; } .bars.three .hb { height: 10.5mm; margin-top: 1.5mm; font-size: 31pt; } .bars.three .key { margin-top: 4mm; } .bars.three .in2 { gap: 6mm; }
 .wm { position: absolute; left: 0; width: 841mm; text-align: center; font-size: 210pt; font-weight: 900; color: rgba(220,60,61,.13); transform: rotate(-14deg); z-index: 9; }
 </style>
 </head>
 <body>
-<div class="draft">DRAFT v0.13, not for print. {{draft_note}}</div>
+<div class="draft">DRAFT v0.14, not for print. {{draft_note}}</div>
 {{watermark}}
 
 <header>
@@ -356,28 +359,39 @@ main { gap: 3.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
     <p>Why does a first meeting work, and where does it stop working? Three places on one trip. Looked at after the results (exploratory).</p>
   </div>
   <svg class="trip" viewBox="0 0 776 14" xmlns="http://www.w3.org/2000/svg">
-    <line x1="46" y1="7" x2="728" y2="7" stroke="#9aa3b0" stroke-width="1.2" stroke-dasharray="4 3"/>
-    <polygon points="728,3.6 737,7 728,10.4" fill="#9aa3b0"/>
+    <line x1="46" y1="7" x2="590" y2="7" stroke="#9aa3b0" stroke-width="1.2" stroke-dasharray="4 3"/>
+    <polygon points="590,3.6 599,7 590,10.4" fill="#9aa3b0"/>
     <line x1="10" y1="7" x2="38" y2="7" stroke="#191919" stroke-width="2.2"/>
     <circle cx="10" cy="7" r="4.2" fill="#f47230"/><circle cx="38" cy="7" r="4.2" fill="#257de0"/>
-    <circle cx="352" cy="7" r="5.5" fill="#8a8f98"/><circle cx="392" cy="7" r="5.5" fill="#8a8f98"/><circle cx="432" cy="7" r="5.5" fill="#8a8f98"/>
-    <circle cx="756" cy="7" r="5.6" fill="none" stroke="#0aac23" stroke-width="2.2"/><circle cx="756" cy="7" r="2" fill="#0aac23"/>
+    <circle cx="145" cy="7" r="6.2" fill="#8a8f98"/>
+    <circle cx="350" cy="7" r="4.6" fill="#8a8f98"/><circle cx="377" cy="7" r="4.6" fill="#8a8f98"/><circle cx="404" cy="7" r="4.6" fill="#8a8f98"/>
+    <circle cx="620" cy="7" r="5.6" fill="none" stroke="#0aac23" stroke-width="2.2"/><circle cx="620" cy="7" r="2" fill="#0aac23"/>
   </svg>
-  <div class="ask">
+  <div class="ask four">
     <div>
-      <h3><span class="n">1</span>At the start: whose way?</h3>
-      <img src="{{arena_figs}}/meet.svg" style="width:250mm">
-      <p><b>A gives way.</b> Where their sides differ: B's side in {{wy_b}}% of trips (D's: {{wy_d}}%), bar torn loose in {{wy_torn}}%.</p>
+      <h3><span class="n">1</span>At the first obstacle: who leads?</h3>
+      <img src="{{arena_figs}}/lead.svg" style="width:290mm">
+      <p><b>A gives way.</b> Where A and B prefer different sides, the pair goes B's side. With B's control D the same: {{wy_d}}%.</p>
     </div>
     <div>
-      <h3><span class="n">2</span>On the way: who is in front?</h3>
-      <img src="{{arena_figs}}/front.svg" style="width:250mm">
-      <p><b>The robot in front matters.</b> B's robot hits from the front as often as its control D, whoever is behind.</p>
+      <h3><span class="n">2</span>On the way</h3>
+      <img src="{{arena_figs}}/front.svg" style="width:150mm">
+      <p><b>The front seat matters:</b> 8 obstacles, {{fr_ab_last}}% with A in front, {{fr_ba_last}}% with B.</p>
     </div>
     <div>
-      <h3><span class="n">3</span>At the goal: who stops?</h3>
-      <img src="{{arena_figs}}/stop.svg" style="width:250mm">
-      <p><b>Both wait.</b> {{in_near}}% of all time-outs end within {{st_m}}&nbsp;m of the goal. B finishes more of its arrivals than D.</p>
+      <h3><span class="n">3</span>At the goal</h3>
+      <img src="{{arena_figs}}/stop.svg" style="width:150mm">
+      <p><b>Both wait:</b> {{in_near}}% of all time-outs end within {{st_m}}&nbsp;m of the goal.</p>
+    </div>
+    <div>
+      <h3><span class="n">4</span>An eager helper</h3>
+      <div class="help">
+        <div class="t">A with Lucas's follower script, success % (Ryan's test, other rooms)</div>
+        <div class="g">as it is</div><div class="hb" style="--v:{{ry_help}}">{{ry_help}}</div>
+        <div class="g">helper stops the bar's turning</div><div class="hb after" style="--v:{{ry_help_fix}}">{{ry_help_fix}}</div>
+        <div class="g">a passive partner instead</div><div class="hb" style="--v:{{ry_passive}}">{{ry_passive}}</div>
+      </div>
+      <p><b>The bar keeps turning at the goal.</b> If the helper stops it: {{ry_help}}% &rarr; {{ry_help_fix}}%.</p>
     </div>
   </div>
 </section>
@@ -385,9 +399,9 @@ main { gap: 3.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
 <section class="s7 concl">
   <h2>Conclusion: what makes zero-shot coordination better?</h2>
   <div class="cl">
-    <i>1</i><p><b>Practising with partners that are not you.</b> Both methods beat their own control with partners none of them had met: A by {{d_ac}} points, B by {{d_bd}}.</p>
-    <i>2</i><p><b>Each method teaches one part of a first meeting.</b> Both roles (A): giving way, so the bar stays on. Many partners (B): finishing with a stranger.</p>
-    <i>3</i><p><b>Getting along does not replace steering.</b> With 8 obstacles A and B succeed in {{fr_ab_last}}% of trips with A in front, {{fr_ba_last}}% with B in front.</p>
+    <i>1</i><p><b>Practise with partners that are not you:</b> A +{{d_ac}} points, B +{{d_bd}} over control.</p>
+    <i>2</i><p><b>Each method teaches one part:</b> A giving way, B finishing with a stranger.</p>
+    <i>3</i><p><b>Getting along does not replace steering:</b> {{fr_ab_last}}% with A in front, {{fr_ba_last}}% with B.</p>
   </div>
   <p class="next"><b>Next:</b> one robot with both roles, many partners and good steering of its own.</p>
 </section>
