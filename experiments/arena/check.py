@@ -1,6 +1,6 @@
 """Checks of the arena runner; each prints PASS or FAIL. Plays keys 11 and 12 only.
 
-    python experiments/arena/check.py --out SCRATCH_DIR [--q4 q4.json] [--only a b ... h]
+    python experiments/arena/check.py --out SCRATCH_DIR [--q4 q4.json] [--only a b ... i]
 
 What each check proves is in README.md. Lucas's models are the stand-ins of config_test.toml.
 """
@@ -8,6 +8,7 @@ What each check proves is in README.md. Lucas's models are the stand-ins of conf
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import os
@@ -23,6 +24,7 @@ sys.path.insert(0, str(HERE))
 import agents  # noqa: E402
 import plan  # noqa: E402
 import run  # noqa: E402
+import sides  # noqa: E402
 from agents import cross_eval  # noqa: E402
 
 SMOKE = plan.RYAN_MODELS
@@ -34,6 +36,8 @@ MODELS_ROOT = plan.tomllib.loads((HERE / "config_test.toml").read_text())["model
 P5H = 'kind = "ryan_model", path = "docs/poster_context/rolecarry/models/P5H_s79.pt"'
 LGM = 'kind = "lucas_model", path = "V3_MA_LGM_B_s1/model.zip"'
 PLB = 'kind = "lucas_model", path = "V3_MA_PL_B_s1/model.zip"'
+FIELDS_OF_SIDES = ("n_all", "success_all", "n_choice", "success_choice")
+FIELDS_OF_SIDES += ("followed_choice", "followed_success_choice")
 
 
 def config(
@@ -463,6 +467,106 @@ def h_manifest(out: Path, _) -> bool:
     return good and (done / "arena.csv").exists() and set(whole.values()) == {2}
 
 
+def i_sides(out: Path, _) -> bool:
+    """P5H_s79 with the three insisting columns on key 12. (1) On every trip of a scene with a
+    choice, the sides replayed from the recorded points (5 Hz) against the partner's own tracker
+    (25 Hz), as the partner last held it and after the last step, which only the exam's loop still
+    feeds in. (2) sides.py's numbers against a count from the same files that shares no code with
+    it."""
+    shutil.rmtree(out, ignore_errors=True)
+    rows = {"R_insists": "detour_strong", "R_switch_A": "F>L>F", "R_switch_B": "L>F>L"}
+    partners = {c: f'kind = "ryan_role_script", row = "{r}"' for c, r in rows.items()}
+    live, play_trip = [], run.play_trip
+
+    def spy(env, seats, trip) -> dict:
+        t = play_trip(env, seats, trip)
+        for seat in seats:
+            if isinstance(seat, agents.RyanRoleSeat):
+                held = seat.tracker.sides.tolist()
+                seat.tracker.update(env.raw_state()["bar_pos"])
+                live.append((seat.row, env.scene.task, seat.end, trip.i, held, seat.tracker))
+        return t
+
+    run.play_trip = spy
+    trips = play(out, {"P5H_s79": P5H, **partners}, key=12, tasks=plan.TASKS, n=16)
+    run.play_trip = play_trip
+    cfg = plan.load_config(out / "config.toml")
+    (out / "manifest.json").write_text(json.dumps(run.manifest_of(cfg)))
+
+    good, column = True, {r: c for c, r in rows.items()}
+    for row in rows.values():
+        n = same_sides = same_verdict = late = exam_sides = exam_verdict = 0
+        for _, task, end, i, held, tracker in (x for x in live if x[0] == row):
+            if not held:  # no choice in this scene
+                continue
+            ends = ("P5H_s79", column[row]) if end == 1 else (column[row], "P5H_s79")
+            t, after = trips[(task, *ends, i)], tracker.sides.tolist()
+            wanted = agents.forced_sides(row, tracker.routes)
+            replay = sides.replayed_sides(tracker.routes, t["bar_xy"]).tolist()
+            way = [sides.went_partners_way(s, wanted) for s in (replay, held, after)]
+            n, late = n + 1, late + (held != after)
+            same_sides, exam_sides = same_sides + (replay == held), exam_sides + (replay == after)
+            same_verdict += way[0] == way[1]
+            exam_verdict += way[0] == way[2]
+            if not replay == held == after:
+                print(f"    {task} {ends} scene {i}, {t['outcome']}: replayed {replay},")
+                print(f"      held {held}, after the last step {after},")
+                print(f"      wanted {list(wanted.values())}")
+        print(
+            f"  {column[row]}: {n} trips on scenes with a choice. Replay = the tracker as held: "
+            f"sides {same_sides}, verdict {same_verdict}; = after the last step: "
+            f"sides {exam_sides}, verdict {exam_verdict} "
+            f"(the last step changed the sides in {late})"
+        )
+        good &= n > 0 and same_verdict == exam_verdict == n
+
+    def recount(task: str, col: str, end: int) -> dict[str, str]:
+        """From the file's lines and the route map: no tracker, no forced_sides, no sides.py."""
+        file = out / f"{task}__P5H_s79__{col}.jsonl"
+        lines = [json.loads(x) for x in file.read_text().splitlines()[1:]]
+        lines = [t for t in lines if t["ends"][end] == "P5H_s79"]
+        won = {t["i"] for t in lines if t["outcome"] == "success"}
+        choice, followed = set(), set()
+        for t in lines:
+            m = agents.ROUTES.get(cross_eval.eval_scenes(task, 16, run.PARAMS, 12, "spec")[t["i"]])
+            (ux, uy), right_way = m.u, []
+            for j in range(len(m.decisions)):
+                (cx, cy), (left, right) = m.center(j), m.dec_cost[j]
+                rel = [(x - cx, y - cy) for x, y in t["bar_xy"]]
+                past = [(x, y) for x, y in rel if x * ux + y * uy >= 0]
+                on_right = bool(past) and past[0][0] * uy - past[0][1] * ux >= 0
+                right_way.append(bool(past) and on_right == (left <= right))
+            if right_way:
+                choice.add(t["i"])
+                followed |= {t["i"]} if all(right_way) else set()
+        sets = (range(len(lines)), won, choice, choice & won, followed, followed & won)
+        return dict(zip(FIELDS_OF_SIDES, (str(len(x)) for x in sets), strict=True))
+
+    command = [sys.executable, HERE / "sides.py", out / "config.toml", "--out", out]
+    subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
+    with open(out / "arena_sides.csv") as f:
+        table = list(csv.DictReader(f))
+    lines = [(t, c, e) for t in plan.TASKS for c in rows for e in (0, 1)]
+    differ = [t["task"] for t in table] != [x[0] for x in lines]
+    for line, (task, col, end) in zip(table, lines, strict=True):
+        who = {"task": task, "row_id": "P5H_s79", "col_id": col, "row_seat": str(end)}
+        mine = who | recount(task, col, end)
+        print(f"  {task} {col} row at end {end}: {[int(line[k]) for k in FIELDS_OF_SIDES]}", end="")
+        print(" = recount" if line == mine else f" BUT RECOUNT {mine}")
+        differ |= line != mine
+    good &= not differ
+
+    (out / "arena_sides.csv").unlink()
+    (out / "T8__P5H_s79__R_insists.jsonl").rename(out / "T8__P5H_s79__R_insists.part")
+    stop = subprocess.run(command, capture_output=True, text=True)
+    loud = stop.returncode != 0 and "R_insists: partial" in stop.stderr
+    loud &= not (out / "arena_sides.csv").exists()
+    subprocess.run([*command, "--only", "R_switch_A"], check=True, stdout=subprocess.DEVNULL)
+    partial = (out / "arena_sides_partial.csv").exists() and not (out / "arena_sides.csv").exists()
+    print(f"  sides.py refuses an unfinished arena: {loud}; --only writes the partial: {partial}")
+    return good and loud and partial
+
+
 CHECKS = {
     "a": ("Lucas + Lucas = cross_eval.play", a_lucas),
     "b": ("Ryan + his scripts = smoke_test.py and exam.py", b_ryan),
@@ -472,6 +576,7 @@ CHECKS = {
     "f": ("the scene key is always passed", f_key_always_passed),
     "g": ("Ryan's partner rows on decision scenes = v3._job", g_roles),
     "h": ("manifest, mixed results, partial counts", h_manifest),
+    "i": ("sides from the recorded bar = the partner's live tracker; sides.py recounted", i_sides),
 }
 
 

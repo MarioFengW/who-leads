@@ -137,6 +137,7 @@ def load_config(file: str | Path, models_root: str | None = None) -> dict:
     if type(cfg.get("pinned")) is not bool:
         refuse("the config must say pinned = true or pinned = false")
     cfg.setdefault("sha256", {})
+    cfg.setdefault("same_root", {})
     entries = {e["id"]: e for e in cfg["entries"]}
     groups = {e["group"] for e in cfg["entries"]}
     if len(entries) != len(cfg["entries"]):
@@ -173,13 +174,27 @@ def load_config(file: str | Path, models_root: str | None = None) -> dict:
     named = [*cfg["met_in_training"], *sum(cfg["met_in_training"].values(), [])]
     named = [x for x in named if x != "own copy"]
     named += [*cfg["columns"], *sum(cfg.get("priority", []), [])]
+    named += sum(cfg["same_root"].values(), [])
     if unknown := set(named) - set(entries) - groups:
         refuse(f"not an id or group of this config: {sorted(unknown)}")
     models = [e for e in entries.values() if e["kind"] in MODELS]
     if unused := set(cfg["sha256"]) - {name for e in models for name in hash_names(e)}:
         refuse(f"[sha256] names files of no entry: {sorted(unused)}")
     cfg["entries"] = entries
+    for e in entries:
+        if len(roots := roots_named(cfg, e)) > 1:
+            refuse(f"{e}: named under more than one root in [same_root]: {roots}")
     return cfg
+
+
+def roots_named(cfg: dict, e: str) -> list[str]:
+    """The roots in [same_root] that name this entry, by its id or its group."""
+    return [r for r, who in cfg["same_root"].items() if {e, cfg["entries"][e]["group"]} & set(who)]
+
+
+def same_root(cfg: dict, x: str, y: str) -> str:
+    """The root that both entries continue, else empty."""
+    return next((r for r in roots_named(cfg, x) if r in roots_named(cfg, y)), "")
 
 
 # ---------------------------------------------------------------------------------------- cells
@@ -311,3 +326,22 @@ def read_cell(cfg: dict, cell: Cell, out: Path, manifest: dict) -> list[dict]:
     if [(*t["ends"], t["i"], t["seed"]) for t in trips] != expected:
         raise Partial(f"{cell.name}: {len(trips)} trips, not the expected {len(expected)}")
     return trips
+
+
+def read_arena(cfg: dict, out: Path, only: list[str] = ()) -> tuple[dict, dict[Cell, list[dict]]]:
+    """The manifest and the trips of every cell, for the scripts that count. Stops with a list if a
+    cell is missing or partial, and if anything does not belong to the manifest or this code."""
+    manifest, found, bad = read_manifest(out, identity(cfg)), {}, []
+    if manifest is None:
+        refuse(f"{out} has no manifest.json: nothing was played there")
+    pinned = {name: h for files in manifest["files"].values() for name, h in files.items()}
+    if cfg["pinned"] and pinned != cfg["sha256"]:
+        refuse("the manifest's model files are not the ones the config expects")
+    for cell in cells(cfg, only):
+        try:
+            found[cell] = read_cell(cfg, cell, out, manifest)
+        except Partial as e:
+            bad.append(str(e))
+    if bad or not found:
+        raise SystemExit("\n".join([f"NOT WRITTEN: {len(bad)} cells missing or partial", *bad]))
+    return manifest, found

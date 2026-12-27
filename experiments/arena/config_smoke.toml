@@ -8,7 +8,10 @@ pinned = true  # every model file must have the full sha256 listed at the end
 models_root = "TODO_models_root"
 
 rows = ["P5H_s79", "keep_s1", "PLB_s1"]
-columns = ["P5H_s79", "keep_s1", "PLB_s1", "GB_s50", "R_leads", "R_switch_A", "R_switch_B", "L_firm"]
+columns = [
+    "P5H_s79", "keep_s1", "PLB_s1", "GB_s50",
+    "R_leads", "R_passive", "R_insists", "R_switch_A", "R_switch_B", "L_firm",
+]
 
 entries = [
     { id = "P5H_s79", group = "A Ryan final", kind = "ryan_model", run = "79", path = "docs/poster_context/rolecarry/models/P5H_s79.pt" },
@@ -16,6 +19,8 @@ entries = [
     { id = "PLB_s1", group = "D Lucas self-play", kind = "lucas_model", run = "1", path = "V3_MA_PL_B_s1/model.zip" },
     { id = "GB_s50", group = "Lucas held-out robot", kind = "lucas_model", run = "50", path = "V3_GB_s50/model.zip" },
     { id = "R_leads", group = "Ryan script", kind = "ryan_script", script = "route" },
+    { id = "R_passive", group = "Ryan script", kind = "ryan_role_script", row = "follower" },
+    { id = "R_insists", group = "Ryan script", kind = "ryan_role_script", row = "detour_strong" },
     { id = "R_switch_A", group = "Ryan script", kind = "ryan_role_script", row = "F>L>F" },
     { id = "R_switch_B", group = "Ryan script", kind = "ryan_role_script", row = "L>F>L" },
     { id = "L_firm", group = "Lucas script", kind = "lucas_script", style = "firm" },
@@ -25,6 +30,9 @@ entries = [
 "A Ryan final" = ["Ryan script"]
 "B Lucas final" = ["own copy"]
 "D Lucas self-play" = ["own copy"]
+
+[same_root]  # both continue V3_GP_all_s30
+"s30" = ["B Lucas final", "D Lucas self-play"]
 
 [sha256]  # every model file; Lucas's from the staged copies, Ryan's from this repo
 "docs/poster_context/rolecarry/models/P5H_s79.pt" = "45b2b482cfce96bd86d2f367e6e27e3cc7721ea667e77d8abd60fda16989ef17"

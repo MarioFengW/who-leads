@@ -82,6 +82,16 @@ ROLE_ROWS = {  # rows of exam.py -> (scenario, number of role changes), as in v3
     "F>L>F": (PASSIVE_THEN_LEAD, 2),
     "L>F>L": (LEAD_THEN_PASSIVE, 2),
 }
+FREE_ROWS = ("follower", "leader>follower")  # these insist on no side
+
+
+def forced_sides(row: str, routes) -> dict[int, float] | None:
+    """The side the partner insists on at each decision (-1 left, +1 right): the longer one, or the
+    right one if both are equally long. None for FREE_ROWS."""
+    if row in FREE_ROWS:
+        return None
+    cost = routes.dec_cost
+    return {j: 1.0 if cost[j][0] <= cost[j][1] else -1.0 for j in range(routes.n_decisions)}
 
 
 @functools.cache
@@ -114,7 +124,7 @@ class RyanRoleSeat:
             self.role.fam_b,
             float(t_switch),
             self.role.style_b,
-            forced_sides=self._longer_sides(routes),
+            forced_sides=forced_sides(self.row, routes),
         )
 
     def _set_switches(self, trip: Trip, k: int) -> None:
@@ -132,13 +142,6 @@ class RyanRoleSeat:
             config = {"mode": "sw2", "smooth": True, "f1": f1, "f2": f2}
         v3._CFG.clear()
         v3._CFG.update(config)
-
-    def _longer_sides(self, routes) -> dict[int, float] | None:
-        """The partner insists on the longer side of every obstacle, except in these two rows."""
-        if self.row in ("follower", "leader>follower"):
-            return None
-        cost = routes.dec_cost
-        return {j: 1.0 if cost[j][0] <= cost[j][1] else -1.0 for j in range(routes.n_decisions)}
 
     def act(self, env, obs) -> np.ndarray:
         raw = env.raw_state()

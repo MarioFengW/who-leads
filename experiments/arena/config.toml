@@ -17,7 +17,7 @@ columns = [  # partners: the same 14, then partners that are not under test
     "keep_s1", "keep_s2", "keep_s3", "keep_s4",
     "B640x4_s26", "B640x4_s27",
     "PLB_s1", "PLB_s2", "PLB_s3", "PLB_s4",
-    "R_leads", "R_follows", "R_insists", "R_switch_A", "R_switch_B",
+    "R_leads", "R_follows", "R_passive", "R_insists", "R_switch_A", "R_switch_B",
     "L_easy", "L_firm",
     "GB_g31", "GP_all_s65",
     "GB_s50", "GB_s53", "GB_s55", "GB_s57",
@@ -58,6 +58,8 @@ entries = [
 
     { id = "R_leads", group = "Ryan script", kind = "ryan_script", script = "route" },
     { id = "R_follows", group = "Ryan script", kind = "ryan_script", script = "comply" },
+    # Ryan's passive partner: wants to stand still, lets itself be pulled (row follower of his exam)
+    { id = "R_passive", group = "Ryan script", kind = "ryan_role_script", row = "follower" },
     { id = "R_insists", group = "Ryan script", kind = "ryan_role_script", row = "detour_strong" },
     # Ryan's two switching partners (his names switch_A and switch_B)
     { id = "R_switch_A", group = "Ryan script", kind = "ryan_role_script", row = "F>L>F" },
@@ -77,12 +79,17 @@ entries = [
 ]
 
 [met_in_training]  # row group -> what it trained with ("own copy", ids, groups); not used here
-# Ryan, please confirm your two lines: training used your scripted partner families, never a learned
-# partner or an own copy; the four scripts below are your exam's versions, not the training ones.
+# Ryan reviewed his two lines on Dec 27, 2026, and set C's to the two below. His training used scripted
+# partner families, never a learned partner or an own copy; the scripts here are his exam's versions.
 "A Ryan final" = ["Ryan script"]
-"C Ryan only-led" = ["R_follows"]
+"C Ryan only-led" = ["R_passive", "R_follows"]
 "B Lucas final" = ["own copy", "L_easy", "Lucas practice robot"]
 "D Lucas self-play" = ["own copy"]
+
+[same_root]  # root -> entries that continue the same start model; aggregate.py marks their pairs
+# keep (B) and PL_B (D) all continue V3_GP_all_s30, root s30: B with B, B with D and D with D are
+# relatives, not zero-shot pairs.
+"s30" = ["B Lucas final", "D Lucas self-play"]
 
 [sha256]  # every model file; Lucas's from the staged copies, Ryan's from this repo
 "docs/poster_context/rolecarry/models/P5H_s72.pt" = "1b7274e209ccd69f37ffd6045ccacafa67a1de5ce906767921d19794ee00fbc1"

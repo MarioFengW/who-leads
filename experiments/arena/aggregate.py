@@ -28,19 +28,7 @@ def main() -> None:
     ap.add_argument("--only", action="append", default=[], help="count these cells only")
     a = ap.parse_args()
     cfg, out = plan.load_config(a.config), Path(a.out)
-    manifest, found, bad = plan.read_manifest(out, plan.identity(cfg)), {}, []
-    if manifest is None:
-        plan.refuse(f"{out} has no manifest.json: nothing was played there")
-    pinned = {name: h for files in manifest["files"].values() for name, h in files.items()}
-    if cfg["pinned"] and pinned != cfg["sha256"]:
-        plan.refuse("the manifest's model files are not the ones the config expects")
-    for cell in plan.cells(cfg, a.only):
-        try:
-            found[cell] = plan.read_cell(cfg, cell, out, manifest)
-        except plan.Partial as e:
-            bad.append(str(e))
-    if bad or not found:
-        raise SystemExit("\n".join([f"NOT WRITTEN: {len(bad)} cells missing or partial", *bad]))
+    manifest, found = plan.read_arena(cfg, out, a.only)
 
     lines = []
     for task in cfg["tasks"]:
@@ -68,6 +56,7 @@ def main() -> None:
                             "own_copy": int(r == c),
                             "n": len(trips),
                             **{o: count[o] for o in OUTCOMES},
+                            "same_root": plan.same_root(cfg, r, c),
                         }
                     )
     name = "arena_partial" if a.only else "arena"
@@ -87,6 +76,7 @@ def main() -> None:
         "groups": groups,
         "entries": cfg["entries"],
         "met_in_training": cfg["met_in_training"],
+        "same_root": cfg["same_root"],
         "coverage": {"cells": len(found), "cells_of_full_config": len(manifest["cells"])},
         "manifest": manifest,
     }
