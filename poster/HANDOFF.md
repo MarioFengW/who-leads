@@ -431,3 +431,8 @@ On Lucas's word more room between the bars, the key and the caption of Sean's pa
 Lucas found the third sentence of the conclusion empty ("Skills we train for work with strangers, but untrained ones stay weak.").
 It is now the third sentence of neon's set A: "Partner variety helps, but it cannot replace understanding the task." What carries it on
 the sheet: B is 13 points above D with never-met partners, and from the front B's robot hits as often as D.
+
+## 29. Draft v0.24 (Dec 27, night)
+
+Lucas's wording for the conclusion: sentence 2 says that the out-of-distribution problem of RL is still there (with a new partner);
+sentence 3 keeps "Partner variety helps, but" and ends on capturing the basic behaviour of the task.
