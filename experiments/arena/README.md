@@ -13,6 +13,7 @@ the pair went the way Ryan's insisting partners wanted.
 | `agents.py` | one seat interface for the five kinds of agent |
 | `run.py`, `aggregate.py`, `check.py` | play; count outcomes; check |
 | `sides.py` | count the trips that went the insisting partner's way (the rules below) |
+| `role_trace.py` | after the run, exploratory: replay cells and record the role estimate of Ryan's models |
 
 ## Environment
 
@@ -115,6 +116,38 @@ side and is not counted here.) `sides.py` applies exactly these rules.
 scenes, equal to `arena.csv`), `n_choice`, `success_choice` (scenes with a choice),
 `followed_choice` (of those, trips that went the partner's way) and `followed_success_choice`
 (trips that did so and succeeded).
+
+## After the run, exploratory: what a policy of Ryan thinks of its partner
+
+`role_trace.py` plays cells again exactly as `run.py` does (it calls `run.main`: the same seats,
+loop, files and options) and adds to each trip line readings that the plain runner does not keep:
+
+- `role`: for a model of Ryan, the estimate of its role head after each `act()`: one number from 0 to
+  1, the partner's authority (how much the partner decides the direction). In training it was fitted
+  to the authority label of his scripted training partner (binary cross-entropy; the label is 0 for
+  a passive partner, at most 0.3 for one that assists, 0.6 to 1 for one that leads). One value per
+  point of `bar_xy` (every 0.2 s and the last decision; the first is null). `role_steps` is the same
+  at every decision (0.04 s); the head reads the observation of the policy's last new action, so it
+  changes every third decision (0.12 s).
+- `authority`: for Ryan's partners with a role (`R_passive`, `R_insists`, the switching ones), the
+  script's own authority label, per point of `bar_xy`. `R_leads` and `R_follows` have none, and
+  Lucas's policies and scripts have no such value.
+
+```bash
+$PY experiments/arena/role_trace.py experiments/arena/config.toml --out TRACES --models-root DIR \
+    --workers N --only "A Ryan final"
+$PY experiments/arena/role_trace.py experiments/arena/config.toml --out TRACES --verify OUT
+```
+
+- The traces go into their own folder (it gets a `role_trace.json`); a folder of plain results is
+  refused. Do not point `run.py` at a folder of traces.
+- `--verify OUT` compares every traced trip line, without the added fields, character for character
+  with the line `run.py` wrote for the same cell in `OUT`, and names the first trip and field that
+  differ. The policies are deterministic, so a replay of a played key must come out equal.
+- This is a reading of an internal value on the same trips, not a second arena: no success rate is
+  recomputed from it, and the arena's four result files stay as they are.
+- Not checked: what the number means for a partner the head never saw in training (every partner of
+  Lucas), and whether a head trained with only-following partners says anything at all.
 
 ## What each check proves
 
