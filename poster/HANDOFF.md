@@ -425,3 +425,9 @@ Pictures 1 to 3 are 160 mm wide, picture 4 is 266 mm.
 ## 27. Draft v0.22 (Dec 27, night)
 
 On Lucas's word more room between the bars, the key and the caption of Sean's panel (bottom right). The page length is unchanged.
+
+## 28. Draft v0.23 (Dec 27, night)
+
+Lucas found the third sentence of the conclusion empty ("Skills we train for work with strangers, but untrained ones stay weak.").
+It is now the third sentence of neon's set A: "Partner variety helps, but it cannot replace understanding the task." What carries it on
+the sheet: B is 13 points above D with never-met partners, and from the front B's robot hits as often as D.
