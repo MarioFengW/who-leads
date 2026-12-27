@@ -1,124 +1,193 @@
 """The arena: every policy under test with every partner (experiments/arena on branch crasni/arena).
 
-Reads arena.csv and arena_meta.json as aggregate.py writes them. A cell is the mean over the row
-policy's training runs of its success rate with that partner (both ends of the bar; the partner's
-runs pooled with equal weight). Pairs of one model with its own copy are left out: the diagonal is
-"another training run of the same policy".
+Reads arena.csv, arena_meta.json (aggregate.py) and arena_sides.csv (sides.py). A cell is the mean
+over the row policy's training runs of its success rate with that partner (both ends of the bar; the
+partner's runs pooled with equal weight), +- the standard deviation over those runs. Pairs of one
+model with its own copy are left out: the diagonal is "another training run of the same policy".
+R_insists is counted on scenes with a choice only (rule fixed before the run), so it needs
+arena_sides.csv; without that file its cells stay empty.
 
-    python fig_arena.py [DIR]     # default: ../data/arena
+    python fig_arena.py [DIR [OUT]]     # default: ../data/arena -> figs/out; no arena.csv there: empty cells
+
+build.py calls draw() itself.
 """
 
 import csv
 import json
+import statistics
 import sys
 from collections import defaultdict
 from pathlib import Path
 
-import matplotlib as mpl
 import matplotlib.colors as mc
 from matplotlib.patches import FancyBboxPatch, Rectangle
 
-from style import BLUES, INK, INK2, LABEL, SMALL, fig_mm, save
+import style
+from style import BLUE, BLUES, INK, INK2, LABEL, ORANGE, SMALL, fig_mm, save
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "arena"
-ROWS = [("A Ryan final", "A", "both roles"), ("B Lucas final", "B", "many partners"),
-        ("C Ryan only-led", "C", "only led"), ("D Lucas self-play", "D", "only itself")]
+ROWS = [("A Ryan final", "A", "Ryan's robot", "varied partners"), ("B Lucas final", "B", "Lucas's robot", "varied partners"),
+        ("C Ryan only-led", "C", "Ryan's control", "learned only to lead"),
+        ("D Lucas self-play", "D", "Lucas's control", "practised with itself")]
 TASKS = [("T1", "1 obstacle"), ("T4", "4 obstacles"), ("T8", "8 obstacles")]
-NAMES = {"R_leads": "leads", "R_follows": "follows", "R_insists": "insists",
-         "R_switch_A": "follow, lead,\nfollow", "R_switch_B": "lead, follow,\nlead",
-         "L_easy": "follower\nscript", "L_firm": "firm\nscript",
-         "Lucas practice robot": "B's practice\nrobots", "Lucas held-out robot": "held-out\nrobots"}
-mpl.rcParams["hatch.linewidth"] = 1.2  # thin, so the number stays readable
+# (heading, [(key, column of arena.csv, label)])
+STRIP = [
+    ("Ryan's scripts", [("R_leads", "col_id", "leads"), ("R_passive", "col_id", "passive"), ("R_follows", "col_id", "follows"),
+                        ("R_insists", "col_id", "insists on\nits side*"), ("R_switch_A", "col_id", "insists\nmidway"),
+                        ("R_switch_B", "col_id", "passive\nmidway")]),
+    ("Lucas's scripts", [("L_easy", "col_id", "follower"), ("L_firm", "col_id", "firm\nleader")]),
+    ("Lucas's robots", [("Lucas practice robot", "col_group", "practice\nrobots"), ("Lucas held-out robot", "col_group", "held-out\nrobots")]),
+]
+CHOICE_ONLY = "R_insists"
+# What the empty figure (no data yet) marks; with data these come from arena.csv and arena_meta.json.
+PLANNED = {
+    "met_in_training": {"A Ryan final": ["Ryan script"], "C Ryan only-led": ["R_passive", "R_follows"],
+                        "B Lucas final": ["own copy", "L_easy", "Lucas practice robot"], "D Lucas self-play": ["own copy"]},
+    "same_root": {"s30": ["B Lucas final", "D Lucas self-play"]},
+}
 CMAP = mc.LinearSegmentedColormap.from_list("b", ["#ffffff", *BLUES[:7]])
+NAVY = "#12305c"
 
 
 def load(folder: Path):
+    """(rows, meta), or (None, PLANNED) while there is no arena. Adds the R_insists rows of the sides file."""
+    if not (folder / "arena.csv").exists():
+        return None, PLANNED
     rows = list(csv.DictReader((folder / "arena.csv").open()))
-    return rows, json.loads((folder / "arena_meta.json").read_text())
+    meta = json.loads((folder / "arena_meta.json").read_text())
+    if meta.get("only"):
+        sys.exit("fig_arena: this is a partial arena")
+    rows = [r for r in rows if r["col_id"] != CHOICE_ONLY]
+    if (folder / "arena_sides.csv").exists():
+        for r in csv.DictReader((folder / "arena_sides.csv").open()):
+            if r["col_id"] == CHOICE_ONLY and int(r["n_choice"]):
+                e, c = meta["entries"][r["row_id"]], meta["entries"][r["col_id"]]
+                rows.append({"task": r["task"], "row_id": r["row_id"], "row_group": e["group"], "col_id": r["col_id"],
+                             "col_group": c["group"], "own_copy": "0", "n": r["n_choice"], "success": r["success_choice"], "same_root": ""})
+    else:
+        print(f"fig_arena: no arena_sides.csv, so {CHOICE_ONLY} stays empty")
+    return rows, meta
 
 
-def rate(rows, task, row_group, cols, by="col_id") -> tuple[float, int] | None:
-    """Mean over the row group's runs of the mean over partners of success %. (value, runs)."""
-    per = defaultdict(lambda: defaultdict(lambda: [0, 0]))  # row run -> partner -> [success, n]
-    for r in rows:
-        if r["task"] == task and r["row_group"] == row_group and r[by] in cols and r["own_copy"] == "0":
-            c = per[r["row_id"]][r["col_id"]]
+def rate(rows, tasks, row_group, col, by) -> tuple[float, float] | None:
+    """(mean, s.d.) over the row group's training runs of success %. In a run, tasks weigh the same,
+    and within a task partners weigh the same."""
+    per = defaultdict(lambda: defaultdict(lambda: defaultdict(lambda: [0, 0])))  # run -> task -> partner -> [success, n]
+    for r in rows or []:
+        if r["task"] in tasks and r["row_group"] == row_group and r[by] == col and r["own_copy"] == "0":
+            c = per[r["row_id"]][r["task"]][r["col_id"]]
             c[0] += int(r["success"])
             c[1] += int(r["n"])
     if not per:
         return None
-    runs = [sum(100 * s / n for s, n in p.values()) / len(p) for p in per.values()]
-    return sum(runs) / len(runs), len(runs)
+    for run, t in per.items():
+        assert set(t) == set(tasks), (run, col, "tasks missing", set(tasks) - set(t))
+    runs = [statistics.mean(statistics.mean(100 * s / n for s, n in p.values()) for p in t.values()) for t in per.values()]
+    return statistics.mean(runs), statistics.stdev(runs)
 
 
-def cell(ax, x, y, v, met=False, same=False, mark=False, size=LABEL):
-    if v is None:
-        ax.add_patch(Rectangle((x + 0.03, y + 0.04), 0.94, 0.92, fc="#f2f3f5", ec="none"))
-        return
-    ax.add_patch(FancyBboxPatch((x + 0.03, y + 0.04), 0.94, 0.92, boxstyle="round,pad=0,rounding_size=0.05",
-                                fc=CMAP(v / 100), ec=INK if mark else "#dfe3ea", lw=3 if mark else 1))
-    if met:  # practised with this kind of partner: hatched, shown but not a zero-shot cell
-        ax.add_patch(Rectangle((x + 0.03, y + 0.04), 0.94, 0.92, fc="none", ec=(1, 1, 1, 0.6), hatch="///", lw=0))
-    ax.text(x + 0.5, y + 0.5, f"{v:.0f}", ha="center", va="center", fontsize=size,
-            color="white" if v > 58 else INK, fontweight="bold" if mark else "normal",
-            fontstyle="italic" if same else "normal")
+def kind(rows, meta, row_group, col, by) -> str:
+    """'root' = both continue the same start robot, 'met' = practised with it, '' = never met."""
+    if rows is None:
+        roots = [g for g in meta["same_root"].values() if row_group in g and col in g]
+    else:
+        marks = {bool(r["same_root"]) for r in rows if r["row_group"] == row_group and r[by] == col and r["own_copy"] == "0"}
+        assert len(marks) <= 1, (row_group, col, "some pairs share a root and some do not")
+        roots = marks - {False}
+    if roots:
+        return "root"
+    met = meta["met_in_training"].get(row_group, [])
+    group = "Ryan script" if col.startswith("R_") else "Lucas script" if col.startswith("L_") else col
+    return "met" if {col, group} & set(met) else ""
 
 
-def four(rows, w=470, h=140):
-    """Three 4 x 4 pictures: learned policies with each other."""
+def cell(ax, x, y, w, h, got, kind="", mark=False, size=LABEL):
+    """One cell in mm. Outline: thick navy = the two designs meet; inner line = met; inner dashes = same root."""
+    v = got[0] if got else None
+    dark = v is not None and v > 74
+    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=1",
+                                fc="#e9edf3" if v is None else CMAP(v / 100), ec=NAVY if mark else "#dfe3ea", lw=5 if mark else 1,
+                                zorder=3 if mark else 1))
+    if kind:
+        ax.add_patch(Rectangle((x + 1.3, y + 1.3), w - 2.6, h - 2.6, fc="none", ec="white" if dark else INK, lw=2,
+                               ls=(0, (2.5, 1.8)) if kind == "root" else "-", zorder=4))
+    if got:
+        color = "white" if dark else INK
+        ax.text(x + 0.49 * w, y + h / 2, f"{v:.0f}", ha="right", va="center_baseline", fontsize=size, color=color, fontweight="bold", zorder=5)
+        ax.text(x + 0.54 * w, y + h / 2, f"±{got[1]:.0f}", ha="left", va="center_baseline", fontsize=min(size, SMALL), color=color, zorder=5)
+
+
+def canvas(w, h):
+    """An axes in mm, y down."""
     fig = fig_mm(w, h)
-    axes = fig.subplots(1, 3)
-    fig.subplots_adjust(left=0.05, right=0.995, top=0.80, bottom=0.02, wspace=0.14)
-    for ax, (task, title) in zip(axes, TASKS):
-        for j, (rg, rl, _) in enumerate(ROWS):
-            for i, (cg, _, _) in enumerate(ROWS):
-                got = rate(rows, task, rg, {cg}, by="col_group")
-                cell(ax, i, j, got and got[0], same=i == j, mark={i, j} == {0, 1})
-            ax.text(-0.18, j + 0.5, rl, ha="right", va="center", fontsize=LABEL, fontweight="bold")
-            ax.text(j + 0.5, -0.12, rl, ha="center", va="bottom", fontsize=LABEL, fontweight="bold")
-        ax.text(2, -0.75, title, ha="center", va="bottom", fontsize=LABEL, fontweight="bold")
-        ax.set_xlim(-0.05, 4.02)
-        ax.set_ylim(4.02, 0)
-        ax.axis("off")
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(0, w)
+    ax.set_ylim(h, 0)
+    ax.axis("off")
+    return fig, ax
+
+
+def tag(ax, x, y, letter, s=9):
+    """Orange = Ryan, blue = Lucas; filled = the design, outlined = its control."""
+    color = ORANGE if letter in "AC" else BLUE
+    ax.add_patch(FancyBboxPatch((x - s / 2, y - s / 2), s, s, boxstyle="round,pad=0,rounding_size=1",
+                                fc=color if letter in "AB" else "white", ec=color, lw=3))
+    ax.text(x, y, letter, ha="center", va="center_baseline", fontsize=SMALL, fontweight="bold", color="white" if letter in "AB" else INK)
+
+
+def four(rows, meta, w=776, h=108):
+    """Three 4 x 4 pictures: learned policies with each other."""
+    fig, ax = canvas(w, h)
+    left, gap, top, ch = 106, 11, 25, 20.5
+    cw = (w - left - 2 * gap - 1) / 12
+    for j, (_, short, name, how) in enumerate(ROWS):
+        y = top + (j + 0.5) * ch
+        tag(ax, 6, y, short, 10)
+        ax.text(14, y - 0.4, name, va="bottom", fontsize=LABEL, fontweight="bold")
+        ax.text(14, y + 0.6, how, va="top", fontsize=SMALL, color=INK2)
+    for t, (task, title) in enumerate(TASKS):
+        x0 = left + t * (4 * cw + gap)
+        ax.text(x0, 1, title, va="top", fontsize=30, fontweight="bold")
+        for i, (cg, short, _, _) in enumerate(ROWS):
+            tag(ax, x0 + (i + 0.5) * cw, top - 6.5, short)
+            for j, (rg, _, _, _) in enumerate(ROWS):
+                cell(ax, x0 + i * cw + 1, top + j * ch + 1, cw - 2, ch - 2, rate(rows, [task], rg, cg, "col_group"),
+                     kind(rows, meta, rg, cg, "col_group"), mark={i, j} == {0, 1}, size=32)
     save(fig, "arena4")
 
 
-def strip(rows, meta, task="T1", w=760, h=100):
-    """Each policy under test with every partner, one task; hatched = practised with this kind."""
-    groups = meta["groups"]
-    blocks = [("learned robots", [(g, "col_group", s) for g, s, _ in ROWS if g in groups])]
-    for title, g, pooled in (("scripted: roles (Ryan)", "Ryan script", False), ("scripted (Lucas)", "Lucas script", False),
-                             ("B trained with", "Lucas practice robot", True), ("never met", "Lucas held-out robot", True)):
-        if g in groups:
-            blocks.append((title, [(g, "col_group", NAMES.get(g, g))] if pooled else
-                           [(e, "col_id", NAMES.get(e, e)) for e in groups[g]]))
-    group_of = {e: g for g, ids in groups.items() for e in ids}  # met_in_training names ids or groups
-    fig = fig_mm(w, h)
-    ax = fig.add_axes([0.125, 0.02, 0.865, 0.70])
-    x = 0.0
-    for title, cols in blocks:
-        x0 = x
+def strip(rows, meta, tasks, name, w=560, h=90):
+    """Each policy under test with ten more partners; `tasks` are averaged with equal weight."""
+    fig, ax = canvas(w, h)
+    left, gap, top, ch = 77, 5, 29, 15
+    cw = (w - left - 2 * gap - 1) / 10
+    for j, (_, short, text, _) in enumerate(ROWS):
+        tag(ax, 6, top + (j + 0.5) * ch, short)
+        ax.text(13, top + (j + 0.5) * ch, text, va="center_baseline", fontsize=LABEL, fontweight="bold")
+    x = left
+    for title, cols in STRIP:
+        ax.text(x + 1, 0.5, title, va="top", fontsize=LABEL, fontweight="bold")
+        ax.plot([x + 1, x + len(cols) * cw - 1], [10.5, 10.5], color=INK2, lw=1.5)
         for key, by, label in cols:
-            for j, (rg, _, _) in enumerate(ROWS):
-                met = meta["met_in_training"].get(rg, [])
-                got = rate(rows, task, rg, {key}, by=by)
-                cell(ax, x, j, got and got[0], met=key in met or group_of.get(key) in met, same=key == rg, size=SMALL)
-            ax.text(x + 0.5, -0.12, label, ha="center", va="bottom", fontsize=SMALL - 3, color=INK2, linespacing=0.95)
-            x += 1
-        ax.plot([x0 + 0.05, x - 0.05], [-1.05, -1.05], color=INK2, lw=1.5, clip_on=False)
-        ax.text((x0 + x) / 2, -1.15, title, ha="center", va="bottom", fontsize=SMALL, fontweight="bold", linespacing=0.95)
-        x += 0.3
-    for j, (_, short, text) in enumerate(ROWS):
-        ax.text(-0.15, j + 0.5, f"{short}  {text}", ha="right", va="center", fontsize=SMALL, fontweight="bold")
-    ax.set_xlim(0, x - 0.3)
-    ax.set_ylim(4.02, 0)
-    ax.axis("off")
-    save(fig, f"arena_strip_{task}")
+            ax.text(x + cw / 2, top - 3.5, label, ha="center", va="baseline", fontsize=SMALL, color=INK2, linespacing=0.9)
+            for j, (rg, _, _, _) in enumerate(ROWS):
+                cell(ax, x + 0.8, top + j * ch + 0.8, cw - 1.6, ch - 1.6, rate(rows, tasks, rg, key, by), kind(rows, meta, rg, key, by))
+            x += cw
+        x += gap
+    save(fig, name)
+
+
+def draw(folder: Path = DATA, out: Path | None = None) -> dict | None:
+    """Writes arena4 and the strips; returns the meta, or None if there is no data yet."""
+    style.OUT = out or style.OUT
+    rows, meta = load(folder)
+    four(rows, meta)
+    strip(rows, meta, [t for t, _ in TASKS], "arena_strip_all")
+    if rows:
+        for task, _ in TASKS:
+            strip(rows, meta, [task], f"arena_strip_{task}")
+    return meta if rows else None
 
 
 if __name__ == "__main__":
-    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else DATA
-    rows, meta = load(folder)
-    four(rows)
-    for task in meta["tasks"]:
-        strip(rows, meta, task)
+    draw(*[Path(a) for a in sys.argv[1:]])
