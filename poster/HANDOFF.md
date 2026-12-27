@@ -482,3 +482,10 @@ line at 1173 of 1189 mm.
 Lucas: no text in the middle, and the bars on the right looked scattered. The line between v2 and B is gone; the four rows are
 evenly spaced; each result bar sits on a grey track of fixed length with its number right-aligned at a fixed place (v1's own-copy
 cell is an empty track with a dash). One A0 page, last text line at 1173 of 1189 mm.
+
+## 35. Box B's two figures on one grid (Dec 28, after midnight)
+
+Lucas: "看起來不對齊". The path figure now uses the grid of "What each part adds" below it (`fig_bcard.GRID`): labels in the
+label column, the rooms bar from the start of the "1 obstacle" column, the two results in the "8 obstacles" column, the last
+number ending at the right edge, the same rule under the header. Rooms and results have the same height and square corners.
+One A0 page, last text line at 1173 of 1189 mm.

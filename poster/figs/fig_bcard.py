@@ -38,8 +38,13 @@ def mark(ax, x, y, part):
         ax.plot([x - 6 + 12 * t for t in k], [y + 2.6 * math.sin(t * 2.6 * math.pi + 0.4) for t in k], color=BLUE, lw=4, solid_capstyle="round")
 
 
-def path(n, w=376, h=110):
-    """B's training path: the three versions and the control, each with its 16 practice rooms and what it gave."""
+GRID = dict(left=108, plot=41, number=21)  # shared by both figures: the label column, a bar track, the room for its number
+
+
+def path(n, w=376, h=109):
+    """B's training path: the three versions and the control, each with its 16 practice rooms and what it gave.
+    On the grid of parts() below it: the labels in its label column, the rooms over its first two task columns,
+    the two results in its third, every number ending where a number ends there."""
     fig, ax = canvas(w, h)
     rend = fig.canvas.get_renderer()
 
@@ -47,59 +52,68 @@ def path(n, w=376, h=110):
         kw = {"va": "center_baseline", "fontsize": SMALL, **kw}
         t = ax.text(x, y, s, **kw)
         box = ax.transData.inverted().transform(t.get_window_extent(rend))
-        assert right is None or box[1][0] <= right, (s, box[1][0], right)
+        assert right is None or box[1][0] <= right + 0.01, (s, box[1][0], right)
         return box[1][0]
 
-    xr, wr, bh = 62, 186, 14  # the rooms bar
-    cols, per, full = (262, 322), 0.55, 60  # the two result columns; mm per %; % at the end of a track
+    left, cw = GRID["left"], (w - GRID["left"]) / 3
+    x3 = left + 2 * cw  # where the third task column starts below
+    xr, wr, bh = left, x3 - 14 - left, 12  # the rooms bar
+    track, gap = 24, 17  # a result's track and the room for its number; two results fill the third column
+    cols = (x3, w - gap - track)
+    assert cols[0] + track + gap <= cols[1] - 4
+    full = 60  # % at the end of a track
     OWN, ROBOTS, SCRIPT = BLUE, TEAL, NEUTRAL
-    y_head, y_v1, y_v2, y_v3, y_d, y_foot = 6, 24, 45, 66, 87, 104.5
+    y_head, y_rule, y_foot = 6, 13, 103.5
+    rows = [26, 46.5, 67, 87.5]
 
+    text(2, y_head, f"{n['b_lanes']} practice rooms", fontsize=LABEL, color=INK2, right=left - 2)
     x = xr
     for name, color in (("its own copy", OWN), ("earlier robots", ROBOTS), ("scripts", SCRIPT)):
         rounded(ax, x, y_head - 3.2, 6.4, 6.4, color, r=1.2)
-        x = text(x + 8.5, y_head, name, right=cols[0] - 4) + 6
-    text(0, y_head, f"{n['b_lanes']} rooms", fontsize=LABEL, fontweight="bold")
+        x = text(x + 8.5, y_head, name, right=xr + wr) + 6
     for x, name in zip(cols, ("own copy", "never met")):
         text(x, y_head, name, fontsize=LABEL, fontweight="bold", right=w)
+    ax.plot([0, w], [y_rule, y_rule], color=INK, lw=2)
 
     def version(y, name, date, lanes, control=False):
-        rounded(ax, 0, y - 6, 22, 12, "white" if control else (BLUE if name == "B" else NAVY), BLUE if control else "none", r=2.2, lw=3)
-        text(11, y, name, ha="center", fontsize=28, fontweight="bold", color=INK if control else "white")
-        text(26, y, date, right=xr - 1, color=INK2)
+        rounded(ax, 2, y - bh / 2, 22, bh, "white" if control else (BLUE if name == "B" else NAVY), BLUE if control else "none", r=2, lw=3)
+        text(13, y, name, ha="center", fontsize=28, fontweight="bold", color=INK if control else "white")
+        text(29, y, date, right=left - 2, fontsize=LABEL, color=INK2)
         assert sum(lanes) == int(n["b_lanes"]), lanes
         unit, x = wr / sum(lanes), xr
-        for k, fc in zip(lanes, (OWN, ROBOTS, SCRIPT)):
+        for i, (k, fc) in enumerate(zip(lanes, (OWN, ROBOTS, SCRIPT))):
             if k:
-                rounded(ax, x + 0.5, y - bh / 2, k * unit - 1, bh, fc, r=1.8)
+                last = sum(lanes[i + 1:]) == 0
+                ax.add_patch(Rectangle((x, y - bh / 2), k * unit - (0 if last else 1), bh, fc=fc, ec="none"))
                 text(x + k * unit / 2, y, f"{k}×", ha="center", fontsize=28, fontweight="bold", color="white")
             x += k * unit
 
     def result(y, col, value=None, control=False, strong=False):
-        """One bar on a track of fixed length, its number right-aligned at a fixed place: the columns line up."""
+        """One bar on a track of fixed length, its number right-aligned at a fixed place."""
         x = cols[col]
-        ax.add_patch(Rectangle((x, y - 5), full * per, 10, fc="#eef0f3", ec="none", zorder=0))
+        ax.add_patch(Rectangle((x, y - bh / 2), track, bh, fc="#eef0f3", ec="none", zorder=0))
         if value is None:
-            text(x + full * per + 15, y, "–", ha="right", fontsize=28, color=INK2)
+            text(x + track + gap, y, "–", ha="right", fontsize=28, color=INK2)
             return
         assert float(value) <= full, value
-        ax.add_patch(Rectangle((x, y - 5), float(value) * per, 10, fc="white" if control else (BLUE if col else BLUES[3]),
+        length, e = float(value) / full * track, 0.45 if control else 0  # the outline stays inside the track
+        ax.add_patch(Rectangle((x + e, y - bh / 2 + e), max(length - 2 * e, 0.6), bh - 2 * e, fc="white" if control else (BLUE if col else BLUES[3]),
                                ec=BLUE if control else "none", lw=2.5, zorder=1))
-        text(x + full * per + 15, y, value, ha="right", fontsize=28, fontweight="bold" if strong else "normal")
+        text(x + track + gap, y, value, ha="right", fontsize=28, fontweight="bold" if strong else "normal")
 
     lanes = lambda p: [int(n[f"{p}_{k}"]) for k in ("own", "robots", "script")]  # noqa: E731
-    version(y_v1, "v1", n["p1_date"], lanes("p1"))  # one obstacle only: its own-copy score is not on the sheet
-    result(y_v1, 0)
-    result(y_v1, 1, n["p1_str"])
-    version(y_v2, "v2", n["p2_date"], lanes("p2"))  # "v1" in build.py's tokens is this version
-    result(y_v2, 0, n["v1_T4_own"])
-    result(y_v2, 1, n["v1_T4_str"])
-    version(y_v3, "B", n["p3_date"], lanes("b_lanes"))
-    result(y_v3, 0, n["ours_T4_own"], strong=True)
-    result(y_v3, 1, n["ours_T4_str"], strong=True)
-    version(y_d, "D", "control", [int(n["b_lanes"]), 0, 0], control=True)
-    result(y_d, 0, n["ctl_T4_own"], control=True)
-    result(y_d, 1, n["ctl_T4_str"], control=True)
+    version(rows[0], "v1", n["p1_date"], lanes("p1"))  # one obstacle only: its own-copy score is not on the sheet
+    result(rows[0], 0)
+    result(rows[0], 1, n["p1_str"])
+    version(rows[1], "v2", n["p2_date"], lanes("p2"))  # "v1" in build.py's tokens is this version
+    result(rows[1], 0, n["v1_T4_own"])
+    result(rows[1], 1, n["v1_T4_str"])
+    version(rows[2], "B", n["p3_date"], lanes("b_lanes"))
+    result(rows[2], 0, n["ours_T4_own"], strong=True)
+    result(rows[2], 1, n["ours_T4_str"], strong=True)
+    version(rows[3], "D", "control", [int(n["b_lanes"]), 0, 0], control=True)
+    result(rows[3], 0, n["ctl_T4_own"], control=True)
+    result(rows[3], 1, n["ctl_T4_str"], control=True)
     text(w, y_foot, "success %, 4 obstacles (v1: 1 obstacle)", ha="right", color=INK2)
     save(fig, "b_path")
 
@@ -112,7 +126,8 @@ def parts(n, w=376, h=73):
     v = {(a, t): list(per_seed(rows, a, t, "partners").values()) for a, _, _ in rungs for t, _ in TASKS}
     assert {len(x) for x in v.values()} == {4}, "four runs each"
     fig, ax = canvas(w, h)
-    left, cw, rh, top, plot, full = 108, (w - 108) / 3, 14.4, 13, 41, 60  # full: % at the right end of a bar track
+    left, plot = GRID["left"], GRID["plot"]
+    cw, rh, top, full = (w - left) / 3, 14.4, 13, 60  # full: % at the right end of a bar track
     assert max(map(max, v.values())) <= full
     ax.plot([0, w], [top, top], color=INK, lw=2)
     for i, (arm, label, part) in enumerate(rungs):
