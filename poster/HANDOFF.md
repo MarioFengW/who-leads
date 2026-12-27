@@ -340,3 +340,17 @@ section in front, some method details, the motivation, and a deeper design of th
 - The conclusion cards and the summary line are the orchestrator's distillation, for Lucas and Ryan to check. Wordings kept to
   the rules of section 12 ("A gives way" for Ryan's robot only; "B's robot hits", never "B's fault").
 - Bottom row: "Same question, other tasks" (three groups in one row) and "Still open". One A0 page, last text line at 1171 of 1189 mm.
+
+## 18. Draft v0.13 (Dec 27, night): a summary in sentences, a conclusion tied to the research question
+
+On Lucas's word about v0.12 ("the summary cannot be understood", "no conclusion tied to the research goal", "Still open is not good"):
+
+- **Summary:** the four number tiles are gone. Three columns of plain sentences under the question: what we did (A learns both
+  roles, B practises with many partners), what happened (each over its control, A with B at 1 and 8 obstacles), what we learned.
+- **New box "Conclusion: what makes zero-shot coordination better?"** (navy, bottom left): three numbered answers and one line
+  "Next". It answers the research question (which training makes a first meeting work); the answers are the orchestrator's
+  distillation of Ryan's report and the deep look, for Lucas and Ryan to check.
+- **"Still open" is off the sheet.**
+- **Looking inside the arena:** the three conclusion cards are gone; each picture has one answer under it (an observation), the
+  reading of them is in the conclusion box. Ryan's two own numbers (helper script) are off the sheet and out of `NUMBERS_FIXED`.
+- "Same question, other tasks" sits beside the conclusion. One A0 page.

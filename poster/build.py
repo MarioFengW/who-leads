@@ -55,9 +55,6 @@ NUMBERS_FIXED = {
     "b_guess_s": "1",
     # same command: --robot-steps 50000000 (and "net": "256,256", the same two layers as A's network below)
     "b_steps": "50",
-    # Ryan, small experiment 1 of his diagnosis report of Dec 27 (scene key 1228; his own files, not in this repo):
-    # A with Lucas's script "easy" 7% [3, 12]; the same script made to brake the bar's turning at the goal 49% [35, 63]
-    "ry_help": "7", "ry_help_fix": "49",
 }
 
 ARMS = {"ctl": "PL_B", "ours": "keep", "v1": "LGM_B", "plain": "plain", "nomem": "nomem", "nopool": "nopool"}

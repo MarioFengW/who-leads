@@ -184,17 +184,15 @@ main { gap: 3.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
 .need { display: flex; justify-content: space-between; gap: 6mm; align-items: center; margin-top: 3mm; background: var(--navy); color: #fff; padding: 2.5mm 6mm; font-size: 29pt; line-height: 1.15; white-space: nowrap; }
 .need b { font-size: 31pt; } .need span { display: grid; grid-template-columns: auto 1fr; gap: 2.5mm; align-items: center; }
 .need i { display: inline-grid; place-items: center; width: 10mm; height: 10mm; border-radius: 50%; background: #fff; color: var(--navy); font-style: normal; font-weight: 900; font-size: 24pt; }
-/* v0.12: summary, motivation, method details, readings, needs */
+/* v0.12, v0.13: summary, motivation, method details, readings, conclusion */
 .sum { margin-top: 4mm; background: var(--navy); color: #fff; padding: 3.5mm 10mm 4mm 10mm; }
 .sum .q { font-size: 44pt; line-height: 1.1; font-weight: 900; }
 .sum .q .lb { display: inline-block; font-size: 26pt; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #b9c6dc; margin-right: 8mm; vertical-align: 1.5mm; }
-.sgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5mm; margin: 2.5mm 0; }
+.sgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm; margin: 2.5mm 0 0 0; }
 .sgrid div { background: #1e4278; padding: 2.5mm 5mm 3.5mm 5mm; }
 .sgrid i { display: block; font-style: normal; font-size: 24pt; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #b9c6dc; }
-.sgrid b { display: block; font-size: 70pt; line-height: 1.04; color: #ffd27a; white-space: nowrap; }
-.sgrid p { font-size: 27pt; line-height: 1.15; margin: 1mm 0 0 0; }
-.sum .so { display: flex; justify-content: space-between; gap: 6mm; font-size: 30pt; line-height: 1.15; font-weight: 700; white-space: nowrap; }
-.sum .so b { color: #ffd27a; }
+.sgrid b { color: #ffd27a; }
+.sgrid p { font-size: 31pt; line-height: 1.17; margin: 1mm 0 0 0; }
 .why p { font-size: 32pt; line-height: 1.2; margin: 0 0 2.5mm 0; }
 .gap { display: grid; grid-template-columns: auto 1fr; gap: 2mm 4mm; align-items: center; font-size: 28pt; line-height: 1.05; }
 .gap .hb { margin: 0; height: 11mm; grid-template-columns: calc(var(--v) * 1.2mm) auto; font-size: 36pt; }
@@ -203,20 +201,21 @@ main { gap: 3.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
 .spec b { white-space: nowrap; }
 .read { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; margin-top: 2.5mm; }
 .read div { display: grid; grid-template-columns: auto 1fr; gap: 4mm; align-items: start; background: #e8eef7; padding: 2.5mm 5mm; }
-.read i, .needs i { display: inline-grid; place-items: center; width: 12mm; height: 12mm; border-radius: 50%; background: var(--navy); color: #fff; font-style: normal; font-weight: 900; font-size: 27pt; }
+.read i { display: inline-grid; place-items: center; width: 12mm; height: 12mm; border-radius: 50%; background: var(--navy); color: #fff; font-style: normal; font-weight: 900; font-size: 27pt; }
 .read p { margin: 0; font-size: 28pt; line-height: 1.16; }
-.needs { display: grid; grid-template-columns: repeat(3, 250mm); justify-content: space-between; margin-top: 2mm; }
-.needs div { background: #fff3d1; border-top: 2mm solid #f2a600; padding: 2.5mm 5mm 3mm 5mm; }
-.needs h4 { font-size: 33pt; line-height: 1.1; margin: 0 0 1.5mm 0; font-weight: 900; }
-.needs i { margin-right: 3mm; vertical-align: 1mm; }
-.needs p { margin: 0; font-size: 28pt; line-height: 1.16; }
+.concl { background: var(--navy); color: #fff; border: 0; padding: 4mm 9mm 4.5mm 9mm; }
+.concl h2 { font-size: 46pt; margin-bottom: 3mm; }
+.cl { display: grid; grid-template-columns: auto 1fr; gap: 3mm 5mm; align-items: start; }
+.cl i { display: inline-grid; place-items: center; width: 13mm; height: 13mm; border-radius: 50%; background: #ffd27a; color: var(--navy); font-style: normal; font-weight: 900; font-size: 29pt; margin-top: 0.5mm; }
+.cl p { margin: 0; font-size: 31pt; line-height: 1.17; } .cl p b { color: #ffd27a; }
+.concl .next { margin: 3.5mm 0 0 0; padding-top: 2.5mm; border-top: 1.5pt solid #5f7aa6; font-size: 31pt; line-height: 1.17; }
 .bars.three { grid-template-columns: 2fr 1fr; } .bars.three .in2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
-.bars.three .hb { grid-template-columns: calc(var(--v) * 1.1mm) auto; }
+.bars.three { gap: 8mm; } .bars.three .hb { grid-template-columns: calc(var(--v) * 0.72mm) auto; } .bars.three h3 { font-size: 31pt; white-space: nowrap; } .bars.three .hb { height: 10.5mm; margin-top: 1.5mm; font-size: 31pt; } .bars.three .key { margin-top: 4mm; } .bars.three .in2 { gap: 6mm; }
 .wm { position: absolute; left: 0; width: 841mm; text-align: center; font-size: 210pt; font-weight: 900; color: rgba(220,60,61,.13); transform: rotate(-14deg); z-index: 9; }
 </style>
 </head>
 <body>
-<div class="draft">DRAFT v0.12, not for print. {{draft_note}}</div>
+<div class="draft">DRAFT v0.13, not for print. {{draft_note}}</div>
 {{watermark}}
 
 <header>
@@ -235,17 +234,11 @@ main { gap: 3.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
 </header>
 
 <div class="sum">
-  <div class="q"><span class="lb">Summary</span>How should a robot be trained to carry with a partner it has never met?</div>
+  <div class="q"><span class="lb">Summary</span>How should a robot be trained so that it can work with a partner it has never met?</div>
   <div class="sgrid">
-    <div><i>The problem</i><b>{{ctl_T1_own}}% &rarr; {{ctl_T1_str}}%</b><p>own copy only: with that copy, then with robots it never met</p></div>
-    <div><i>Two training methods</i><b>+{{d_ac}} &middot; +{{d_bd}}</b><p>points over own control (A, B), same never-met partners</p></div>
-    <div><i>The two meet</i><b>{{ln_ab_first}}% &rarr; {{ln_ab_last}}%</b><p>A and B, trained apart, together: 1&nbsp;obstacle, then 8</p></div>
-    <div><i>Inside a first meeting</i><b>{{wy_b}}%</b><p>go B's side where A and B prefer different sides; bar torn loose {{wy_torn}}%</p></div>
-  </div>
-  <div class="so">
-    <span><b>A's training</b> bought giving way.</span>
-    <span><b>B's training</b> bought finishing with a stranger.</span>
-    <span><b>Missing:</b> steering in front (B), stopping together (all).</span>
+    <div><i>What we did</i><p>Two of us each built a training method, apart from the other. <b>A</b> learns both roles: to lead and to follow. <b>B</b> practises with many different partners. Then every robot met every partner.</p></div>
+    <div><i>What happened</i><p>Both beat training with one kind of partner: <b>+{{d_ac}}</b> points (A) and <b>+{{d_bd}}</b> (B) with never-met partners. A and B, meeting for the first time, succeed in <b>{{ln_ab_first}}%</b> of trips with 1 obstacle, <b>{{ln_ab_last}}%</b> with 8.</p></div>
+    <div><i>What we learned</i><p>A learned to <b>give way</b>. B learned to <b>finish with a stranger</b>. Still missing: <b>steering</b>. In front, B's robot hits obstacles with or without its training, and that limits the pair.</p></div>
   </div>
 </div>
 
@@ -374,33 +367,32 @@ main { gap: 3.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
     <div>
       <h3><span class="n">1</span>At the start: whose way?</h3>
       <img src="{{arena_figs}}/meet.svg" style="width:250mm">
+      <p><b>A gives way.</b> Where their sides differ: B's side in {{wy_b}}% of trips (D's: {{wy_d}}%), bar torn loose in {{wy_torn}}%.</p>
     </div>
     <div>
       <h3><span class="n">2</span>On the way: who is in front?</h3>
       <img src="{{arena_figs}}/front.svg" style="width:250mm">
+      <p><b>The robot in front matters.</b> B's robot hits from the front as often as its control D, whoever is behind.</p>
     </div>
     <div>
       <h3><span class="n">3</span>At the goal: who stops?</h3>
       <img src="{{arena_figs}}/stop.svg" style="width:250mm">
-    </div>
-  </div>
-  <div class="needs">
-    <div>
-      <h4><i>1</i>One robot gives way: A does</h4>
-      <p>Where their sides differ, they go B's side in {{wy_b}}% of trips (D's: {{wy_d}}%); bar torn loose: {{wy_torn}}%. A learned this from scripts; C only ever led.</p>
-    </div>
-    <div>
-      <h4><i>2</i>The robot in front steers: B's hits</h4>
-      <p>Same pair, 8 obstacles: {{fr_ab_last}}% with A in front, {{fr_ba_last}}% with B in front. B hits as often as its control D, whoever is behind: many partners did not teach steering.</p>
-    </div>
-    <div>
-      <h4><i>3</i>Both stop together: partly learned</h4>
-      <p>{{in_near}}% of all time-outs end within {{st_m}}&nbsp;m of the goal. Many partners taught B to finish, not to get there. A with a helper script: {{ry_help}}%; {{ry_help_fix}}% once it stops turning the bar.</p>
+      <p><b>Both wait.</b> {{in_near}}% of all time-outs end within {{st_m}}&nbsp;m of the goal. B finishes more of its arrivals than D.</p>
     </div>
   </div>
 </section>
 
-<section class="s7 low">
+<section class="s7 concl">
+  <h2>Conclusion: what makes zero-shot coordination better?</h2>
+  <div class="cl">
+    <i>1</i><p><b>Practising with partners that are not you.</b> Both methods beat their own control with partners none of them had met: A by {{d_ac}} points, B by {{d_bd}}.</p>
+    <i>2</i><p><b>Each method teaches one part of a first meeting.</b> Both roles (A): giving way, so the bar stays on. Many partners (B): finishing with a stranger.</p>
+    <i>3</i><p><b>Getting along does not replace steering.</b> With 8 obstacles A and B succeed in {{fr_ab_last}}% of trips with A in front, {{fr_ba_last}}% with B in front.</p>
+  </div>
+  <p class="next"><b>Next:</b> one robot with both roles, many partners and good steering of its own.</p>
+</section>
+
+<section class="s5 low">
   <h2>Same question, other tasks</h2>
   <div class="bars three">
     <div>
@@ -418,20 +410,12 @@ main { gap: 3.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
       <div class="key"><span><i style="background:#8a8f98"></i>one kind of giver</span><span><i style="background:#6a4ce2"></i>varied givers</span></div>
     </div>
     <div>
-      <h3>Two arms carry a pot (Sean)</h3>
-      <div class="g">mean over eight partners</div>
+      <h3>Pot carry (Sean)</h3>
+      <div class="g">eight partners</div>
       <div class="hb" style="--v:{{pot_a}}">{{pot_a}}%</div><div class="hb after" style="--v:{{pot_b}}">{{pot_b}}%</div>
       <div class="key"><span><i style="background:#8a8f98"></i>imitation</span><span><i style="background:#6a4ce2"></i>then RL</span></div>
     </div>
   </div>
-</section>
-
-<section class="s5 low">
-  <h2>Still open</h2>
-  <ul class="tick open">
-    <li><span><b>Very different partners:</b> near 0% on average for every recipe of B we tested.</span></li>
-    <li><span><b>Eight obstacles:</b> the best of Lucas's {{t8_arms}} set-ups: {{t8_own_best}}% with its own copy.</span></li>
-  </ul>
 </section>
 
 </main>
