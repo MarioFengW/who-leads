@@ -18,6 +18,12 @@ Third look, "ends": how the trips ended (success, collision, detach = the bar to
 the design at the rear, on the scenes with a front end; and of all time-outs of the run, how many end with the bar's
 centre within 1 m of the goal ("timeouts").
 
+Fourth look, "ways": whose side of the first obstacle with a choice a mixed pair passes. A run's own side in a scene is
+the side its pair with its own copy passed there (the runner's own rule for sides, `sides.replayed_sides`; a run whose
+own-copy trips did not pass, or passed on different sides, has none). A trip of two designs counts when the two runs' own
+sides differ and the trip passed that obstacle; "first" = it passed on the first-named design's own side. Counted over
+all three tasks, and split by which of the two starts in front.
+
 Second look, "settle": for a design with a family of partners, how many trips bring the bar's centre within 1 m of the
 goal at one of its recorded points (5 a second), and how many of those end in success (the bar at rest at the goal).
 All 64 scenes, both seat orders.
@@ -47,6 +53,8 @@ def main() -> None:
     a = ap.parse_args()
     sys.path.insert(0, str(a.runner))
     from run import scenes_of  # noqa: E402
+    from agents import ROUTES  # noqa: E402
+    from sides import replayed_sides  # noqa: E402
 
     meta = json.loads(a.meta.read_text())
     key, per_task = meta["manifest"]["key"], meta["scenes_per_task"]
@@ -97,6 +105,47 @@ def main() -> None:
                 h = hits[t["task"], d[robot], "front" if robot == at else "rear"]
                 h["trips"] += 1
                 h["hit"] += t["end_event"].startswith("collision") and t["end_event"].endswith(f"robot{robot}")
+    # ---- whose side: the first decision of each scene with a choice
+    routes = {(task, i): ROUTES.get(sc) for task in TASKS for i, sc in enumerate(scenes_of(task, per_task, key))}
+    first = {}  # (task, i, ends) -> side at the first decision, 0 = not passed
+    kept = []
+    for f in sorted(a.trips.glob("T*__*.jsonl")):
+        for line in f.read_text().splitlines()[1:]:
+            t = json.loads(line)
+            r = routes[t["task"], t["i"]]
+            if r.n_decisions == 0 or None in [design.get(x) for x in t["ends"]]:
+                continue
+            side = int(replayed_sides(r, t["bar_xy"])[0])
+            kept.append((t, side))
+            if t["ends"][0] == t["ends"][1]:
+                first.setdefault((t["task"], t["i"], t["ends"][0]), []).append(side)
+    own = {k: v[0] for k, v in first.items() if v[0] != 0 and len(set(v)) == 1}
+    ways = defaultdict(lambda: defaultdict(int))  # (first design, second design), where the first starts -> counts
+    for t, side in kept:
+        e = t["ends"]
+        if e[0] == e[1]:
+            continue
+        mine = [own.get((t["task"], t["i"], x)) for x in e]
+        if None in mine:
+            continue
+        at = front[t["task"], t["i"]]
+        for x, y in ((0, 1), (1, 0)):
+            if (design[e[x]], design[e[y]]) not in (("A", "B"), ("A", "D"), ("A", "A"), ("B", "B")) or (design[e[x]] == design[e[y]] and x == 1):
+                continue
+            where = "across" if at is None else "first in front" if at == x else "second in front"
+            for place in (where, "all"):
+                k = ways[f"{design[e[x]]} with {design[e[y]]}", place]
+                k["both_have_a_side"] += 1
+                if mine[x] == mine[y]:
+                    continue
+                k["sides_differ"] += 1
+                k["torn_loose"] += t["outcome"] == "detach"
+                k["success"] += t["outcome"] == "success"
+                if side:
+                    k["passed"] += 1
+                    k["on_first"] += side == mine[x]
+                    k["scene:%s:%d" % (t["task"], t["i"])] += 1
+
     out = {"exploratory": True, "source": {k: meta["manifest"][k] for k in ("key", "commit", "config_sha256")}, "along": ALONG, "trips_read": seen,
            "scenes_with_front": {t: sum(front[t, i] is not None for i in range(per_task)) for t in TASKS},
            "pairs": {t: {f"{x} in front of {y}": v | {"rate": 100 * v["success"] / v["trips"], "front_hit_rate": 100 * v["front_hit"] / v["trips"]}
@@ -105,6 +154,8 @@ def main() -> None:
                         for (tt, x, place), v in sorted(hits.items()) if tt == t} for t in TASKS},
            "ends": {t: {f"{x} in front of {y}": dict(sorted(v.items())) for (tt, x, y), v in sorted(ends.items()) if tt == t} for t in TASKS},
            "timeouts": timeouts,
+           "ways": {pair: {place: {k: v for k, v in c.items() if not k.startswith("scene:")} | {"scenes": sum(k.startswith("scene:") for k in c)}
+                           for (p, place), c in sorted(ways.items()) if p == pair} for pair in sorted({p for p, _ in ways})},
            "arrived_m": ARRIVED,
            "settle": {t: {f"{x} with {fam}": v | {"arrived_rate": 100 * v["arrived"] / v["trips"], "settled_of_arrived": 100 * v["success"] / v["arrived"],
                                                     "collision_rate": 100 * v["collision"] / v["trips"]}

@@ -824,6 +824,160 @@
   "trips": 12870,
   "near_goal": 12118
  },
+ "ways": {
+  "A with A": {
+   "across": {
+    "both_have_a_side": 198,
+    "sides_differ": 82,
+    "torn_loose": 15,
+    "success": 47,
+    "passed": 67,
+    "on_first": 29,
+    "scenes": 15
+   },
+   "all": {
+    "both_have_a_side": 1196,
+    "sides_differ": 338,
+    "torn_loose": 22,
+    "success": 260,
+    "passed": 303,
+    "on_first": 158,
+    "scenes": 57
+   },
+   "first in front": {
+    "both_have_a_side": 442,
+    "sides_differ": 116,
+    "torn_loose": 4,
+    "success": 98,
+    "passed": 106,
+    "on_first": 63,
+    "scenes": 19
+   },
+   "second in front": {
+    "both_have_a_side": 556,
+    "sides_differ": 140,
+    "torn_loose": 3,
+    "success": 115,
+    "passed": 130,
+    "on_first": 66,
+    "scenes": 23
+   }
+  },
+  "A with B": {
+   "across": {
+    "both_have_a_side": 524,
+    "sides_differ": 140,
+    "torn_loose": 4,
+    "success": 115,
+    "passed": 133,
+    "on_first": 35,
+    "scenes": 14
+   },
+   "all": {
+    "both_have_a_side": 2780,
+    "sides_differ": 1032,
+    "torn_loose": 22,
+    "success": 781,
+    "passed": 894,
+    "on_first": 176,
+    "scenes": 71
+   },
+   "first in front": {
+    "both_have_a_side": 1128,
+    "sides_differ": 446,
+    "torn_loose": 6,
+    "success": 387,
+    "passed": 426,
+    "on_first": 120,
+    "scenes": 57
+   },
+   "second in front": {
+    "both_have_a_side": 1128,
+    "sides_differ": 446,
+    "torn_loose": 12,
+    "success": 279,
+    "passed": 335,
+    "on_first": 21,
+    "scenes": 55
+   }
+  },
+  "A with D": {
+   "across": {
+    "both_have_a_side": 502,
+    "sides_differ": 112,
+    "torn_loose": 10,
+    "success": 85,
+    "passed": 102,
+    "on_first": 24,
+    "scenes": 12
+   },
+   "all": {
+    "both_have_a_side": 2712,
+    "sides_differ": 950,
+    "torn_loose": 23,
+    "success": 741,
+    "passed": 882,
+    "on_first": 168,
+    "scenes": 69
+   },
+   "first in front": {
+    "both_have_a_side": 1105,
+    "sides_differ": 419,
+    "torn_loose": 2,
+    "success": 350,
+    "passed": 398,
+    "on_first": 128,
+    "scenes": 57
+   },
+   "second in front": {
+    "both_have_a_side": 1105,
+    "sides_differ": 419,
+    "torn_loose": 11,
+    "success": 306,
+    "passed": 382,
+    "on_first": 16,
+    "scenes": 55
+   }
+  },
+  "B with B": {
+   "across": {
+    "both_have_a_side": 228,
+    "sides_differ": 40,
+    "torn_loose": 0,
+    "success": 37,
+    "passed": 40,
+    "on_first": 21,
+    "scenes": 6
+   },
+   "all": {
+    "both_have_a_side": 1078,
+    "sides_differ": 76,
+    "torn_loose": 0,
+    "success": 61,
+    "passed": 74,
+    "on_first": 31,
+    "scenes": 13
+   },
+   "first in front": {
+    "both_have_a_side": 430,
+    "sides_differ": 10,
+    "torn_loose": 0,
+    "success": 8,
+    "passed": 10,
+    "on_first": 10,
+    "scenes": 2
+   },
+   "second in front": {
+    "both_have_a_side": 420,
+    "sides_differ": 26,
+    "torn_loose": 0,
+    "success": 16,
+    "passed": 24,
+    "on_first": 0,
+    "scenes": 5
+   }
+  }
+ },
  "arrived_m": 1.0,
  "settle": {
   "T1": {

@@ -1,6 +1,6 @@
 """Lucas's two figures.
 
-    b_design.svg   who B practises with (rooms as wide as their share), what it remembers, its own test as bars
+    b_design.svg   who B practises with (rooms as wide as their share) and what it remembers
     b_parts.svg    what each part adds: never-met partners, one dot per training run (pairs.csv, as the tables)
 
 The recipe numbers (rooms, seconds) come from build.py's NUMBERS_FIXED, which names their source; no number is
@@ -97,8 +97,8 @@ def big(ax, x, y, number, name, color=INK):
     return end + 2.5
 
 
-def design(n, w=376, h=137):
-    """Who B practises with (the rooms, as wide as their share, like A's bar), what it remembers, and its own test."""
+def design(n, w=376, h=88):
+    """Who B practises with (the rooms, as wide as their share, like A's bar) and what it remembers."""
     fig, ax = canvas(w, h)
     lanes = [int(n[f"b_lanes_{k}"]) for k in ("own", "robots", "script")]
     total, seconds, ahead = int(n["b_lanes"]), int(n["b_memory_s"]), int(n["b_guess_s"])
@@ -141,50 +141,24 @@ def design(n, w=376, h=137):
     ax.text(x0, y1 + 3, "its motion, the bar's, wrist force", va="center_baseline", fontsize=SMALL)
     ax.text(x0, y2 + 2, "? guess partner's move, training", va="center_baseline", fontsize=SMALL, color=TEAL)
 
-    # its own test: the table as bars, B above its control D
-    ty = y2 + 14
-    ax.plot([0, w], [ty - 7] * 2, color="#d4d9e0", lw=1.5)
-    cols = [("T1", "own", "own copy"), ("T1", "str", "never met"), ("T4", "str", "never met"), ("T8", "str", "never met")]
-    left, cw, track = 96, (w - 96) / 4, 38
-    ax.text(0, ty + 4.5, "own test, success % ↑", va="center_baseline", fontsize=SMALL, color=INK2)
-    for j, (task, kind, title) in enumerate(cols):
-        x = left + j * cw
-        ax.text(x, ty, title, va="center_baseline", fontsize=SMALL, fontweight="bold")
-        ax.text(x, ty + 9, f"{task[1:]} obstacle" + ("s" if task != "T1" else ""), va="center_baseline", fontsize=SMALL, color=INK2)
-        both = {who: float(n[f"{who}_{task}_{kind}_1"]) for who in ("ours", "ctl")}
-        for i, who in enumerate(("ours", "ctl")):
-            yy = ty + 20.5 + i * 12
-            ax.add_patch(Rectangle((x, yy - 4), both[who] / 100 * track, 8, fc=BLUE if who == "ours" else "white", ec=BLUE, lw=2.5))
-            ax.plot([x, x], [yy - 5.5, yy + 5.5], color=INK2, lw=1.5)
-            end = x + max(both[who] / 100 * track, 1.5) + 3
-            t = ax.text(end, yy, n[f"{who}_{task}_{kind}"], va="center_baseline", fontsize=28, fontweight="bold" if both[who] == max(both.values()) else "normal")
-            stop = ax.transData.inverted().transform(t.get_window_extent(fig.canvas.get_renderer()))[1][0]
-            ax.text(stop + 1.5, yy, f"±{n[f'{who}_{task}_{kind}_sd0']}", va="center_baseline", fontsize=SMALL, color=INK2)
-    for i, (letter, name) in enumerate((("B", "many partners"), ("D", "control: itself"))):
-        yy = ty + 20.5 + i * 12
-        tag(ax, 5.5, yy, letter, 10)
-        ax.text(14, yy, name, va="center_baseline", fontsize=LABEL)
     save(fig, "b_design")
 
 
-def parts(n, w=391, h=89):
+def parts(n, w=376, h=73):
     rows = load()
-    # arm in pairs.csv, label, the mark of that part in the design figure; the last one is B with one part
-    # taken away, not a rung
+    # arm in pairs.csv, label, the mark of that part in the design figure
     rungs = [("PL_B", "D  itself only", ""), ("plain", "+ varied partners", "partners"), ("nomem", "+ guess", "guess"),
-             ("keep", "+ memory = B", "memory"), ("nopool", "B, no earlier robots", "")]
+             ("keep", "+ memory = B", "memory")]
     v = {(a, t): list(per_seed(rows, a, t, "partners").values()) for a, _, _ in rungs for t, _ in TASKS}
     assert {len(x) for x in v.values()} == {4}, "four runs each"
     fig, ax = canvas(w, h)
-    left, cw, rh, top, plot, full = 108, 95, 14.4, 13, 46, 60  # full: % at the right end of a bar track
+    left, cw, rh, top, plot, full = 108, (w - 108) / 3, 14.4, 13, 41, 60  # full: % at the right end of a bar track
     assert max(map(max, v.values())) <= full
     ax.plot([0, w], [top, top], color=INK, lw=2)
     for i, (arm, label, part) in enumerate(rungs):
-        y = top + i * rh + (3 if arm == "nopool" else 0)
+        y = top + i * rh
         if arm == "keep":
             ax.add_patch(Rectangle((0, y), w, rh, fc=BLUES[0], ec="none", zorder=0))
-        if arm == "nopool":
-            ax.plot([0, w], [y - 1.5] * 2, color=INK2, lw=1.5, ls=(0, (4, 3)))
         ax.text(2, y + rh / 2, label, va="center_baseline", fontsize=28, fontweight="bold")
         mark(ax, left - 13, y + rh / 2, part)
         for j, (task, _) in enumerate(TASKS):

@@ -168,7 +168,8 @@ def way(d):
 
 
 LEARNED = ("ln_ab", "ln_ab_first", "ln_ab_last", "ln_ab_low", "ln_team_lo", "ln_team_hi", "ln_worst", "ln_worst_under", "ln_way_A", "ln_way_B", "ln_way_D",
-           "ln_panel_A", "ln_panel_B", "ln_panel_C", "ln_panel_D", "ln_way_A_lo", "ln_way_A_hi", "ln_way_B_lo", "ln_way_B_hi", "ln_way_D_lo", "ln_way_D_hi", "ln_ad", "ln_team_AA")
+           "ln_panel_A", "ln_panel_B", "ln_panel_C", "ln_panel_D", "ln_way_A_lo", "ln_way_A_hi", "ln_way_B_lo", "ln_way_B_hi", "ln_way_D_lo", "ln_way_D_hi", "ln_ad", "ln_team_AA",
+           "ln_aa", "ln_bb", "d_ac", "d_bd")
 
 
 def signed(d) -> str:
@@ -214,6 +215,10 @@ def learned(d) -> dict[str, str]:
          "ln_way_A": way(A), "ln_way_B": way(B), "ln_way_D": way(D)}
     n["ln_ad"] = per_task(lambda t: pair(t, A, D)["mean"])  # A with B's control, beside A with B
     n["ln_team_AA"] = per_task(lambda t: pair(t, A, A)["teamwork"]["fail"])
+    n["ln_aa"], n["ln_bb"] = (per_task(lambda t: pair(t, g, g)["mean"]) for g in (A, B))  # other runs of the same design
+    # each design over its own control, same never-met partners (the common panel), in points
+    for tag, name in (("d_ac", f"{A} - {GROUP['C']}"), ("d_bd", f"{B} - {D}")):
+        n[tag] = r(d["compare"]["all"][name]["panel"]["diff"])
     for s, g in (("A", A), ("B", B), ("D", D)):
         went = [d["whose_way"][t][INSISTS][g]["followed"]["mean"] for t in tasks]
         n[f"ln_way_{s}_lo"], n[f"ln_way_{s}_hi"] = r(min(went)), r(max(went))

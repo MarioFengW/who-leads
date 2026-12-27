@@ -1,7 +1,7 @@
 """The three pictures of "Looking inside the arena", from arena_front.json (arena_front.py). All three are looks made
 after the results were opened (exploratory). A trip has three places where it can go wrong, one picture each:
 
-    torn.svg    at the start: the bar torn loose, by where the robot that only ever led (C) sits; A with B beside it
+    meet.svg    at the start: the bar torn loose (C at the rear, A with B), and whose side A and B take where they differ
     front.svg   on the way: A with B by who starts in front, and how often the robot in front itself hits
     stop.svg    at the goal: B and its control D with the held-out robots: trips that arrive, and arrivals that come to rest
 
@@ -25,7 +25,6 @@ TOP, BOTTOM = 30, 66  # the 100% and the 0% line, mm from the top; two lines of 
 ROW1, ROW2 = 5, 15  # the two text lines above the chart
 TAGS, TICKS = BOTTOM + 6, BOTTOM + 15.5  # the letters under the bars, the number of obstacles
 EMPTY = "#e9edf3"
-PALE = "#f3b1b1"  # the same event in the harmless seat
 HELD = "Lucas held-out robot"
 
 
@@ -52,25 +51,49 @@ def shares(d, task, cells, what):
     return 100 * sum(e[c].get(what, 0) for c in cells) / sum(e[c]["trips"] for c in cells)
 
 
-def torn(d):
+def meet(d):
+    """Left: the bar torn loose, with C at the rear and for A with B. Right: where A and B each prefer another side of an
+    obstacle, the side the pair takes, for all such trips and by who starts in front (arena_front.py, look "ways")."""
     fig, ax = canvas(W, H)
-    x0, x1 = 18, W - 2
-    y = axis(ax, x0, x1, TOP, BOTTOM, numbers=True)
-    key(ax, x0, ROW1, [(CRIT, "C at the rear", 74), (PALE, "C in front", 62), (NAVY, "A with B", 0)])
-    ax.text(x0, ROW2, "bar torn loose, % of trips", ha="left", va="center_baseline", fontsize=SMALL, color=INK2)
-    gw = (x1 - x0) / 3
+    lx0, lx1, rx0 = 18, 116, 140
+    y = axis(ax, lx0, lx1, TOP, BOTTOM, numbers=True)
+    ax.text(lx0, ROW1, "bar torn loose, % of trips", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold")
+    key(ax, lx0, ROW2, [(CRIT, "C at the rear", 66), (NAVY, "A with B", 0)])
+    gw = (lx1 - lx0) / 3
     for t, (task, title) in enumerate(TASKS):
-        c = x0 + (t + 0.5) * gw
-        ax.text(c, BOTTOM + 8, title, ha="center", va="center_baseline", fontsize=SMALL)
+        c = lx0 + (t + 0.5) * gw
+        ax.text(c, BOTTOM + 8, title.split()[0], ha="center", va="center_baseline", fontsize=SMALL)
         if not d:
             empty(ax, c - 0.4 * gw, c + 0.4 * gw, y)
             continue
-        rows = ((CRIT, [f"{x} in front of C" for x in "ABD"]), (PALE, [f"C in front of {x}" for x in "ABD"]),
-                (NAVY, ["A in front of B", "B in front of A"]))
-        for i, (color, cells) in enumerate(rows):
+        for i, (color, cells) in enumerate(((CRIT, [f"{x} in front of C" for x in "ABD"]), (NAVY, ["A in front of B", "B in front of A"]))):
             v = shares(d, task, cells, "detach")
-            bar(ax, c + (i - 1) * 0.27 * gw, 0.22 * gw, y, v, color, label=f"{v:.0f}")
-    save(fig, "torn")
+            bar(ax, c + (i - 0.5) * 0.44 * gw, 0.38 * gw, y, v, color, label=f"{v:.0f}")
+    ax.text((lx0 + lx1) / 2, TICKS + 1.5, "obstacles", ha="center", va="center_baseline", fontsize=SMALL, color=INK2)
+
+    # whose side: one bar per row, B's side from the left, A's side at the right end
+    ax.text(rx0, ROW1, "A and B prefer different", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold")
+    ax.text(rx0, ROW2, "sides: the side taken, %", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold")
+    bx0, bx1, bh = rx0 + 44, W - 13, 9.5
+    rows = (("all trips", "all"), ("A in front", "first in front"), ("B in front", "second in front"))
+    for i, (name, place) in enumerate(rows):
+        yy = TOP + 1 + i * 12.5
+        ax.text(rx0, yy + bh / 2, name, ha="left", va="center_baseline", fontsize=SMALL)
+        if not d:
+            ax.add_patch(Rectangle((bx0, yy), bx1 - bx0, bh, fc=EMPTY, ec="none"))
+            continue
+        w = d["ways"]["A with B"][place]
+        a_side = 100 * w["on_first"] / w["passed"]
+        cut = bx0 + (bx1 - bx0) * (100 - a_side) / 100
+        ax.add_patch(Rectangle((bx0, yy), cut - bx0, bh, fc=BLUE, ec="none"))
+        ax.add_patch(Rectangle((cut, yy), bx1 - cut, bh, fc=ORANGE, ec="none"))
+        ax.text(bx0 + 2.5, yy + bh / 2, f"{100 - a_side:.0f}", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold", color="white")
+        ax.text(bx1 + 2, yy + bh / 2, f"{a_side:.0f}", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold", color="#b3460c")
+    mid, bottom = (bx0 + bx1) / 2, TOP + 1 + 2 * 12.5 + bh
+    ax.plot([mid, mid], [TOP - 1, bottom + 2], color=INK, lw=1.5, ls=(0, (3, 2)), zorder=5)
+    ax.text(mid, bottom + 7, "even", ha="center", va="center_baseline", fontsize=SMALL, color=INK2)
+    key(ax, rx0, TICKS + 1.5, [(BLUE, "B's side", 52), (ORANGE, "A's side", 0)])
+    save(fig, "meet")
 
 
 def front(d):
@@ -139,7 +162,7 @@ def draw(folder: Path, out: Path | None = None) -> dict | None:
     style.OUT = out or style.OUT
     path = folder / "arena_front.json"
     d = json.loads(path.read_text()) if path.exists() else None
-    if d and "ends" not in d:
-        raise SystemExit("fig_inside: arena_front.json is from an older arena_front.py (no 'ends'); run it again")
-    torn(d), front(d), stop(d)
+    if d and not {"ends", "ways"} <= set(d):
+        raise SystemExit("fig_inside: arena_front.json is from an older arena_front.py (no 'ends' or 'ways'); run it again")
+    meet(d), front(d), stop(d)
     return d

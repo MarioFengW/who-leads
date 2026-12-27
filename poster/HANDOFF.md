@@ -311,3 +311,32 @@ On Lucas's word ("too much reminder text, use charts and composition"; "the big 
   header. Anything of this that must be on the sheet has to come back as part of a picture or a label, not as a note.
 - "What we learned" holds the two planned results; the three exploratory bullets moved into the new box as pictures.
 - One A0 page, last text line at 1167 of 1189 mm.
+
+## 17. Draft v0.12 (Dec 27, night): a summary in front, motivation, method details, readings and conclusions
+
+On Lucas's word (after Ryan's diagnosis report of Dec 27 and the deep look at the arena were distilled together): "a summary
+section in front, some method details, the motivation, and a deeper design of the results and of looking inside".
+
+- **Summary (navy, under the header)** in place of the two-line band and of "What we learned": the question, four tiles (own
+  copy against never met; each design over its own control on the common panel, `d_ac` / `d_bd`; A with B, 1 and 8 obstacles;
+  the side taken where A and B differ, `wy_b`, `wy_torn`) and one line of three statements.
+- **First row:** "Why zero-shot?" (two bars: D with its own copy and with never-met robots, 1 obstacle), "Two robots, one bar",
+  "Nobody is told who leads".
+- **Method details:** the header names the network (from Ryan's `numbers.json`, checked against B's command); each box has a short
+  list (how it trains, its read-out, its control). B's ablation ("What each part adds", `b_parts.svg`) moved into box B and took the
+  place of the own-test bars of `b_design.svg`; its row "B, no earlier robots" is off the sheet (still in `pairs.csv`).
+  New numbers: `a_dec`, `a_dec2`, `a_rooms`, `net_layers`, `net_units` (his method block), `b_steps` (B's command, `NUMBERS_FIXED`).
+- **Arena:** three numbered readings under the tables (each beats its control; A meets B beside two runs of the same design,
+  `ln_aa`, `ln_bb`; A with D as good as A with B).
+- **Looking inside the arena:** three pictures along one trip, each with a conclusion card under it (what a first meeting needs and
+  which training brought it). Picture 1 is new (`meet.svg`): the bar torn loose (C at the rear, A with B) and, where A and B each
+  prefer another side of the first obstacle, the side the pair takes (all such trips, A in front, B in front). The counts are the
+  new look "ways" of `arena_front.py`, made with the arena's own side rule (`sides.replayed_sides`); it reproduces the numbers of
+  Ryan's report (on A's side 19.7% of 894 trips in 71 scenes; 28.2% with A in front, 6.3% with B in front; torn loose 2.1%).
+  The earlier numbers of `arena_front.json` are unchanged (compared key by key).
+- **The sentence "The front robot steers alone" is gone:** with A in front the pair still goes B's side in 72% of such trips.
+- **Two numbers are Ryan's own** (`ry_help`, `ry_help_fix` in `NUMBERS_FIXED`): A with Lucas's helper script, and the same once
+  the helper stops turning the bar at the goal. They come from his report (scene key 1228); his files are not in this repo.
+- The conclusion cards and the summary line are the orchestrator's distillation, for Lucas and Ryan to check. Wordings kept to
+  the rules of section 12 ("A gives way" for Ryan's robot only; "B's robot hits", never "B's fault").
+- Bottom row: "Same question, other tasks" (three groups in one row) and "Still open". One A0 page, last text line at 1171 of 1189 mm.

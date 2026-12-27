@@ -53,6 +53,11 @@ NUMBERS_FIXED = {
     # same command: guess_ahead 25 decisions at 25 per second (ARENA_INFO.md section 3); the target is the partner's
     # mean action over that window, never an input (src/who_leads/envs/tidycarry/guess.py)
     "b_guess_s": "1",
+    # same command: --robot-steps 50000000 (and "net": "256,256", the same two layers as A's network below)
+    "b_steps": "50",
+    # Ryan, small experiment 1 of his diagnosis report of Dec 27 (scene key 1228; his own files, not in this repo):
+    # A with Lucas's script "easy" 7% [3, 12]; the same script made to brake the bar's turning at the goal 49% [35, 63]
+    "ry_help": "7", "ry_help_fix": "49",
 }
 
 ARMS = {"ctl": "PL_B", "ours": "keep", "v1": "LGM_B", "plain": "plain", "nomem": "nomem", "nopool": "nopool"}
@@ -178,6 +183,11 @@ def ryan_facts(d: dict) -> dict[str, str]:
     n["mix_firm"] = n["mix_gentle"] = pct(mix["leads"] / 2)
     n["mix_passive"], n["mix_hesitate"] = pct(mix["passive"]), pct(mix["hesitates"])
     assert mix["share of passive partners who take over later"] == 0.5  # "half take over later"
+    # how A is trained (his method block): decisions in millions, rooms at once, the network both designs use
+    m = d["method"]
+    n["a_dec"], n["a_dec2"], n["a_rooms"] = round(m["decisions"] / 1e6), round(m["then_decisions"] / 1e6), m["parallel_rooms"]
+    n["net_layers"], n["net_units"] = re.fullmatch(r"MLP, (\d+) hidden layers of (\d+)", m["network"]).groups()
+    assert (n["net_layers"], n["net_units"]) == ("2", "256")  # B's command: "net": "256,256"
     return {k: str(v) for k, v in n.items()}
 
 
@@ -213,7 +223,8 @@ def check_arena(folder: Path, inside: bool) -> None:
 
 def front_tokens(folder: Path, meta) -> dict[str, str]:
     """Success by who starts at the front end of the bar (figs/arena_front.py; a look made after the results were opened)."""
-    names = ("fr_ab", "fr_ba", "fr_hit_ab", "fr_hit_ba", "fr_scenes", "fr_of", "fr_angle", "st_B_lo", "st_B_hi", "st_D_lo", "st_D_hi", "st_arr_B", "st_arr_D", "st_m", "in_near", "in_trips")
+    names = ("fr_ab", "fr_ba", "fr_hit_ab", "fr_hit_ba", "fr_scenes", "fr_of", "fr_angle", "st_B_lo", "st_B_hi", "st_D_lo", "st_D_hi", "st_arr_B", "st_arr_D", "st_m", "in_near", "in_trips",
+             "fr_ab_last", "fr_ba_last", "wy_b", "wy_d", "wy_torn")
     f = folder / "arena_front.json"
     if not meta or not f.exists():
         return {k: "(pending)" for k in names}
@@ -228,7 +239,21 @@ def front_tokens(folder: Path, meta) -> dict[str, str]:
             "fr_hit_ba": per(lambda t: d["pairs"][t]["B in front of A"]["front_hit_rate"]),
             "fr_angle": str(round(math.degrees(math.acos(d["along"])))),
             # "Looking inside the arena": of all time-outs of the run, the share ending near the goal; the trips read
-            "in_near": str(round(100 * d["timeouts"]["near_goal"] / d["timeouts"]["trips"])), "in_trips": f"{d['trips_read']:,}"} | settle_tokens(d, tasks, per)
+            "in_near": str(round(100 * d["timeouts"]["near_goal"] / d["timeouts"]["trips"])), "in_trips": f"{d['trips_read']:,}",
+            "fr_ab_last": str(round(d["pairs"][tasks[-1]]["A in front of B"]["rate"])), "fr_ba_last": str(round(d["pairs"][tasks[-1]]["B in front of A"]["rate"])),
+            } | way_tokens(d) | settle_tokens(d, tasks, per)
+
+
+def way_tokens(d) -> dict[str, str]:
+    """Trips where A and its partner each prefer another side of the first obstacle (look "ways"): the share that goes the
+    partner's side among the trips that pass it, and the share of all such trips where the bar is torn loose."""
+    n = {}
+    for tag, pair in (("b", "A with B"), ("d", "A with D")):
+        w = d["ways"][pair]["all"]
+        n[f"wy_{tag}"] = str(round(100 * (1 - w["on_first"] / w["passed"])))
+    w = d["ways"]["A with B"]["all"]
+    n["wy_torn"] = str(round(100 * w["torn_loose"] / w["sides_differ"]))
+    return n
 
 
 def settle_tokens(d, tasks, per) -> dict[str, str]:
