@@ -1,0 +1,80 @@
+"""Who starts at the front end of the bar, and what that does to the outcome. Plays nothing.
+
+    python arena_front.py --trips DIR --meta arena_meta.json --runner ARENA_CODE/experiments/arena --out arena_front.json
+
+A look made after the results were opened (exploratory; ../ARENA_METRICS.md does not list it).
+
+The scenes of the run are rebuilt with the runner's own function (`run.scenes_of`, the key from the meta file); no
+environment is made and nothing is stepped. Robot i holds `ends[i]` (run.py), and robot 1 starts at
+centre + offset * (cos yaw, sin yaw) (the environment's reset), so robot 1 starts nearer the goal where the bar's
+direction points at the goal. A scene has a front end where |cos(bar, way to the goal)| > 0.3; the other scenes
+(bar across the way) are left out. Every scene is played in both seat orders, so "A in front" and "B in front"
+are the same scenes and the same robots.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+ALONG = 0.3
+LETTER = {"A Ryan final": "A", "B Lucas final": "B", "C Ryan only-led": "C", "D Lucas self-play": "D"}
+TASKS = ("T1", "T4", "T8")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--trips", type=Path, required=True)
+    ap.add_argument("--meta", type=Path, required=True)
+    ap.add_argument("--runner", type=Path, required=True, help="experiments/arena of the commit that played the run")
+    ap.add_argument("--out", type=Path, required=True)
+    a = ap.parse_args()
+    sys.path.insert(0, str(a.runner))
+    from run import scenes_of  # noqa: E402
+
+    meta = json.loads(a.meta.read_text())
+    key, per_task = meta["manifest"]["key"], meta["scenes_per_task"]
+    design = {e["id"]: LETTER[e["group"]] for e in meta["entries"].values() if e["group"] in LETTER}
+    front = {}
+    for task in TASKS:
+        for i, sc in enumerate(scenes_of(task, per_task, key)):
+            gx, gy = sc.goal[0] - sc.start_center[0], sc.goal[1] - sc.start_center[1]
+            c = (gx * math.cos(sc.start_yaw) + gy * math.sin(sc.start_yaw)) / math.hypot(gx, gy)
+            front[task, i] = 1 if c > ALONG else 0 if c < -ALONG else None
+    pairs = defaultdict(lambda: {"success": 0, "trips": 0})  # task, design in front, design at the rear
+    hits = defaultdict(lambda: {"hit": 0, "trips": 0})  # task, design, place: trips this robot ended by hitting something
+    seen = 0
+    for f in sorted(a.trips.glob("T*__*.jsonl")):
+        lines = f.read_text().splitlines()
+        assert json.loads(lines[0])["key"] == key, f
+        for line in lines[1:]:
+            t = json.loads(line)
+            seen += 1
+            d = [design.get(x) for x in t["ends"]]
+            at = front[t["task"], t["i"]]
+            if None in d or at is None:
+                continue
+            p = pairs[t["task"], d[at], d[1 - at]]
+            p["success"] += t["outcome"] == "success"
+            p["trips"] += 1
+            for robot in (0, 1):
+                h = hits[t["task"], d[robot], "front" if robot == at else "rear"]
+                h["trips"] += 1
+                h["hit"] += t["end_event"].startswith("collision") and t["end_event"].endswith(f"robot{robot}")
+    out = {"exploratory": True, "source": {k: meta["manifest"][k] for k in ("key", "commit", "config_sha256")}, "along": ALONG, "trips_read": seen,
+           "scenes_with_front": {t: sum(front[t, i] is not None for i in range(per_task)) for t in TASKS},
+           "pairs": {t: {f"{x} in front of {y}": v | {"rate": 100 * v["success"] / v["trips"]}
+                         for (tt, x, y), v in sorted(pairs.items()) if tt == t} for t in TASKS},
+           "hits": {t: {f"{x} at the {place}": v | {"rate": 100 * v["hit"] / v["trips"]}
+                        for (tt, x, place), v in sorted(hits.items()) if tt == t} for t in TASKS}}
+    a.out.write_text(json.dumps(out, indent=1) + "\n")
+    for t in TASKS:
+        print(t, out["scenes_with_front"][t], "scenes;", ", ".join(f"{k}: {out['pairs'][t][k]['rate']:.1f}%" for k in ("A in front of B", "B in front of A")))
+
+
+if __name__ == "__main__":
+    main()

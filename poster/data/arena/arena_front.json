@@ -1,0 +1,391 @@
+{
+ "exploratory": true,
+ "source": {
+  "key": 2026,
+  "commit": "31ec1c7e060a61b9a12de6bc44e41e1fde410824",
+  "config_sha256": "505c87ccc01e531cff7917caff75f38de2dfd57d53d7161c91aef69534e8ae6a"
+ },
+ "along": 0.3,
+ "trips_read": 107520,
+ "scenes_with_front": {
+  "T1": 53,
+  "T4": 49,
+  "T8": 48
+ },
+ "pairs": {
+  "T1": {
+   "A in front of A": {
+    "success": 737,
+    "trips": 848,
+    "rate": 86.91037735849056
+   },
+   "A in front of B": {
+    "success": 783,
+    "trips": 848,
+    "rate": 92.33490566037736
+   },
+   "A in front of C": {
+    "success": 124,
+    "trips": 424,
+    "rate": 29.245283018867923
+   },
+   "A in front of D": {
+    "success": 788,
+    "trips": 848,
+    "rate": 92.9245283018868
+   },
+   "B in front of A": {
+    "success": 630,
+    "trips": 848,
+    "rate": 74.29245283018868
+   },
+   "B in front of B": {
+    "success": 723,
+    "trips": 848,
+    "rate": 85.25943396226415
+   },
+   "B in front of C": {
+    "success": 127,
+    "trips": 424,
+    "rate": 29.952830188679247
+   },
+   "B in front of D": {
+    "success": 463,
+    "trips": 848,
+    "rate": 54.59905660377358
+   },
+   "C in front of A": {
+    "success": 370,
+    "trips": 424,
+    "rate": 87.26415094339623
+   },
+   "C in front of B": {
+    "success": 336,
+    "trips": 424,
+    "rate": 79.24528301886792
+   },
+   "C in front of C": {
+    "success": 0,
+    "trips": 212,
+    "rate": 0.0
+   },
+   "C in front of D": {
+    "success": 358,
+    "trips": 424,
+    "rate": 84.43396226415095
+   },
+   "D in front of A": {
+    "success": 645,
+    "trips": 848,
+    "rate": 76.06132075471699
+   },
+   "D in front of B": {
+    "success": 544,
+    "trips": 848,
+    "rate": 64.15094339622641
+   },
+   "D in front of C": {
+    "success": 123,
+    "trips": 424,
+    "rate": 29.00943396226415
+   },
+   "D in front of D": {
+    "success": 677,
+    "trips": 848,
+    "rate": 79.83490566037736
+   }
+  },
+  "T4": {
+   "A in front of A": {
+    "success": 627,
+    "trips": 784,
+    "rate": 79.97448979591837
+   },
+   "A in front of B": {
+    "success": 628,
+    "trips": 784,
+    "rate": 80.10204081632654
+   },
+   "A in front of C": {
+    "success": 90,
+    "trips": 392,
+    "rate": 22.959183673469386
+   },
+   "A in front of D": {
+    "success": 640,
+    "trips": 784,
+    "rate": 81.63265306122449
+   },
+   "B in front of A": {
+    "success": 407,
+    "trips": 784,
+    "rate": 51.91326530612245
+   },
+   "B in front of B": {
+    "success": 477,
+    "trips": 784,
+    "rate": 60.84183673469388
+   },
+   "B in front of C": {
+    "success": 98,
+    "trips": 392,
+    "rate": 25.0
+   },
+   "B in front of D": {
+    "success": 315,
+    "trips": 784,
+    "rate": 40.17857142857143
+   },
+   "C in front of A": {
+    "success": 313,
+    "trips": 392,
+    "rate": 79.84693877551021
+   },
+   "C in front of B": {
+    "success": 279,
+    "trips": 392,
+    "rate": 71.1734693877551
+   },
+   "C in front of C": {
+    "success": 0,
+    "trips": 196,
+    "rate": 0.0
+   },
+   "C in front of D": {
+    "success": 276,
+    "trips": 392,
+    "rate": 70.40816326530613
+   },
+   "D in front of A": {
+    "success": 417,
+    "trips": 784,
+    "rate": 53.18877551020408
+   },
+   "D in front of B": {
+    "success": 366,
+    "trips": 784,
+    "rate": 46.683673469387756
+   },
+   "D in front of C": {
+    "success": 96,
+    "trips": 392,
+    "rate": 24.489795918367346
+   },
+   "D in front of D": {
+    "success": 426,
+    "trips": 784,
+    "rate": 54.33673469387755
+   }
+  },
+  "T8": {
+   "A in front of A": {
+    "success": 495,
+    "trips": 768,
+    "rate": 64.453125
+   },
+   "A in front of B": {
+    "success": 507,
+    "trips": 768,
+    "rate": 66.015625
+   },
+   "A in front of C": {
+    "success": 43,
+    "trips": 384,
+    "rate": 11.197916666666666
+   },
+   "A in front of D": {
+    "success": 467,
+    "trips": 768,
+    "rate": 60.807291666666664
+   },
+   "B in front of A": {
+    "success": 222,
+    "trips": 768,
+    "rate": 28.90625
+   },
+   "B in front of B": {
+    "success": 235,
+    "trips": 768,
+    "rate": 30.598958333333332
+   },
+   "B in front of C": {
+    "success": 45,
+    "trips": 384,
+    "rate": 11.71875
+   },
+   "B in front of D": {
+    "success": 149,
+    "trips": 768,
+    "rate": 19.401041666666668
+   },
+   "C in front of A": {
+    "success": 253,
+    "trips": 384,
+    "rate": 65.88541666666667
+   },
+   "C in front of B": {
+    "success": 211,
+    "trips": 384,
+    "rate": 54.947916666666664
+   },
+   "C in front of C": {
+    "success": 0,
+    "trips": 192,
+    "rate": 0.0
+   },
+   "C in front of D": {
+    "success": 222,
+    "trips": 384,
+    "rate": 57.8125
+   },
+   "D in front of A": {
+    "success": 197,
+    "trips": 768,
+    "rate": 25.651041666666668
+   },
+   "D in front of B": {
+    "success": 162,
+    "trips": 768,
+    "rate": 21.09375
+   },
+   "D in front of C": {
+    "success": 57,
+    "trips": 384,
+    "rate": 14.84375
+   },
+   "D in front of D": {
+    "success": 209,
+    "trips": 768,
+    "rate": 27.213541666666668
+   }
+  }
+ },
+ "hits": {
+  "T1": {
+   "A at the front": {
+    "hit": 53,
+    "trips": 2968,
+    "rate": 1.7857142857142858
+   },
+   "A at the rear": {
+    "hit": 2,
+    "trips": 2968,
+    "rate": 0.0673854447439353
+   },
+   "B at the front": {
+    "hit": 271,
+    "trips": 2968,
+    "rate": 9.130727762803234
+   },
+   "B at the rear": {
+    "hit": 43,
+    "trips": 2968,
+    "rate": 1.4487870619946093
+   },
+   "C at the front": {
+    "hit": 3,
+    "trips": 1484,
+    "rate": 0.20215633423180593
+   },
+   "C at the rear": {
+    "hit": 1,
+    "trips": 1484,
+    "rate": 0.0673854447439353
+   },
+   "D at the front": {
+    "hit": 253,
+    "trips": 2968,
+    "rate": 8.524258760107816
+   },
+   "D at the rear": {
+    "hit": 56,
+    "trips": 2968,
+    "rate": 1.8867924528301887
+   }
+  },
+  "T4": {
+   "A at the front": {
+    "hit": 115,
+    "trips": 2744,
+    "rate": 4.190962099125365
+   },
+   "A at the rear": {
+    "hit": 54,
+    "trips": 2744,
+    "rate": 1.967930029154519
+   },
+   "B at the front": {
+    "hit": 786,
+    "trips": 2744,
+    "rate": 28.644314868804663
+   },
+   "B at the rear": {
+    "hit": 133,
+    "trips": 2744,
+    "rate": 4.846938775510204
+   },
+   "C at the front": {
+    "hit": 22,
+    "trips": 1372,
+    "rate": 1.6034985422740524
+   },
+   "C at the rear": {
+    "hit": 64,
+    "trips": 1372,
+    "rate": 4.664723032069971
+   },
+   "D at the front": {
+    "hit": 768,
+    "trips": 2744,
+    "rate": 27.988338192419825
+   },
+   "D at the rear": {
+    "hit": 140,
+    "trips": 2744,
+    "rate": 5.1020408163265305
+   }
+  },
+  "T8": {
+   "A at the front": {
+    "hit": 257,
+    "trips": 2688,
+    "rate": 9.561011904761905
+   },
+   "A at the rear": {
+    "hit": 101,
+    "trips": 2688,
+    "rate": 3.7574404761904763
+   },
+   "B at the front": {
+    "hit": 1356,
+    "trips": 2688,
+    "rate": 50.44642857142857
+   },
+   "B at the rear": {
+    "hit": 213,
+    "trips": 2688,
+    "rate": 7.924107142857143
+   },
+   "C at the front": {
+    "hit": 83,
+    "trips": 1344,
+    "rate": 6.175595238095238
+   },
+   "C at the rear": {
+    "hit": 143,
+    "trips": 1344,
+    "rate": 10.639880952380953
+   },
+   "D at the front": {
+    "hit": 1349,
+    "trips": 2688,
+    "rate": 50.186011904761905
+   },
+   "D at the rear": {
+    "hit": 165,
+    "trips": 2688,
+    "rate": 6.138392857142857
+   }
+  }
+ }
+}

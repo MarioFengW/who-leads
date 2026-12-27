@@ -223,3 +223,19 @@ A GPT and a Gemini agent read draft v0.6 on their own (notes in the scratch fold
 
 Not applied, with the reason: dropping the stranger score column (it is a measure fixed before the run); a longer band with the common panel in it
 (does not fit in two lines; Lucas to decide); marks on the room pictures of box B (waiting for Lucas's reaction to the redraw); QR and names (Lucas's decisions).
+
+## 13. Draft v0.8 (Dec 27, evening): who starts in front
+
+A look made after the results were opened, so exploratory and marked with a dagger on the poster. `figs/arena_front.py` rebuilds the run's
+scenes with the runner's own function (nothing is played), takes the scenes where the bar starts along the way to the goal (53 / 49 / 48 of 64)
+and counts success by which design starts at the end nearer the goal; every scene is played in both seat orders, so the two cases are the same
+scenes and robots. It writes `data/arena/arena_front.json` (needs the arena code: `--runner <crasni/arena>/experiments/arena`); `build.py:
+front_tokens()` makes the tokens `fr_*`.
+
+- A with B: 92 / 80 / 66 with A in front, 74 / 52 / 29 with B in front. A with D: 93 / 82 / 61 and 76 / 53 / 26. A in front of B does as well as A with A.
+- In front, a B robot ends the trip by hitting something in 9 / 29 / 50% of its trips, D in 9 / 28 / 50%, A in 2 / 4 / 10%; at the rear B 1 / 5 / 8%.
+- Counted twice: by the analysis worker and by a second script of the orchestrator, same numbers to the decimal.
+
+On the poster: the bullet "Who is in front?" (it took the place of "Score per partner", whose numbers stay in the table's "Worst family"
+column) and the dagger line in the small print. The team's reading of this (B's recipe does not change how B drives from the front; D does the
+same) is for Lucas and Ryan to word.

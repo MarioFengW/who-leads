@@ -209,11 +209,28 @@ def check_arena(folder: Path, inside: bool) -> None:
                 sys.exit(f"build: {task} {pair}: arena.csv gives {mean:.2f}, arena_stats.json {p['mean']:.2f}")
 
 
+def front_tokens(folder: Path, meta) -> dict[str, str]:
+    """Success by who starts at the front end of the bar (figs/arena_front.py; a look made after the results were opened)."""
+    names = ("fr_ab", "fr_ba", "fr_hit_A", "fr_hit_B", "fr_hit_D", "fr_scenes", "fr_of")
+    f = folder / "arena_front.json"
+    if not meta or not f.exists():
+        return {k: "(pending)" for k in names}
+    d = json.loads(f.read_text())
+    if any(d["source"][k] != meta["manifest"][k] for k in ("key", "commit", "config_sha256")):
+        sys.exit("build: arena_front.json was made from another arena than arena_meta.json")
+    tasks = list(d["pairs"])
+    per = lambda f: "&nbsp;/&nbsp;".join(str(round(f(t))) for t in tasks)
+    return {"fr_ab": per(lambda t: d["pairs"][t]["A in front of B"]["rate"]), "fr_ba": per(lambda t: d["pairs"][t]["B in front of A"]["rate"]),
+            "fr_scenes": "&nbsp;/&nbsp;".join(str(d["scenes_with_front"][t]) for t in tasks), "fr_of": str(meta["scenes_per_task"])} | {
+            f"fr_hit_{x}": per(lambda t: d["hits"][t][f"{x} at the front"]["rate"]) for x in "ABD"}
+
+
 def arena_tokens(folder: Path, figs: Path) -> dict[str, str]:
     """Draws the arena figures into `figs`; the texts that depend on whether there is data."""
     meta = fig_arena.draw(folder, figs)
     _, texts = fig_questions.draw(folder, figs)
     n = texts | {"arena_figs": figs.as_uri(), "watermark": "", "arena_state": PENDING, "draft_note": "The arena has no data yet."}
+    n |= front_tokens(folder, meta)
     if meta:
         n["arena_state"] = ("Success % &uarr;, mean &plusmn; s.d. over the row robot's training runs, both ends of the bar, "
                             f"{meta['scenes_per_task']} fresh scenes per task.")
