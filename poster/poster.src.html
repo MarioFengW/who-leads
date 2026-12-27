@@ -12,7 +12,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  width: 841mm; padding: 14mm 22mm 0 22mm;
+  width: 841mm; padding: 11mm 22mm 0 22mm;
   font-family: Lato, sans-serif; color: var(--ink); font-size: 34pt; line-height: 1.24;
 }
 p { margin: 0 0 4mm 0; }
@@ -20,10 +20,10 @@ b, strong { font-weight: 900; }
 .num { font-weight: 900; }
 
 /* header */
-header { display: grid; grid-template-columns: 1fr auto; gap: 14mm; align-items: end; }
+header { display: grid; grid-template-columns: 1fr auto; gap: 0 14mm; align-items: end; }
 h1 { font-size: 120pt; line-height: 0.95; margin: 0; font-weight: 900; color: var(--navy); letter-spacing: -1pt; }
 .sub { font-size: 58pt; line-height: 1.08; font-weight: 700; margin-top: 3mm; }
-.authors { font-size: 34pt; color: var(--ink2); margin-top: 4mm; }
+.authors { grid-column: 1 / -1; font-size: 34pt; color: var(--ink2); margin-top: 4mm; }
 .authors b { color: var(--ink); font-weight: 700; }
 .badge { display: grid; grid-template-columns: auto auto; gap: 8mm; align-items: end; }
 .qr, .logo { width: 56mm; height: 56mm; border: 1.5pt dashed var(--ink2); display: grid; place-items: center;
@@ -82,11 +82,11 @@ tr.ours { background: #eaf3fd; }
 
 footer { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12mm; margin-top: 9mm; background: var(--wash); padding: 7mm 10mm; }
 footer h3 { font-size: 40pt; margin: 0 0 2mm 0; font-weight: 900; }
-.fine { font-size: 22pt; color: var(--ink2); margin: 4mm 0 0 0; }
+.fine { font-size: 22pt; color: var(--ink2); margin: 4mm 0 0 0; line-height: 1.15; }
 .draft { position: absolute; top: 6mm; right: 22mm; font-size: 26pt; color: var(--crit); font-weight: 900; }
 
 /* v0.3: 12-column grid, sections sized by what they hold */
-main { grid-template-columns: repeat(12, 1fr); gap: 7mm 14mm; align-items: start; }
+main { grid-template-columns: repeat(12, 1fr); gap: 5mm 14mm; align-items: start; }
 .s3 { grid-column: span 3; } .s4 { grid-column: span 4; } .s5 { grid-column: span 5; }
 .s6 { grid-column: span 6; } .s7 { grid-column: span 7; } .s12 { grid-column: 1 / -1; }
 h2 .tag { display: inline-block; padding: 0 4mm; margin-right: 4mm; color: #fff; font-size: 40pt; border-radius: 2mm; vertical-align: 1mm; }
@@ -116,96 +116,184 @@ h2 .tag { display: inline-block; padding: 0 4mm; margin-right: 4mm; color: #fff;
 .key i { display: inline-block; width: 12mm; height: 8mm; vertical-align: -1.5mm; margin-right: 2.5mm; }
 .qs { list-style: none; margin: 0; padding: 0; }
 .qs li { padding: 2.5mm 0; border-bottom: 1pt solid var(--line); font-size: 32pt; line-height: 1.18; }
-.qs li b { display: block; }
 .big3 { display: grid; grid-template-columns: auto 1fr; gap: 2mm 6mm; align-items: baseline; margin: 2mm 0 3mm 0; }
 .big3 > b { font-size: 76pt; line-height: 0.95; color: var(--navy); }
 .big3 span { font-size: 31pt; line-height: 1.15; }
 .side { display: grid; grid-template-columns: 205mm 1fr; gap: 8mm; align-items: start; }
+
+/* v0.4 */
+.cases { display: grid; grid-template-columns: 1fr 1fr 1.22fr; gap: 4mm; align-items: end; text-align: center; font-size: 30pt; line-height: 1.12; }
+.cases svg { width: 88mm; display: block; margin: 0 auto; }
+.cases b { display: block; }
+.bad { color: var(--crit); font-weight: 700; } .ok { color: #08801a; font-weight: 700; }
+.setup { display: grid; grid-template-columns: 370mm 1fr; gap: 10mm; align-items: stretch; }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+.facts div { background: var(--wash); padding: 2.5mm 5mm; font-size: 30pt; line-height: 1.14; }
+.facts b { display: block; font-size: 34pt; }
+.box { border: 3pt solid; border-radius: 2mm; padding: 0 7mm 4mm 7mm; }
+.box.A { border-color: var(--orange); } .box.B { border-color: var(--blue); }
+.box h3 { margin: 0 -7mm 3mm -7mm; padding: 2mm 7mm; font-size: 40pt; line-height: 1.1; font-weight: 900; }
+.box.A h3 { background: #fdeadf; } .box.B h3 { background: #e3effc; }
+.box h3 .tag { display: inline-block; padding: 0 4mm; margin-right: 4mm; color: #fff; border-radius: 2mm; }
+.box p { font-size: 31pt; line-height: 1.18; margin: 0 0 2.5mm 0; }
+.box p.cap { font-size: 26pt; margin: 2mm 0 0 0; }
+.box table { margin-top: 1mm; } .box td, .box th { padding: 1.2mm 2mm; }
+.mix { display: flex; gap: 1mm; margin: 0 0 3mm 0; }
+.mix div { padding: 2mm 1mm; text-align: center; font-size: 27pt; line-height: 1.05; min-width: 0; }
+.mix b { font-size: 31pt; }
+.ink { box-shadow: inset 0 0 0 1pt var(--line); }
+.arow { display: grid; grid-template-columns: 560mm 1fr; gap: 9mm; align-items: start; margin-top: 3mm; }
+.arow .qs li { font-size: 30pt; padding: 1.8mm 0; line-height: 1.14; }
+.key i { height: 9mm; vertical-align: -2mm; background: #dbe8f8; }
+.key i.met { box-shadow: inset 0 0 0 0.8mm #dbe8f8, inset 0 0 0 1.5mm var(--ink); }
+.key i.root { outline: 2pt dashed var(--ink); outline-offset: -1.2mm; }
+.key i.two2 { box-shadow: inset 0 0 0 1.7mm var(--navy); }
+.arena .cap { margin: 1.5mm 0 0 0; } .arena .pend { margin-top: 2mm; padding: 1.5mm 5mm; }
+.bars { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; }
+.bars h3 { font-size: 34pt; margin: 0 0 1mm 0; font-weight: 900; line-height: 1.1; }
+.bars .g { font-size: 28pt; line-height: 1.1; margin-top: 2mm; }
+.hb { height: 8.5mm; display: grid; grid-template-columns: calc(var(--v) * 1.25mm) auto; gap: 2mm; align-items: center; justify-content: start; margin-top: 1mm; font-size: 28pt; font-weight: 900; line-height: 1; }
+.hb::before { content: ""; height: 100%; background: #8a8f98; border-radius: 0 1mm 1mm 0; }
+.hb.after::before { background: #6a4ce2; }
+.bars .key { margin-top: 2.5mm; gap: 2mm 6mm; }
+.bars .cap { margin: 2mm 0 0 0; font-size: 26pt; }
+.col { display: grid; gap: 5mm; }
+.demo { background: var(--navy); color: #fff; padding: 4mm 6mm; border-radius: 2mm; }
+.demo h2 { margin: 0 0 2mm 0; } .demo p { margin: 0; font-size: 30pt; line-height: 1.15; }
+.wm { position: absolute; left: 0; width: 841mm; text-align: center; font-size: 210pt; font-weight: 900; color: rgba(220,60,61,.13); transform: rotate(-14deg); z-index: 9; }
 </style>
 </head>
 <body>
-<div class="draft">DRAFT v0.3, not for print. The arena has no data yet.</div>
+<div class="draft">DRAFT v0.4, not for print. {{draft_note}}</div>
+{{watermark}}
 
 <header>
   <div>
     <h1>Who Leads?</h1>
     <div class="sub">Zero-shot coordination in two-robot carrying</div>
-    <div class="authors"><b>Lucas · Mario · Ryan · Sean</b> &nbsp;|&nbsp; Group 8 &nbsp;|&nbsp; Robot Perception and Learning 2026, National Taiwan University</div>
   </div>
   <div class="badge">
+    <div class="demo">
+      <h2>Live demo: take the other end</h2>
+      <p>Simulation only; no tests with people yet.</p>
+    </div>
     <div class="qr">QR</div>
   </div>
+  <div class="authors"><b>Lucas · Mario · Ryan · Sean</b> &nbsp;|&nbsp; Group 8 &nbsp;|&nbsp; Robot Perception and Learning 2026, National Taiwan University</div>
 </header>
 
 <div class="take">
   A robot that practised only with copies of itself succeeds <span class="hl">{{ctl_T1_own}}%</span> with its copy and
   <span class="hl">{{ctl_T1_str}}%</span> with a robot it has never met. Two of us built a cure, each in our own way.
-  Then every robot met every partner.
+  In the arena, every robot meets every partner.
 </div>
 
 <main>
 
 <section class="s7">
   <h2>Two robots, one bar, no talking</h2>
-  <div class="two" style="grid-template-columns: 205mm 1fr; gap: 9mm">
-    <div><img src="assets/hero.jpg" style="width:100%"><p class="cap" style="font-size:22pt;margin:1mm 0 0 0">Arms drawn for illustration.</p></div>
+  <div class="two" style="grid-template-columns: 120mm 1fr; gap: 9mm">
+    <img src="assets/hero.jpg" style="width:100%">
     <div>
-      <p>Each robot holds one end of a 1.8 m bar. It gets no message and never sees its partner: it feels the partner <b>only through the bar</b>.</p>
-      <p>Pull too hard and the grip lets go (22 N). If both insist, the bar drops. If both wait, nothing moves.</p>
+      <p>Each robot holds one end of a {{bar_m}} m bar. It gets no message and never sees its partner: it feels the partner <b>only through the bar</b>.</p>
       <p><b>Zero-shot coordination:</b> can it work with a partner it has never met, on the first try?</p>
-      <p class="cap">Three tasks: 1, 4 or 8 obstacles. Success = the bar rests at the goal within 45 s, nothing hit, nothing dropped.</p>
     </div>
   </div>
 </section>
 
 <section class="s5">
-  <h2>Two ways to prepare for a stranger</h2>
-  <div class="card B">
-    <h3>B &nbsp;Practise with many partners <span style="font-weight:400">(Lucas)</span></h3>
-    <p>Start from one self-trained robot; keep training it with two earlier robots, a scripted follower and its own mirror image. It keeps a 5 s memory of its own motion and wrist force, and learns to guess the partner's next move.</p>
+  <h2>Nobody is told who leads</h2>
+  <div class="cases">
+    <div><svg viewBox="0 0 160 100"><path d="M30 50L70 50" stroke="#333" stroke-width="6"/><path d="M90 50L130 50" stroke="#333" stroke-width="6"/><path d="M70 50l7 -9M90 50l-7 9" stroke="var(--crit)" stroke-width="5"/><rect x="12" y="40" width="26" height="20" rx="4" fill="var(--blue)"/><rect x="122" y="40" width="26" height="20" rx="4" fill="var(--orange)"/><path d="M25 38V18" stroke="var(--blue)" stroke-width="7"/><path d="M15 20H35L25 6Z" fill="var(--blue)"/><path d="M135 62V82" stroke="var(--orange)" stroke-width="7"/><path d="M125 80H145L135 94Z" fill="var(--orange)"/></svg><b>Both lead</b><span class="bad">✗ bar torn loose</span></div>
+    <div><svg viewBox="0 0 160 100"><path d="M30 50L130 50" stroke="#333" stroke-width="6"/><rect x="12" y="40" width="26" height="20" rx="4" fill="var(--blue)"/><rect x="122" y="40" width="26" height="20" rx="4" fill="var(--orange)"/></svg><b>Both wait</b><span class="bad">✗ nothing moves</span></div>
+    <div><svg viewBox="0 0 160 100"><path d="M30 66L130 66" stroke="#333" stroke-width="6"/><rect x="12" y="56" width="26" height="20" rx="4" fill="var(--blue)"/><rect x="122" y="56" width="26" height="20" rx="4" fill="var(--orange)"/><path d="M25 54V42" stroke="var(--blue)" stroke-width="5"/><path d="M15 44H35L25 30Z" fill="var(--blue)"/><path d="M135 54V24" stroke="var(--orange)" stroke-width="7"/><path d="M125 26H145L135 12Z" fill="var(--orange)"/><circle cx="80" cy="22" r="11" fill="none" stroke="var(--good)" stroke-width="6"/><circle cx="80" cy="22" r="3.5" fill="var(--good)"/><path d="M80 58V42" stroke="#999" stroke-width="3" stroke-dasharray="5 4"/></svg><b>One leads, one follows</b><span class="ok">✓ goal reached</span></div>
   </div>
-  <div class="card A">
-    <h3>A &nbsp;Learn both roles <span style="font-weight:400">(Ryan)</span></h3>
-    <p>Train from scratch with scripted partners that lead, wait, hesitate and change role mid-carry. Rewards: do not push against a partner who leads; do not idle when nobody leads.</p>
-  </div>
-  <p style="font-size:31pt;margin:0"><b>Controls.</b> <b>D</b> practised only with itself. <b>C</b> only ever led a passive partner. All four: same robot, same senses, PPO; 4 training runs each (C: 2).</p>
 </section>
 
-<section class="s12 arena" style="border-top-width:6pt">
-  <h2>The arena: every robot meets every partner</h2>
-  <div class="agrid">
-    <div class="mats">
-      <div class="mat"><div class="t">1 obstacle</div><div></div><div class="h">A</div><div class="h">B</div><div class="h">C</div><div class="h">D</div><div class="h" style="align-self:center">A</div><div class="c d"></div><div class="c x"></div><div class="c"></div><div class="c"></div><div class="h" style="align-self:center">B</div><div class="c x"></div><div class="c d"></div><div class="c"></div><div class="c"></div><div class="h" style="align-self:center">C</div><div class="c"></div><div class="c"></div><div class="c d"></div><div class="c"></div><div class="h" style="align-self:center">D</div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c d"></div></div>
-      <div class="mat"><div class="t">4 obstacles</div><div></div><div class="h">A</div><div class="h">B</div><div class="h">C</div><div class="h">D</div><div class="h" style="align-self:center">A</div><div class="c d"></div><div class="c x"></div><div class="c"></div><div class="c"></div><div class="h" style="align-self:center">B</div><div class="c x"></div><div class="c d"></div><div class="c"></div><div class="c"></div><div class="h" style="align-self:center">C</div><div class="c"></div><div class="c"></div><div class="c d"></div><div class="c"></div><div class="h" style="align-self:center">D</div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c d"></div></div>
-      <div class="mat"><div class="t">8 obstacles</div><div></div><div class="h">A</div><div class="h">B</div><div class="h">C</div><div class="h">D</div><div class="h" style="align-self:center">A</div><div class="c d"></div><div class="c x"></div><div class="c"></div><div class="c"></div><div class="h" style="align-self:center">B</div><div class="c x"></div><div class="c d"></div><div class="c"></div><div class="c"></div><div class="h" style="align-self:center">C</div><div class="c"></div><div class="c"></div><div class="c d"></div><div class="c"></div><div class="h" style="align-self:center">D</div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c d"></div></div>
+<section class="s12" style="border:0;padding:0">
+  <div class="setup">
+    <img src="assets/scenes_half.svg" style="width:370mm">
+    <div class="facts">
+      <div><b>Senses</b>own motion and wrist force, the bar, the goal, obstacles within {{see_m}} m</div>
+      <div><b>Never sees</b>the partner, its plan or its role; no messages</div>
+      <div><b>Success</b>the bar rests at the goal within {{limit_s}}&nbsp;s</div>
+      <div><b>Failure</b>a grip lets go (above {{grip_N}} N), a collision, or time runs out</div>
     </div>
+  </div>
+</section>
+
+<section class="s12">
+  <h2>Two designs, trained apart <span style="font-size:31pt;font-weight:400;color:var(--ink2)">&nbsp; by two of us, each with our own method; both learn with PPO in simulation</span></h2>
+  <div class="two" style="gap:12mm; align-items:stretch">
+    <div class="box A">
+      <h3><span class="tag tA">A</span>Learn both roles <span style="font-weight:400">(Ryan)</span></h3>
+      <p>From scratch, with scripted partners; most change role mid-carry:</p>
+      <div class="mix">
+        <div style="flex:{{mix_firm}};background:#f47230"><b>{{mix_firm}}%</b> lead<br>firmly</div>
+        <div style="flex:{{mix_gentle}};background:#f9a77f"><b>{{mix_gentle}}%</b> lead gently<br>or in taps</div>
+        <div style="flex:{{mix_passive}};background:#fcd3be"><b>{{mix_passive}}%</b> passive;<br>half take over later</div>
+        <div style="flex:{{mix_hesitate}};background:#fdeadf"><b>{{mix_hesitate}}%</b><br>hesitate</div>
+      </div>
+      <p><b>Penalties:</b> pushing against a partner who leads; idling when nobody leads.</p>
+      <table>
+        <thead><tr><th class="name">own test, % ↑</th><th>leads</th><th>follows</th><th>leader changes twice</th></tr></thead>
+        <tbody>
+          <tr><td class="name"><b>A</b> &nbsp;both roles</td><td class="best">{{r_leads}} <span class="sd">±{{r_leads_sd}}</span></td><td class="best">{{r_follows}} <span class="sd">±{{r_follows_sd}}</span></td><td class="best">{{r_twice}} <span class="sd">±{{r_twice_sd}}</span></td></tr>
+          <tr><td class="name"><b>C</b> &nbsp;control: only ever led</td><td>{{r_led_leads}} <span class="sd">±{{r_led_leads_sd}}</span></td><td>{{r_led_follows}} <span class="sd">±{{r_led_follows_sd}}</span></td><td>{{r_led_twice}} <span class="sd">±{{r_led_twice_sd}}</span></td></tr>
+        </tbody>
+      </table>
+      <p class="cap">Unseen rooms, script kinds known from training, {{r_games}} games per run and script; mean ± s.d. over {{r_runs}} runs (C: {{r_led_runs}}). Follows = takes the partner's way; others = success.</p>
+      <p style="margin:2.5mm 0 1mm 0"><b>Variety alone fails:</b> leads {{r_var_leads}}%, follows {{r_var_follows}}% (development rooms, {{r_var_runs}} runs).</p>
+      <p style="margin:0"><b>It reacts to what it feels:</b> it yields in {{r_yields}}% of pushes. Replay the games where it yields with a passive partner's force and motion: {{r_yields_fake}}%.</p>
+    </div>
+    <div class="box B">
+      <h3><span class="tag tB">B</span>Practise with many partners <span style="font-weight:400">(Lucas)</span></h3>
+      <p>Keep training one self-trained robot, in {{b_lanes}} rooms at a time:</p>
+      <div class="mix">
+        <div style="flex:{{b_lanes_own}};background:#74aeee"><b>{{b_lanes_own}}</b> with its own copy,<br>half the trips mirrored</div>
+        <div style="flex:{{b_lanes_robots}};background:#a6ccf5"><b>{{b_lanes_robots}}</b> two earlier<br>robots</div>
+        <div style="flex:{{b_lanes_script}};flex-basis:22mm;background:#dbe9fb"><b>{{b_lanes_script}}</b> scripted<br>follower</div>
+      </div>
+      <p><b>Also:</b> a {{b_memory_s}} s memory of its own motion and wrist force; it learns to guess the partner's next move.</p>
+      <table>
+        <thead><tr><th class="name">own test, success % ↑</th><th>own copy<br>1 obst.</th><th>never met<br>1 obst.</th><th>never met<br>4 obst.</th><th>never met<br>8 obst.</th></tr></thead>
+        <tbody>
+          <tr><td class="name"><b>B</b> &nbsp;many partners</td><td>{{ours_T1_own}} <span class="sd">±{{ours_T1_own_sd0}}</span></td><td class="best">{{ours_T1_str}} <span class="sd">±{{ours_T1_str_sd0}}</span></td><td class="best">{{ours_T4_str}} <span class="sd">±{{ours_T4_str_sd0}}</span></td><td class="best">{{ours_T8_str}} <span class="sd">±{{ours_T8_str_sd0}}</span></td></tr>
+          <tr><td class="name"><b>D</b> &nbsp;control: only itself</td><td class="best">{{ctl_T1_own}} <span class="sd">±{{ctl_T1_own_sd0}}</span></td><td>{{ctl_T1_str}} <span class="sd">±{{ctl_T1_str_sd0}}</span></td><td>{{ctl_T4_str}} <span class="sd">±{{ctl_T4_str_sd0}}</span></td><td>{{ctl_T8_str}} <span class="sd">±{{ctl_T8_str_sd0}}</span></td></tr>
+        </tbody>
+      </table>
+      <p class="cap">Held-out learned robots; mean ± s.d. over {{ours_T1_str_n}} runs. <b>Not comparable with A's test.</b></p>
+      <p style="margin:2.5mm 0 0 0"><b>The average hides the partner:</b> with 1 obstacle B gets {{ours_val_hi}}% with one of the four held-out robots and {{ours_val_lo}}% with another, where D gets {{ctl_val_at_lo}}%.</p>
+    </div>
+  </div>
+</section>
+
+<section class="s12 arena">
+  <h2>The arena: every robot meets every partner</h2>
+  <img src="{{arena_figs}}/arena4.svg" style="width:776mm">
+  <div class="key">
+    <span><i></i>never met: zero-shot</span>
+    <span><i class="root"></i>grew from the same robot: not zero-shot</span>
+    <span><i class="met"></i>met in training: not zero-shot</span>
+    <span><i class="two2"></i>the two designs meet</span>
+  </div>
+  <div class="arow">
+    <img src="{{arena_figs}}/arena_strip_all.svg" style="width:560mm">
     <ul class="qs">
       <li><b>What does a stranger cost?</b> A with B, against A with A and B with B.</li>
-      <li><b>Skill or teamwork?</b> Where each robot can finish with a neutral partner and the pair still fails, the failure is teamwork.</li>
-      <li><b>Nobody is told: who leads?</b> When the two want different sides of an obstacle, whose side is taken.</li>
+      <li><b>Skill or teamwork?</b> If each can finish with a neutral partner and the pair still fails, it is teamwork.</li>
+      <li><b>Who leads?</b> When the two want different sides of an obstacle, whose side is taken.</li>
     </ul>
   </div>
-  <div class="strip">
-    <div></div><div class="g" style="grid-column:2/6">learned robots</div><div class="g" style="grid-column:6/10">scripted: roles (Ryan)</div><div class="g" style="grid-column:10/13">B's practice partners</div><div class="g">never met<br>by anyone</div>
-    <div></div><div class="h">A</div><div class="h">B</div><div class="h">C</div><div class="h">D</div><div class="h">leads</div><div class="h">follows</div><div class="h">follow, lead,<br>follow</div><div class="h">lead, follow,<br>lead</div><div class="h">follower<br>script</div><div class="h">firm<br>script</div><div class="h">two earlier<br>robots</div><div class="h">held-out<br>robots</div>
-    <div class="r">A  both roles</div><div class="c d"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c m"></div><div class="c m"></div><div class="c m"></div><div class="c m"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
-    <div class="r">B  many partners</div><div class="c"></div><div class="c d"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c m"></div><div class="c"></div><div class="c m"></div><div class="c"></div>
-    <div class="r">C  only led</div><div class="c"></div><div class="c"></div><div class="c d"></div><div class="c"></div><div class="c"></div><div class="c m"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
-    <div class="r">D  only itself</div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c d"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
-  </div>
-  <div class="key">
-    <span><i style="background:#e9edf3"></i>never met in training: the zero-shot cells</span>
-    <span><i style="background:repeating-linear-gradient(45deg,#dfe4ec 0 2mm,#fff 2mm 4mm);outline:1pt solid #c3cad6"></i>practised with this kind: shown, not compared</span>
-    <span><i style="background:#d5dbe5"></i>another training run of the same robot</span>
-  </div>
-  <div class="pend" style="margin-top:4mm">PENDING: no arena data yet. Cells will hold success rates (mean over all training runs, both ends of the bar), one picture per task. Fresh scenes, every run included, code fixed before the single run.</div>
+  <p class="cap">{{arena_state}} Lower table: mean of the three tasks. *Only scenes with a choice of side. Own copies left out. Held-out robots are validation robots. An extra comparison, outside Lucas's registered plan; its 8 obstacles are not that plan's test.</p>
 </section>
 
-<section class="s6">
+<div class="s6 col">
+<section>
   <h2><span class="tag tB">B</span>What the varied partners buy</h2>
   <table>
     <thead>
-      <tr class="grp"><th></th><th colspan="5">practises with / has</th><th colspan="3">success with never-met partners ↑</th></tr>
+      <tr class="grp"><th></th><th colspan="5">practises with / has</th><th colspan="3">never-met partners, % ↑</th></tr>
       <tr><th class="name">recipe</th><th>earlier<br>robots</th><th>scripted<br>partners</th><th>own<br>mirror</th><th>guess<br>head</th><th>memory</th>
           <th>1 obst.</th><th>4 obst.</th><th>8 obst.</th></tr>
     </thead>
@@ -213,28 +301,42 @@ h2 .tag { display: inline-block; padding: 0 4mm; margin-right: 4mm; color: #fff;
 {{ablation_rows}}
     </tbody>
   </table>
-  <p class="cap" style="margin-top:2mm">% of trips, mean ± s.d. over 4 training runs; bold best, underlined second. On fresh scenes: {{ours_T1_str_k9}}% against {{ctl_T1_str_k9}}% (1 obstacle), {{ours_T4_str_k9}}% against {{ctl_T4_str_k9}}% (4). From a second starting robot: {{p65_T1_str}}% and {{p65_T4_str}}% with the recipe, {{b65_T1_str}}% and {{b65_T4_str}}% without (2 runs).</p>
-  <img src="figs/out/partners2.svg" style="width:370mm; margin-top:3mm">
-  <p style="margin:0"><b>Who the stranger is decides the score</b> (1 obstacle, %). D beats B on P4, P6 and P7; adding a partner of P6's kind to B's training gives {{b66_fam_s64}}% on P6.</p>
+  <p class="cap" style="margin-top:2mm">% of trips, mean ± s.d. over {{ours_T1_str_n}} training runs; bold best, underlined second. On fresh scenes: {{ours_T1_str_k9}}% against {{ctl_T1_str_k9}}% (1 obstacle), {{ours_T4_str_k9}}% against {{ctl_T4_str_k9}}% (4). From a second starting robot: {{p65_T1_str}}% and {{p65_T4_str}}% with the recipe, {{b65_T1_str}}% and {{b65_T4_str}}% without ({{b65_runs}} runs).</p>
 </section>
 
-<section class="s6">
-  <h2><span class="tag tA">A</span>One policy, both roles</h2>
-  <div class="side">
-    <img src="figs/out/roles.svg" style="width:205mm">
+<section>
+  <h2>Still open</h2>
+  <ul class="tick open">
+    <li><span><b>Very different partners:</b> near 0% on average for every recipe of B we tested.</span></li>
+    <li><span><b>Eight obstacles:</b> of {{t8_arms}} set-ups, the best averages {{t8_own_best}}% with its own copy.</span></li>
+  </ul>
+</section>
+</div>
+
+<div class="s6 col">
+<section>
+  <h2>Same question, other tasks</h2>
+  <div class="bars">
     <div>
-      <div class="big3">
-        <b>{{r_twice}}%</b><span>still arrive when the <b>leader changes twice</b> in one carry</span>
-        <b>{{r_led_twice}}%</b><span>for the robot that only ever led (C); {{r_fol_twice}}% for a script that only follows</span>
-      </div>
-      <p class="cap">Unseen rooms, 4 training runs (dots; C: 2), 288 games per run and partner script. 95% interval for {{r_twice}}%: {{r_twice_lo}} to {{r_twice_hi}}.</p>
+      <h3>A handover (Mario)</h3>
+      <div class="g">giver stays and waits</div>
+      <div class="hb" style="--v:{{ho_stay_a}}">{{ho_stay_a}}%</div><div class="hb after" style="--v:{{ho_stay_b}}">{{ho_stay_b}}%</div>
+      <div class="g">giver comes closer</div>
+      <div class="hb" style="--v:{{ho_come_a}}">{{ho_come_a}}%</div><div class="hb after" style="--v:{{ho_come_b}}">{{ho_come_b}}%</div>
+      <div class="key"><span><i style="background:#8a8f98"></i>one kind of giver</span><span><i style="background:#6a4ce2"></i>varied givers</span></div>
+      <p class="cap">Trained on demonstrations. {{ho_trips}} trials per bar.</p>
+    </div>
+    <div>
+      <h3>Two arms carry a pot (Sean)</h3>
+      <div class="g">mean over eight partners</div>
+      <div class="hb" style="--v:{{pot_a}}">{{pot_a}}%</div><div class="hb after" style="--v:{{pot_b}}">{{pot_b}}%</div>
+      <div class="key"><span><i style="background:#8a8f98"></i>imitation</span><span><i style="background:#6a4ce2"></i>then RL</span></div>
+      <p class="cap">{{pot_runs}} training runs, {{pot_trips}} trials per bar.</p>
     </div>
   </div>
-  <p style="margin-top:2mm"><b>Variety alone was not enough.</b> With varied partners and nothing else the policy flipped from only leading to only following: leads {{r_var_leads}}%, follows {{r_var_follows}}% (2 runs). A small penalty for idling when nobody leads, plus four times the data, gave both: {{r_both_leads}}% and {{r_both_follows}}% (4 runs; development rooms).</p>
-  <p><b>It reacts to what it feels.</b> It yields in {{r_yields}}% of pushes. Replay the games where it yields, feeding it a passive partner's force and motion: it yields in {{r_yields_fake}}% of them.</p>
 </section>
 
-<section class="s5">
+<section>
   <h2>What we learned</h2>
   <ul class="tick do">
     <li><span><b>Self-practice does not transfer:</b> fine with a copy, lost with a stranger.</span></li>
@@ -242,25 +344,12 @@ h2 .tag { display: inline-block; padding: 0 4mm; margin-right: 4mm; color: #fff;
     <li><span><b>For A they are not enough:</b> it also needs a reason to act on what it feels.</span></li>
     <li><span><b>Score per partner,</b> not one average.</span></li>
   </ul>
+  <div class="pend" style="margin-top:2mm">SLOT: the arena's conclusions, chosen by the rule written before the run.</div>
 </section>
-
-<section class="s4">
-  <h2>Still open</h2>
-  <ul class="tick open">
-    <li><span><b>Very different partners:</b> near 0% on average for every recipe of B we tested.</span></li>
-    <li><span><b>Eight obstacles:</b> of {{t8_arms}} training set-ups, the best averages {{t8_own_best}}% with its own copy. B collides in {{ours_T8_hit}}% of trips with strangers, {{ours_T8_hit_own}}% with its copy.</span></li>
-    <li><span><b>Real robots, people:</b> simulation only.</span></li>
-  </ul>
-</section>
-
-<section class="s3">
-  <h2>Same question, other tasks</h2>
-  <p style="font-size:31pt"><b>Two arms carry a pot</b> (Sean): RL after imitation, {{pot_a}}% → {{pot_b}}%.</p>
-  <p style="font-size:31pt"><b>A handover</b> (Mario): a receiver trained on varied givers, {{ho_come_a}}% → {{ho_come_b}}% for one giver type.</p>
-</section>
+</div>
 
 </main>
-<p class="fine">MuJoCo, PPO. B and D continue from one starting robot; A and C start from scratch. B, D: 4, 2, 3 held-out robots (1, 4, 8 obstacles) and mirrors, validation scenes (P5-P10: training-side robots, other scenes, last checkpoint). A, C: scripts, unseen rooms. Test partners stay closed; test scene layouts were used before (self-play ending some runs; six test-side robots, Dec 19-20). Models: TidyBot (MIT), Kinova Gen3 (BSD-3), Robotiq 2F-85 (BSD-2).</p>
+<p class="fine">MuJoCo, PPO; the arms are drawn for illustration. B and D continue from one starting robot; A and C start from scratch. B, D: {{val_T1}}, {{val_T4}}, {{val_T8}} held-out robots (1, 4, 8 obstacles) and mirrors, validation scenes ("very different": training-side robots, other scenes, last checkpoint). A, C: scripts, unseen rooms. Test partners stay closed; test scene layouts were used before (self-play ending some runs; six test-side robots, Dec 19-20). Models: TidyBot (MIT), Kinova Gen3 (BSD-3), Robotiq 2F-85 (BSD-2).</p>
 
 </body>
 </html>

@@ -2,11 +2,18 @@
 check the result. Every number on the poster comes from data/pairs.csv through figs/agg.py or
 from NUMBERS_FIXED below (results of teammates, each with its source).
 
-    python poster/build.py            # writes poster/out/poster.html, .pdf, preview.png
+    python poster/build.py            # writes poster/out/poster.pdf, preview-1.png
+    python poster/build.py --arena DIR --out DIR2   # arena files from another folder (rehearsal)
+
+The arena section is drawn from data/arena/ (arena.csv, arena_meta.json, arena_sides.csv). While that
+folder has no arena.csv the figures have empty cells and the section says so. Simulated files
+(arena_meta.json with "SIMULATED": true) are refused without --out, and the sheet is watermarked.
 """
 
 from __future__ import annotations
 
+import argparse
+import csv
 import json
 import re
 import statistics
@@ -17,6 +24,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "figs"))
+import fig_arena  # noqa: E402
 from agg import AUDIT, CONFIRM, EXAM, by_family, load, outcome_mix, per_seed  # noqa: E402
 
 OUT = HERE / "out"
@@ -30,6 +38,13 @@ NUMBERS_FIXED = {
     # Sean, pot carry with two arms, 3 seeds: origin/S3an0211/coop-lift-robofactory (6c383c6)
     # experiments/coop_lift/RESULTS.md, table "BC-13 ... 64 +- 1%" and "RL ... 89 +- 2%"
     "pot_a": "64", "pot_b": "89",
+    # same file: 3 seeds, 8 partners, "n = 30 per partner"
+    "pot_runs": "3", "pot_trips": "720",
+    # Mario, same file as above (origin/main 1751b60): 3 receiver x 3 giver seeds x 100 episodes per cell
+    "ho_trips": "900",
+    # Lucas, training command of B (V3_MB_keep_s*/cmd.txt, read in orch/arena_info/ARENA_INFO.md section 1):
+    # 16 lanes = 4 with an earlier robot, 2 with the script "easy", the rest with its own copy; --reader 5
+    "b_lanes": "16", "b_lanes_own": "10", "b_lanes_robots": "4", "b_lanes_script": "2", "b_memory_s": "5",
 }
 
 ARMS = {"ctl": "PL_B", "ours": "keep", "v1": "LGM_B", "plain": "plain", "nomem": "nomem", "nopool": "nopool"}
@@ -47,6 +62,7 @@ def numbers() -> dict[str, str]:
                 n[f"{tag}_{task}_{w}"] = f"{statistics.mean(v):.0f}"
                 n[f"{tag}_{task}_{w}_1"] = f"{statistics.mean(v):.1f}"
                 n[f"{tag}_{task}_{w}_sd"] = f"{statistics.stdev(v):.1f}" if len(v) > 1 else "-"
+                n[f"{tag}_{task}_{w}_sd0"] = f"{statistics.stdev(v):.0f}" if len(v) > 1 else "-"
                 n[f"{tag}_{task}_{w}_n"] = str(len(v))
     # eight obstacles, own pair: the best mean over training runs among every recipe scored on key 8
     t8 = {}
@@ -62,6 +78,9 @@ def numbers() -> dict[str, str]:
             v = list(per_seed(rows, arm, task, "partners").values())
             assert len(v) == k, (arm, task, v)
             n[f"{tag}_{task}_str"] = f"{statistics.mean(v):.0f}"
+        n[f"{tag}_runs"] = str(k)
+    for task in ("T1", "T4", "T8"):  # held-out robots per task
+        n[f"val_{task}"] = str(len(set(by_family(rows, "keep", task, EXAM)) - {"own"}))
     for tag in ("ctl", "ours", "v1"):  # fresh scenes (key 9); 4 runs each or no number
         for task in ("T1", "T4"):
             v = list(per_seed(rows, ARMS[tag], task, "partners", sources=CONFIRM).values())
@@ -79,6 +98,14 @@ def numbers() -> dict[str, str]:
         t: {**by_family(rows, ARMS[t], "T1", EXAM), **by_family(rows, ARMS[t], "T1", AUDIT, marks=("48",))}
         for t in ("ctl", "ours")
     }
+    # box B: the lowest and highest of the four validation robots, and the control on the lowest one
+    val = {t: {p: v for p, v in by_family(rows, ARMS[t], "T1", EXAM).items() if p != "own"} for t in ("ctl", "ours")}
+    assert len(val["ours"]) == 4, val
+    lo, hi = (f(val["ours"], key=lambda p: val["ours"][p][0]) for f in (min, max))
+    better = [p for p in val["ours"] if val["ctl"][p][0] > val["ours"][p][0]]
+    assert better == [lo], better  # "on one of them D does better"
+    n["ours_val_lo"], n["ours_val_hi"] = f"{val['ours'][lo][0]:.0f}", f"{val['ours'][hi][0]:.0f}"
+    n["ctl_val_at_lo"] = f"{val['ctl'][lo][0]:.0f}"
     v, k = by_family(rows, "b66", "T1", AUDIT, marks=("48",))["s64"]
     assert k == 4, k
     n["b66_fam_s64"] = f"{v:.0f}"
@@ -90,11 +117,11 @@ def numbers() -> dict[str, str]:
 
 # recipe, label, (earlier robots, scripted partners, own mirror, guess head, memory)
 ABLATION = [
-    ("PL_B", "Itself only (control)", (0, 0, 0, 0, 0)),
+    ("PL_B", "D  itself only", (0, 0, 0, 0, 0)),
     ("nopool", "No earlier robots", (0, 1, 1, 1, 1)),
     ("plain", "Varied partners", (1, 1, 1, 0, 0)),
     ("nomem", "+ guess head", (1, 1, 1, 1, 0)),
-    ("keep", "+ memory = ours", (1, 1, 1, 1, 1)),
+    ("keep", "+ memory = B", (1, 1, 1, 1, 1)),
 ]
 
 
@@ -140,6 +167,7 @@ def ryan_numbers() -> dict[str, str]:
     by = {r[0]: r for r in d["journey_stage2"]["rows"]}  # development rooms: arm -> row, leads / follows at 7, 8
     for tag, arm in (("r_var", "S2P"), ("r_both", "S2IB")):
         n[f"{tag}_leads"], n[f"{tag}_follows"] = pct(by[arm][7]), pct(by[arm][8])
+        n[f"{tag}_runs"] = str(by[arm][1])
     # the values Ryan's CONTEXT.md prints; a mismatch means the copy or the reading is wrong
     want = {"r_leads": "70", "r_follows": "75", "r_twice": "43", "r_twice_lo": "37", "r_twice_hi": "50",
             "r_led_leads": "47", "r_led_follows": "3", "r_led_twice": "9", "r_fol_leads": "0",
@@ -147,33 +175,93 @@ def ryan_numbers() -> dict[str, str]:
             "r_var_leads": "1", "r_var_follows": "68", "r_both_leads": "60", "r_both_follows": "71"}
     bad = {k: (n[k], v) for k, v in want.items() if n[k] != v}
     assert not bad, bad
+    n.update(ryan_facts(d))
+    # spread over his training runs, from his per-run file; the means must be the ones above
+    per = {(r["arm"], r["seed"], r["partner_script"]): r for r in
+           csv.DictReader((HERE / "data" / "rolecarry" / "final_by_seed.csv").open())}
+    for tag, arm in (("r", "P5H"), ("r_led", "B640x4")):
+        seeds = sorted({s for a, s, _ in per if a == arm})
+        n[f"{tag}_runs"] = str(len(seeds))
+        for what, cols in (("leads", (("follower", "success"), ("leader>follower", "success"))),
+                           ("follows", (("detour_strong", "took_partners_way"),)), ("twice", (("F>L>F", "success"),))):
+            v = [100 * statistics.mean(float(per[arm, s, script][col]) for script, col in cols) for s in seeds]
+            assert abs(statistics.mean(v) - float(n[f"{tag}_{what}"])) < 0.6, (tag, what, v)
+            n[f"{tag}_{what}_sd"] = f"{statistics.stdev(v):.0f}"
     return n
 
 
+def ryan_facts(d: dict) -> dict[str, str]:
+    """The shared set-up and A's training partners, from his setup, method and evaluation blocks."""
+    s, mix = d["setup"], d["method"]["partner_mix"]
+    n = {"bar_m": s["bar_m"], "limit_s": s["time_limit_s"], "grip_N": s["wrist_limit_N"], "see_m": s["obstacle_range_m"],
+         "r_games": d["evaluation"]["episodes_per_seed_and_row"]}
+    # Half of the leading partners are firm, half gentle or tapping: src/who_leads/rolecarry/partners.py,
+    # pool "axis" (`LEADER if rng.random() < 0.5 else STEER`), the pool in all four P5H config.json
+    n["mix_firm"] = n["mix_gentle"] = pct(mix["leads"] / 2)
+    n["mix_passive"], n["mix_hesitate"] = pct(mix["passive"]), pct(mix["hesitates"])
+    assert mix["share of passive partners who take over later"] == 0.5  # "half take over later"
+    return {k: str(v) for k, v in n.items()}
+
+
+PENDING = ('<b class="bad">PENDING: no arena data yet.</b> Every cell will hold success %, mean &plusmn; s.d. over the row '
+           "robot's training runs.")
+
+
+def arena_tokens(folder: Path, figs: Path) -> dict[str, str]:
+    """Draws the arena figures into `figs`; the texts that depend on whether there is data."""
+    meta = fig_arena.draw(folder, figs)
+    n = {"arena_figs": figs.as_uri(), "watermark": "", "arena_state": PENDING, "draft_note": "The arena has no data yet."}
+    if meta:
+        n["arena_state"] = ("Success %, mean &plusmn; s.d. over the row robot's training runs, both ends of the bar, "
+                            f"{meta['scenes_per_task']} fresh scenes per task; every run counts.")
+        n["draft_note"] = "Arena filled in."
+        if meta.get("SIMULATED"):
+            n["draft_note"] = "SIMULATED ARENA DATA, layout rehearsal."
+            n["watermark"] = "".join(f'<div class="wm" style="top:{y}mm">SIMULATED DATA</div>' for y in (330, 620, 930))
+    return n
+
+
+def body_mm(pdf: Path) -> float:
+    """Where the last line of text ends on the sheet, in mm."""
+    t = subprocess.run(["pdftotext", "-bbox", str(pdf), "-"], check=True, capture_output=True, text=True).stdout
+    return max(float(y) for y in re.findall(r'<word [^>]*yMax="([\d.]+)"', t)) * 25.4 / 72
+
+
 def main() -> None:
-    OUT.mkdir(exist_ok=True)
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--arena", type=Path, default=fig_arena.DATA)
+    ap.add_argument("--out", type=Path)
+    a = ap.parse_args()
+    out = (a.out or OUT).resolve()
+    meta = a.arena / "arena_meta.json"
+    if meta.exists() and json.loads(meta.read_text()).get("SIMULATED") and (a.out is None or out.is_relative_to(HERE)):
+        sys.exit("build: simulated arena data needs --out DIR outside poster/")
+    out.mkdir(parents=True, exist_ok=True)
     n = numbers()
     n.update(ryan_numbers())
+    n.update(arena_tokens(a.arena, out / "figs" if a.out else HERE / "figs" / "out"))
     n["ablation_rows"], n["nopool_runs"] = ablation(load())
-    (OUT / "numbers.json").write_text(json.dumps(n, indent=1, sort_keys=True))
+    (out / "numbers.json").write_text(json.dumps(n, indent=1, sort_keys=True))
     src = (HERE / "poster.src.html").read_text()
     missing = sorted({k for k in re.findall(r"\{\{(\w+)\}\}", src) if k not in n})
     if missing:
         sys.exit(f"build: numbers not defined: {missing}")
     html = re.sub(r"\{\{(\w+)\}\}", lambda m: n[m.group(1)], src)
-    (HERE / "poster.html").write_text(html)  # next to assets/ and figs/ so relative paths work
-    pdf = OUT / "poster.pdf"
+    html = html.replace("<head>", f'<head><base href="{HERE.as_uri()}/">')  # assets/ relative to the source
+    page = out / "poster.html"
+    page.write_text(html)
+    pdf = out / "poster.pdf"
     subprocess.run(
         ["google-chrome", "--headless=new", "--no-sandbox", "--disable-gpu", "--no-pdf-header-footer",
-         f"--print-to-pdf={pdf}", (HERE / "poster.html").as_uri()],
+         f"--print-to-pdf={pdf}", page.as_uri()],
         check=True, capture_output=True,
     )
     info = subprocess.run(["pdfinfo", str(pdf)], check=True, capture_output=True, text=True).stdout
     pages = int(re.search(r"Pages:\s+(\d+)", info).group(1))
     size = re.search(r"Page size:\s+([\d.]+) x ([\d.]+)", info)
     w, h = float(size.group(1)), float(size.group(2))
-    print(f"pages {pages}, size {w:.0f} x {h:.0f} pt (A0 is 2384 x 3370)")
-    subprocess.run(["pdftoppm", "-png", "-r", "20", "-f", "1", "-l", "1", str(pdf), str(OUT / "preview")], check=True)
+    print(f"pages {pages}, size {w:.0f} x {h:.0f} pt (A0 is 2384 x 3370); last text line ends at {body_mm(pdf):.0f} of 1189 mm")
+    subprocess.run(["pdftoppm", "-png", "-r", "20", "-f", "1", "-l", "1", str(pdf), str(out / "preview")], check=True)
     if pages != 1 or abs(w - 2384) > 2 or abs(h - 3370) > 2:
         sys.exit("build: FAILED the page check (content overflows the sheet or the size is wrong)")
 
