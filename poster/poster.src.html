@@ -82,7 +82,7 @@ tr.ours { background: #eaf3fd; }
 
 footer { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12mm; margin-top: 9mm; background: var(--wash); padding: 7mm 10mm; }
 footer h3 { font-size: 40pt; margin: 0 0 2mm 0; font-weight: 900; }
-.fine { font-size: 22pt; color: var(--ink2); margin: 4mm 0 0 0; line-height: 1.15; }
+.fine { font-size: 22pt; color: var(--ink2); margin: 3mm 0 0 0; line-height: 1.12; }
 .draft { position: absolute; top: 6mm; right: 22mm; font-size: 26pt; color: var(--crit); font-weight: 900; }
 
 /* v0.3: 12-column grid, sections sized by what they hold */
@@ -122,14 +122,15 @@ h2 .tag { display: inline-block; padding: 0 4mm; margin-right: 4mm; color: #fff;
 .side { display: grid; grid-template-columns: 205mm 1fr; gap: 8mm; align-items: start; }
 
 /* v0.4 */
+main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { padding: 1mm 2mm; } .low ul.tick li { padding: .8mm 0; }
 .cases { display: grid; grid-template-columns: 1fr 1fr 1.22fr; gap: 4mm; align-items: end; text-align: center; font-size: 30pt; line-height: 1.12; }
 .cases svg { width: 88mm; display: block; margin: 0 auto; }
 .cases b { display: block; }
 .bad { color: var(--crit); font-weight: 700; } .ok { color: #08801a; font-weight: 700; }
-.setup { display: grid; grid-template-columns: 370mm 1fr; gap: 10mm; align-items: stretch; }
+.setup { display: grid; grid-template-columns: 300mm 1fr; gap: 10mm; align-items: stretch; }
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
-.facts div { background: var(--wash); padding: 2.5mm 5mm; font-size: 30pt; line-height: 1.14; }
-.facts b { display: block; font-size: 34pt; }
+.facts div { background: var(--wash); padding: 2.5mm 5mm; font-size: 31pt; line-height: 1.16; }
+.facts b { font-size: 34pt; margin-right: 3mm; }
 .box { border: 3pt solid; border-radius: 2mm; padding: 0 7mm 4mm 7mm; }
 .box.A { border-color: var(--orange); } .box.B { border-color: var(--blue); }
 .box h3 { margin: 0 -7mm 3mm -7mm; padding: 2mm 7mm; font-size: 40pt; line-height: 1.1; font-weight: 900; }
@@ -142,8 +143,13 @@ h2 .tag { display: inline-block; padding: 0 4mm; margin-right: 4mm; color: #fff;
 .mix div { padding: 2mm 1mm; text-align: center; font-size: 27pt; line-height: 1.05; min-width: 0; }
 .mix b { font-size: 31pt; }
 .ink { box-shadow: inset 0 0 0 1pt var(--line); }
-.arow { display: grid; grid-template-columns: 560mm 1fr; gap: 9mm; align-items: start; margin-top: 3mm; }
-.arow .qs li { font-size: 30pt; padding: 1.8mm 0; line-height: 1.14; }
+.ahead { display: grid; grid-template-columns: auto 1fr; gap: 12mm; align-items: center; margin-bottom: 2mm; }
+.ahead h2 { font-size: 54pt; margin: 0; white-space: nowrap; } .ahead p { font-size: 24pt; line-height: 1.12; color: var(--ink2); margin: 0; }
+.arena { padding: 3.5mm 8mm 3.5mm 8mm; } .arena .key { margin-top: 1mm; font-size: 24pt; } .arena .cap { font-size: 24pt; line-height: 1.14; }
+.ask { display: grid; grid-template-columns: repeat(3, 250mm); justify-content: space-between; margin: 0 0 2.5mm 0; }
+.ask h3 { font-size: 38pt; line-height: 1.05; margin: 0 0 1mm 0; font-weight: 900; }
+.ask p { font-size: 28pt; line-height: 1.12; margin: 0 0 2mm 0; }
+.ring { display: inline-block; width: 7mm; height: 7mm; border: 1.6mm solid var(--good); border-radius: 50%; vertical-align: -1mm; }
 .key i { height: 9mm; vertical-align: -2mm; background: #dbe8f8; }
 .key i.met { box-shadow: inset 0 0 0 0.8mm #dbe8f8, inset 0 0 0 1.5mm var(--ink); }
 .key i.root { outline: 2pt dashed var(--ink); outline-offset: -1.2mm; }
@@ -152,12 +158,12 @@ h2 .tag { display: inline-block; padding: 0 4mm; margin-right: 4mm; color: #fff;
 .bars { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; }
 .bars h3 { font-size: 34pt; margin: 0 0 1mm 0; font-weight: 900; line-height: 1.1; }
 .bars .g { font-size: 28pt; line-height: 1.1; margin-top: 2mm; }
-.hb { height: 8.5mm; display: grid; grid-template-columns: calc(var(--v) * 1.25mm) auto; gap: 2mm; align-items: center; justify-content: start; margin-top: 1mm; font-size: 28pt; font-weight: 900; line-height: 1; }
+.hb { height: 7.6mm; display: grid; grid-template-columns: calc(var(--v) * 1.25mm) auto; gap: 2mm; align-items: center; justify-content: start; margin-top: 1mm; font-size: 28pt; font-weight: 900; line-height: 1; }
 .hb::before { content: ""; height: 100%; background: #8a8f98; border-radius: 0 1mm 1mm 0; }
 .hb.after::before { background: #6a4ce2; }
 .bars .key { margin-top: 2.5mm; gap: 2mm 6mm; }
 .bars .cap { margin: 2mm 0 0 0; font-size: 26pt; }
-.col { display: grid; gap: 5mm; }
+.col { display: grid; gap: 4mm; }
 .demo { background: var(--navy); color: #fff; padding: 4mm 6mm; border-radius: 2mm; }
 .demo h2 { margin: 0 0 2mm 0; } .demo p { margin: 0; font-size: 30pt; line-height: 1.15; }
 .wm { position: absolute; left: 0; width: 841mm; text-align: center; font-size: 210pt; font-weight: 900; color: rgba(220,60,61,.13); transform: rotate(-14deg); z-index: 9; }
@@ -212,7 +218,7 @@ h2 .tag { display: inline-block; padding: 0 4mm; margin-right: 4mm; color: #fff;
 
 <section class="s12" style="border:0;padding:0">
   <div class="setup">
-    <img src="assets/scenes_half.svg" style="width:370mm">
+    <img src="assets/scenes_half.svg" style="width:300mm">
     <div class="facts">
       <div><b>Senses</b>own motion and wrist force, the bar, the goal, obstacles within {{see_m}} m</div>
       <div><b>Never sees</b>the partner, its plan or its role; no messages</div>
@@ -269,7 +275,27 @@ h2 .tag { display: inline-block; padding: 0 4mm; margin-right: 4mm; color: #fff;
 </section>
 
 <section class="s12 arena">
-  <h2>The arena: every robot meets every partner</h2>
+  <div class="ahead">
+    <h2>The arena: every robot meets every partner</h2>
+    <p>{{arena_state}} An extra comparison, outside Lucas's registered plan; its 8 obstacles are not that plan's test.</p>
+  </div>
+  <div class="ask">
+    <div>
+      <h3>What does a stranger cost?</h3>
+      <p>Success % when A meets B, next to each design with other runs of itself. Dot = one pair of training runs.</p>
+      <img src="{{arena_figs}}/stranger.svg" style="width:250mm">
+    </div>
+    <div>
+      <h3>Skill or teamwork?</h3>
+      <p>A with B. Thick bar: scenes where each succeeds with its own copy, so a failure counts as teamwork. Thin: all trips.</p>
+      <img src="{{arena_figs}}/teamwork.svg" style="width:250mm">
+    </div>
+    <div>
+      <h3>Who leads?</h3>
+      <p>A script insists on the longer way round. Bar: % of trips that went its way. <span class="ring"></span> success. Dot = one run.</p>
+      <img src="{{arena_figs}}/way.svg" style="width:250mm">
+    </div>
+  </div>
   <img src="{{arena_figs}}/arena4.svg" style="width:776mm">
   <div class="key">
     <span><i></i>never met: zero-shot</span>
@@ -277,18 +303,11 @@ h2 .tag { display: inline-block; padding: 0 4mm; margin-right: 4mm; color: #fff;
     <span><i class="met"></i>met in training: not zero-shot</span>
     <span><i class="two2"></i>the two designs meet</span>
   </div>
-  <div class="arow">
-    <img src="{{arena_figs}}/arena_strip_all.svg" style="width:560mm">
-    <ul class="qs">
-      <li><b>What does a stranger cost?</b> A with B, against A with A and B with B.</li>
-      <li><b>Skill or teamwork?</b> If each can finish with a neutral partner and the pair still fails, it is teamwork.</li>
-      <li><b>Who leads?</b> When the two want different sides of an obstacle, whose side is taken.</li>
-    </ul>
-  </div>
-  <p class="cap">{{arena_state}} Lower table: mean of the three tasks. *Only scenes with a choice of side. Own copies left out. Held-out robots are validation robots. An extra comparison, outside Lucas's registered plan; its 8 obstacles are not that plan's test.</p>
+  <img src="{{arena_figs}}/arena_strip_all.svg" style="width:776mm;margin-top:2mm">
+  <p class="cap">Lower table: mean of the three tasks; C: both runs shown. Bands and [ ]: 95% intervals over runs, partners and scenes. Common panel (firm leader, held-out robots), difference: {{ar_diff}} *Scenes with a choice of side only: {{ar_trips}} {{ar_met}} B with B: same root, a reference. Held-out robots are validation robots.</p>
 </section>
 
-<div class="s6 col">
+<div class="s6 col low">
 <section>
   <h2><span class="tag tB">B</span>What the varied partners buy</h2>
   <table>
@@ -313,7 +332,7 @@ h2 .tag { display: inline-block; padding: 0 4mm; margin-right: 4mm; color: #fff;
 </section>
 </div>
 
-<div class="s6 col">
+<div class="s6 col low">
 <section>
   <h2>Same question, other tasks</h2>
   <div class="bars">

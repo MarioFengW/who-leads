@@ -115,21 +115,38 @@ This section replaces section 8 and the arena parts of section 5: the old patch 
 robot practised with and its own test, the arena in the agreed shape (4 x 4 per task, then ten more partners), bars for Mario and Sean, the live
 demo box (in the header). Removed: the scatter `roles.svg`, the per-partner rows `partners2.svg` (the scripts stay in `figs/`), the third "still open" item.
 
-**Dropping in the real arena.**
-1. Copy `arena.csv`, `arena_meta.json` and `arena_sides.csv` into `poster/data/arena/` and commit them. Never put simulated files there.
-2. Run `build.py`. It calls `figs/fig_arena.py`, fills the cells, and replaces the PENDING line and the note at the top by itself. No patch.
-3. By hand: the slot in "What we learned" (conclusions by Ryan's rule, written before the run), and the takeaway band if the result asks for it. Every
-   number there needs a token. Then check that the page still fits: the build prints where the last line of text ends.
+**Dropping in the real arena.** Only after both written predictions are exchanged (until then nobody opens the run's output folder).
+`RUN` = the finished output folder (trip files `T*__X__Y.jsonl`, `arena.csv`, `arena_meta.json`, `arena_sides.csv`); it stays outside `poster/`.
+The stats need scipy, which the poster's environment does not have, so they run in the arena's environment. From the repo root:
 
-**How the arena figure reads the files.** A cell is the mean over the row's training runs, +- their s.d. (`arena.csv` has no scenes in it, so Ryan's
-"half of the 95% interval over scenes" would need the trip files). Same root comes from the column `same_root`, "met in training" from `arena_meta.json`.
-`R_insists` is read only from `arena_sides.csv` (scenes with a choice); without that file its column stays empty. The lower table is the mean of the three
-tasks (`arena_strip_all`); `arena_strip_T1/T4/T8` are drawn too, change the file name in the source to show one task. The marks of the empty figure
-are in `PLANNED`; with data they are not used.
+```bash
+mkdir -p poster/data/arena
+cp RUN/arena.csv RUN/arena_meta.json RUN/arena_sides.csv poster/data/arena/
+~/agent-workbench/scratch/who-leads/poster/arena-venv/bin/python poster/figs/arena_stats.py --trips RUN \
+    --meta poster/data/arena/arena_meta.json --sides poster/data/arena/arena_sides.csv --out poster/data/arena/arena_stats.json
+~/agent-workbench/worktrees/who-leads/unified-env/.venv/bin/python poster/build.py
+```
+
+1. The stats take seconds. Read what they print: the never-met families of each design, the common panel, and whether the scenes with a choice were
+   recovered (`arena_sides.csv` has counts only; the script solves for the scenes; if several sets fit, `R_insists` is not resampled over scenes).
+2. The build needs all four files or none. It stops on simulated files, on stats of another arena, and if `arena.csv` and the stats disagree in any 4 x 4 cell.
+3. Commit the four files (`git add` them by name), not the trip files. Never put simulated files there.
+4. By hand: the slot in "What we learned", the takeaway band if the result asks for it, and "DRAFT v0.4". Every number there needs a token. The page ends
+   at 1176 of 1189 mm: about 10 mm are free.
+
+**What the arena section shows and where it comes from.** `arena_stats.json` (measures of `ARENA_METRICS.md`, by `figs/arena_stats.py`) feeds the three
+question panels (`figs/fig_questions.py`), the score columns right of the ten partners, and the differences in the caption. `arena.csv` and
+`arena_sides.csv` feed the tables (`figs/fig_arena.py`): a cell is the mean over the row's training runs, +- their s.d.; `R_insists` counts only on scenes with
+a choice. The lower table and the scores are the mean of the three tasks (`arena_strip_all`; `arena_strip_T1/T4/T8` are drawn too). Bold and underline stand
+only in the common panel, the one score on the same partners for all four. In `arena_stats.json` but not on the poster: success against the partner's own
+level, time to goal, per-partner profile, how trips with scripts ended, the two switching scripts. The marks of the empty figure are in `PLANNED`.
+
+**Checks of the stats** (simulated trips with planted effects, and the tiny real-format test): `verify.py`, `verify.log` in
+`~/agent-workbench/scratch/who-leads/poster/arena-stats-1227/`.
 
 **Rehearsal.** `python poster/build.py --arena DIR --out DIR2` builds from another folder. Files with `"SIMULATED": true` are refused unless `--out` is
-outside `poster/`, and the sheet is watermarked. Maker of the simulated files and the result: `~/agent-workbench/scratch/who-leads/poster/merge-1227/`
-(`make_fake.py`, `build/`).
+outside `poster/`, and the sheet is watermarked. Maker of the simulated files and the result: `~/agent-workbench/scratch/who-leads/poster/arena-stats-1227/`
+(`make_fake.py`, `fake/`, `build/`; the older set in `merge-1227/` has no trip files and no longer builds).
 
 **New sources.** B's 10 / 4 / 2 of 16 rooms: the training command, read in `orch/arena_info/ARENA_INFO.md` section 1. A's split of "leads" into 25% firm and 25%
 gentle or tapping: `src/who_leads/rolecarry/partners.py` (pool "axis"), not in `numbers.json`. Trial counts of Mario and Sean: see `NUMBERS_FIXED`.

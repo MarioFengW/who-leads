@@ -5,9 +5,10 @@ from NUMBERS_FIXED below (results of teammates, each with its source).
     python poster/build.py            # writes poster/out/poster.pdf, preview-1.png
     python poster/build.py --arena DIR --out DIR2   # arena files from another folder (rehearsal)
 
-The arena section is drawn from data/arena/ (arena.csv, arena_meta.json, arena_sides.csv). While that
-folder has no arena.csv the figures have empty cells and the section says so. Simulated files
-(arena_meta.json with "SIMULATED": true) are refused without --out, and the sheet is watermarked.
+The arena section is drawn from data/arena/ (arena.csv, arena_meta.json, arena_sides.csv, and
+arena_stats.json made from the trip files by figs/arena_stats.py). While that folder is empty the
+figures have empty cells and the section says so; a folder with only some of the four files is refused.
+Simulated files ("SIMULATED": true in either json) are refused without --out, and the sheet is watermarked.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "figs"))
 import fig_arena  # noqa: E402
+import fig_questions  # noqa: E402
 from agg import AUDIT, CONFIRM, EXAM, by_family, load, outcome_mix, per_seed  # noqa: E402
 
 OUT = HERE / "out"
@@ -203,17 +205,44 @@ def ryan_facts(d: dict) -> dict[str, str]:
     return {k: str(v) for k, v in n.items()}
 
 
-PENDING = ('<b class="bad">PENDING: no arena data yet.</b> Every cell will hold success %, mean &plusmn; s.d. over the row '
+PENDING = ('<b class="bad">PENDING: no arena data yet.</b> Every cell will hold success % &uarr;, mean &plusmn; s.d. over the row '
            "robot's training runs.")
+
+
+ARENA_FILES = ("arena.csv", "arena_meta.json", "arena_sides.csv", "arena_stats.json")
+
+
+def check_arena(folder: Path, inside: bool) -> None:
+    """All four files or none; real data only inside poster/; the stats belong to the other files."""
+    have = [f for f in ARENA_FILES if (folder / f).exists()]
+    if not have:
+        return
+    if len(have) < len(ARENA_FILES):
+        sys.exit(f"build: {folder} has only {have}, not {ARENA_FILES}")
+    meta, stats = (json.loads((folder / f).read_text()) for f in ("arena_meta.json", "arena_stats.json"))
+    simulated = [bool(d.get("SIMULATED")) for d in (meta, stats)]
+    if any(simulated) and inside:
+        sys.exit("build: simulated arena data needs --arena and --out folders outside poster/")
+    src = stats["source"]
+    if simulated[0] != simulated[1] or any(src[k] != meta["manifest"][k] for k in ("key", "commit", "config_sha256")):
+        sys.exit("build: arena_stats.json was made from another arena than arena_meta.json")
+    rows, _ = fig_arena.load(folder)
+    for task in stats["tasks"]:  # both ways of counting must agree in every cell of the 4 x 4 tables
+        for pair, p in stats["pairs"][task].items():
+            g, h = pair.split(" | ")
+            mean, sd = fig_arena.rate(rows, [task], g, h, "col_group")
+            if abs(mean - p["mean"]) > 0.01 or abs(sd - p["sd"]) > 0.01:
+                sys.exit(f"build: {task} {pair}: arena.csv gives {mean:.2f}, arena_stats.json {p['mean']:.2f}")
 
 
 def arena_tokens(folder: Path, figs: Path) -> dict[str, str]:
     """Draws the arena figures into `figs`; the texts that depend on whether there is data."""
     meta = fig_arena.draw(folder, figs)
-    n = {"arena_figs": figs.as_uri(), "watermark": "", "arena_state": PENDING, "draft_note": "The arena has no data yet."}
+    _, texts = fig_questions.draw(folder, figs)
+    n = texts | {"arena_figs": figs.as_uri(), "watermark": "", "arena_state": PENDING, "draft_note": "The arena has no data yet."}
     if meta:
-        n["arena_state"] = ("Success %, mean &plusmn; s.d. over the row robot's training runs, both ends of the bar, "
-                            f"{meta['scenes_per_task']} fresh scenes per task; every run counts.")
+        n["arena_state"] = ("Success % &uarr;, mean &plusmn; s.d. over the row robot's training runs, both ends of the bar, "
+                            f"{meta['scenes_per_task']} fresh scenes per task.")
         n["draft_note"] = "Arena filled in."
         if meta.get("SIMULATED"):
             n["draft_note"] = "SIMULATED ARENA DATA, layout rehearsal."
@@ -233,9 +262,7 @@ def main() -> None:
     ap.add_argument("--out", type=Path)
     a = ap.parse_args()
     out = (a.out or OUT).resolve()
-    meta = a.arena / "arena_meta.json"
-    if meta.exists() and json.loads(meta.read_text()).get("SIMULATED") and (a.out is None or out.is_relative_to(HERE)):
-        sys.exit("build: simulated arena data needs --out DIR outside poster/")
+    check_arena(a.arena, a.out is None or out.is_relative_to(HERE) or a.arena.resolve().is_relative_to(HERE))
     out.mkdir(parents=True, exist_ok=True)
     n = numbers()
     n.update(ryan_numbers())
