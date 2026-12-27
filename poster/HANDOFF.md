@@ -377,3 +377,7 @@ On Lucas's word about v0.13:
 
 Lucas chose the earlier picture over the four candidates: `lead.svg` is the three bars of the side taken (all such trips, A in
 front, B in front) with the line "even". The four pictures of "Looking inside the arena" are 185 mm wide each.
+
+## 21. Draft v0.16 (Dec 27, night)
+
+On Lucas's word the line of one trip (bar, obstacles, goal) above the four pictures of "Looking inside the arena" is off the sheet.
