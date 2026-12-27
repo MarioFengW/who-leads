@@ -421,3 +421,7 @@ Pictures 1 to 3 are 160 mm wide, picture 4 is 266 mm.
 - **Conclusion:** Lucas could not understand the orchestrator's three sentences and had the adviser neon (Antigravity,
   gemini-4-neon) write them. On the sheet is neon's recommended set; its two other sets and its reasons are in
   `~/agent-workbench/scratch/who-leads/orch/neon_conclusion/CONCLUSION.md`.
+
+## 27. Draft v0.22 (Dec 27, night)
+
+On Lucas's word more room between the bars, the key and the caption of Sean's panel (bottom right). The page length is unchanged.
