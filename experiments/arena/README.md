@@ -143,7 +143,7 @@ Each trip has one row per point of `bar_xy`: the state after reset, then after e
 NaN where a seat has no such value, and in the first row for whatever needs an action; an array
 that no seat of the cell fills is left out. A trip also carries its line of the `.jsonl` without
 `bar_xy` and, for Ryan's partners with a role, `forced_sides` (obstacle -> side). The cell carries
-its scenes (goal, start, obstacles, walls), the header of its `.jsonl` and what each seat is.
+its scenes (goal, start, obstacles, walls), the whole header of its `.jsonl` and what each seat is.
 
 - `role`: one number from 0 to 1, the partner's authority (how much the partner decides the
   direction). In training it was fitted to the authority label of his scripted training partner
@@ -151,9 +151,11 @@ its scenes (goal, start, obstacles, walls), the header of its `.jsonl` and what 
   to 1 for one that leads). The head reads the observation of the policy's last new action, and a
   policy holds an action for 3 decisions (0.12 s).
 - `guess`: the head's guess of the partner's mean action (forward, left, turn) over the next
-  second, in the model's own bar frame (through the mirror if `meta["seats"]` says the seat is
-  mirrored). The model never acts on it. `meta["seats"]` says which models have the head and the
-  weight it was trained with (`guess_coef`).
+  `guess_ahead` decisions (a training option; 25 = 1 s by default), in the model's own bar frame
+  (through the mirror if the seat is mirrored). A model trained with `--guess-feed` also feeds the
+  guess to its own action; the others never act on it. `meta["seats"]` says for each model whether
+  it has the head, and its `guess_coef` (the weight of the guess in training; 0: the head was
+  never trained), `guess_ahead` and `guess_feed`.
 - `R_leads`, `R_follows` and Lucas's scripts have no value of their own here; their actions and
   forces are recorded like everyone's.
 
@@ -174,10 +176,14 @@ line and one array per field (first axis: the rows).
 - `--verify OUT` compares every trip line character for character with the line `run.py` wrote for
   the same cell in `OUT` and names the first trip and field that differ; the two manifests must be
   equal except for the commit (config, key, cells, package versions, model files); and every `.npz`
-  must hold the trips of its lines, with rows on the points of `bar_xy`. The policies are
-  deterministic, so a replay of a played key must come out equal.
-- The `.npz` of a cell is complete before its `.jsonl` gets its final name, so a finished cell
-  always has both. About 180 bytes per row: about 2 GB for the 861 cells of key 2026.
+  must fit its `.jsonl`: the same header, the same trips, rows on the points of `bar_xy` (to 1 mm),
+  the last row at the trip's end time. The policies are deterministic, so a replay of a played key
+  must come out equal.
+- The `.npz` of a cell is complete before its `.jsonl` gets its final name. Every start (also a
+  dry run) checks each finished `.jsonl` of the folder against its `.npz` in the same way and
+  refuses to go on if one is missing, unreadable or does not fit, because `run.py` would skip that
+  cell. The folder checked is the one `run.py`'s own parser chose.
+- About 180 bytes per row: about 2 GB for the 861 cells of key 2026.
 - This is a reading of the same trips, not a second arena: no success rate is recomputed from it,
   and the arena's four result files stay as they are.
 - Not checked: what `role` means for a partner the head never saw in training (every partner of

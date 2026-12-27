@@ -31,22 +31,27 @@ them into trips. World frame, SI units, end 0 before end 1:
                          (0 lead, 1 follow, 2 hesitate, 3 stall) and the obstacle it is deciding on
                          (-1 none). The sides forced on it are in the trip's "forced_sides"
     guess        (2, 3)  a model of Lucas with a guess head: its guess of the partner's mean action
-                         (forward, left, turn) over the next second, in the model's own bar frame
-                         (through the mirror if meta says the seat is mirrored). Never used to act
+                         (forward, left, turn) over the next guess_ahead decisions (25 = 1 s), in
+                         the model's own bar frame (through the mirror if the seat is mirrored).
+                         Only a model trained with guess_feed acts on it; meta "seats" has both
 
 NaN where a seat has no such value, and in the first row for whatever needs an action. An array no
 seat of the cell fills is left out. Each trip also carries its line of the .jsonl without bar_xy,
-and the cell its scenes (goal, start, obstacles, walls).
+and the cell its scenes (goal, start, obstacles, walls) and the header of its .jsonl.
 
 Reading changes nothing in the play. --verify proves it for a folder: every trip line must be,
 character for character, the line run.py wrote in PLAIN_DIR, the manifests must name the same
-config, key, cells, versions and model files, and every .npz must fit its lines. See README.md.
+config, key, cells, versions and model files, and every .npz must fit its .jsonl. A finished cell
+whose .npz is missing or does not fit is never skipped: the run is refused. See README.md.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
+import types
+import zipfile
 from pathlib import Path
 
 import agents
@@ -134,8 +139,8 @@ def traced_seat(cfg: dict, entry: dict):
     model = getattr(getattr(seat, "seat", None), "model", None)
     if model is not None:
         guess = hasattr(model.policy, "guess")
-        about = {"guess_head": guess, "guess_coef": seat.seat.cfg.get("guess_coef")}
-        seat.traced |= {"mirrored": bool(seat.seat.mirrored), **about}
+        about = {k: seat.seat.cfg.get(k) for k in ("guess_coef", "guess_ahead", "guess_feed")}
+        seat.traced |= {"mirrored": bool(seat.seat.mirrored), "guess_head": guess, **about}
         if guess:
             predict, seat.seen = model.predict, None
 
@@ -173,8 +178,8 @@ def write_cell(params) -> None:
     arrays = {field: np.stack([row[field] for row in rows]) for field in (*STATE, *SEAT)}
     arrays = {k: v for k, v in arrays.items() if k in STATE or not np.isnan(v).all()}
     meta = {
-        **_cell["header"],
         "cell": _cell["name"],
+        "header": _cell["header"],
         "seats": _cell["seats"],
         "seconds_per_decision": params.decision_dt,
         "decisions_per_row": round(1 / (run.BAR_HZ * params.decision_dt)),
@@ -200,12 +205,11 @@ def write_cell(params) -> None:
 def traced_cell(cfg: dict, cell, out: Path, header: dict) -> str:
     """run.play_cell with the env and seats that keep; also what a worker process runs."""
     run.make_seat, run.play_trip, run.TidyCarryEnv = traced_seat, traced_trip, TracedEnv
-    keys = ("task", "entries", "key", "scenes_per_task", "commit", "config_sha256", "date")
     _cell.clear()
     _cell.update(
         name=cell.name,
         out=out,
-        header={k: header[k] for k in keys if k in header},
+        header=header,
         n=len(cell.orders) * cfg["scenes_per_task"],
         trips=[],
         scenes={},
@@ -223,10 +227,14 @@ def load(path) -> dict:
     with np.load(path) as z:
         meta, offsets = json.loads(str(z["meta"])), z["offsets"]
         scenes = {int(i): json.loads(s) for i, s in zip(z["scene_i"], z["scenes"], strict=True)}
-        trips = [
-            json.loads(line) | {k: z[k][a:b] for k in meta["fields"]}
-            for line, a, b in zip(z["trips"], offsets[:-1], offsets[1:], strict=True)
-        ]
+        arrays = {k: z[k] for k in meta["fields"]}  # read once: z[k] unpacks the whole array
+        lines = [json.loads(line) for line in z["trips"]]
+    if any(len(v) != offsets[-1] for v in arrays.values()):
+        raise ValueError(f"{path}: arrays and offsets do not have the same number of rows")
+    trips = [
+        line | {k: v[a:b] for k, v in arrays.items()}
+        for line, a, b in zip(lines, offsets[:-1], offsets[1:], strict=True)
+    ]
     return {"meta": meta, "scenes": scenes, "trips": trips}
 
 
@@ -234,8 +242,8 @@ def dump(path: str, number: int) -> None:
     """One trip as text: the cell, its seats, the trip's line, its scene, then every row."""
     cell = load(path)
     trip, fields = cell["trips"][number], cell["meta"]["fields"]
-    print(json.dumps({k: v for k, v in cell["meta"].items() if k != "seats"}))
-    print(json.dumps(cell["meta"]["seats"]))
+    for part in cell["meta"].values():
+        print(json.dumps(part))
     print(json.dumps({k: v for k, v in trip.items() if k not in fields}))
     print(json.dumps(cell["scenes"][trip["i"]]))
     for r in range(len(trip["t"])):
@@ -253,18 +261,28 @@ def first_difference(mine: list[str], theirs: list[str]) -> str:
     return f"{len(mine)} lines here, {len(theirs)} in the plain file, or another cell's header"
 
 
-def misfit(npz: Path, lines: list[str]) -> str | None:
-    """How a cell's .npz fails to be the traces of these trip lines; None if it fits."""
-    if not npz.exists():
+def misfit(file: Path) -> str | None:
+    """How the .npz of a finished cell fails to be the traces of its .jsonl; None if it fits."""
+    if not file.with_suffix(".npz").exists():
         return "no .npz"
-    trips = load(npz)["trips"]
-    if len(trips) != len(lines):
-        return f"{len(trips)} trips in the .npz, {len(lines)} lines"
-    for k, (trip, line) in enumerate(zip(trips, map(json.loads, lines), strict=True)):
+    head, *lines = file.read_text().splitlines()
+    try:
+        cell = load(file.with_suffix(".npz"))
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile) as e:
+        return f"the .npz cannot be read ({type(e).__name__})"
+    if cell["meta"]["header"] != json.loads(head):
+        return "the .npz has another header"
+    if len(cell["trips"]) != len(lines):
+        return f"{len(cell['trips'])} trips in the .npz, {len(lines)} lines"
+    for k, (trip, line) in enumerate(zip(cell["trips"], map(json.loads, lines), strict=True)):
         bar = np.array(line.pop("bar_xy"))
-        if any(trip[key] != value for key, value in line.items()):
+        if any(trip.get(key) != value for key, value in line.items()):
             return f"trip {k}: not the trip of line {k + 2}"
-        if len(trip["t"]) != len(bar) or np.abs(trip["bar"][:, :2] - bar).max() > 6e-4:
+        if trip["bar"].shape != (len(bar), 3) or trip["t"].shape != (len(bar),):
+            return f"trip {k}: {len(trip['t'])} rows for {len(bar)} points of bar_xy"
+        if not (np.isfinite(trip["bar"]).all() and np.isfinite(trip["t"]).all()):
+            return f"trip {k}: a time or bar value is not a number"
+        if np.abs(trip["bar"][:, :2] - bar).max() > 6e-4:
             return f"trip {k}: its rows are not the points of bar_xy"
         if abs(float(trip["t"][-1]) - line["time"]) > 6e-4:
             return f"trip {k}: ends at {trip['t'][-1]:.3f} s, the line says {line['time']}"
@@ -292,7 +310,7 @@ def verify(out: Path, plain: Path) -> None:
         cells, trips = cells + 1, trips + len(mine)
         if not same_cell or mine != theirs:
             differ.append(f"{file.name}: {first_difference(mine, theirs)}")
-        elif wrong := misfit(file.with_suffix(".npz"), mine):
+        elif wrong := misfit(file):
             differ.append(f"{file.name}: {wrong}")
     print(f"{cells} cells, {trips} trips compared with {plain}")
     print(f"cells that differ: {len(differ)}; cells not in the plain folder: {len(missing)}")
@@ -303,23 +321,42 @@ def verify(out: Path, plain: Path) -> None:
     print("VERIFY PASSED: recording changed no trip line, and every .npz fits its lines")
 
 
-def main() -> None:
-    args = sys.argv[1:]
-    if args[:1] == ["--dump"]:
-        dump(args[1], int(args[2]))
-        return
-    out = Path(args[args.index("--out") + 1]) if "--out" in args[:-1] else None
-    if out is None:
-        plan.refuse("role_trace.py needs --out DIR")
-    if "--verify" in args:
-        verify(out, Path(args[args.index("--verify") + 1]))
-        return
-    playing = not {"--dry-run", "--list-files"} & set(args)
+def check_out(out: Path, playing: bool) -> None:
+    """Before run.main touches its folder: no plain results in it, and no finished cell without
+    its traces (run.main skips a cell that has its .jsonl)."""
     if (out / "manifest.json").exists() and not (out / MARK).exists():
         plan.refuse(f"{out} holds plain results of run.py; give the traces their own folder")
+    bad = [f"{f.name}: {wrong}" for f in sorted(out.glob("*.jsonl")) if (wrong := misfit(f))]
+    if bad:
+        plan.refuse(f"finished cells without their traces; delete these .jsonl to replay: {bad}")
     if playing:
         out.mkdir(parents=True, exist_ok=True)
         (out / MARK).write_text(json.dumps({"fields": [*STATE, *SEAT]}) + "\n")
+
+
+class Parser(argparse.ArgumentParser):
+    """run.main's parser: the folder run.main will use is checked as soon as it has parsed it."""
+
+    def parse_args(self, *args, **kwargs):
+        a = super().parse_args(*args, **kwargs)
+        if not a.list_files:
+            check_out(Path(a.out), playing=not a.dry_run)
+        return a
+
+
+def main() -> None:
+    if sys.argv[1:2] == ["--dump"]:
+        dump(sys.argv[2], int(sys.argv[3]))
+        return
+    if "--verify" in sys.argv:
+        ap = argparse.ArgumentParser(allow_abbrev=False)
+        ap.add_argument("config")
+        ap.add_argument("--out", required=True)
+        ap.add_argument("--verify", required=True)
+        a = ap.parse_args()
+        verify(Path(a.out), Path(a.verify))
+        return
+    run.argparse = types.SimpleNamespace(ArgumentParser=Parser)
     run.make_seat, run.play_trip, run.play_cell = traced_seat, traced_trip, traced_cell
     run.main()
 
