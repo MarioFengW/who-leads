@@ -38,13 +38,8 @@ def mark(ax, x, y, part):
         ax.plot([x - 6 + 12 * t for t in k], [y + 2.6 * math.sin(t * 2.6 * math.pi + 0.4) for t in k], color=BLUE, lw=4, solid_capstyle="round")
 
 
-GRID = dict(left=108, plot=41, number=21)  # shared by both figures: the label column, a bar track, the room for its number
-
-
 def path(n, w=376, h=109):
-    """B's training path: the three versions and the control, each with its 16 practice rooms and what it gave.
-    On the grid of parts() below it: the labels in its label column, the rooms over its first two task columns,
-    the two results in its third, every number ending where a number ends there."""
+    """B's training path: the three versions and the control, each with its 16 practice rooms and what it gave."""
     fig, ax = canvas(w, h)
     rend = fig.canvas.get_renderer()
 
@@ -55,15 +50,14 @@ def path(n, w=376, h=109):
         assert right is None or box[1][0] <= right + 0.01, (s, box[1][0], right)
         return box[1][0]
 
-    left, cw = GRID["left"], (w - GRID["left"]) / 3
-    x3 = left + 2 * cw  # where the third task column starts below
-    xr, wr, bh = left, x3 - 14 - left, 12  # the rooms bar
+    left, x3 = 67, 290  # where the rooms bar starts; where the two result columns start
+    xr, wr, bh = left, x3 - 16 - left, 12  # the rooms bar
     centre = []  # the middle of each result column: the numbers sit under their headings
     OWN, ROBOTS, SCRIPT = BLUE, TEAL, NEUTRAL
     y_head, y_rule, y_foot = 6, 13, 103.5
     rows = [26, 46.5, 67, 87.5]
 
-    text(2, y_head, f"{n['b_lanes']} practice rooms", fontsize=LABEL, color=INK2, right=left - 2)
+    text(2, y_head, f"{n['b_lanes']} rooms", fontsize=LABEL, color=INK2, right=left - 2)
     x = xr
     for name, color in (("its own copy", OWN), ("earlier robots", ROBOTS), ("scripts", SCRIPT)):
         rounded(ax, x, y_head - 3.2, 6.4, 6.4, color, r=1.2)
@@ -118,8 +112,7 @@ def parts(n, w=376, h=73):
     v = {(a, t): list(per_seed(rows, a, t, "partners").values()) for a, _, _ in rungs for t, _ in TASKS}
     assert {len(x) for x in v.values()} == {4}, "four runs each"
     fig, ax = canvas(w, h)
-    left, plot = GRID["left"], GRID["plot"]
-    cw, rh, top, full = (w - left) / 3, 14.4, 13, 60  # full: % at the right end of a bar track
+    left, cw, rh, top, plot, full = 108, (w - 108) / 3, 14.4, 13, 41, 60  # full: % at the right end of a bar track
     assert max(map(max, v.values())) <= full
     ax.plot([0, w], [top, top], color=INK, lw=2)
     for i, (arm, label, part) in enumerate(rungs):

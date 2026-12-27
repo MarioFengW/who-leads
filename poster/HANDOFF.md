@@ -494,3 +494,8 @@ One A0 page, last text line at 1173 of 1189 mm.
 
 Lucas: "是不是純數字就好了". The two result bars per row are gone; each row ends in two numbers centred under "own copy" and
 "never met" (B's in bold, a dash where v1 has no number). One A0 page, last text line at 1173 of 1189 mm.
+
+## 37. Box B's path on its own layout again (Dec 28, after midnight)
+
+Lucas: "上下不需要對齊". The shared grid of section 35 is gone: the path figure has a narrow label column and a wider rooms
+bar; the chart below keeps its own columns. One A0 page, last text line at 1173 of 1189 mm.
