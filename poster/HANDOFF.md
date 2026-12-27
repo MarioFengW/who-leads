@@ -269,3 +269,20 @@ D 93.1% of the moving time). In the 3 s before a collision with B or D in front 
 0.52 with B behind, 0.50 D, 0.59 A, 0.70 C; scripts on the same key (A in front / at the rear): passive 0.14 / 0.15, follows 0.32 / 0.29,
 leads 0.57 / 0.67, insists 0.66 / 0.66. Kept off the poster on the GPT adviser's advice and the orchestrator's own reading: a
 position-sensitive estimate, trained on scripts, with nothing showing that A acts on it; good for the discussion at the poster, with Ryan.
+
+## 15. Draft v0.10 (Dec 27, night): box A is Ryan's new card
+
+Ryan sent a new card for box A as a picture (1560 x 840 px; Lucas pasted it at 22:04 and said to merge it). Box A now follows it:
+title "Ryan: feel who leads, take the other role"; the four kinds of scripted partner as a stack (shares from the tokens `mix_*`);
+"Roles can change mid-carry"; the two costs; the map "The partner changes its mind"; three scores with C beside them (tokens `r_leads`,
+`r_follows`, `r_twice`, `r_led_*`); his caption word for word.
+
+- **The map is a cut-out of his picture** (`assets/ryan_map.png`, 832 x 385 px enlarged three times): about 100 dots per inch on the
+  sheet. Everything else in the box is text set by the poster. **Before printing ask Ryan for the map as SVG or PDF** (or its data) and
+  put it in place of the cut-out.
+- **Gone from box A, as on his card:** the ± s.d. and the line with games per run and number of runs (4, C: 2), "Variety alone fails"
+  and "It reacts to what it feels". The tokens are still filled by `build.py`, unused. Whether the number of runs should come back into
+  the caption is Ryan's call.
+- **Both boxes got his header:** a filled band with white letters (A `#b3460c`, B `#1759a8`), and B's title was put in the same form,
+  "Lucas: practise with many partners". Nothing else in box B changed.
+- One A0 page, last text line at 1171 of 1189 mm.

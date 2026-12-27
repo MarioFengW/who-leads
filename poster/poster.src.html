@@ -167,11 +167,21 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
 .col { display: grid; gap: 4mm; }
 .demo { background: var(--navy); color: #fff; padding: 4mm 6mm; border-radius: 2mm; }
 .demo h2 { margin: 0 0 2mm 0; } .demo p { margin: 0; font-size: 30pt; line-height: 1.15; }
+.box.A h3 { background: #b3460c; color: #fff; } .box.B h3 { background: #1759a8; color: #fff; }
+.box h3 .tag { padding: 0; margin-right: 5mm; font-size: 50pt; line-height: 0.8; vertical-align: -1.2mm; }
+.box h4 { font-size: 35pt; line-height: 1.1; margin: 0 0 2.5mm 0; font-weight: 900; }
+.ry2 { display: grid; grid-template-columns: 148mm 1fr; gap: 9mm; align-items: start; }
+.stack { display: grid; gap: 1.2mm; margin: 0 0 3mm 0; }
+.stack div { padding: 1.6mm 5mm; font-size: 31pt; line-height: 1.15; border-radius: 1.2mm; }
+.ry3 { display: flex; justify-content: space-between; gap: 6mm; border-top: 2pt solid var(--ink); margin-top: 2mm; padding-top: 2mm; }
+.ry3 div { display: grid; grid-template-columns: auto auto; gap: 3mm; align-items: center; }
+.ry3 .n { font-size: 64pt; line-height: 0.95; color: #b3460c; }
+.ry3 span { font-size: 26pt; line-height: 1.12; color: #46525f; white-space: nowrap; } .ry3 span b { font-size: 27pt; color: var(--ink); }
 .wm { position: absolute; left: 0; width: 841mm; text-align: center; font-size: 210pt; font-weight: 900; color: rgba(220,60,61,.13); transform: rotate(-14deg); z-index: 9; }
 </style>
 </head>
 <body>
-<div class="draft">DRAFT v0.9, not for print. {{draft_note}}</div>
+<div class="draft">DRAFT v0.10, not for print. {{draft_note}}</div>
 {{watermark}}
 
 <header>
@@ -232,28 +242,33 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
   <h2>Two designs, trained apart <span style="font-size:31pt;font-weight:400;color:var(--ink2)">&nbsp; by two of us, each with our own method; both learn with PPO in simulation</span></h2>
   <div class="two" style="gap:12mm; align-items:stretch">
     <div class="box A">
-      <h3><span class="tag tA">A</span>Learn both roles <span style="font-weight:400">(Ryan)</span></h3>
-      <p>From scratch, with scripted partners; most change role mid-carry:</p>
-      <div class="mix">
-        <div style="flex:{{mix_firm}};background:#f47230"><b>{{mix_firm}}%</b> lead<br>firmly</div>
-        <div style="flex:{{mix_gentle}};background:#f9a77f"><b>{{mix_gentle}}%</b> lead gently<br>or in taps</div>
-        <div style="flex:{{mix_passive}};background:#fcd3be"><b>{{mix_passive}}%</b> passive;<br>half take over later</div>
-        <div style="flex:{{mix_hesitate}};background:#fdeadf"><b>{{mix_hesitate}}%</b><br>hesitate</div>
+      <h3><span class="tag">A</span>Ryan: feel who leads, take the other role</h3>
+      <div class="ry2">
+        <div>
+          <h4>Scripted practice partners</h4>
+          <div class="stack">
+            <div style="background:#b3460c;color:#fff"><b>{{mix_firm}}%</b> lead firmly</div>
+            <div style="background:#f6a67d"><b>{{mix_gentle}}%</b> lead gently or in taps</div>
+            <div style="background:#fbdccb"><b>{{mix_passive}}%</b> passive, may take over</div>
+            <div style="background:#fdf0e8"><b>{{mix_hesitate}}%</b> hesitate between sides</div>
+          </div>
+          <p>Roles can change mid-carry.</p>
+          <p style="margin:0"><b>Costs:</b> <b style="color:#1759a8">fighting a leader</b>, <b style="color:#b3460c">idling when nobody leads</b></p>
+        </div>
+        <div>
+          <h4>The partner changes its mind</h4>
+          <img src="assets/ryan_map.png" style="width:100%">
+        </div>
       </div>
-      <p><b>Penalties:</b> pushing against a partner who leads; idling when nobody leads.</p>
-      <table>
-        <thead><tr><th class="name">own test, % ↑</th><th>leads</th><th>follows</th><th>leader changes twice</th></tr></thead>
-        <tbody>
-          <tr><td class="name"><b>A</b> &nbsp;both roles</td><td class="best">{{r_leads}} <span class="sd">±{{r_leads_sd}}</span></td><td class="best">{{r_follows}} <span class="sd">±{{r_follows_sd}}</span></td><td class="best">{{r_twice}} <span class="sd">±{{r_twice_sd}}</span></td></tr>
-          <tr><td class="name"><b>C</b> &nbsp;control: only ever led</td><td>{{r_led_leads}} <span class="sd">±{{r_led_leads_sd}}</span></td><td>{{r_led_follows}} <span class="sd">±{{r_led_follows_sd}}</span></td><td>{{r_led_twice}} <span class="sd">±{{r_led_twice_sd}}</span></td></tr>
-        </tbody>
-      </table>
-      <p class="cap">Unseen rooms, script kinds known from training, {{r_games}} games per run and script; mean ± s.d. over {{r_runs}} runs (C: {{r_led_runs}}). Follows = takes the partner's way; others = success.</p>
-      <p style="margin:2.5mm 0 1mm 0"><b>Variety alone fails:</b> leads {{r_var_leads}}%, follows {{r_var_follows}}% (development rooms, {{r_var_runs}} runs).</p>
-      <p style="margin:0"><b>It reacts to what it feels:</b> it yields in {{r_yields}}% of pushes. Replay the games where it yields with a passive partner's force and motion: {{r_yields_fake}}%.</p>
+      <div class="ry3">
+        <div><b class="n">{{r_leads}}%</b><span><b>leads</b><br>C: {{r_led_leads}}%</span></div>
+        <div><b class="n">{{r_follows}}%</b><span><b>follows partner's way</b><br>C: {{r_led_follows}}%</span></div>
+        <div><b class="n">{{r_twice}}%</b><span><b>lead changes twice</b><br>C: {{r_led_twice}}%</span></div>
+      </div>
+      <p class="cap">Map: one run, room made for this figure. Scores: unseen rooms. C learned only to lead.</p>
     </div>
     <div class="box B">
-      <h3><span class="tag tB">B</span>Practise with many partners <span style="font-weight:400">(Lucas)</span></h3>
+      <h3><span class="tag">B</span>Lucas: practise with many partners</h3>
       <img src="{{arena_figs}}/b_design.svg" style="width:100%">
       <p class="cap">D: same starting robot, same training time, its own copy only. Never met = held-out learned robots; mean ± s.d. over {{ours_T1_str_n}} runs. <b>Not comparable with A's test.</b></p>
     </div>
