@@ -444,3 +444,10 @@ The team repo is public (checked with `gh repo view`: PUBLIC). `assets/qr_repo.s
 (`~/agent-workbench/scratch/who-leads/orch/qrenv`, not the project's) and read back from the rendered page with OpenCV's QR reader.
 The repo's default branch is `main`; the poster and the arena are on `crasni/final-final`. The draft label moved up so that it
 does not touch the code.
+
+## 31. Final for print (Dec 27, night)
+
+On Lucas's word ("now it's for print"): the red draft line is off the sheet; the QR code has the GitHub mark in its centre
+(QR version 5, error level H; read back from the rendered page with OpenCV at 150 and 75 dpi). One A0 page, fonts embedded,
+no "draft" or "pending" in the text. Known limits of the print file: the map in box A and the two helper maps are cut out of
+screenshots of Ryan's cards (about 100 and 140 dpi on the sheet).
