@@ -139,7 +139,7 @@ def design(n, w=376, h=137):
         ax.plot([xt, xt], [ay - 2, ay + 2], color=INK2, lw=2)
         ax.text(xt, ay + 7, label, ha=ha, va="center_baseline", fontsize=SMALL, color=INK2)
     ax.text(x0, y1 + 3, "its motion, the bar's, wrist force", va="center_baseline", fontsize=SMALL)
-    ax.text(x0, y2 + 2, "? guess partner's move (training)", va="center_baseline", fontsize=SMALL, color=TEAL)
+    ax.text(x0, y2 + 2, "? guess partner's move, training", va="center_baseline", fontsize=SMALL, color=TEAL)
 
     # its own test: the table as bars, B above its control D
     ty = y2 + 14

@@ -101,7 +101,7 @@ def kind(rows, meta, row_group, col, by) -> str:
     return "met" if {col, group} & set(met) else ""
 
 
-def cell(ax, x, y, w, h, got, kind="", mark=False, size=LABEL):
+def cell(ax, x, y, w, h, got, kind="", mark=False, size=LABEL, italic=False):
     """One cell in mm. Outline: thick navy = the two designs meet; inner line = met; inner dashes = same root."""
     v = got[0] if got else None
     dark = v is not None and v > 74
@@ -114,7 +114,8 @@ def cell(ax, x, y, w, h, got, kind="", mark=False, size=LABEL):
     if got:
         color = "white" if dark else INK
         split = 0.43 if round(got[1]) >= 10 else 0.49  # a two-digit spread needs the room on its right
-        ax.text(x + split * w, y + h / 2 - 0.8, f"{v:.0f}", ha="right", va="center_baseline", fontsize=size, color=color, fontweight="bold", zorder=5)
+        ax.text(x + split * w, y + h / 2 - 0.8, f"{v:.0f}", ha="right", va="center_baseline", fontsize=size, color=color, fontweight="bold", zorder=5,
+                fontstyle="italic" if italic else "normal")  # italic: a design with other runs of itself, a reference
         ax.text(x + (split + 0.05) * w, y + h / 2 - 0.8, f"±{got[1]:.0f}", ha="left", va="center_baseline", fontsize=min(size, SMALL), color=color, zorder=5)
 
 
@@ -152,7 +153,7 @@ def four(rows, meta, w=776, h=65):
             tag(ax, x0 + (i + 0.5) * cw, top - 4.4, short, 7.6)
             for j, (rg, _, _) in enumerate(ROWS):
                 cell(ax, x0 + i * cw + 1, top + j * ch + 0.6, cw - 2, ch - 1.2, rate(rows, [task], rg, cg, "col_group"),
-                     kind(rows, meta, rg, cg, "col_group"), mark={i, j} == {0, 1}, size=28)
+                     kind(rows, meta, rg, cg, "col_group"), mark={i, j} == {0, 1}, size=28, italic=i == j)
     save(fig, "arena4")
 
 
