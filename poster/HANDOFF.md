@@ -390,3 +390,9 @@ task: give way or lead, what carrying together is, what people would do"): the b
 what was taught on purpose carried over; what was left out stayed missing) and "So: first ask how two people would carry it."
 The numbers that stood in the conclusion are in the summary, the arena readings and the four pictures. The wording is the
 orchestrator's, for Lucas and Ryan to check.
+
+## 23. Draft v0.18 (Dec 27, night)
+
+On Lucas's word ("too terse; plain statements as I said them") the three points of the conclusion are full sentences: a design
+holds what stays true of the task whoever the partner is (as a reward does in RL); for carrying together that is when to give way and
+when to lead, the way two people would; what was designed in carried over to strangers, what was left out did not. The line "So" is gone.

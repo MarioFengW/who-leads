@@ -208,9 +208,9 @@ main { gap: 5.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
 .concl { background: var(--navy); color: #fff; border: 0; padding: 4mm 9mm 4.5mm 9mm; }
 .concl h2 { font-size: 48pt; margin-bottom: 2mm; }
 .concl .ans { font-size: 40pt; line-height: 1.12; font-weight: 900; color: #ffd27a; margin: 0 0 5mm 0; white-space: nowrap; }
-.cl { display: grid; grid-template-columns: auto 1fr; gap: 4.5mm 5mm; align-items: start; }
+.cl { display: grid; grid-template-columns: auto 1fr; gap: 3.5mm 5mm; align-items: start; }
 .cl i { display: inline-grid; place-items: center; width: 13mm; height: 13mm; border-radius: 50%; background: #ffd27a; color: var(--navy); font-style: normal; font-weight: 900; font-size: 29pt; margin-top: 0.5mm; }
-.cl p { margin: 0; font-size: 33pt; line-height: 1.17; white-space: nowrap; } .cl p b { color: #ffd27a; }
+.cl p { margin: 0; font-size: 32pt; line-height: 1.17; } .cl p b { color: #ffd27a; }
 .concl .next { margin: 4.5mm 0 0 0; padding-top: 3.5mm; border-top: 1.5pt solid #5f7aa6; font-size: 31pt; line-height: 1.17; }
 .bars.three { grid-template-columns: 2fr 1fr; } .bars.three .in2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
 .bars.three { gap: 8mm; } .bars.three .hb { grid-template-columns: calc(var(--v) * 0.72mm) auto; } .bars.three h3 { font-size: 31pt; white-space: nowrap; } .bars.three .hb { height: 10.5mm; margin-top: 1.5mm; font-size: 31pt; } .bars.three .key { margin-top: 4mm; } .bars.three .in2 { gap: 6mm; }
@@ -218,7 +218,7 @@ main { gap: 5.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
 </style>
 </head>
 <body>
-<div class="draft">DRAFT v0.17, not for print. {{draft_note}}</div>
+<div class="draft">DRAFT v0.18, not for print. {{draft_note}}</div>
 {{watermark}}
 
 <header>
@@ -389,13 +389,12 @@ main { gap: 5.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
 
 <section class="s7 concl">
   <h2>Conclusion: what makes zero-shot coordination better?</h2>
-  <p class="ans">Understand what the task asks of any pair, then train for that.</p>
+  <p class="ans">A good judgment of the task, before any training.</p>
   <div class="cl">
-    <i>1</i><p><b>The partner changes; the task does not:</b> lead, give way, stop together.</p>
-    <i>2</i><p><b>What was taught on purpose carried over:</b> A's roles, B's many partners.</p>
-    <i>3</i><p><b>What was left out stayed missing:</b> steering in front, stopping together.</p>
+    <i>1</i><p>Like a reward in RL, a design for coordination has to hold <b>what stays true of the task, whoever the partner is.</b></p>
+    <i>2</i><p>For carrying together that means knowing <b>when to give way and when to lead</b>, the way two people would do it.</p>
+    <i>3</i><p><b>What we designed in carried over to strangers:</b> giving way (A), finishing together (B). <b>What we left out did not:</b> steering in front.</p>
   </div>
-  <p class="next"><b>So:</b> first ask how two people would carry it. Then design reward and partners.</p>
 </section>
 
 <section class="s5 low">
