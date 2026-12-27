@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import re
 import statistics
 import subprocess
@@ -211,7 +212,7 @@ def check_arena(folder: Path, inside: bool) -> None:
 
 def front_tokens(folder: Path, meta) -> dict[str, str]:
     """Success by who starts at the front end of the bar (figs/arena_front.py; a look made after the results were opened)."""
-    names = ("fr_ab", "fr_ba", "fr_hit_A", "fr_hit_B", "fr_hit_D", "fr_scenes", "fr_of")
+    names = ("fr_ab", "fr_ba", "fr_hit_ab", "fr_hit_ba", "fr_scenes", "fr_of", "fr_angle")
     f = folder / "arena_front.json"
     if not meta or not f.exists():
         return {k: "(pending)" for k in names}
@@ -221,8 +222,10 @@ def front_tokens(folder: Path, meta) -> dict[str, str]:
     tasks = list(d["pairs"])
     per = lambda f: "&nbsp;/&nbsp;".join(str(round(f(t))) for t in tasks)
     return {"fr_ab": per(lambda t: d["pairs"][t]["A in front of B"]["rate"]), "fr_ba": per(lambda t: d["pairs"][t]["B in front of A"]["rate"]),
-            "fr_scenes": "&nbsp;/&nbsp;".join(str(d["scenes_with_front"][t]) for t in tasks), "fr_of": str(meta["scenes_per_task"])} | {
-            f"fr_hit_{x}": per(lambda t: d["hits"][t][f"{x} at the front"]["rate"]) for x in "ABD"}
+            "fr_scenes": "&nbsp;/&nbsp;".join(str(d["scenes_with_front"][t]) for t in tasks), "fr_of": str(meta["scenes_per_task"]),
+            "fr_hit_ab": per(lambda t: d["pairs"][t]["A in front of B"]["front_hit_rate"]),
+            "fr_hit_ba": per(lambda t: d["pairs"][t]["B in front of A"]["front_hit_rate"]),
+            "fr_angle": str(round(math.degrees(math.acos(d["along"]))))}
 
 
 def arena_tokens(folder: Path, figs: Path) -> dict[str, str]:

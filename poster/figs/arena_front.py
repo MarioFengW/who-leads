@@ -8,8 +8,11 @@ The scenes of the run are rebuilt with the runner's own function (`run.scenes_of
 environment is made and nothing is stepped. Robot i holds `ends[i]` (run.py), and robot 1 starts at
 centre + offset * (cos yaw, sin yaw) (the environment's reset), so robot 1 starts nearer the goal where the bar's
 direction points at the goal. A scene has a front end where |cos(bar, way to the goal)| > 0.3; the other scenes
-(bar across the way) are left out. Every scene is played in both seat orders, so "A in front" and "B in front"
-are the same scenes and the same robots.
+(bar across the way) are left out; 0.3 lets the bar stand up to 73 degrees off the way. A robot with its own copy is left
+out, as in the arena's tables. Every scene is played in both seat orders, so "A in front" and "B in front"
+are the same scenes and the same robots. The swap moves both robots, so the split says what the pair does with each
+robot in front, not what either robot does alone; and the robot named at a collision is the one that touched, which
+need not be the one that steered there.
 """
 
 from __future__ import annotations
@@ -45,7 +48,8 @@ def main() -> None:
             gx, gy = sc.goal[0] - sc.start_center[0], sc.goal[1] - sc.start_center[1]
             c = (gx * math.cos(sc.start_yaw) + gy * math.sin(sc.start_yaw)) / math.hypot(gx, gy)
             front[task, i] = 1 if c > ALONG else 0 if c < -ALONG else None
-    pairs = defaultdict(lambda: {"success": 0, "trips": 0})  # task, design in front, design at the rear
+    # task, design in front, design at the rear; front_hit = trips that ended with the front robot named at a collision
+    pairs = defaultdict(lambda: {"success": 0, "front_hit": 0, "trips": 0})
     hits = defaultdict(lambda: {"hit": 0, "trips": 0})  # task, design, place: trips this robot ended by hitting something
     seen = 0
     for f in sorted(a.trips.glob("T*__*.jsonl")):
@@ -56,18 +60,19 @@ def main() -> None:
             seen += 1
             d = [design.get(x) for x in t["ends"]]
             at = front[t["task"], t["i"]]
-            if None in d or at is None:
+            if None in d or at is None or t["ends"][0] == t["ends"][1]:  # a robot with its own copy is not a pair of runs
                 continue
             p = pairs[t["task"], d[at], d[1 - at]]
             p["success"] += t["outcome"] == "success"
             p["trips"] += 1
+            p["front_hit"] += t["end_event"].startswith("collision") and t["end_event"].endswith(f"robot{at}")
             for robot in (0, 1):
                 h = hits[t["task"], d[robot], "front" if robot == at else "rear"]
                 h["trips"] += 1
                 h["hit"] += t["end_event"].startswith("collision") and t["end_event"].endswith(f"robot{robot}")
     out = {"exploratory": True, "source": {k: meta["manifest"][k] for k in ("key", "commit", "config_sha256")}, "along": ALONG, "trips_read": seen,
            "scenes_with_front": {t: sum(front[t, i] is not None for i in range(per_task)) for t in TASKS},
-           "pairs": {t: {f"{x} in front of {y}": v | {"rate": 100 * v["success"] / v["trips"]}
+           "pairs": {t: {f"{x} in front of {y}": v | {"rate": 100 * v["success"] / v["trips"], "front_hit_rate": 100 * v["front_hit"] / v["trips"]}
                          for (tt, x, y), v in sorted(pairs.items()) if tt == t} for t in TASKS},
            "hits": {t: {f"{x} at the {place}": v | {"rate": 100 * v["hit"] / v["trips"]}
                         for (tt, x, place), v in sorted(hits.items()) if tt == t} for t in TASKS}}

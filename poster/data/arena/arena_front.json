@@ -15,376 +15,472 @@
  "pairs": {
   "T1": {
    "A in front of A": {
-    "success": 737,
-    "trips": 848,
-    "rate": 86.91037735849056
+    "success": 553,
+    "front_hit": 15,
+    "trips": 636,
+    "rate": 86.9496855345912,
+    "front_hit_rate": 2.358490566037736
    },
    "A in front of B": {
     "success": 783,
+    "front_hit": 11,
     "trips": 848,
-    "rate": 92.33490566037736
+    "rate": 92.33490566037736,
+    "front_hit_rate": 1.2971698113207548
    },
    "A in front of C": {
     "success": 124,
+    "front_hit": 0,
     "trips": 424,
-    "rate": 29.245283018867923
+    "rate": 29.245283018867923,
+    "front_hit_rate": 0.0
    },
    "A in front of D": {
     "success": 788,
+    "front_hit": 21,
     "trips": 848,
-    "rate": 92.9245283018868
+    "rate": 92.9245283018868,
+    "front_hit_rate": 2.4764150943396226
    },
    "B in front of A": {
     "success": 630,
+    "front_hit": 117,
     "trips": 848,
-    "rate": 74.29245283018868
+    "rate": 74.29245283018868,
+    "front_hit_rate": 13.797169811320755
    },
    "B in front of B": {
-    "success": 723,
-    "trips": 848,
-    "rate": 85.25943396226415
+    "success": 535,
+    "front_hit": 51,
+    "trips": 636,
+    "rate": 84.11949685534591,
+    "front_hit_rate": 8.018867924528301
    },
    "B in front of C": {
     "success": 127,
+    "front_hit": 13,
     "trips": 424,
-    "rate": 29.952830188679247
+    "rate": 29.952830188679247,
+    "front_hit_rate": 3.0660377358490565
    },
    "B in front of D": {
     "success": 463,
+    "front_hit": 75,
     "trips": 848,
-    "rate": 54.59905660377358
+    "rate": 54.59905660377358,
+    "front_hit_rate": 8.84433962264151
    },
    "C in front of A": {
     "success": 370,
+    "front_hit": 3,
     "trips": 424,
-    "rate": 87.26415094339623
+    "rate": 87.26415094339623,
+    "front_hit_rate": 0.7075471698113207
    },
    "C in front of B": {
     "success": 336,
+    "front_hit": 0,
     "trips": 424,
-    "rate": 79.24528301886792
+    "rate": 79.24528301886792,
+    "front_hit_rate": 0.0
    },
    "C in front of C": {
     "success": 0,
-    "trips": 212,
-    "rate": 0.0
+    "front_hit": 0,
+    "trips": 106,
+    "rate": 0.0,
+    "front_hit_rate": 0.0
    },
    "C in front of D": {
     "success": 358,
+    "front_hit": 0,
     "trips": 424,
-    "rate": 84.43396226415095
+    "rate": 84.43396226415095,
+    "front_hit_rate": 0.0
    },
    "D in front of A": {
     "success": 645,
+    "front_hit": 96,
     "trips": 848,
-    "rate": 76.06132075471699
+    "rate": 76.06132075471699,
+    "front_hit_rate": 11.320754716981131
    },
    "D in front of B": {
     "success": 544,
+    "front_hit": 63,
     "trips": 848,
-    "rate": 64.15094339622641
+    "rate": 64.15094339622641,
+    "front_hit_rate": 7.429245283018868
    },
    "D in front of C": {
     "success": 123,
+    "front_hit": 18,
     "trips": 424,
-    "rate": 29.00943396226415
+    "rate": 29.00943396226415,
+    "front_hit_rate": 4.245283018867925
    },
    "D in front of D": {
-    "success": 677,
-    "trips": 848,
-    "rate": 79.83490566037736
+    "success": 496,
+    "front_hit": 57,
+    "trips": 636,
+    "rate": 77.9874213836478,
+    "front_hit_rate": 8.962264150943396
    }
   },
   "T4": {
    "A in front of A": {
-    "success": 627,
-    "trips": 784,
-    "rate": 79.97448979591837
+    "success": 463,
+    "front_hit": 38,
+    "trips": 588,
+    "rate": 78.74149659863946,
+    "front_hit_rate": 6.462585034013605
    },
    "A in front of B": {
     "success": 628,
+    "front_hit": 31,
     "trips": 784,
-    "rate": 80.10204081632654
+    "rate": 80.10204081632654,
+    "front_hit_rate": 3.954081632653061
    },
    "A in front of C": {
     "success": 90,
+    "front_hit": 5,
     "trips": 392,
-    "rate": 22.959183673469386
+    "rate": 22.959183673469386,
+    "front_hit_rate": 1.2755102040816326
    },
    "A in front of D": {
     "success": 640,
+    "front_hit": 26,
     "trips": 784,
-    "rate": 81.63265306122449
+    "rate": 81.63265306122449,
+    "front_hit_rate": 3.316326530612245
    },
    "B in front of A": {
     "success": 407,
+    "front_hit": 255,
     "trips": 784,
-    "rate": 51.91326530612245
+    "rate": 51.91326530612245,
+    "front_hit_rate": 32.525510204081634
    },
    "B in front of B": {
-    "success": 477,
-    "trips": 784,
-    "rate": 60.84183673469388
+    "success": 354,
+    "front_hit": 188,
+    "trips": 588,
+    "rate": 60.204081632653065,
+    "front_hit_rate": 31.972789115646258
    },
    "B in front of C": {
     "success": 98,
+    "front_hit": 23,
     "trips": 392,
-    "rate": 25.0
+    "rate": 25.0,
+    "front_hit_rate": 5.86734693877551
    },
    "B in front of D": {
     "success": 315,
+    "front_hit": 256,
     "trips": 784,
-    "rate": 40.17857142857143
+    "rate": 40.17857142857143,
+    "front_hit_rate": 32.6530612244898
    },
    "C in front of A": {
     "success": 313,
+    "front_hit": 9,
     "trips": 392,
-    "rate": 79.84693877551021
+    "rate": 79.84693877551021,
+    "front_hit_rate": 2.295918367346939
    },
    "C in front of B": {
     "success": 279,
+    "front_hit": 5,
     "trips": 392,
-    "rate": 71.1734693877551
+    "rate": 71.1734693877551,
+    "front_hit_rate": 1.2755102040816326
    },
    "C in front of C": {
     "success": 0,
-    "trips": 196,
-    "rate": 0.0
+    "front_hit": 0,
+    "trips": 98,
+    "rate": 0.0,
+    "front_hit_rate": 0.0
    },
    "C in front of D": {
     "success": 276,
+    "front_hit": 8,
     "trips": 392,
-    "rate": 70.40816326530613
+    "rate": 70.40816326530613,
+    "front_hit_rate": 2.0408163265306123
    },
    "D in front of A": {
     "success": 417,
+    "front_hit": 245,
     "trips": 784,
-    "rate": 53.18877551020408
+    "rate": 53.18877551020408,
+    "front_hit_rate": 31.25
    },
    "D in front of B": {
     "success": 366,
+    "front_hit": 250,
     "trips": 784,
-    "rate": 46.683673469387756
+    "rate": 46.683673469387756,
+    "front_hit_rate": 31.887755102040817
    },
    "D in front of C": {
     "success": 96,
+    "front_hit": 28,
     "trips": 392,
-    "rate": 24.489795918367346
+    "rate": 24.489795918367346,
+    "front_hit_rate": 7.142857142857143
    },
    "D in front of D": {
-    "success": 426,
-    "trips": 784,
-    "rate": 54.33673469387755
+    "success": 314,
+    "front_hit": 190,
+    "trips": 588,
+    "rate": 53.40136054421769,
+    "front_hit_rate": 32.31292517006803
    }
   },
   "T8": {
    "A in front of A": {
-    "success": 495,
-    "trips": 768,
-    "rate": 64.453125
+    "success": 374,
+    "front_hit": 59,
+    "trips": 576,
+    "rate": 64.93055555555556,
+    "front_hit_rate": 10.243055555555555
    },
    "A in front of B": {
     "success": 507,
+    "front_hit": 80,
     "trips": 768,
-    "rate": 66.015625
+    "rate": 66.015625,
+    "front_hit_rate": 10.416666666666666
    },
    "A in front of C": {
     "success": 43,
+    "front_hit": 17,
     "trips": 384,
-    "rate": 11.197916666666666
+    "rate": 11.197916666666666,
+    "front_hit_rate": 4.427083333333333
    },
    "A in front of D": {
     "success": 467,
+    "front_hit": 85,
     "trips": 768,
-    "rate": 60.807291666666664
+    "rate": 60.807291666666664,
+    "front_hit_rate": 11.067708333333334
    },
    "B in front of A": {
     "success": 222,
+    "front_hit": 424,
     "trips": 768,
-    "rate": 28.90625
+    "rate": 28.90625,
+    "front_hit_rate": 55.208333333333336
    },
    "B in front of B": {
-    "success": 235,
-    "trips": 768,
-    "rate": 30.598958333333332
+    "success": 175,
+    "front_hit": 333,
+    "trips": 576,
+    "rate": 30.381944444444443,
+    "front_hit_rate": 57.8125
    },
    "B in front of C": {
     "success": 45,
+    "front_hit": 26,
     "trips": 384,
-    "rate": 11.71875
+    "rate": 11.71875,
+    "front_hit_rate": 6.770833333333333
    },
    "B in front of D": {
     "success": 149,
+    "front_hit": 465,
     "trips": 768,
-    "rate": 19.401041666666668
+    "rate": 19.401041666666668,
+    "front_hit_rate": 60.546875
    },
    "C in front of A": {
     "success": 253,
+    "front_hit": 36,
     "trips": 384,
-    "rate": 65.88541666666667
+    "rate": 65.88541666666667,
+    "front_hit_rate": 9.375
    },
    "C in front of B": {
     "success": 211,
+    "front_hit": 29,
     "trips": 384,
-    "rate": 54.947916666666664
+    "rate": 54.947916666666664,
+    "front_hit_rate": 7.552083333333333
    },
    "C in front of C": {
     "success": 0,
-    "trips": 192,
-    "rate": 0.0
+    "front_hit": 1,
+    "trips": 96,
+    "rate": 0.0,
+    "front_hit_rate": 1.0416666666666667
    },
    "C in front of D": {
     "success": 222,
+    "front_hit": 16,
     "trips": 384,
-    "rate": 57.8125
+    "rate": 57.8125,
+    "front_hit_rate": 4.166666666666667
    },
    "D in front of A": {
     "success": 197,
+    "front_hit": 435,
     "trips": 768,
-    "rate": 25.651041666666668
+    "rate": 25.651041666666668,
+    "front_hit_rate": 56.640625
    },
    "D in front of B": {
     "success": 162,
+    "front_hit": 438,
     "trips": 768,
-    "rate": 21.09375
+    "rate": 21.09375,
+    "front_hit_rate": 57.03125
    },
    "D in front of C": {
     "success": 57,
+    "front_hit": 30,
     "trips": 384,
-    "rate": 14.84375
+    "rate": 14.84375,
+    "front_hit_rate": 7.8125
    },
    "D in front of D": {
-    "success": 209,
-    "trips": 768,
-    "rate": 27.213541666666668
+    "success": 149,
+    "front_hit": 336,
+    "trips": 576,
+    "rate": 25.868055555555557,
+    "front_hit_rate": 58.333333333333336
    }
   }
  },
  "hits": {
   "T1": {
    "A at the front": {
-    "hit": 53,
-    "trips": 2968,
-    "rate": 1.7857142857142858
+    "hit": 47,
+    "trips": 2756,
+    "rate": 1.7053701015965166
    },
    "A at the rear": {
     "hit": 2,
-    "trips": 2968,
-    "rate": 0.0673854447439353
+    "trips": 2756,
+    "rate": 0.07256894049346879
    },
    "B at the front": {
-    "hit": 271,
-    "trips": 2968,
-    "rate": 9.130727762803234
+    "hit": 256,
+    "trips": 2756,
+    "rate": 9.288824383164005
    },
    "B at the rear": {
-    "hit": 43,
-    "trips": 2968,
-    "rate": 1.4487870619946093
+    "hit": 37,
+    "trips": 2756,
+    "rate": 1.3425253991291728
    },
    "C at the front": {
     "hit": 3,
-    "trips": 1484,
-    "rate": 0.20215633423180593
+    "trips": 1378,
+    "rate": 0.21770682148040638
    },
    "C at the rear": {
     "hit": 1,
-    "trips": 1484,
-    "rate": 0.0673854447439353
+    "trips": 1378,
+    "rate": 0.07256894049346879
    },
    "D at the front": {
-    "hit": 253,
-    "trips": 2968,
-    "rate": 8.524258760107816
+    "hit": 234,
+    "trips": 2756,
+    "rate": 8.49056603773585
    },
    "D at the rear": {
-    "hit": 56,
-    "trips": 2968,
-    "rate": 1.8867924528301887
+    "hit": 50,
+    "trips": 2756,
+    "rate": 1.8142235123367199
    }
   },
   "T4": {
    "A at the front": {
-    "hit": 115,
-    "trips": 2744,
-    "rate": 4.190962099125365
+    "hit": 100,
+    "trips": 2548,
+    "rate": 3.924646781789639
    },
    "A at the rear": {
-    "hit": 54,
-    "trips": 2744,
-    "rate": 1.967930029154519
+    "hit": 49,
+    "trips": 2548,
+    "rate": 1.9230769230769231
    },
    "B at the front": {
-    "hit": 786,
-    "trips": 2744,
-    "rate": 28.644314868804663
+    "hit": 722,
+    "trips": 2548,
+    "rate": 28.335949764521192
    },
    "B at the rear": {
-    "hit": 133,
-    "trips": 2744,
-    "rate": 4.846938775510204
+    "hit": 125,
+    "trips": 2548,
+    "rate": 4.9058084772370485
    },
    "C at the front": {
     "hit": 22,
-    "trips": 1372,
-    "rate": 1.6034985422740524
+    "trips": 1274,
+    "rate": 1.7268445839874411
    },
    "C at the rear": {
     "hit": 64,
-    "trips": 1372,
-    "rate": 4.664723032069971
+    "trips": 1274,
+    "rate": 5.023547880690738
    },
    "D at the front": {
-    "hit": 768,
-    "trips": 2744,
-    "rate": 27.988338192419825
+    "hit": 713,
+    "trips": 2548,
+    "rate": 27.982731554160125
    },
    "D at the rear": {
-    "hit": 140,
-    "trips": 2744,
-    "rate": 5.1020408163265305
+    "hit": 127,
+    "trips": 2548,
+    "rate": 4.984301412872841
    }
   },
   "T8": {
    "A at the front": {
-    "hit": 257,
-    "trips": 2688,
-    "rate": 9.561011904761905
+    "hit": 241,
+    "trips": 2496,
+    "rate": 9.655448717948717
    },
    "A at the rear": {
-    "hit": 101,
-    "trips": 2688,
-    "rate": 3.7574404761904763
+    "hit": 94,
+    "trips": 2496,
+    "rate": 3.766025641025641
    },
    "B at the front": {
-    "hit": 1356,
-    "trips": 2688,
-    "rate": 50.44642857142857
+    "hit": 1248,
+    "trips": 2496,
+    "rate": 50.0
    },
    "B at the rear": {
-    "hit": 213,
-    "trips": 2688,
-    "rate": 7.924107142857143
+    "hit": 196,
+    "trips": 2496,
+    "rate": 7.852564102564102
    },
    "C at the front": {
-    "hit": 83,
-    "trips": 1344,
-    "rate": 6.175595238095238
+    "hit": 82,
+    "trips": 1248,
+    "rate": 6.57051282051282
    },
    "C at the rear": {
-    "hit": 143,
-    "trips": 1344,
-    "rate": 10.639880952380953
+    "hit": 138,
+    "trips": 1248,
+    "rate": 11.057692307692308
    },
    "D at the front": {
-    "hit": 1349,
-    "trips": 2688,
-    "rate": 50.186011904761905
+    "hit": 1239,
+    "trips": 2496,
+    "rate": 49.63942307692308
    },
    "D at the rear": {
-    "hit": 165,
-    "trips": 2688,
-    "rate": 6.138392857142857
+    "hit": 156,
+    "trips": 2496,
+    "rate": 6.25
    }
   }
  }

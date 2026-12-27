@@ -232,9 +232,14 @@ and counts success by which design starts at the end nearer the goal; every scen
 scenes and robots. It writes `data/arena/arena_front.json` (needs the arena code: `--runner <crasni/arena>/experiments/arena`); `build.py:
 front_tokens()` makes the tokens `fr_*`.
 
-- A with B: 92 / 80 / 66 with A in front, 74 / 52 / 29 with B in front. A with D: 93 / 82 / 61 and 76 / 53 / 26. A in front of B does as well as A with A.
-- In front, a B robot ends the trip by hitting something in 9 / 29 / 50% of its trips, D in 9 / 28 / 50%, A in 2 / 4 / 10%; at the rear B 1 / 5 / 8%.
-- Counted twice: by the analysis worker and by a second script of the orchestrator, same numbers to the decimal.
+- A with B: 92 / 80 / 66 with A in front, 74 / 52 / 29 with B in front. A with D: 93 / 82 / 61 and 76 / 53 / 26. On these scenes A with other
+  runs of A gets 87 / 79 / 65 (another set of pairs, so no claim of "as good as").
+- Within A with B: the front robot is the one named at the collision in 14 / 33 / 55% of the trips with B in front and 1 / 4 / 10% with A in
+  front. Pooled over all partners among the four designs (in the json under `hits`, not on the poster): B in front 9 / 29 / 50, D 9 / 28 / 50, A 2 / 4 / 10.
+- Counted three times with separate code (the analysis worker, the orchestrator, the GPT adviser): same numbers. The adviser also varied the rule:
+  all 16 pairs of runs favour A in front on every task; with all 64 scenes 92 / 78 / 63 against 74 / 53 / 26; with |cos| > 0.7, 91 / 84 / 63 against 70 / 53 / 23.
+- What it does not show: who steered. Front is the start pose only (the bar may stand up to 73 degrees off the way), the swap moves both robots,
+  and D in front does the same as B, so it is not an effect of B's recipe. Own copies are left out, as in the arena tables.
 
 On the poster: the bullet "Who is in front?" (it took the place of "Score per partner", whose numbers stay in the table's "Worst family"
 column) and the dagger line in the small print. The team's reading of this (B's recipe does not change how B drives from the front; D does the
