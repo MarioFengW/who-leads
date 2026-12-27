@@ -203,7 +203,7 @@ main { gap: 5.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
 .read div { display: grid; grid-template-columns: auto 1fr; gap: 4mm; align-items: start; background: #e8eef7; padding: 2.5mm 5mm; }
 .read i { display: inline-grid; place-items: center; width: 12mm; height: 12mm; border-radius: 50%; background: var(--navy); color: #fff; font-style: normal; font-weight: 900; font-size: 27pt; }
 .read p { margin: 0; font-size: 28pt; line-height: 1.16; }
-.ask.four { grid-template-columns: 290mm 150mm 150mm 150mm; }
+.ask.four { grid-template-columns: repeat(4, 185mm); }
 .help { height: 88mm; padding-top: 1mm; } .help .t { font-size: 24pt; line-height: 1.12; font-weight: 700; margin-bottom: 2mm; } .help .g { font-size: 25pt; line-height: 1.1; margin-top: 2mm; }
 .help .hb { height: 8.5mm; margin-top: 0.5mm; grid-template-columns: calc(var(--v) * 1.3mm) auto; font-size: 28pt; }
 .concl { background: var(--navy); color: #fff; border: 0; padding: 4mm 9mm 4.5mm 9mm; }
@@ -218,7 +218,7 @@ main { gap: 5.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
 </style>
 </head>
 <body>
-<div class="draft">DRAFT v0.14, not for print. {{draft_note}}</div>
+<div class="draft">DRAFT v0.15, not for print. {{draft_note}}</div>
 {{watermark}}
 
 <header>
@@ -356,31 +356,31 @@ main { gap: 5.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
 <section class="s12 inside">
   <div class="ahead">
     <h2>Looking inside the arena</h2>
-    <p>Why does a first meeting work, and where does it stop working? Three places on one trip. Looked at after the results (exploratory).</p>
+    <p>Why does a first meeting work, and where does it stop working? Looked at after the results (exploratory).</p>
   </div>
   <svg class="trip" viewBox="0 0 776 14" xmlns="http://www.w3.org/2000/svg">
-    <line x1="46" y1="7" x2="590" y2="7" stroke="#9aa3b0" stroke-width="1.2" stroke-dasharray="4 3"/>
-    <polygon points="590,3.6 599,7 590,10.4" fill="#9aa3b0"/>
+    <line x1="46" y1="7" x2="458" y2="7" stroke="#9aa3b0" stroke-width="1.2" stroke-dasharray="4 3"/>
+    <polygon points="458,3.6 467,7 458,10.4" fill="#9aa3b0"/>
     <line x1="10" y1="7" x2="38" y2="7" stroke="#191919" stroke-width="2.2"/>
     <circle cx="10" cy="7" r="4.2" fill="#f47230"/><circle cx="38" cy="7" r="4.2" fill="#257de0"/>
-    <circle cx="145" cy="7" r="6.2" fill="#8a8f98"/>
-    <circle cx="350" cy="7" r="4.6" fill="#8a8f98"/><circle cx="377" cy="7" r="4.6" fill="#8a8f98"/><circle cx="404" cy="7" r="4.6" fill="#8a8f98"/>
-    <circle cx="620" cy="7" r="5.6" fill="none" stroke="#0aac23" stroke-width="2.2"/><circle cx="620" cy="7" r="2" fill="#0aac23"/>
+    <circle cx="92" cy="7" r="6.2" fill="#8a8f98"/>
+    <circle cx="262" cy="7" r="4.6" fill="#8a8f98"/><circle cx="289" cy="7" r="4.6" fill="#8a8f98"/><circle cx="316" cy="7" r="4.6" fill="#8a8f98"/>
+    <circle cx="486" cy="7" r="5.6" fill="none" stroke="#0aac23" stroke-width="2.2"/><circle cx="486" cy="7" r="2" fill="#0aac23"/>
   </svg>
   <div class="ask four">
     <div>
-      <h3><span class="n">1</span>At the first obstacle: who leads?</h3>
-      <img src="{{arena_figs}}/lead.svg" style="width:290mm">
-      <p><b>A gives way.</b> Where A and B prefer different sides, the pair goes B's side. With B's control D the same: {{wy_d}}%.</p>
+      <h3><span class="n">1</span>Who leads?</h3>
+      <img src="{{arena_figs}}/lead.svg" style="width:185mm">
+      <p><b>A gives way:</b> the pair goes B's side. With B's control D the same ({{wy_d}}%).</p>
     </div>
     <div>
       <h3><span class="n">2</span>On the way</h3>
-      <img src="{{arena_figs}}/front.svg" style="width:150mm">
+      <img src="{{arena_figs}}/front.svg" style="width:185mm">
       <p><b>The front seat matters:</b> 8 obstacles, {{fr_ab_last}}% with A in front, {{fr_ba_last}}% with B.</p>
     </div>
     <div>
       <h3><span class="n">3</span>At the goal</h3>
-      <img src="{{arena_figs}}/stop.svg" style="width:150mm">
+      <img src="{{arena_figs}}/stop.svg" style="width:185mm">
       <p><b>Both wait:</b> {{in_near}}% of all time-outs end within {{st_m}}&nbsp;m of the goal.</p>
     </div>
     <div>

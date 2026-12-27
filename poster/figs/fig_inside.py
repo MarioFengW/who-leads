@@ -1,7 +1,7 @@
 """The pictures of "Looking inside the arena", from arena_front.json (arena_front.py). All are looks made after the
 results were opened (exploratory), one for each place of a trip:
 
-    lead.svg    at the first obstacle: where A and B each prefer another side, the side the pair takes (who leads)
+    lead.svg    at the first obstacle: where A and B each prefer another side, the side the pair takes (bars)
     front.svg   on the way: A with B by who starts in front
     stop.svg    at the goal: B and its control D with the held-out robots, the arrivals that come to rest
 
@@ -11,15 +11,14 @@ Without arena_front.json the figures are drawn empty. build.py calls draw() itse
 from __future__ import annotations
 
 import json
-import math
 from pathlib import Path
 
-from matplotlib.patches import Circle, FancyBboxPatch, Rectangle
+from matplotlib.patches import Rectangle
 
 import style
 from fig_arena import NAVY, TASKS, canvas, tag
 from fig_questions import axis
-from style import BLUE, GOOD, INK2, LABEL, ORANGE, SMALL, save
+from style import BLUE, INK2, LABEL, ORANGE, SMALL, save
 
 H = 88
 DARK = "#b3460c"  # orange text on white
@@ -53,40 +52,36 @@ def shares(d, task, cells, what):
     return 100 * sum(e[c].get(what, 0) for c in cells) / sum(e[c]["trips"] for c in cells)
 
 
-def lead(d, w=290):
-    """Who leads: where A and B each prefer another side of the first obstacle, the two ways round it as wide as the share of
-    trips that take them (arena_front.py, look "ways"), the share as a number, and the same by who starts in front."""
+def lead(d, w=185):
+    """Who leads: where A and B each prefer another side of the first obstacle, the side the pair takes, for all such
+    trips and by who starts in front (arena_front.py, look "ways"). One bar per row: B's side from the left."""
     fig, ax = canvas(w, H)
-    y0, x0, x1, total = 46, 22, 150, 24
-    ax.plot([14, 14], [y0 - 11, y0 + 11], color="#333333", lw=5, zorder=5, solid_capstyle="butt")
-    for dy, color, letter, ly in ((-11, BLUE, "B", 30), (11, ORANGE, "A", 63)):
-        ax.add_patch(FancyBboxPatch((10, y0 + dy - 4), 8, 8, boxstyle="round,pad=0,rounding_size=1.5", fc=color, ec="white", lw=1.5, zorder=6))
-        ax.text(5, ly, letter, ha="center", va="center_baseline", fontsize=LABEL, fontweight="bold", color=BLUE if letter == "B" else DARK)
-    ax.add_patch(Circle(((x0 + x1) / 2, y0 + 1), 12, fc="#8a8f98", ec="none", zorder=4))
-    ax.add_patch(Circle((x1 + 12, y0 + 2), 6, fc="none", ec=GOOD, lw=5))
-    ax.add_patch(Circle((x1 + 12, y0 + 2), 2, fc=GOOD, ec="none"))
-    ax.text((x0 + x1) / 2, 7, "the side B prefers", ha="center", va="center_baseline", fontsize=LABEL, fontweight="bold", color=BLUE)
-    ax.text((x0 + x1) / 2, 83, "the side A prefers", ha="center", va="center_baseline", fontsize=LABEL, fontweight="bold", color=DARK)
-    if not d:
-        ax.add_patch(Rectangle((x0, y0 - 22), x1 - x0, 44, fc=EMPTY, ec="none", zorder=1))
-        return save(fig, "lead")
-    ways = d["ways"]["A with B"]
-    b_side = {place: 100 * (1 - v["on_first"] / v["passed"]) for place, v in ways.items()}  # A is the first of the pair
-    tb, ta = total * b_side["all"] / 100, total * (100 - b_side["all"]) / 100
-    x = [x0 + i * (x1 - x0) / 80 for i in range(81)]
-    for centre, off, thick, color in ((y0 + total / 2 - ta - tb / 2, -19, tb, BLUE), (y0 + total / 2 - ta / 2, 17, ta, ORANGE)):
-        c = [centre + off * math.sin(math.pi * i / 80) for i in range(81)]
-        ax.fill_between(x, [v - thick / 2 for v in c], [v + thick / 2 for v in c], color=color, lw=0, zorder=2)
-    hx = 182
-    ax.text(hx, 22, f"{b_side['all']:.0f}%", va="center_baseline", fontsize=92, fontweight="bold", color=BLUE)
-    ax.text(hx, 44, "go B's side", va="center_baseline", fontsize=34, fontweight="bold")
-    ax.text(hx, 57, f"with A in front: {b_side['first in front']:.0f}%", va="center_baseline", fontsize=LABEL)
-    ax.text(hx, 67.5, f"with B in front: {b_side['second in front']:.0f}%", va="center_baseline", fontsize=LABEL)
-    ax.text(hx, 80, f"bar torn loose: {100 * ways['all']['torn_loose'] / ways['all']['sides_differ']:.0f}%", va="center_baseline", fontsize=LABEL, color=INK2)
+    x0 = 3
+    ax.text(x0, ROW1, "A and B prefer different sides:", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold")
+    ax.text(x0, ROW2, "the side taken, % of trips", ha="left", va="center_baseline", fontsize=SMALL, fontweight="bold")
+    bx0, bx1, bh, step = x0 + 46, w - 13, 10, 13
+    rows = (("all trips", "all"), ("A in front", "first in front"), ("B in front", "second in front"))
+    for i, (name, place) in enumerate(rows):
+        yy = TOP - 2 + i * step
+        ax.text(x0, yy + bh / 2, name, ha="left", va="center_baseline", fontsize=SMALL)
+        if not d:
+            ax.add_patch(Rectangle((bx0, yy), bx1 - bx0, bh, fc=EMPTY, ec="none"))
+            continue
+        v = d["ways"]["A with B"][place]
+        a_side = 100 * v["on_first"] / v["passed"]  # A is the first of the pair
+        cut = bx0 + (bx1 - bx0) * (100 - a_side) / 100
+        ax.add_patch(Rectangle((bx0, yy), cut - bx0, bh, fc=BLUE, ec="none"))
+        ax.add_patch(Rectangle((cut, yy), bx1 - cut, bh, fc=ORANGE, ec="none"))
+        ax.text(bx0 + 2.5, yy + bh / 2, f"{100 - a_side:.0f}", ha="left", va="center_baseline", fontsize=LABEL, fontweight="bold", color="white")
+        ax.text(bx1 + 2, yy + bh / 2, f"{a_side:.0f}", ha="left", va="center_baseline", fontsize=LABEL, fontweight="bold", color=DARK)
+    mid, bottom = (bx0 + bx1) / 2, TOP - 2 + 2 * step + bh
+    ax.plot([mid, mid], [TOP - 4, bottom + 2], color="#191919", lw=1.5, ls=(0, (3, 2)), zorder=5)
+    ax.text(mid, bottom + 7, "even", ha="center", va="center_baseline", fontsize=SMALL, color=INK2)
+    key(ax, x0, TICKS + 1.5, [(BLUE, "B's side", 52), (ORANGE, "A's side", 0)])
     save(fig, "lead")
 
 
-def front(d, w=150):
+def front(d, w=185):
     """A with B: success by who starts at the front end of the bar."""
     fig, ax = canvas(w, H)
     x0, x1 = 18, w - 2
@@ -107,7 +102,7 @@ def front(d, w=150):
     save(fig, "front")
 
 
-def stop(d, w=150):
+def stop(d, w=185):
     """B and its control D with the held-out robots: of the trips that arrive within 1 m of the goal, the share that succeeds."""
     fig, ax = canvas(w, H)
     x0, x1 = 18, w - 2

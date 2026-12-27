@@ -372,3 +372,8 @@ On Lucas's word about v0.13:
   trips per row; a scale of how often each design goes along with a script that insists). They are drawn by
   `~/agent-workbench/scratch/who-leads/orch/acard/wholeads/cands.py` from the same files; Lucas chooses.
 - **Conclusion:** each of the three points is one line.
+
+## 20. Draft v0.15 (Dec 27, night): the first picture is the bars again
+
+Lucas chose the earlier picture over the four candidates: `lead.svg` is the three bars of the side taken (all such trips, A in
+front, B in front) with the line "even". The four pictures of "Looking inside the arena" are 185 mm wide each.
