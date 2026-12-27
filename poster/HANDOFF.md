@@ -20,7 +20,7 @@ context first; he is overloaded and asked for less detail and only the important
 
 - **Work orchestrator** (runs training and scoring on lab hosts, owns the results report): Orca session
   `orca_session_id:0053ec3b-2fa8-45c9-a990-ec8f2bc5a7db`. Mail it with the Orca CLI
-  (`/home/crasni/.config/orca/linux-orca-cli-shim/orca orchestration send --to <id> --from <your session id> --type question|handoff|status --subject ... --body-file ...`).
+  (`orca orchestration send --to <id> --from <your session id> --type question|handoff|status --subject ... --body-file ...`).
   Tell it your session id first, so its mail reaches you instead of the old session
   (`orca_session_id:f8e8735d-a29b-44dc-9b37-908b56d45d82`). Mail rules: no thanks or acknowledgements; answer only what is asked;
   pass on a user decision as a handoff with his words quoted.
