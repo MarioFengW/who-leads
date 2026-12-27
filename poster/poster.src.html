@@ -254,13 +254,7 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
     </div>
     <div class="box B">
       <h3><span class="tag tB">B</span>Practise with many partners <span style="font-weight:400">(Lucas)</span></h3>
-      <p>Keep training one self-trained robot, in {{b_lanes}} rooms at a time:</p>
-      <div class="mix">
-        <div style="flex:{{b_lanes_own}};background:#74aeee"><b>{{b_lanes_own}}</b> with its own copy,<br>half the trips mirrored</div>
-        <div style="flex:{{b_lanes_robots}};background:#a6ccf5"><b>{{b_lanes_robots}}</b> two earlier<br>robots</div>
-        <div style="flex:{{b_lanes_script}};flex-basis:22mm;background:#dbe9fb"><b>{{b_lanes_script}}</b> scripted<br>follower</div>
-      </div>
-      <p><b>Also:</b> a {{b_memory_s}} s memory of its own motion and wrist force; it learns to guess the partner's next move.</p>
+      <img src="{{arena_figs}}/b_design.svg" style="width:100%">
       <table>
         <thead><tr><th class="name">own test, success % ↑</th><th>own copy<br>1 obst.</th><th>never met<br>1 obst.</th><th>never met<br>4 obst.</th><th>never met<br>8 obst.</th></tr></thead>
         <tbody>
@@ -269,7 +263,6 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
         </tbody>
       </table>
       <p class="cap">Held-out learned robots; mean ± s.d. over {{ours_T1_str_n}} runs. <b>Not comparable with A's test.</b></p>
-      <p style="margin:2.5mm 0 0 0"><b>The average hides the partner:</b> with 1 obstacle B gets {{ours_val_hi}}% with one of the four held-out robots and {{ours_val_lo}}% with another, where D gets {{ctl_val_at_lo}}%.</p>
     </div>
   </div>
 </section>
@@ -310,17 +303,9 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
 <div class="s6 col low">
 <section>
   <h2><span class="tag tB">B</span>What the varied partners buy</h2>
-  <table>
-    <thead>
-      <tr class="grp"><th></th><th colspan="5">practises with / has</th><th colspan="3">never-met partners, % ↑</th></tr>
-      <tr><th class="name">recipe</th><th>earlier<br>robots</th><th>scripted<br>partners</th><th>own<br>mirror</th><th>guess<br>head</th><th>memory</th>
-          <th>1 obst.</th><th>4 obst.</th><th>8 obst.</th></tr>
-    </thead>
-    <tbody>
-{{ablation_rows}}
-    </tbody>
-  </table>
-  <p class="cap" style="margin-top:2mm">% of trips, mean ± s.d. over {{ours_T1_str_n}} training runs; bold best, underlined second. On fresh scenes: {{ours_T1_str_k9}}% against {{ctl_T1_str_k9}}% (1 obstacle), {{ours_T4_str_k9}}% against {{ctl_T4_str_k9}}% (4). From a second starting robot: {{p65_T1_str}}% and {{p65_T4_str}}% with the recipe, {{b65_T1_str}}% and {{b65_T4_str}}% without ({{b65_runs}} runs).</p>
+  <img src="{{arena_figs}}/b_parts.svg" style="width:100%">
+  <p class="cap" style="margin:1mm 0 1.5mm 0">Dot = one run; blue number = step in box B; mean ± s.d. over {{ours_T1_str_n}} runs; bold best, underlined second. On fresh scenes B gets {{ours_T1_str_k9}}% (1 obstacle) and {{ours_T4_str_k9}}% (4), D {{ctl_T1_str_k9}}% and {{ctl_T4_str_k9}}%. From a second starting robot: {{p65_T1_str}}% and {{p65_T4_str}}% with the recipe, {{b65_T1_str}}% and {{b65_T4_str}}% without ({{b65_runs}} runs).</p>
+  <p style="font-size:30pt;line-height:1.18;margin:0"><b>The average hides the partner:</b> with 1 obstacle B gets {{ours_val_hi}}% with one of the four held-out robots and {{ours_val_lo}}% with another, where D gets {{ctl_val_at_lo}}%.</p>
 </section>
 
 <section>

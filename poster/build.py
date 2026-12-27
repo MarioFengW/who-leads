@@ -26,6 +26,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "figs"))
 import fig_arena  # noqa: E402
+import fig_bcard  # noqa: E402
 import fig_questions  # noqa: E402
 from agg import AUDIT, CONFIRM, EXAM, by_family, load, outcome_mix, per_seed  # noqa: E402
 
@@ -47,6 +48,9 @@ NUMBERS_FIXED = {
     # Lucas, training command of B (V3_MB_keep_s*/cmd.txt, read in orch/arena_info/ARENA_INFO.md section 1):
     # 16 lanes = 4 with an earlier robot, 2 with the script "easy", the rest with its own copy; --reader 5
     "b_lanes": "16", "b_lanes_own": "10", "b_lanes_robots": "4", "b_lanes_script": "2", "b_memory_s": "5",
+    # same command: guess_ahead 25 decisions at 25 per second (ARENA_INFO.md section 3); the target is the partner's
+    # mean action over that window, never an input (src/who_leads/envs/tidycarry/guess.py)
+    "b_guess_s": "1",
 }
 
 ARMS = {"ctl": "PL_B", "ours": "keep", "v1": "LGM_B", "plain": "plain", "nomem": "nomem", "nopool": "nopool"}
@@ -115,36 +119,6 @@ def numbers() -> dict[str, str]:
         for p, (v, _) in fam[t].items():
             n[f"{t}_fam_{p}"] = f"{v:.0f}"
     return n
-
-
-# recipe, label, (earlier robots, scripted partners, own mirror, guess head, memory)
-ABLATION = [
-    ("PL_B", "D  itself only", (0, 0, 0, 0, 0)),
-    ("nopool", "No earlier robots", (0, 1, 1, 1, 1)),
-    ("plain", "Varied partners", (1, 1, 1, 0, 0)),
-    ("nomem", "+ guess head", (1, 1, 1, 1, 0)),
-    ("keep", "+ memory = B", (1, 1, 1, 1, 1)),
-]
-
-
-def ablation(rows) -> tuple[str, str]:
-    cells = {}
-    for arm, _, _ in ABLATION:
-        for task in ("T1", "T4", "T8"):
-            v = list(per_seed(rows, arm, task, "partners").values())
-            cells[arm, task] = (statistics.mean(v), statistics.stdev(v), len(v))
-    out = []
-    for arm, label, flags in ABLATION:
-        tds = [f'<td class="name">{label}</td>']
-        tds += ['<td class="ck">\u2713</td>' if f else '<td class="no">\u2013</td>' for f in flags]
-        for task in ("T1", "T4", "T8"):
-            full = sorted((cells[a, task][0] for a, _, _ in ABLATION if cells[a, task][2] >= 4), reverse=True)
-            m, sd, k = cells[arm, task]
-            cls = "" if k < 4 else "best" if m == full[0] else "second" if m == full[1] else ""
-            tds.append(f'<td class="{cls}"><span class="v">{m:.1f}</span> <span class="sd">\u00b1{sd:.1f}</span></td>')
-        out.append(f'      <tr class="{"ours" if arm == "keep" else ""}">' + "".join(tds) + "</tr>")
-    runs = " and ".join(f"{v:.0f}%" for v in per_seed(rows, "nopool", "T1", "partners").values())
-    return "\n".join(out), runs
 
 
 def pct(x: float) -> str:
@@ -267,7 +241,7 @@ def main() -> None:
     n = numbers()
     n.update(ryan_numbers())
     n.update(arena_tokens(a.arena, out / "figs" if a.out else HERE / "figs" / "out"))
-    n["ablation_rows"], n["nopool_runs"] = ablation(load())
+    fig_bcard.draw(n, out / "figs" if a.out else HERE / "figs" / "out")
     (out / "numbers.json").write_text(json.dumps(n, indent=1, sort_keys=True))
     src = (HERE / "poster.src.html").read_text()
     missing = sorted({k for k in re.findall(r"\{\{(\w+)\}\}", src) if k not in n})
