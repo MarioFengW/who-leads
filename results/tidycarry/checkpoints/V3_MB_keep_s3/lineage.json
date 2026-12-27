@@ -1,0 +1,29 @@
+{
+ "init_from": {
+  "chain": [
+   "V3_GP_all_s30",
+   "V3_G1_stack_s30"
+  ],
+  "root": "s30",
+  "met": [
+   "s30"
+  ],
+  "partners": [],
+  "resolved": true
+ },
+ "partners": {
+  "runs/who-leads/V3_GB_g31/model.zip": "s31",
+  "runs/who-leads/V3_GP_all_s65/model.zip": "s65"
+ },
+ "met": [
+  "s30",
+  "s31",
+  "s65"
+ ],
+ "checked": true,
+ "test_roots_met": [],
+ "val_roots_met": [],
+ "val_roots_via_partners": {},
+ "unresolved": [],
+ "root": "s30"
+}
