@@ -13,7 +13,7 @@ the pair went the way Ryan's insisting partners wanted.
 | `agents.py` | one seat interface for the five kinds of agent |
 | `run.py`, `aggregate.py`, `check.py` | play; count outcomes; check |
 | `sides.py` | count the trips that went the insisting partner's way (the rules below) |
-| `role_trace.py` | after the run, exploratory: replay cells and record the role estimate of Ryan's models |
+| `role_trace.py` | after the run, exploratory: replay cells and keep each trip's path, speeds, actions, wrist forces and the role estimate of Ryan's models |
 
 ## Environment
 
@@ -117,37 +117,72 @@ scenes, equal to `arena.csv`), `n_choice`, `success_choice` (scenes with a choic
 `followed_choice` (of those, trips that went the partner's way) and `followed_success_choice`
 (trips that did so and succeeded).
 
-## After the run, exploratory: what a policy of Ryan thinks of its partner
+## After the run, exploratory: what happened along each trip
 
 `role_trace.py` plays cells again exactly as `run.py` does (it calls `run.main`: the same seats,
-loop, files and options) and adds to each trip line readings that the plain runner does not keep:
+loop, files and options) and writes next to every `CELL.jsonl` a `CELL.npz` with what the plain
+runner does not keep. The trip lines of the `.jsonl` are `run.py`'s own, with nothing added.
 
-- `role`: for a model of Ryan, the estimate of its role head after each `act()`: one number from 0 to
-  1, the partner's authority (how much the partner decides the direction). In training it was fitted
-  to the authority label of his scripted training partner (binary cross-entropy; the label is 0 for
-  a passive partner, at most 0.3 for one that assists, 0.6 to 1 for one that leads). One value per
-  point of `bar_xy` (every 0.2 s and the last decision; the first is null). `role_steps` is the same
-  at every decision (0.04 s); the head reads the observation of the policy's last new action, so it
-  changes every third decision (0.12 s).
-- `authority`: for Ryan's partners with a role (`R_passive`, `R_insists`, the switching ones), the
-  script's own authority label, per point of `bar_xy`. `R_leads` and `R_follows` have none, and
-  Lucas's policies and scripts have no such value.
+Each trip has one row per point of `bar_xy`: the state after reset, then after every 5th decision
+(0.2 s) and after the last one. World frame, SI units, float32, end 0 before end 1:
+
+| field | per row | what |
+|---|---|---|
+| `t` | 1 | seconds since the start |
+| `bar`, `bar_vel` | 3, 3 | bar centre x, y, yaw; its vx, vy, yaw rate |
+| `robot_pose`, `robot_vel` | 2 x 3 each | each base's x, y, yaw; its vx, vy, yaw rate |
+| `action`, `action_mean` | 2 x 3 each | what each seat gave the env at the decision that ends at this row, before the env's clip to [-1, 1]; the mean over the decisions since the row before |
+| `force` | 2 x 3 | the force each wrist puts on the bar, as the env computes it (at rest about 9.4 N upwards: half the bar's weight) |
+| `wrench_norm`, `wrench_peak` | 2 x 2 each | \|F\| and \|M\| of each wrist after the last substep; the largest of any substep since the row before. A grip lets go when \|F\| stays above 22 N or \|M\| above 3.8 N.m for 0.02 s (`meta["detach"]`) |
+| `goal_dist` | 1 | from the bar centre to the goal |
+| `contact` | 3 | touches begun, collisions, seconds of contact so far |
+| `role` | 2 | a model of Ryan: the estimate of its role head, see below |
+| `script` | 2 x 6 | a partner of Ryan with a role (`R_passive`, `R_insists`, the switching ones): its own authority and effort labels, the side it wants (-1 left, +1 right), whether it has an intent, its mode (0 lead, 1 follow, 2 hesitate, 3 stall), the obstacle it is deciding on (-1: none) |
+| `guess` | 2 x 3 | a model of Lucas with a guess head: see below |
+
+NaN where a seat has no such value, and in the first row for whatever needs an action; an array
+that no seat of the cell fills is left out. A trip also carries its line of the `.jsonl` without
+`bar_xy` and, for Ryan's partners with a role, `forced_sides` (obstacle -> side). The cell carries
+its scenes (goal, start, obstacles, walls), the header of its `.jsonl` and what each seat is.
+
+- `role`: one number from 0 to 1, the partner's authority (how much the partner decides the
+  direction). In training it was fitted to the authority label of his scripted training partner
+  (binary cross-entropy; the label is 0 for a passive partner, at most 0.3 for one that assists, 0.6
+  to 1 for one that leads). The head reads the observation of the policy's last new action, and a
+  policy holds an action for 3 decisions (0.12 s).
+- `guess`: the head's guess of the partner's mean action (forward, left, turn) over the next
+  second, in the model's own bar frame (through the mirror if `meta["seats"]` says the seat is
+  mirrored). The model never acts on it. `meta["seats"]` says which models have the head and the
+  weight it was trained with (`guess_coef`).
+- `R_leads`, `R_follows` and Lucas's scripts have no value of their own here; their actions and
+  forces are recorded like everyone's.
 
 ```bash
 $PY experiments/arena/role_trace.py experiments/arena/config.toml --out TRACES --models-root DIR \
     --workers N --only "A Ryan final"
 $PY experiments/arena/role_trace.py experiments/arena/config.toml --out TRACES --verify OUT
+$PY experiments/arena/role_trace.py --dump TRACES/T4__P5H_s79__keep_s1.npz 0    # one trip as text
 ```
 
+In Python, `role_trace.load(path)` gives `{"meta", "scenes", "trips"}`; a trip is a dict of its
+line and one array per field (first axis: the rows).
+
+- Everything is read from what `env.reset` and `env.step` return and from what a seat holds after
+  `act()`; nothing recorded is computed by a second step, and no generator is drawn from.
 - The traces go into their own folder (it gets a `role_trace.json`); a folder of plain results is
   refused. Do not point `run.py` at a folder of traces.
-- `--verify OUT` compares every traced trip line, without the added fields, character for character
-  with the line `run.py` wrote for the same cell in `OUT`, and names the first trip and field that
-  differ. The policies are deterministic, so a replay of a played key must come out equal.
-- This is a reading of an internal value on the same trips, not a second arena: no success rate is
-  recomputed from it, and the arena's four result files stay as they are.
-- Not checked: what the number means for a partner the head never saw in training (every partner of
-  Lucas), and whether a head trained with only-following partners says anything at all.
+- `--verify OUT` compares every trip line character for character with the line `run.py` wrote for
+  the same cell in `OUT` and names the first trip and field that differ; the two manifests must be
+  equal except for the commit (config, key, cells, package versions, model files); and every `.npz`
+  must hold the trips of its lines, with rows on the points of `bar_xy`. The policies are
+  deterministic, so a replay of a played key must come out equal.
+- The `.npz` of a cell is complete before its `.jsonl` gets its final name, so a finished cell
+  always has both. About 180 bytes per row: about 2 GB for the 861 cells of key 2026.
+- This is a reading of the same trips, not a second arena: no success rate is recomputed from it,
+  and the arena's four result files stay as they are.
+- Not checked: what `role` means for a partner the head never saw in training (every partner of
+  Lucas), and whether a head trained with only-following partners says anything at all. The values
+  in the `.npz` themselves are checked only where `--verify` can (the bar's path and the end time).
 
 ## What each check proves
 
