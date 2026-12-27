@@ -112,14 +112,14 @@ def design(n, w=376, h=137):
     scene(ax, xs[1], top, lanes[1] * unit, th, "#e1f5ef", (AQUA, VIOLET), ways=((-1, AQUA), (1, VIOLET)))
     scene(ax, xs[2], top, lanes[2] * unit, th, "#eef0f3", None)
     y1, y2 = top + th + 9, top + th + 19
-    big(ax, xs[0], y1, str(lanes[0]), "its own copy", BLUE)
+    big(ax, xs[0], y1, f"{lanes[0]}×", "its own copy", BLUE)
     t = ax.text(xs[0], y2, "half the trips as its ", va="center_baseline", fontsize=SMALL)
     end = ax.transData.inverted().transform(t.get_window_extent(fig.canvas.get_renderer()))[1][0]
     ax.text(end + 1.5, y2, "mirror image", va="center_baseline", fontsize=SMALL, fontweight="bold", color=MIRROR)
-    big(ax, xs[1], y1, str(lanes[1]), "two earlier")
-    ax.text(xs[1], y2, "robots", va="center_baseline", fontsize=LABEL, fontweight="bold")
-    big(ax, xs[2], y1, str(lanes[2]), "follower")
-    ax.text(xs[2], y2, "script", va="center_baseline", fontsize=LABEL, fontweight="bold")
+    big(ax, xs[1], y1, f"{lanes[1]}×", "earlier")
+    ax.text(xs[1], y2, "robots (two)", va="center_baseline", fontsize=LABEL, fontweight="bold")
+    big(ax, xs[2], y1, f"{lanes[2]}×", "script")
+    ax.text(xs[2], y2, "(follower)", va="center_baseline", fontsize=LABEL, fontweight="bold")
 
     # what the robot keeps of the past and what it is trained to guess, on one time line (not to scale)
     x0, x1, bh = 258, w - 1, th - 13
@@ -139,7 +139,7 @@ def design(n, w=376, h=137):
         ax.plot([xt, xt], [ay - 2, ay + 2], color=INK2, lw=2)
         ax.text(xt, ay + 7, label, ha=ha, va="center_baseline", fontsize=SMALL, color=INK2)
     ax.text(x0, y1 + 3, "its motion, the bar's, wrist force", va="center_baseline", fontsize=SMALL)
-    ax.text(x0, y2 + 2, "? partner's move, in training", va="center_baseline", fontsize=SMALL, color=TEAL)
+    ax.text(x0, y2 + 2, "? guess partner's move (training)", va="center_baseline", fontsize=SMALL, color=TEAL)
 
     # its own test: the table as bars, B above its control D
     ty = y2 + 14

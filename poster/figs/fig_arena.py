@@ -113,8 +113,9 @@ def cell(ax, x, y, w, h, got, kind="", mark=False, size=LABEL):
                                ls=(0, (2.5, 1.8)) if kind == "root" else "-", zorder=4))
     if got:
         color = "white" if dark else INK
-        ax.text(x + 0.49 * w, y + h / 2 - 0.8, f"{v:.0f}", ha="right", va="center_baseline", fontsize=size, color=color, fontweight="bold", zorder=5)
-        ax.text(x + 0.54 * w, y + h / 2 - 0.8, f"±{got[1]:.0f}", ha="left", va="center_baseline", fontsize=min(size, SMALL), color=color, zorder=5)
+        split = 0.43 if round(got[1]) >= 10 else 0.49  # a two-digit spread needs the room on its right
+        ax.text(x + split * w, y + h / 2 - 0.8, f"{v:.0f}", ha="right", va="center_baseline", fontsize=size, color=color, fontweight="bold", zorder=5)
+        ax.text(x + (split + 0.05) * w, y + h / 2 - 0.8, f"±{got[1]:.0f}", ha="left", va="center_baseline", fontsize=min(size, SMALL), color=color, zorder=5)
 
 
 def canvas(w, h):
@@ -164,7 +165,7 @@ def score_columns(ax, x, top, ch, scores):
     """Right of the strip: stranger score with its range, common panel, worst family (arena_stats.py)."""
     xs = (x, x + 93, x + 162)
     for at, end, title, sub in zip(xs, (84, 61, 135), ("Stranger score", "Common panel", "Worst family"),
-                                   ("all never-met families", "same partners", "of the never met"), strict=True):
+                                   ("own never-met families", "same partners", "of the never met"), strict=True):
         ax.text(at, 0.5, title, va="top", fontsize=LABEL, fontweight="bold")
         ax.plot([at, min(at + end, 775)], [9.5, 9.5], color=INK2, lw=1.5)
         ax.text(at, top - 2.6, sub, va="baseline", fontsize=SMALL, color=INK2)

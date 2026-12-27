@@ -86,7 +86,7 @@ for g in (A, B, C, D):
     way_rows.append([FAM[g] + ("（訓練時練過這個腳本）" if w("T1")["why_not"] else ""), t3(lambda t: w(t)["followed"]["mean"]), t3(lambda t: w(t)["success"]["mean"]),
                      " / ".join(str(w(t)["n_choice"]) for t in T)])
 sw_rows = []
-for scr, name in (("R_switch_A", "中途才開始堅持（R_switch_A）"), ("R_switch_B", "先被動、中途堅持（R_switch_B）")):
+for scr, name in (("R_switch_A", "先被動、中途堅持、再被動（R_switch_A）"), ("R_switch_B", "先堅持、中途被動、再堅持（R_switch_B）")):
     for g in (A, B, D):
         w = lambda t: S["whose_way"][t][scr][g]
         sw_rows.append([name if g == A else "", DES[g], t3(lambda t: w(t)["followed"]["mean"]), t3(lambda t: w(t)["success"]["mean"])])
@@ -267,7 +267,7 @@ C 只有兩個 run，所以兩個值都列出來，不給區間。全文不做�
 也就是說：<b>B 比 D 好的地方，不是「更常走對方的路」</b>。</li>
 <li>C 幾乎從不走對方那一邊（它只會帶頭），配這個腳本成功率是 0。</li>
 </ul>
-<p>另外兩個「中途才堅持」的腳本（同樣只算有選擇的場景）：</p>
+<p>另外兩個「中途換角色」的腳本（同樣只算有選擇的場景）：</p>
 {table(["腳本", "設計", "走對方那一邊 %（1 / 4 / 8）", "成功率 %（1 / 4 / 8）"], sw_rows, "num")}
 
 <h2>6. 結論六：每個設計的罩門（逐一夥伴）</h2>

@@ -201,3 +201,25 @@ computation before anything reaches the poster.
 
 **Advisers.** Two independent agents (GPT and Gemini) read the draft for unsupported claims and blind spots; their notes and what was
 done with each point are in the orchestrator's log.
+
+## 12. Draft v0.7 (Dec 27, evening): two independent readings applied
+
+A GPT and a Gemini agent read draft v0.6 on their own (notes in the scratch folder `poster/review-1227/`). Applied, each checked against the files first:
+
+- **Band**: the two sentences are two experiments (D on Lucas's validation test; A with B in the arena) and now stand on two labelled lines; "cure" is gone.
+- **A with B against A with D.** A with B's control D scores 83 / 66 / 41, the same as A with B (83 / 66 / 44). The bullet "First meeting" now shows both
+  (token `ln_ad`). So the arena does not show that B's recipe helps when the partner is A; what shows that each design helps is the common panel.
+- **Whose way** (was "Who leads?"): the panel and the bullet say that A trained with the insisting script, and the bullet gives D (35 to 58%) beside B (30 to 53%):
+  B does not go the script's way more often than its control.
+- **Teamwork**: the wording no longer calls a failure "teamwork" by definition; A with A (12 / 15 / 16%, token `ln_team_AA`) is given as the reference.
+- **Key of the square tables**: the diagonal (other runs of the same design) is named as a reference; before, A with A and C with C looked like zero-shot cells.
+- **Caption**: the differences come in the order A - C, B - D, then A - B marked "added after the results"; the panel's make-up (firm leader and held-out robots,
+  half each) is said; "scores of C: both runs". Stranger score is headed "own never-met families".
+- **Bullet 5**: "at 29% or below" was false before rounding (A's worst family is 29.2); now "under 30%" (token `ln_worst_under`, the next multiple of 5).
+- **Still open**: the 19 set-ups are Lucas's (A with A reaches 61% at 8 obstacles). Second starting robot: both run counts.
+- **Box B**: "10x / 4x / 2x" before the partner names, "(two)" after the earlier robots, "guess" in the line under the time line; the chart below it carries
+  box B's signs where the first version's step numbers were. Two-digit spreads in the tables no longer touch the cell edge.
+- **Team PDF** (`share/`): `R_switch_B` was described the wrong way round (it insists, turns passive, insists again); corrected and regenerated.
+
+Not applied, with the reason: dropping the stranger score column (it is a measure fixed before the run); a longer band with the common panel in it
+(does not fit in two lines; Lucas to decide); marks on the room pictures of box B (waiting for Lucas's reaction to the redraw); QR and names (Lucas's decisions).

@@ -30,6 +30,7 @@ h1 { font-size: 120pt; line-height: 0.95; margin: 0; font-weight: 900; color: va
   font-size: 24pt; color: var(--ink2); text-align: center; }
 .take { margin-top: 5mm; background: var(--navy); color: #fff; padding: 7mm 12mm; font-size: 43pt; line-height: 1.16; font-weight: 700; }
 .take .hl { color: #ffd27a; font-weight: 900; }
+.take .lb { display: inline-block; font-size: 26pt; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #b9c6dc; width: 66mm; white-space: nowrap; vertical-align: 1.2mm; }
 
 /* grid */
 main { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm 14mm; margin-top: 6mm; }
@@ -170,7 +171,7 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
 </style>
 </head>
 <body>
-<div class="draft">DRAFT v0.6, not for print. {{draft_note}}</div>
+<div class="draft">DRAFT v0.7, not for print. {{draft_note}}</div>
 {{watermark}}
 
 <header>
@@ -189,9 +190,8 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
 </header>
 
 <div class="take">
-  A robot that practised only with copies of itself succeeds <span class="hl">{{ctl_T1_own}}%</span> with its copy and
-  <span class="hl">{{ctl_T1_str}}%</span> with a robot it has never met. Two of us each built a cure.
-  At their first meeting the two succeed together: <span class="hl">{{ln_ab_first}}%</span> (1 obstacle), <span class="hl">{{ln_ab_last}}%</span> (8).
+  <div><span class="lb">1 obstacle</span>Practised only with its own copy, a robot succeeds <span class="hl">{{ctl_T1_own}}%</span> with that copy, <span class="hl">{{ctl_T1_str}}%</span> with robots it never met.</div>
+  <div><span class="lb">Arena</span>Our two designs against this, built apart and never trained together: <span class="hl">{{ln_ab_first}}%</span> (1 obstacle), <span class="hl">{{ln_ab_last}}%</span> (8).</div>
 </div>
 
 <main>
@@ -267,18 +267,18 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
   </div>
   <div class="ask">
     <div>
-      <h3>What does a stranger cost?</h3>
+      <h3>How do A and B do together?</h3>
       <p>Success % when A meets B, next to each design with other runs of itself. Dot = one pair of training runs.</p>
       <img src="{{arena_figs}}/stranger.svg" style="width:250mm">
     </div>
     <div>
       <h3>Skill or teamwork?</h3>
-      <p>A with B. Thick bar: scenes where each succeeds with its own copy, so a failure counts as teamwork. Thin: all trips.</p>
+      <p>A with B. Thick bar: scenes that both runs finish with their own copies. Thin: all trips. A with A fails {{ln_team_AA}}%.</p>
       <img src="{{arena_figs}}/teamwork.svg" style="width:250mm">
     </div>
     <div>
-      <h3>Who leads?</h3>
-      <p>A script insists on the longer way round. Bar: % of trips that went its way. <span class="ring"></span> success. Dot = one run.</p>
+      <h3>Whose way?</h3>
+      <p>A script insists on the longer way{{ar_met_short}}. Bar: % of trips going its way. <span class="ring"></span> success. Dot = one run.</p>
       <img src="{{arena_figs}}/way.svg" style="width:250mm">
     </div>
   </div>
@@ -288,16 +288,17 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
     <span><i class="root"></i>grew from the same robot: not zero-shot</span>
     <span><i class="met"></i>met in training: not zero-shot</span>
     <span><i class="two2"></i>the two designs meet</span>
+    <span>diagonal: other runs of the same design, a reference</span>
   </div>
   <img src="{{arena_figs}}/arena_strip_all.svg" style="width:776mm;margin-top:2mm">
-  <p class="cap">Lower table: mean of the three tasks; C: both runs. Bands and [ ]: 95% intervals over runs, partners and scenes. Common panel (firm leader, held-out robots): {{ar_diff}} *Scenes with a choice of side only: {{ar_trips}} {{ar_met}} B with B: same root, a reference. Held-out robots are validation robots.</p>
+  <p class="cap">Lower table: mean of the three tasks; scores of C: both runs. Bands and [ ]: 95% intervals over runs, partners and scenes. Common panel (firm leader and held-out robots, half each), differences in points: {{ar_diff}} *Scenes with a choice of side only: {{ar_trips}} Held-out robots are validation robots.</p>
 </section>
 
 <div class="s6 col low">
 <section>
   <h2><span class="tag tB">B</span>What the varied partners buy</h2>
   <img src="{{arena_figs}}/b_parts.svg" style="width:100%">
-  <p class="cap" style="margin:1mm 0 1.5mm 0">Dot = one run; signs as in box B; mean ± s.d. over {{ours_T1_str_n}} runs; bold best, underlined second. On fresh scenes B gets {{ours_T1_str_k9}}% (1 obstacle) and {{ours_T4_str_k9}}% (4), D {{ctl_T1_str_k9}}% and {{ctl_T4_str_k9}}%. From a second starting robot: {{p65_T1_str}}% and {{p65_T4_str}}% with the recipe, {{b65_T1_str}}% and {{b65_T4_str}}% without ({{b65_runs}} runs).</p>
+  <p class="cap" style="margin:1mm 0 1.5mm 0">Dot = one run; signs as in box B; mean ± s.d. over {{ours_T1_str_n}} runs; bold best, underlined second. On fresh scenes B gets {{ours_T1_str_k9}}% (1 obstacle) and {{ours_T4_str_k9}}% (4), D {{ctl_T1_str_k9}}% and {{ctl_T4_str_k9}}%. From a second starting robot: {{p65_T1_str}}% and {{p65_T4_str}}% with the recipe ({{p65_runs}} runs), {{b65_T1_str}}% and {{b65_T4_str}}% without ({{b65_runs}}).</p>
   <p style="font-size:30pt;line-height:1.18;margin:0"><b>The average hides the partner:</b> with 1 obstacle B gets {{ours_val_hi}}% with one of the four held-out robots and {{ours_val_lo}}% with another, where D gets {{ctl_val_at_lo}}%.</p>
 </section>
 
@@ -305,7 +306,7 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
   <h2>Still open</h2>
   <ul class="tick open">
     <li><span><b>Very different partners:</b> near 0% on average for every recipe of B we tested.</span></li>
-    <li><span><b>Eight obstacles:</b> of {{t8_arms}} set-ups, the best averages {{t8_own_best}}% with its own copy.</span></li>
+    <li><span><b>Eight obstacles:</b> the best of Lucas's {{t8_arms}} set-ups: {{t8_own_best}}% with its own copy.</span></li>
   </ul>
 </section>
 </div>
@@ -336,11 +337,11 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
 <section>
   <h2>What we learned</h2>
   <ul class="tick do">
-    <li><span><b>Both cures beat their controls:</b> A {{ln_panel_A}}, B {{ln_panel_B}}; C {{ln_panel_C}}, D {{ln_panel_D}}% (same panel).</span></li>
-    <li><span><b>Built apart, they carry together at once:</b> A with B {{ln_ab}}%.</span></li>
-    <li><span><b>Teamwork is not solved:</b> on scenes each can do, A with B fails {{ln_team_lo}} to {{ln_team_hi}}%.</span></li>
-    <li><span><b>Who leads?</b> A goes an insisting partner's way in {{ln_way_A_lo}}&ndash;{{ln_way_A_hi}}%, B in {{ln_way_B_lo}}&ndash;{{ln_way_B_hi}}%.</span></li>
-    <li><span><b>Score per partner:</b> every design has a kind of partner at {{ln_worst}}% or below.</span></li>
+    <li><span><b>Each beats its own control:</b> A {{ln_panel_A}}, C {{ln_panel_C}}; B {{ln_panel_B}}, D {{ln_panel_D}}% (same partners).</span></li>
+    <li><span><b>First meeting:</b> A with B {{ln_ab}}%; A with B's control D {{ln_ad}}%.</span></li>
+    <li><span><b>Teamwork is not solved:</b> on scenes both can do, A with B fails {{ln_team_lo}} to {{ln_team_hi}}%.</span></li>
+    <li><span><b>Whose way?</b> The script's: A {{ln_way_A_lo}}&ndash;{{ln_way_A_hi}}% (trained with it), B {{ln_way_B_lo}}&ndash;{{ln_way_B_hi}}, D {{ln_way_D_lo}}&ndash;{{ln_way_D_hi}}%.</span></li>
+    <li><span><b>Score per partner:</b> every design has a never-met kind under {{ln_worst_under}}%.</span></li>
   </ul>
 </section>
 </div>

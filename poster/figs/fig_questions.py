@@ -10,6 +10,7 @@ Without arena_stats.json the same figures are drawn empty. build.py calls draw()
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -166,8 +167,8 @@ def way(d):
     save(fig, "way")
 
 
-LEARNED = ("ln_ab", "ln_ab_first", "ln_ab_last", "ln_ab_low", "ln_team_lo", "ln_team_hi", "ln_worst", "ln_way_A", "ln_way_B", "ln_way_D",
-           "ln_panel_A", "ln_panel_B", "ln_panel_C", "ln_panel_D", "ln_way_A_lo", "ln_way_A_hi", "ln_way_B_lo", "ln_way_B_hi")
+LEARNED = ("ln_ab", "ln_ab_first", "ln_ab_last", "ln_ab_low", "ln_team_lo", "ln_team_hi", "ln_worst", "ln_worst_under", "ln_way_A", "ln_way_B", "ln_way_D",
+           "ln_panel_A", "ln_panel_B", "ln_panel_C", "ln_panel_D", "ln_way_A_lo", "ln_way_A_hi", "ln_way_B_lo", "ln_way_B_hi", "ln_way_D_lo", "ln_way_D_hi", "ln_ad", "ln_team_AA")
 
 
 def signed(d) -> str:
@@ -178,16 +179,20 @@ def signed(d) -> str:
 def texts(d) -> dict[str, str]:
     """The numbers inside the section's captions."""
     if not d:
-        return {"ar_diff": "(pending).", "ar_trips": "(pending).", "ar_met": ""} | {k: "(pending)" for k in LEARNED}
+        return {"ar_diff": "(pending).", "ar_trips": "(pending).", "ar_met": "", "ar_met_short": ""} | {k: "(pending)" for k in LEARNED}
     if d["panel"].get("Lucas script") != ["L_firm"] or len(d["panel"]) != 2 or "Lucas held-out robot" not in d["panel"]:
         raise SystemExit(f"fig_questions: the caption names another common panel than {d['panel']}")
     c = d["compare"]["all"]
-    diff = "; ".join(f"{x[0]}&nbsp;−&nbsp;{x.split(' - ')[1][0]}&nbsp;{signed(v['panel'])}" for x, v in sorted(c.items()))
+    # each design against its own control first (fixed before the run); A against B was added after the results were opened
+    late = lambda x: (x[0], x.split(" - ")[1][0]) == ("A", "B")
+    diff = "; ".join(f"{x[0]}&nbsp;−&nbsp;{x.split(' - ')[1][0]}&nbsp;{signed(v['panel'])}" + (" (added after the results)" if late(x) else "")
+                     for x, v in sorted(c.items(), key=lambda kv: (late(kv[0]), kv[0])))
     n = [{s: w.get(GROUP[s], {}).get("n_choice", 0) for s in "ABCD"} for w in (d["whose_way"][t].get(INSISTS, {}) for t, _ in TASKS)] if "whose_way" in d else []
     trips = "/".join(str(k["A"]) for k in n) + " trips (C: " + "/".join(str(k["C"]) for k in n) + ")." if n else "no side counts."
     first = d.get("whose_way", {}).get("T1", {}).get(INSISTS, {})
     met = [s for s in "ABCD" if first.get(GROUP[s], {}).get("why_not") == "met in training"]
-    return {"ar_diff": diff + ".", "ar_trips": trips, "ar_met": " and ".join(met) + " practised with this script." if met else ""} | learned(d)
+    return {"ar_diff": diff + ".", "ar_trips": trips, "ar_met": " and ".join(met) + " practised with this script." if met else "",
+            "ar_met_short": " (" + " and ".join(met) + " trained with it)" if met else ""} | learned(d)
 
 
 def learned(d) -> dict[str, str]:
@@ -204,8 +209,12 @@ def learned(d) -> dict[str, str]:
          "ln_ab_last": r(pair(tasks[-1], A, B)["mean"]), "ln_ab_low": per_task(lambda t: pair(t, A, B)["pair_low"]),
          "ln_team_lo": r(min(team)), "ln_team_hi": r(max(team)),
          "ln_worst": r(max(v["worst"]["mean"] for v in d["scores"]["all"].values())),
+         # the next multiple of 5 above every design's worst family, so "under N%" holds before rounding too
+         "ln_worst_under": str(5 * (math.floor(max(v["worst"]["mean"] for v in d["scores"]["all"].values()) / 5) + 1)),
          "ln_way_A": way(A), "ln_way_B": way(B), "ln_way_D": way(D)}
-    for s, g in (("A", A), ("B", B)):
+    n["ln_ad"] = per_task(lambda t: pair(t, A, D)["mean"])  # A with B's control, beside A with B
+    n["ln_team_AA"] = per_task(lambda t: pair(t, A, A)["teamwork"]["fail"])
+    for s, g in (("A", A), ("B", B), ("D", D)):
         went = [d["whose_way"][t][INSISTS][g]["followed"]["mean"] for t in tasks]
         n[f"ln_way_{s}_lo"], n[f"ln_way_{s}_hi"] = r(min(went)), r(max(went))
     for s in "ABCD":
