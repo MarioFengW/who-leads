@@ -9,9 +9,9 @@ context first; he is overloaded and asked for less detail and only the important
 
 | Thing | State |
 |---|---|
-| Poster | **Now v0.4, see section 9.** Draft v0.3 builds to one A0 page: `poster/build.py` -> `poster/out/poster.pdf`. The centre (the arena) is an empty placeholder: **no arena data exists yet**. Marked DRAFT. |
+| Poster | **Draft v0.5 (Dec 27, about 17:15): the real arena is in, see section 10.** One A0 page, text ends at 1176 of 1189 mm. Still marked DRAFT: the user and Ryan have not read the conclusions yet. Copy of the PDF: `~/agent-workbench/scratch/who-leads/poster/arena-real-1227/EV_group8_DRAFT_v0.5.pdf`. |
 | Arena program | Branch `crasni/arena` (pushed at ee24cc6), worktree `~/agent-workbench/worktrees/who-leads/arena`, code in `experiments/arena/`. An independent review **failed** 9b022cb with four findings (section 4). They are fixed in ee24cc6 (checks a to h pass on the laptop, `~/agent-workbench/scratch/who-leads/poster/arena-dev/checks-final3.log`). **Review round 2: PASS** (refs/review/arena-r2 = ee24cc6, orchestrator's mail msg_d8d122f19037, Dec 27 about 04:25). |
-| Arena run | **Key 2026 was played once on Dec 27 (15:32 to 16:39) at commit 31ec1c7 of `crasni/arena` (pushed): 861 cells, 107,520 trips, no error line.** Changes since ee24cc6, asked by Ryan: the column `R_passive`, the `same_root` label (keep and PL_B both continue root s30), the side rules fixed before the run (`sides.py`, check i, README). Reviews: refs/review/arena-r3 = 4cd9025 and arena-r4 = 31ec1c7, both PASS (independent monitor and a review agent); checks a to i PASS. Played on two lab machines with one manifest; 137 cells were played on both and are byte-identical; every cell with an insisting or switching script was played on the first machine, where `aggregate.py` and `sides.py` also ran. The results (`arena.csv`, `arena_meta.json`, `arena_sides.csv`, `manifest.json`, `SHA256SUMS.txt`, `trips/` with 861 files) are on the laptop in `~/agent-workbench/scratch/who-leads/orch/arena_out_2026/`, hashes checked. **Not opened yet:** nobody reads them until the user confirms the exchange of the written predictions with Ryan (or that the two agreed to skip it). Then section 9, with `RUN` = that folder's `trips/` for the stats and the folder itself for the three files. Log: `orch/notes.log`. |
+| Arena run | **Key 2026 was played once on Dec 27 (15:32 to 16:39) at commit 31ec1c7 of `crasni/arena` (pushed): 861 cells, 107,520 trips, no error line.** Changes since ee24cc6, asked by Ryan: the column `R_passive`, the `same_root` label (keep and PL_B both continue root s30), the side rules fixed before the run (`sides.py`, check i, README). Reviews: refs/review/arena-r3 = 4cd9025 and arena-r4 = 31ec1c7, both PASS (independent monitor and a review agent); checks a to i PASS. Played on two lab machines with one manifest; 137 cells were played on both and are byte-identical; every cell with an insisting or switching script was played on the first machine, where `aggregate.py` and `sides.py` also ran. The results (`arena.csv`, `arena_meta.json`, `arena_sides.csv`, `manifest.json`, `SHA256SUMS.txt`, `trips/` with 861 files) are on the laptop in `~/agent-workbench/scratch/who-leads/orch/arena_out_2026/`, hashes checked. **Opened on Dec 27 at 16:48 on the user's order** (Ryan's prediction file had not arrived; both hashes were exchanged before the run, ours 0bcbb0de..., his d5313c02..., so the files can still be compared). Filled in as section 9 says, with `RUN` = that folder's `trips/` for the stats and the folder itself for the three files. Log: `orch/notes.log`. |
 | Ryan | Was sent the protocol reply and asked to review `crasni/arena` and confirm three points (section 3). He continues in the morning. |
 | Numbers of Lucas's line | In `poster/data/pairs.csv` (built by `poster/data/build_dataset.py` from the scratch results). Round 6 Parts 1 and 2 are in (Part 2, the second starting robot, is one sentence in the ablation caption; commit 35cf32c). Part 4 (trained from the floor, own pairs only) is not used. Part 3 and the **freeze on Dec 27 12:00** are still to come: rebuild and recount then. |
 | Print | The user phones a print shop during Dec 27 (Sunday). File name asked by the TA: `EV_group8.pdf` (the team is group 8). |
@@ -150,3 +150,30 @@ outside `poster/`, and the sheet is watermarked. Maker of the simulated files an
 
 **New sources.** B's 10 / 4 / 2 of 16 rooms: the training command, read in `orch/arena_info/ARENA_INFO.md` section 1. A's split of "leads" into 25% firm and 25%
 gentle or tapping: `src/who_leads/rolecarry/partners.py` (pool "axis"), not in `numbers.json`. Trial counts of Mario and Sean: see `NUMBERS_FIXED`.
+
+## 10. Draft v0.5 (Dec 27, about 17:15): the real arena
+
+**Files.** `poster/data/arena/` holds the run's `arena.csv`, `arena_meta.json`, `arena_sides.csv` and the computed `arena_stats.json`
+(107,520 trips, 861 cells, 4000 draws). The trip files stay in `~/agent-workbench/scratch/who-leads/orch/arena_out_2026/trips/` (`--trips` of the stats script points there).
+
+**Results** (success %, 1 / 4 / 8 obstacles; all on the poster through tokens).
+- A with B (never met): 83 / 66 / 44. A with A: 85 / 75 / 61. B with B (same root): 86 / 62 / 27. Lowest of the 16 run pairs of A with B: 72 / 52 / 33.
+- Stranger score (mean of three tasks): A 51, B 44, C 31 / 34, D 30. Common panel (`L_firm` + held-out robots): A 49, B 41, C 12 / 14, D 28.
+  Differences on the panel: A - B +8 [4, 12], A - C +36 [31, 41], B - D +13 [7, 18].
+- Teamwork (scenes each robot does with its own copy): A with B still fails 14 / 20 / 24.
+- With `R_insists` on scenes with a choice, share of trips that went its way: A 82 / 78 / 65 (A practised with it), B 53 / 50 / 30, D 58 / 54 / 35, C about 0.
+- Worst family: A Lucas's scripts 29 (the pure follower `easy`: 5), B Ryan's scripts 25, C Ryan's scripts 7 / 6, D held-out robots 13.
+- C with C is 0 (bar torn loose in all 128 trips); B with D depends strongly on the keep run (run pairs 27 to 88 at 1 obstacle).
+
+**Checked.** B with `easy` (met in training) is only 20 / 11 / 5. The arena session read keep's own training logs: 17.0 / 9.6 / 3.3 with `easy` in the last 10M steps
+(4 seeds, exam-like layouts), same script code. So the level is real: "met in training" is true, "can do" is not. B with the held-out robots (52 / 38 / 17) agrees with
+B's own validation test (51 / 37 / 18).
+
+**Changed after opening.** (1) `COMPARE` in `figs/arena_stats.py` got the pair A against B, so the caption also gives A - B on the common panel; `ARENA_METRICS.md`
+fixed the panel as the comparison of A to D before the run, the interval is that file's method. A - B on "the families both have" is in the json but must not be used:
+the family "Lucas's scripts" has different members for A and B. (2) `figs/fig_questions.py: learned()` makes the tokens `ln_*` for the takeaway band and "What we learned".
+(3) Band and "What we learned" rewritten from the results; Ryan's two bullets ("Varied partners do the most", "For A they are not enough") gave way for space: ask him.
+(4) Caption shortened so it stays two lines.
+
+**Open.** Ryan's prediction file (compare both files with the results, off the poster). The user's and Ryan's reading of the five conclusions. Whether the poster should
+say in words that A scores above B on the common panel (now only as numbers). Small type in the arena section. QR target. Remove "DRAFT" and name the file `EV_group8.pdf`.

@@ -34,7 +34,7 @@ from scipy.optimize import Bounds, LinearConstraint, milp
 
 DRAWS, SEED = 4000, 20261227
 CHOICE_ONLY = "R_insists"
-COMPARE = (("B Lucas final", "D Lucas self-play"), ("A Ryan final", "C Ryan only-led"))
+COMPARE = (("B Lucas final", "D Lucas self-play"), ("A Ryan final", "C Ryan only-led"), ("A Ryan final", "B Lucas final"))
 MODELS = ("lucas_model", "ryan_model")
 
 

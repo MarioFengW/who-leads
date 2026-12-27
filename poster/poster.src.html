@@ -170,7 +170,7 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
 </style>
 </head>
 <body>
-<div class="draft">DRAFT v0.4, not for print. {{draft_note}}</div>
+<div class="draft">DRAFT v0.5, not for print. {{draft_note}}</div>
 {{watermark}}
 
 <header>
@@ -190,8 +190,8 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
 
 <div class="take">
   A robot that practised only with copies of itself succeeds <span class="hl">{{ctl_T1_own}}%</span> with its copy and
-  <span class="hl">{{ctl_T1_str}}%</span> with a robot it has never met. Two of us built a cure, each in our own way.
-  In the arena, every robot meets every partner.
+  <span class="hl">{{ctl_T1_str}}%</span> with a robot it has never met. Two of us each built a cure.
+  At their first meeting the two succeed together: <span class="hl">{{ln_ab_first}}%</span> (1 obstacle), <span class="hl">{{ln_ab_last}}%</span> (8).
 </div>
 
 <main>
@@ -304,7 +304,7 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
     <span><i class="two2"></i>the two designs meet</span>
   </div>
   <img src="{{arena_figs}}/arena_strip_all.svg" style="width:776mm;margin-top:2mm">
-  <p class="cap">Lower table: mean of the three tasks; C: both runs shown. Bands and [ ]: 95% intervals over runs, partners and scenes. Common panel (firm leader, held-out robots), difference: {{ar_diff}} *Scenes with a choice of side only: {{ar_trips}} {{ar_met}} B with B: same root, a reference. Held-out robots are validation robots.</p>
+  <p class="cap">Lower table: mean of the three tasks; C: both runs. Bands and [ ]: 95% intervals over runs, partners and scenes. Common panel (firm leader, held-out robots): {{ar_diff}} *Scenes with a choice of side only: {{ar_trips}} {{ar_met}} B with B: same root, a reference. Held-out robots are validation robots.</p>
 </section>
 
 <div class="s6 col low">
@@ -358,12 +358,12 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
 <section>
   <h2>What we learned</h2>
   <ul class="tick do">
-    <li><span><b>Self-practice does not transfer:</b> fine with a copy, lost with a stranger.</span></li>
-    <li><span><b>Varied partners do the most,</b> in both methods.</span></li>
-    <li><span><b>For A they are not enough:</b> it also needs a reason to act on what it feels.</span></li>
-    <li><span><b>Score per partner,</b> not one average.</span></li>
+    <li><span><b>Both cures beat their controls:</b> A {{ln_panel_A}}, B {{ln_panel_B}}; C {{ln_panel_C}}, D {{ln_panel_D}}% (same panel).</span></li>
+    <li><span><b>Built apart, they carry together at once:</b> A with B {{ln_ab}}%.</span></li>
+    <li><span><b>Teamwork is not solved:</b> on scenes each can do, A with B fails {{ln_team_lo}} to {{ln_team_hi}}%.</span></li>
+    <li><span><b>Who leads?</b> A goes an insisting partner's way in {{ln_way_A_lo}}&ndash;{{ln_way_A_hi}}%, B in {{ln_way_B_lo}}&ndash;{{ln_way_B_hi}}%.</span></li>
+    <li><span><b>Score per partner:</b> every design has a kind of partner at {{ln_worst}}% or below.</span></li>
   </ul>
-  <div class="pend" style="margin-top:2mm">SLOT: the arena's conclusions, chosen by the rule written before the run.</div>
 </section>
 </div>
 

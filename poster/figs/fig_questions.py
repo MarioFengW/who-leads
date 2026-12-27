@@ -166,6 +166,10 @@ def way(d):
     save(fig, "way")
 
 
+LEARNED = ("ln_ab", "ln_ab_first", "ln_ab_last", "ln_ab_low", "ln_team_lo", "ln_team_hi", "ln_worst", "ln_way_A", "ln_way_B", "ln_way_D",
+           "ln_panel_A", "ln_panel_B", "ln_panel_C", "ln_panel_D", "ln_way_A_lo", "ln_way_A_hi", "ln_way_B_lo", "ln_way_B_hi")
+
+
 def signed(d) -> str:
     mid, lo, hi = (f"{round(v):+d}".replace("-", "−") for v in (d["diff"], *d["ci95"]))
     return f"{mid}&nbsp;[{lo},&nbsp;{hi}]"
@@ -174,16 +178,40 @@ def signed(d) -> str:
 def texts(d) -> dict[str, str]:
     """The numbers inside the section's captions."""
     if not d:
-        return {"ar_diff": "(pending).", "ar_trips": "(pending).", "ar_met": ""}
+        return {"ar_diff": "(pending).", "ar_trips": "(pending).", "ar_met": ""} | {k: "(pending)" for k in LEARNED}
     if d["panel"].get("Lucas script") != ["L_firm"] or len(d["panel"]) != 2 or "Lucas held-out robot" not in d["panel"]:
         raise SystemExit(f"fig_questions: the caption names another common panel than {d['panel']}")
     c = d["compare"]["all"]
     diff = "; ".join(f"{x[0]}&nbsp;−&nbsp;{x.split(' - ')[1][0]}&nbsp;{signed(v['panel'])}" for x, v in sorted(c.items()))
     n = [{s: w.get(GROUP[s], {}).get("n_choice", 0) for s in "ABCD"} for w in (d["whose_way"][t].get(INSISTS, {}) for t, _ in TASKS)] if "whose_way" in d else []
-    trips = "/".join(str(k["A"]) for k in n) + " trips per design (C: " + "/".join(str(k["C"]) for k in n) + ")." if n else "no side counts."
+    trips = "/".join(str(k["A"]) for k in n) + " trips (C: " + "/".join(str(k["C"]) for k in n) + ")." if n else "no side counts."
     first = d.get("whose_way", {}).get("T1", {}).get(INSISTS, {})
     met = [s for s in "ABCD" if first.get(GROUP[s], {}).get("why_not") == "met in training"]
-    return {"ar_diff": diff + ".", "ar_trips": trips, "ar_met": " and ".join(met) + " practised with this script." if met else ""}
+    return {"ar_diff": diff + ".", "ar_trips": trips, "ar_met": " and ".join(met) + " practised with this script." if met else ""} | learned(d)
+
+
+def learned(d) -> dict[str, str]:
+    """The numbers of the takeaway band and of "What we learned" (same rounding as the figures)."""
+    A, B, D = GROUP["A"], GROUP["B"], GROUP["D"]
+    tasks = [t for t, _ in TASKS]
+    r = lambda v: str(round(v))
+    per_task = lambda f: "&nbsp;/&nbsp;".join(r(f(t)) for t in tasks)
+    pair = lambda t, x, y: d["pairs"][t][f"{x} | {y}"]
+    panel = lambda g: d["scores"]["all"][g]["panel"]
+    way = lambda g: per_task(lambda t: d["whose_way"][t][INSISTS][g]["followed"]["mean"])
+    team = [pair(t, A, B)["teamwork"]["fail"] for t in tasks]
+    n = {"ln_ab": per_task(lambda t: pair(t, A, B)["mean"]), "ln_ab_first": r(pair(tasks[0], A, B)["mean"]),
+         "ln_ab_last": r(pair(tasks[-1], A, B)["mean"]), "ln_ab_low": per_task(lambda t: pair(t, A, B)["pair_low"]),
+         "ln_team_lo": r(min(team)), "ln_team_hi": r(max(team)),
+         "ln_worst": r(max(v["worst"]["mean"] for v in d["scores"]["all"].values())),
+         "ln_way_A": way(A), "ln_way_B": way(B), "ln_way_D": way(D)}
+    for s, g in (("A", A), ("B", B)):
+        went = [d["whose_way"][t][INSISTS][g]["followed"]["mean"] for t in tasks]
+        n[f"ln_way_{s}_lo"], n[f"ln_way_{s}_hi"] = r(min(went)), r(max(went))
+    for s in "ABCD":
+        runs = panel(GROUP[s])["runs"]
+        n[f"ln_panel_{s}"] = r(panel(GROUP[s])["mean"]) if len(runs) > 2 else "&nbsp;/&nbsp;".join(r(v) for v in sorted(runs.values()))
+    return n
 
 
 def draw(folder: Path, out: Path | None = None) -> tuple[dict | None, dict[str, str]]:
