@@ -113,6 +113,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+from who_leads.envs.tidycarry.joint_frame import bar_frame
 from who_leads.envs.tidycarry.env import TidyCarryEnv  # noqa: E402
 from who_leads.envs.tidycarry.mirror import (  # noqa: E402
     ACTION_SIGN,
@@ -477,6 +478,8 @@ def _worker(conn, lane: int, args_dict: dict) -> None:
 
 def transitions_per_step(a) -> int:
     """PPO transitions per vec step: 2 per self-play lane, 1 per partner lane (one learner seat)."""
+    if getattr(a, "centralized", False):
+        return a.lanes
     return sum(1 if lane_kind(a, lane) != "self" else 2 for lane in range(a.lanes))
 
 
@@ -506,6 +509,9 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
     def steps_done() -> int:  # PPO transitions so far (lanes step in lockstep), = num_timesteps
         return decisions * seats_total
 
+    def ramp_elapsed():
+        return max(0, steps_done() - getattr(a, "ramp_delay", 0))
+
     def set_noise() -> None:  # wrist noise 0 -> the run's value over the first N PPO transitions
         if a.noise_ramp:  # the env draws the next observation's noise from env.params
             frac = min(1.0, steps_done() / a.noise_ramp)
@@ -516,7 +522,7 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
     def new_episode():
         p = probs
         if p_start is not None:
-            frac = min(1.0, steps_done() / max(1, a.ramp_steps))
+            frac = min(1.0, ramp_elapsed() / max(1, a.ramp_steps))
             p = (1 - frac) * p_start + frac * probs
         kind = kinds[rng.choice(len(kinds), p=p / p.sum())]
         env.task = task_of(kind)
@@ -564,6 +570,10 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
 
     def mine(o):
         o = np.array(learner(o), np.float32)
+        if getattr(a, "centralized", False):
+            if getattr(a, "shared_frame", False):
+                o = bar_frame(o)
+            return o.reshape(1, -1)
         if partners:
             return o[seat:seat + 1]
         if flip is not None:
@@ -611,7 +621,7 @@ def _worker_body(conn, lane: int, a, partners=None) -> None:
                 partner[3].push(v, np.stack([mirror_action(x) for x in data]) if mirrored else data)
             if a.timeout_terminal and trunc:
                 term, trunc = True, False
-            scale = min(1.0, steps_done() / a.penalty_ramp) if a.penalty_ramp else 1.0
+            scale = min(1.0, ramp_elapsed() / a.penalty_ramp) if a.penalty_ramp else 1.0
             r = reward(dist, info, radius, scale)
             if a.r_clear:
                 phi2 = 0.0 if term else clearance_potential(env, a.r_clear, a.clear_dist)
@@ -648,6 +658,9 @@ def make_vec_env(args):
     import gymnasium as gym
     from stable_baselines3.common.vec_env.base_vec_env import VecEnv
 
+    joint = getattr(args, "centralized", False)
+    width = 2 if joint else 1
+
     class LaneVecEnv(VecEnv):
         def __init__(self, n_lanes: int):
             ctx = mp.get_context("fork")
@@ -660,10 +673,10 @@ def make_vec_env(args):
                 self.conns.append(parent)
                 self.procs.append(p)
             self.n_lanes = n_lanes
-            self.seats = [1 if lane_kind(args, lane) != "self" else 2 for lane in range(n_lanes)]
+            self.seats = [1 if joint or lane_kind(args, lane) != "self" else 2 for lane in range(n_lanes)]
             obs_space = gym.spaces.Box(-np.inf, np.inf,
-                                       (policy_obs_dim(args.reader, args.reader_long),), np.float32)
-            act_space = gym.spaces.Box(-1.0, 1.0, (3,), np.float32)
+                                       (width * policy_obs_dim(args.reader, args.reader_long),), np.float32)
+            act_space = gym.spaces.Box(-1.0, 1.0, (3 * width,), np.float32)
             super().__init__(sum(self.seats), obs_space, act_space)
             self._actions = None
             self.episodes: list[dict] = []
@@ -677,7 +690,7 @@ def make_vec_env(args):
             return np.concatenate([c.recv() for c in self.conns])
 
         def step_async(self, actions):
-            acts = np.asarray(actions).reshape(-1, 3)
+            acts = np.asarray(actions).reshape(-1, 3 * width)
             cut = np.cumsum([0] + self.seats)
             self._actions = [acts[cut[i]:cut[i + 1]] for i in range(self.n_lanes)]
 
@@ -745,17 +758,24 @@ def eval_scenes(kind: str, n: int, params: Params, key: int = EVAL_KEY,
 
 
 def evaluate(model, vecnorm, kind: str, n: int, params: Params,
-             mem: Reader | None = None) -> list[dict]:
+             mem: Reader | None = None, *, centralized=False, key=EVAL_KEY,
+             shared_frame=False) -> list[dict]:
     rows = []
     env = TidyCarryEnv(task_of(kind), params)
-    for sc in eval_scenes(kind, n, params):
+    for sc in eval_scenes(kind, n, params, key=key):
         obs, info = env.reset(scene=sc)
         if mem:
             mem.reset()
         while True:
             o = mem.obs(_obs(env, obs)) if mem else _obs(env, obs)
+            if shared_frame:
+                o = bar_frame(o)
+            if centralized:
+                o = o.reshape(1, -1)
             o = vecnorm.normalize_obs(o) if vecnorm is not None else o
             act, _ = model.predict(o, deterministic=True)
+            if centralized:
+                act = act.reshape(2, 3)
             obs, _, term, trunc, info = env.step(act)
             if mem:
                 mem.push(obs, np.clip(act, -1.0, 1.0))
@@ -793,6 +813,10 @@ def summarize(rows: list[dict]) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--output-dir", required=True)
+    ap.add_argument("--centralized", action="store_true",
+                    help="One PPO transition per joint decision, both observations and actions")
+    ap.add_argument("--ramp-delay", type=int, default=0,
+                    help="PPO transitions before scene and penalty ramps begin")
     ap.add_argument("--scenes", default="T1")
     ap.add_argument("--init-from", default="", help="warm start: model zip (+ its vecnormalize)")
     ap.add_argument("--fresh-reset", action="store_true",
@@ -854,12 +878,19 @@ def main() -> None:
     ap.add_argument("--checkpoint-every", type=int, default=1_000_000)
     ap.add_argument("--log-every", type=int, default=50_000)
     ap.add_argument("--eval-n", type=int, default=64)
+    ap.add_argument("--shared-frame", action="store_true",
+                    help="Express the joint observation in a bar-centered frame")
     args = ap.parse_args()
+    if args.shared_frame and (not args.centralized or args.reader or args.reader_long):
+        ap.error("--shared-frame requires centralized PPO without reader history")
     parse_scenes(args.scenes)
     if args.ramp_from:
         parse_scenes(args.ramp_from)
     if args.init_from and not Path(args.init_from).exists():
         raise SystemExit(f"--init-from {args.init_from} not found")
+    if args.centralized and (args.pool or args.scripted or args.self_mirror or args.guess_coef
+                             or args.init_from):
+        ap.error("Centralized mode requires fresh training with both seats controlled jointly")
     check_partner_args(args)
     from lineage import check_training, seed_root
 
@@ -976,7 +1007,8 @@ def main() -> None:
     params = run_params(vars(args), "spec")
     report = {"rows": [], "summary": {}}
     for kind in eval_kinds(args.scenes):
-        rows = evaluate(model, venv, kind, args.eval_n, params, make_reader(args))
+        rows = evaluate(model, venv, kind, args.eval_n, params, make_reader(args),
+                        centralized=args.centralized, shared_frame=args.shared_frame)
         report["rows"] += rows
         report["summary"][kind] = summarize(rows)
     (out / "eval.json").write_text(json.dumps(report, indent=1))
