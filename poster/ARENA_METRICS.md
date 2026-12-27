@@ -1,8 +1,7 @@
 # How the arena is read: measures fixed before the results were opened
 
-Written on Dec 27, 2026, about 15:40, while the one run on key 2026 was being played (runner at
-`crasni/arena` 31ec1c7; 861 cells, 107,520 trips). At this time nobody on Lucas's side had opened an
-outcome of that run. The counting rules for Ryan's insisting partners are in the runner's README
+Written on Dec 27, 2026, between 15:30 and 15:40, before the one run on key 2026 was started (runner
+at `crasni/arena` 31ec1c7; 861 cells, 107,520 trips): no trip of that key existed yet. The counting rules for Ryan's insisting partners are in the runner's README
 ("Rules fixed before key 2026 is played"); this file adds what the poster reports and how its spread
 is computed. Sections 1 to 3 are fixed. Section 4 lists looks we plan and will label as descriptive.
 Anything else found later is exploratory and is labelled so.
@@ -43,7 +42,10 @@ Anything else found later is exploratory and is labelled so.
   "some pairs".
 - **Against the partner's own level:** success with a learned partner divided by that partner's
   success with its own copy on the same scenes. It separates "cannot work with it" from "this
-  partner is weak on this task". Shown as a second number, never instead of the success rate.
+  partner is weak on this task". Shown as a second number, never instead of the success rate. The
+  arena plays own copies only of the 14 robots under test, so this number exists for partners of
+  designs A to D; the practice and held-out robots play only the tasks they passed with their own
+  copy before (the config's `tasks`), and get no such number.
 
 ## 3. Spread and comparisons
 
