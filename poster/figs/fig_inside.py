@@ -52,7 +52,7 @@ def shares(d, task, cells, what):
     return 100 * sum(e[c].get(what, 0) for c in cells) / sum(e[c]["trips"] for c in cells)
 
 
-def lead(d, w=185):
+def lead(d, w=160):
     """Who leads: where A and B each prefer another side of the first obstacle, the side the pair takes, for all such
     trips and by who starts in front (arena_front.py, look "ways"). One bar per row: B's side from the left."""
     fig, ax = canvas(w, H)
@@ -81,7 +81,7 @@ def lead(d, w=185):
     save(fig, "lead")
 
 
-def front(d, w=185):
+def front(d, w=160):
     """A with B: success by who starts at the front end of the bar."""
     fig, ax = canvas(w, H)
     x0, x1 = 18, w - 2
@@ -102,7 +102,7 @@ def front(d, w=185):
     save(fig, "front")
 
 
-def stop(d, w=185):
+def stop(d, w=160):
     """B and its control D with the held-out robots: of the trips that arrive within 1 m of the goal, the share that succeeds."""
     fig, ax = canvas(w, H)
     x0, x1 = 18, w - 2

@@ -202,9 +202,13 @@ main { gap: 5.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
 .read div { display: grid; grid-template-columns: auto 1fr; gap: 4mm; align-items: start; background: #e8eef7; padding: 2.5mm 5mm; }
 .read i { display: inline-grid; place-items: center; width: 12mm; height: 12mm; border-radius: 50%; background: var(--navy); color: #fff; font-style: normal; font-weight: 900; font-size: 27pt; }
 .read p { margin: 0; font-size: 28pt; line-height: 1.16; }
-.ask.four { grid-template-columns: repeat(4, 185mm); }
-.help { height: 88mm; padding-top: 1mm; } .help .t { font-size: 24pt; line-height: 1.12; font-weight: 700; margin-bottom: 2mm; } .help .g { font-size: 25pt; line-height: 1.1; margin-top: 2mm; }
-.help .hb { height: 8.5mm; margin-top: 0.5mm; grid-template-columns: calc(var(--v) * 1.3mm) auto; font-size: 28pt; }
+.ask.four { grid-template-columns: 160mm 160mm 160mm 266mm; }
+.help .t { font-size: 24pt; line-height: 1.12; font-weight: 700; margin: 1.5mm 0 2mm 0; white-space: nowrap; }
+.maps { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+.maps b { display: block; font-size: 26pt; line-height: 1.1; margin-bottom: 1mm; white-space: nowrap; }
+.maps img { width: 100%; border-radius: 1.5mm; }
+.maps span { display: flex; align-items: baseline; gap: 3mm; font-size: 25pt; line-height: 1; margin-top: 1mm; white-space: nowrap; }
+.maps i { font-style: normal; font-weight: 900; font-size: 58pt; color: #b3460c; }
 .concl { background: var(--navy); color: #fff; border: 0; padding: 4mm 9mm 4.5mm 9mm; }
 .concl h2 { font-size: 48pt; margin-bottom: 2mm; }
 .concl .ans { font-size: 40pt; line-height: 1.12; font-weight: 900; color: #ffd27a; margin: 0 0 5mm 0; white-space: nowrap; }
@@ -218,7 +222,7 @@ main { gap: 5.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
 </style>
 </head>
 <body>
-<div class="draft">DRAFT v0.19, not for print. {{draft_note}}</div>
+<div class="draft">DRAFT v0.20, not for print. {{draft_note}}</div>
 {{watermark}}
 
 <header>
@@ -361,28 +365,28 @@ main { gap: 5.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
   <div class="ask four">
     <div>
       <h3><span class="n">1</span>Who leads?</h3>
-      <img src="{{arena_figs}}/lead.svg" style="width:185mm">
+      <img src="{{arena_figs}}/lead.svg" style="width:160mm">
       <p><b>A gives way:</b> the pair goes B's side. With B's control D the same ({{wy_d}}%).</p>
     </div>
     <div>
       <h3><span class="n">2</span>On the way</h3>
-      <img src="{{arena_figs}}/front.svg" style="width:185mm">
+      <img src="{{arena_figs}}/front.svg" style="width:160mm">
       <p><b>The front seat matters:</b> 8 obstacles, {{fr_ab_last}}% with A in front, {{fr_ba_last}}% with B.</p>
     </div>
     <div>
       <h3><span class="n">3</span>At the goal</h3>
-      <img src="{{arena_figs}}/stop.svg" style="width:185mm">
+      <img src="{{arena_figs}}/stop.svg" style="width:160mm">
       <p><b>Both wait:</b> {{in_near}}% of all time-outs end within {{st_m}}&nbsp;m of the goal.</p>
     </div>
     <div>
       <h3><span class="n">4</span>An eager helper</h3>
       <div class="help">
-        <div class="t">A with Lucas's follower script, success % (Ryan's test, other rooms)</div>
-        <div class="g">as it is</div><div class="hb" style="--v:{{ry_help}}">{{ry_help}}</div>
-        <div class="g">helper stops the bar's turning</div><div class="hb after" style="--v:{{ry_help_fix}}">{{ry_help_fix}}</div>
-        <div class="g">a passive partner instead</div><div class="hb" style="--v:{{ry_passive}}">{{ry_passive}}</div>
+        <div class="t">A with Lucas's follower script (Ryan's test, other rooms)</div>
+        <div class="maps">
+          <div><b>It follows every move</b><img src="assets/ryan_helper_a.png"><span><i style="color:#46525f">{{ry_help}}%</i>of trips succeed</span></div>
+          <div><b>It stops the turning</b><img src="assets/ryan_helper_b.png"><span><i>{{ry_help_fix}}%</i>of trips succeed</span></div>
+        </div>
       </div>
-      <p><b>The bar keeps turning at the goal.</b> If the helper stops it: {{ry_help}}% &rarr; {{ry_help_fix}}%.</p>
     </div>
   </div>
 </section>

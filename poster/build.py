@@ -55,10 +55,11 @@ NUMBERS_FIXED = {
     "b_guess_s": "1",
     # same command: --robot-steps 50000000 (and "net": "256,256", the same two layers as A's network below)
     "b_steps": "50",
-    # Ryan, small experiment 1 of his diagnosis report of Dec 27 (scene key 1228, other rooms than the arena; his own
-    # files, not in this repo): A with Lucas's script "easy" (the eager helper) 7% [3, 12]; the same script made to stop
-    # the bar's turning at the goal 49% [35, 63]; A with a passive partner 83%
-    "ry_help": "7", "ry_help_fix": "49", "ry_passive": "83",
+    # Ryan, small experiment 1 of his diagnosis report of Dec 27 and his card "With a helper that never resists, the bar
+    # keeps turning" (384 trips each in 48 new rooms, scene key 1228; his own files, not in this repo): A with Lucas's
+    # script "easy" (the eager helper) 7% [3, 12]; the same script made to stop the bar's turning at the goal 49% [35, 63].
+    # His card adds: with a passive partner 83%, so other causes remain.
+    "ry_help": "7", "ry_help_fix": "49",
 }
 
 ARMS = {"ctl": "PL_B", "ours": "keep", "v1": "LGM_B", "plain": "plain", "nomem": "nomem", "nopool": "nopool"}

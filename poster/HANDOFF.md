@@ -400,3 +400,12 @@ when to lead, the way two people would; what was designed in carried over to str
 ## 24. Draft v0.19 (Dec 27, night)
 
 On Lucas's word ("not too long either, ordinary statements") each point of the conclusion is one ordinary sentence on one line.
+
+## 25. Draft v0.20 (Dec 27, night): the eager helper with Ryan's two maps
+
+On Lucas's word picture 4 of "Looking inside the arena" keeps 7% and 49% and shows Ryan's two maps of the bar at the goal
+("It follows every move": the bar turns 338 degrees, time runs out; "It stops the turning": turns 1 degree, at rest after 28 s).
+`assets/ryan_helper_a.png` and `ryan_helper_b.png` are cut out of a screenshot of his card "With a helper that never resists,
+the bar keeps turning" (702 x 400 px each, enlarged three times): about 140 dpi at 130 mm, and the words inside the maps are
+smaller than 24 pt. His source file is needed before print. The bar "a passive partner instead" (83%) is off the sheet.
+Pictures 1 to 3 are 160 mm wide, picture 4 is 266 mm.
