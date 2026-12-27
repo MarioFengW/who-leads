@@ -84,7 +84,8 @@ tr.ours { background: #eaf3fd; }
 footer { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12mm; margin-top: 9mm; background: var(--wash); padding: 7mm 10mm; }
 footer h3 { font-size: 40pt; margin: 0 0 2mm 0; font-weight: 900; }
 .fine { font-size: 22pt; color: var(--ink2); margin: 3mm 0 0 0; line-height: 1.12; }
-.draft { position: absolute; top: 6mm; right: 22mm; font-size: 26pt; color: var(--crit); font-weight: 900; }
+.qrc { width: 52mm; text-align: center; font-size: 26pt; line-height: 1; } .qrc img { width: 52mm; height: 52mm; margin-bottom: 1mm; }
+.draft { position: absolute; top: 1.5mm; right: 22mm; font-size: 24pt; color: var(--crit); font-weight: 900; }
 
 /* v0.3: 12-column grid, sections sized by what they hold */
 main { grid-template-columns: repeat(12, 1fr); gap: 5mm 14mm; align-items: start; }
@@ -227,7 +228,7 @@ main { gap: 4.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
 </style>
 </head>
 <body>
-<div class="draft">DRAFT v0.24, not for print. {{draft_note}}</div>
+<div class="draft">DRAFT v0.25, not for print. {{draft_note}}</div>
 {{watermark}}
 
 <header>
@@ -240,7 +241,7 @@ main { gap: 4.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
       <h2>Live demo: take the other end</h2>
       <p>Simulation only; no tests with people yet.</p>
     </div>
-    <div class="qr">QR</div>
+    <div class="qrc"><img src="assets/qr_repo.svg"><b>Code</b></div>
   </div>
   <div class="authors"><b>Lucas · Mario · Ryan · Sean</b> &nbsp;|&nbsp; Group 8 &nbsp;|&nbsp; Robot Perception and Learning 2026, National Taiwan University</div>
 </header>

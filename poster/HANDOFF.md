@@ -436,3 +436,11 @@ the sheet: B is 13 points above D with never-met partners, and from the front B'
 
 Lucas's wording for the conclusion: sentence 2 says that the out-of-distribution problem of RL is still there (with a new partner);
 sentence 3 keeps "Partner variety helps, but" and ends on capturing the basic behaviour of the task.
+
+## 30. Draft v0.25 (Dec 27, night): the QR code
+
+The team repo is public (checked with `gh repo view`: PUBLIC). `assets/qr_repo.svg` holds `https://github.com/MarioFengW/who-leads`
+(QR version 4, error level Q, 52 mm on the sheet, label "Code"); it was made with `segno` in a scratch environment
+(`~/agent-workbench/scratch/who-leads/orch/qrenv`, not the project's) and read back from the rendered page with OpenCV's QR reader.
+The repo's default branch is `main`; the poster and the arena are on `crasni/final-final`. The draft label moved up so that it
+does not touch the code.
