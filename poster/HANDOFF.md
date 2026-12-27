@@ -381,3 +381,12 @@ front, B in front) with the line "even". The four pictures of "Looking inside th
 ## 21. Draft v0.16 (Dec 27, night)
 
 On Lucas's word the line of one trip (bar, obstacles, goal) above the four pictures of "Looking inside the arena" is off the sheet.
+
+## 22. Draft v0.17 (Dec 27, night): the conclusion one level up
+
+On Lucas's word ("more high level: as a reward design holds something that stays true, the design needs a good judgment of the
+task: give way or lead, what carrying together is, what people would do"): the box answers its question in one yellow line
+("Understand what the task asks of any pair, then train for that."), then three lines (the partner changes, the task does not;
+what was taught on purpose carried over; what was left out stayed missing) and "So: first ask how two people would carry it."
+The numbers that stood in the conclusion are in the summary, the arena readings and the four pictures. The wording is the
+orchestrator's, for Lucas and Ryan to check.

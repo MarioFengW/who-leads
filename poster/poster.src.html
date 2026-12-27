@@ -206,7 +206,8 @@ main { gap: 5.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
 .help { height: 88mm; padding-top: 1mm; } .help .t { font-size: 24pt; line-height: 1.12; font-weight: 700; margin-bottom: 2mm; } .help .g { font-size: 25pt; line-height: 1.1; margin-top: 2mm; }
 .help .hb { height: 8.5mm; margin-top: 0.5mm; grid-template-columns: calc(var(--v) * 1.3mm) auto; font-size: 28pt; }
 .concl { background: var(--navy); color: #fff; border: 0; padding: 4mm 9mm 4.5mm 9mm; }
-.concl h2 { font-size: 48pt; margin-bottom: 4.5mm; }
+.concl h2 { font-size: 48pt; margin-bottom: 2mm; }
+.concl .ans { font-size: 40pt; line-height: 1.12; font-weight: 900; color: #ffd27a; margin: 0 0 5mm 0; white-space: nowrap; }
 .cl { display: grid; grid-template-columns: auto 1fr; gap: 4.5mm 5mm; align-items: start; }
 .cl i { display: inline-grid; place-items: center; width: 13mm; height: 13mm; border-radius: 50%; background: #ffd27a; color: var(--navy); font-style: normal; font-weight: 900; font-size: 29pt; margin-top: 0.5mm; }
 .cl p { margin: 0; font-size: 33pt; line-height: 1.17; white-space: nowrap; } .cl p b { color: #ffd27a; }
@@ -217,7 +218,7 @@ main { gap: 5.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
 </style>
 </head>
 <body>
-<div class="draft">DRAFT v0.16, not for print. {{draft_note}}</div>
+<div class="draft">DRAFT v0.17, not for print. {{draft_note}}</div>
 {{watermark}}
 
 <header>
@@ -388,12 +389,13 @@ main { gap: 5.5mm 14mm; } .col { align-content: start; } .low td, .low th { padd
 
 <section class="s7 concl">
   <h2>Conclusion: what makes zero-shot coordination better?</h2>
+  <p class="ans">Understand what the task asks of any pair, then train for that.</p>
   <div class="cl">
-    <i>1</i><p><b>Practise with partners that are not you:</b> A +{{d_ac}} points, B +{{d_bd}} over control.</p>
-    <i>2</i><p><b>Each method teaches one part:</b> A giving way, B finishing with a stranger.</p>
-    <i>3</i><p><b>Getting along does not replace steering:</b> {{fr_ab_last}}% with A in front, {{fr_ba_last}}% with B.</p>
+    <i>1</i><p><b>The partner changes; the task does not:</b> lead, give way, stop together.</p>
+    <i>2</i><p><b>What was taught on purpose carried over:</b> A's roles, B's many partners.</p>
+    <i>3</i><p><b>What was left out stayed missing:</b> steering in front, stopping together.</p>
   </div>
-  <p class="next"><b>Next:</b> one robot with both roles, many partners and good steering of its own.</p>
+  <p class="next"><b>So:</b> first ask how two people would carry it. Then design reward and partners.</p>
 </section>
 
 <section class="s5 low">
