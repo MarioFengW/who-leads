@@ -1,6 +1,6 @@
 """Lucas's two figures.
 
-    b_design.svg   who B practises with (rooms as wide as their share) and what it remembers
+    b_path.svg     B's training path: the start robot and the three versions, each with its 16 practice rooms
     b_parts.svg    what each part adds: never-met partners, one dot per training run (pairs.csv, as the tables)
 
 The recipe numbers (rooms, seconds) come from build.py's NUMBERS_FIXED, which names their source; no number is
@@ -12,34 +12,17 @@ from __future__ import annotations
 import math
 import statistics
 
-from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, Polygon, Rectangle
-from matplotlib.path import Path as MPath
+from matplotlib.patches import Circle, FancyBboxPatch, Rectangle
 
 from agg import load, per_seed
 from fig_arena import NAVY, TASKS, canvas, tag
-from style import AQUA, BLUE, BLUES, GOOD, INK, INK2, LABEL, NEUTRAL, SMALL, VIOLET, save
+from style import AQUA, BLUE, BLUES, INK, INK2, LABEL, NEUTRAL, SMALL, VIOLET, save
 
-BAR = "#333333"
-EARLIER = (NAVY, "#7d93b8")  # the two earlier robots
-LINE = 10.2  # mm from line to line at 26 pt
-COPY, MIRROR, TEAL = BLUES[3], BLUES[7], "#00826a"  # its own copy, its mirror image, the guess
+MIRROR, TEAL = BLUES[7], "#00826a"  # the mirror image; the earlier robots and the guess
 
 
 def rounded(ax, x, y, w, h, fc, ec="none", r=1.0, **kw):
     ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle=f"round,pad=0,rounding_size={r}", fc=fc, ec=ec, **kw))
-
-
-def arrow(ax, x0, y0, x1, y1, color=INK2, ls="-"):
-    ax.annotate("", (x1, y1), (x0, y0), arrowprops=dict(
-        arrowstyle="-|>,head_width=.4,head_length=.55", lw=4, color=color, ls=ls, shrinkA=0, shrinkB=0, mutation_scale=20))
-
-
-def pair(ax, x, y, dx, dy, s, partner):
-    """Two robots and their bar, around (x, y): the learner is blue. partner: a colour, or None for the script."""
-    ax.plot([x - dx, x + dx], [y + dy, y - dy], color=BAR, lw=s * 0.8, solid_capstyle="butt", zorder=2)
-    for side, color in ((-1, BLUE), (1, partner)):
-        rounded(ax, x + side * dx - s / 2, y - side * dy - s / 2, s, s, color or "white", color or INK2, r=s / 5,
-                lw=0 if color else 2.5, zorder=3)
 
 
 def mark(ax, x, y, part):
@@ -55,100 +38,87 @@ def mark(ax, x, y, part):
         ax.plot([x - 6 + 12 * t for t in k], [y + 2.6 * math.sin(t * 2.6 * math.pi + 0.4) for t in k], color=BLUE, lw=4, solid_capstyle="round")
 
 
-def lines(ax, x, y, texts):
-    for i, t in enumerate(texts):
-        ax.text(x, y + i * LINE, t, va="center_baseline", fontsize=LABEL)
-
-
-def half(ax, px, py, s, colors, zorder=4):
-    """A robot that is one of two: drawn half and half."""
-    ax.add_patch(Polygon([(px, py), (px + s, py), (px, py + s)], fc=colors[0], ec="none", zorder=zorder))
-    ax.add_patch(Polygon([(px + s, py), (px + s, py + s), (px, py + s)], fc=colors[1], ec="none", zorder=zorder))
-
-
-def scene(ax, x, y, w, h, bg, partner, ways=()):
-    """One room from above: the pair on the left (the learner is blue, below), an obstacle, the goal on the right.
-    ways: (side, colour) of the way round the obstacle that a partner of this kind wants; side -1 = above.
-    Without ways the room shows the pair alone: this partner starts nothing."""
-    rounded(ax, x, y, w, h, bg, r=2.5)
-    mid, s = y + h / 2, 8.5
-    sx, ox, gx = (x + 11, x + w / 2 + 1, x + w - 9) if ways else (x + w / 2, 0, 0)
-    for side, color in ways:
-        path = MPath([(sx + 6, mid + side * 3), (ox, mid + side * (h * 0.7)), (gx - 6, mid + side * 3)], [MPath.MOVETO, MPath.CURVE3, MPath.CURVE3])
-        ax.add_patch(FancyArrowPatch(path=path, arrowstyle="-|>,head_width=.34,head_length=.5", mutation_scale=20, lw=4.5, color=color,
-                                     capstyle="round", zorder=2))
-    if ways:
-        ax.add_patch(Circle((gx, mid), 4.2, fc="white", ec=GOOD, lw=4, zorder=3))
-        ax.add_patch(Circle((gx, mid), 1.3, fc=GOOD, ec="none", zorder=4))
-        ax.add_patch(Circle((ox, mid), 6.5, fc="#b9bec7", ec="none", zorder=1))
-    ax.plot([sx, sx], [mid - 11, mid + 11], color=BAR, lw=6, solid_capstyle="butt", zorder=3)
-    rounded(ax, sx - s / 2, mid + 11 - s / 2, s, s, BLUE, r=1.6, zorder=4)  # the learner
-    px, py = sx - s / 2, mid - 11 - s / 2
-    if partner is None:  # the script: an empty outline
-        rounded(ax, px, py, s, s, "white", NEUTRAL, r=1.6, lw=3.5, zorder=4)
-    else:
-        half(ax, px, py, s, partner)
-
-
-def big(ax, x, y, number, name, color=INK):
-    t = ax.text(x, y, number, va="center_baseline", fontsize=38, fontweight="bold", color=NAVY)
-    end = ax.transData.inverted().transform(t.get_window_extent(ax.figure.canvas.get_renderer()))[1][0]
-    ax.text(end + 2.5, y, name, va="center_baseline", fontsize=LABEL, fontweight="bold", color=color)
-    return end + 2.5
-
-
-def design(n, w=376, h=88):
-    """Who B practises with (the rooms, as wide as their share, like A's bar) and what it remembers."""
+def path(n, w=376, h=117):
+    """B's training path: the start robot, the three versions with their 16 practice rooms, what each gave."""
     fig, ax = canvas(w, h)
-    lanes = [int(n[f"b_lanes_{k}"]) for k in ("own", "robots", "script")]
-    total, seconds, ahead = int(n["b_lanes"]), int(n["b_memory_s"]), int(n["b_guess_s"])
-    assert sum(lanes) == total
-    left_w, gap, top, th = 240, 5, 13, 50
-    unit = (left_w - 2 * gap) / total
-    xs = [0, lanes[0] * unit + gap, (lanes[0] + lanes[1]) * unit + 2 * gap]
+    rend = fig.canvas.get_renderer()
 
-    ax.text(0, 5.5, f"Practises in {total} rooms at once, with", va="center_baseline", fontsize=28, fontweight="bold")
-    scene(ax, xs[0], top, lanes[0] * unit, th, BLUES[0], (COPY, MIRROR), ways=((-1, COPY), (1, MIRROR)))
-    scene(ax, xs[1], top, lanes[1] * unit, th, "#e1f5ef", (AQUA, VIOLET), ways=((-1, AQUA), (1, VIOLET)))
-    scene(ax, xs[2], top, lanes[2] * unit, th, "#eef0f3", None)
-    y1, y2 = top + th + 9, top + th + 19
-    big(ax, xs[0], y1, f"{lanes[0]}×", "its own copy", BLUE)
-    t = ax.text(xs[0], y2, "half the trips as its ", va="center_baseline", fontsize=SMALL)
-    end = ax.transData.inverted().transform(t.get_window_extent(fig.canvas.get_renderer()))[1][0]
-    ax.text(end + 1.5, y2, "mirror image", va="center_baseline", fontsize=SMALL, fontweight="bold", color=MIRROR)
-    big(ax, xs[1], y1, f"{lanes[1]}×", "earlier")
-    ax.text(xs[1], y2, "robots (two)", va="center_baseline", fontsize=LABEL, fontweight="bold")
-    big(ax, xs[2], y1, f"{lanes[2]}×", "script")
-    ax.text(xs[2], y2, "(follower)", va="center_baseline", fontsize=LABEL, fontweight="bold")
+    def text(x, y, s, right=None, **kw):
+        kw = {"va": "center_baseline", "fontsize": SMALL, **kw}
+        t = ax.text(x, y, s, **kw)
+        box = ax.transData.inverted().transform(t.get_window_extent(rend))
+        assert right is None or box[1][0] <= right, (s, box[1][0], right)
+        return box[1][0]
 
-    # what the robot keeps of the past and what it is trained to guess, on one time line (not to scale)
-    x0, x1, bh = 258, w - 1, th - 13
-    now = x1 - 34
-    ax.text(x0, 5.5, f"Remembers the last {seconds} s", va="center_baseline", fontsize=28, fontweight="bold")
-    rounded(ax, x0, top, now - x0 - 1, bh, BLUES[0], r=2.5)
-    rounded(ax, now + 1, top, x1 - now - 1, bh, "white", AQUA, r=2.5, lw=3, ls=(0, (3, 2)))
-    m = 60
-    k = [x0 + 3 + i * (now - x0 - 7) / m for i in range(m + 1)]
-    for amp, freq, phase, yy, color, lw, name in ((5.5, 2.6, 0.4, top + 11.5, BLUE, 4.5, "motion"), (4.5, 3.7, 2.0, top + bh - 10.5, COPY, 4.5, "wrist force")):
-        ax.plot(k, [yy + amp * math.sin(freq * i / m * math.pi + phase) * (0.5 + 0.5 * math.sin(i / m * 2.4)) for i in range(m + 1)],  # a drawing, not data
-                color=color, lw=lw, solid_capstyle="round")
-    ax.text((now + 1 + x1) / 2, top + bh / 2, "?", ha="center", va="center_baseline", fontsize=40, fontweight="bold", color=TEAL)
-    ay = top + bh + 4.5
-    ax.plot([x0, x1], [ay] * 2, color=INK2, lw=2)
-    for xt, label, ha in ((x0, f"−{seconds} s", "left"), (now, "now", "center"), (x1, f"+{ahead} s", "right")):
-        ax.plot([xt, xt], [ay - 2, ay + 2], color=INK2, lw=2)
-        ax.text(xt, ay + 7, label, ha=ha, va="center_baseline", fontsize=SMALL, color=INK2)
-    ax.text(x0, y1 + 3, "its motion, the bar's, wrist force", va="center_baseline", fontsize=SMALL)
-    ax.text(x0, y2 + 2, "? guess partner's move, training", va="center_baseline", fontsize=SMALL, color=TEAL)
+    rail, xr, wr = 4, 60, 170  # the rail; the rooms bar
+    xl, xb, per, full = 238, 280, 0.8, 60  # results: label, bar start, mm per %, % at the end of the track
+    OWN, ROBOTS, SCRIPT = BLUE, TEAL, NEUTRAL
+    y_head, y_s1, y_v1, y_s2, y_v2, y_why, y_v3, y_end = 6, 16, 27, 48, 59, 80, 91, 112
+    step = 10
 
-    save(fig, "b_design")
+    # header: the key of the rooms, and what the bars on the right are
+    x = text(0, y_head, "16 practice rooms:", fontsize=LABEL, fontweight="bold") + 4
+    for name, color in (("its own copy", OWN), ("earlier robots", ROBOTS), ("scripts", SCRIPT)):
+        rounded(ax, x, y_head - 3.2, 6.4, 6.4, color, r=1.2)
+        x = text(x + 8.5, y_head, name, right=xl - 4) + 5
+    text(xl, y_head, "Success %", fontsize=LABEL, fontweight="bold")
+    text(w, y_head, "4 obstacles", ha="right", color=INK2)
+
+    # the rail: the robot trained with its own copy only (two legs), and the versions that branch off it
+    ax.plot([rail, rail], [y_s1, y_v3], color=INK2, lw=4, solid_capstyle="round", zorder=1)
+    for y, s in ((y_s1, f"From scratch: {n['p_start1']} M steps with its own copy, at most 1 obstacle"),
+                 (y_s2, f"+ {n['p_start2']} M steps with its own copy, now 1, 4 and 8 obstacles. Control D: {n['b_steps']} M more of the same.")):
+        ax.add_patch(Circle((rail, y), 2.4, fc=INK2, ec="none", zorder=3))
+        text(10, y, s, right=w, color=INK2)
+
+    def version(y, name, date, lanes, note, color):
+        ax.plot([rail, 12], [y, y], color=INK2, lw=4, zorder=1)
+        rounded(ax, 11, y - 5, 19, 10, color, r=2)
+        text(20.5, y, name, ha="center", fontsize=LABEL, fontweight="bold", color="white")
+        text(33, y, f"+{n['b_steps']} M", right=xr - 1, color=INK2)
+        text(11, y + step, date, color=INK2)
+        assert sum(lanes) == int(n["b_lanes"]), lanes
+        unit, x = wr / sum(lanes), xr
+        for k, fc in zip(lanes, (OWN, ROBOTS, SCRIPT)):
+            rounded(ax, x + 0.5, y - 5, k * unit - 1, 10, fc, r=1.5)
+            text(x + k * unit / 2, y, f"{k}×", ha="center", fontsize=LABEL, fontweight="bold", color="white")
+            x += k * unit
+        text(xr, y + step, note, right=xl - 3)
+
+    def result(y, label, value, ref, ref_name, color):
+        text(xl, y, label)
+        ax.add_patch(Rectangle((xb, y - 4), float(value) * per, 8, fc=color, ec="none", zorder=1))
+        ax.plot([xb, xb], [y - 5.5, y + 5.5], color=INK2, lw=1.5, zorder=2)
+        ax.plot([xb + float(ref) * per] * 2, [y - 5.5, y + 5.5], color=INK, lw=3.5, zorder=3)
+        text(xb + full * per + 15, y, value, ha="right", fontsize=28, fontweight="bold")
+        text(xb + full * per + 18, y, f"{ref_name} {ref}", right=w, color=INK2)
+
+    lanes = lambda p: [int(n[f"{p}_{k}"]) for k in ("own", "robots", "script")]  # noqa: E731
+    # version 1: one obstacle only
+    version(y_v1, "v1", n["p1_date"], lanes("p1"), f"{n['p1_pool']} earlier robots, {n['p1_kinds']} kinds of script", NAVY)
+    text(xl, y_v1, "1 obstacle only", fontweight="bold")
+    result(y_v1 + step, "never met", n["p1_str"], n["p1_start"], "start", BLUE)
+    # version 2: all three tasks, most rooms with partners ("v1" in build.py's tokens is this version)
+    version(y_v2, "v2", n["p2_date"], lanes("p2"), f"{n['p2_pool']} earlier robots, 1 script (a follower)", NAVY)
+    result(y_v2, "own copy", n["v1_T4_own"], n["ctl_T4_own"], "D", BLUES[2])
+    result(y_v2 + step, "never met", n["v1_T4_str"], n["ctl_T4_str"], "D", BLUE)
+    assert float(n["v1_T4_own"]) < float(n["ctl_T4_own"]) < float(n["ours_T4_own"])  # what the next line says
+    text(10, y_why, "Own-copy success fell: too many partner rooms, and no cost on pulling against each other.",
+         right=w, fontweight="bold")
+    # the final version
+    version(y_v3, "B", n["p3_date"], lanes("b_lanes"), "same partners, fewer rooms; that cost back", BLUE)
+    result(y_v3, "own copy", n["ours_T4_own"], n["ctl_T4_own"], "D", BLUES[2])
+    result(y_v3 + step, "never met", n["ours_T4_str"], n["ctl_T4_str"], "D", BLUE)
+    text(0, y_end, "Tried on B, no clear gain: a third robot, a route-planning script, random obstacle counts, unequal sight",
+         right=w, color=INK2)
+    save(fig, "b_path")
 
 
 def parts(n, w=376, h=73):
     rows = load()
     # arm in pairs.csv, label, the mark of that part in the design figure
-    rungs = [("PL_B", "D  itself only", ""), ("plain", "+ varied partners", "partners"), ("nomem", "+ guess", "guess"),
-             ("keep", "+ memory = B", "memory")]
+    rungs = [("PL_B", "D  itself only", ""), ("plain", "+ varied partners", "partners"), ("nomem", "+ partner guess", "guess"),
+             ("keep", f"+ {n['b_memory_s']} s memory = B", "memory")]
     v = {(a, t): list(per_seed(rows, a, t, "partners").values()) for a, _, _ in rungs for t, _ in TASKS}
     assert {len(x) for x in v.values()} == {4}, "four runs each"
     fig, ax = canvas(w, h)
@@ -184,5 +154,5 @@ def parts(n, w=376, h=73):
 def draw(n: dict[str, str], out=None) -> None:
     import style
     style.OUT = out or style.OUT
-    design(n)
+    path(n)
     parts(n)

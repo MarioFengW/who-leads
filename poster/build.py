@@ -58,6 +58,19 @@ NUMBERS_FIXED = {
     # same command: guess_ahead 25 decisions at 25 per second (ARENA_INFO.md section 3); the target is the partner's
     # mean action over that window, never an input (src/who_leads/envs/tidycarry/guess.py)
     "b_guess_s": "1",
+    # Lucas, the two versions before B. Room counts from their training commands (V3_G2_LG_s1/cmd.txt and
+    # V3_MA_LGM_B_s1/cmd.txt) and the run ledger docs/carry3d/runs/ledger.jsonl (launch lines of Dec 20 17:16, Dec 22
+    # 06:57, Dec 24 02:32). Version 1 = V3_G2_LG: one obstacle; start V3_G1_stack_s30 (15M steps on an empty floor + 85M with one obstacle, own copy);
+    # 16 lanes = 4 with the earlier robots s31, s32, s33, 6 with scripts (easy:2, firm:2, mild:1, changer:1, wrong:1),
+    # 6 own copy; --reader 5, --guess-coef 0.5; 50M. Version 2 = V3_MA_LGM_B ("v1" in ARMS below): three tasks; start
+    # V3_GP_all_s30 (100M more, own copy); 7 lanes with the earlier robots g31 and all_s65, 3 with the script easy,
+    # 6 own copy; no --r-strain; 50M. B = V3_MB_keep goes on from the same V3_GP_all_s30, not from version 2.
+    "p1_own": "6", "p1_robots": "4", "p1_script": "6", "p1_pool": "3", "p1_kinds": "5", "p1_date": "Dec 20",
+    "p2_own": "6", "p2_robots": "7", "p2_script": "3", "p2_pool": "2", "p2_date": "Dec 22", "p3_date": "Dec 24",
+    "p_start1": "100", "p_start2": "100",
+    # version 1 with robots it never met, ledger result of Dec 21 00:02: final models of its two runs with six such
+    # robots, one obstacle, 157/384 and 159/384; its start robot with the same six 7/384
+    "p1_str": "41", "p1_start": "2",
     # same command: --robot-steps 50000000 (and "net": "256,256", the same two layers as A's network below)
     "b_steps": "50",
     # Ryan, small experiment 1 of his diagnosis report of Dec 27 and his card "With a helper that never resists, the bar

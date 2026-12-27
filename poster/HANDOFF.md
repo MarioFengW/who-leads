@@ -451,3 +451,20 @@ On Lucas's word ("now it's for print"): the red draft line is off the sheet; the
 (QR version 5, error level H; read back from the rendered page with OpenCV at 150 and 75 dpi). One A0 page, fonts embedded,
 no "draft" or "pending" in the text. Known limits of the print file: the map in box A and the two helper maps are cut out of
 screenshots of Ryan's cards (about 100 and 140 dpi on the sheet).
+
+## 32. Box B shows the training path (Dec 28, after midnight)
+
+On Lucas's word ("呈現完整 training 軌跡，重新 B method"): box B no longer shows only the final recipe. `figs/fig_bcard.py: path()`
+draws `b_path.svg`: the robot trained with its own copy (100 M steps with at most one obstacle, then 100 M with all three tasks),
+and the three versions that branch off it, each with its 16 practice rooms as a bar (own copy / earlier robots / scripts):
+v1 of Dec 20 (one obstacle, 6 / 4 / 6), v2 of Dec 22 (all tasks, 6 / 7 / 3, no strain cost), B of Dec 24 (10 / 4 / 2, strain
+cost back). On the right the success with its own copy and with never-met robots (4 obstacles; v1: 1 obstacle), the control's
+value as a tick. B goes on from the same start robot as v2, not from v2: the picture draws them as two branches.
+- Room counts and dates: the training commands and the run ledger, in `build.py: NUMBERS_FIXED` (`p1_*`, `p2_*`) with the source.
+  v1's two scores (41%, start robot 2%) are the ledger result of Dec 21 00:02: six never-met robots, final models, two runs;
+  that set of robots is not the four held-out robots of the later rows. v2 and B come from `pairs.csv` (`v1_*`, `ours_*`, `ctl_*`
+  tokens; "v1" in `ARMS` is the poster's v2).
+- The last line names four changes tried on B without a clear gain (arms b66, route, rnd, sight of the scoring report).
+- Gone from the box: the room drawings, the time line of the memory, the lines "Trains" and "Control D" (D is now named on the
+  rail). The rungs of "What each part adds" say "+ partner guess" and "+ 5 s memory = B".
+- One A0 page, last text line at 1177 of 1189 mm. The print file of section 31 is kept beside the new one as `EV_group8_prev.pdf`.
