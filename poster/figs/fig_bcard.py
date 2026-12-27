@@ -22,6 +22,7 @@ from style import AQUA, BLUE, BLUES, GOOD, INK, INK2, LABEL, NEUTRAL, SMALL, VIO
 BAR = "#333333"
 EARLIER = (NAVY, "#7d93b8")  # the two earlier robots
 LINE = 10.2  # mm from line to line at 26 pt
+COPY, MIRROR, TEAL = BLUES[3], BLUES[7], "#00826a"  # its own copy, its mirror image, the guess
 
 
 def rounded(ax, x, y, w, h, fc, ec="none", r=1.0, **kw):
@@ -41,10 +42,17 @@ def pair(ax, x, y, dx, dy, s, partner):
                 lw=0 if color else 2.5, zorder=3)
 
 
-def step(ax, x, number, title):
-    ax.add_patch(Circle((x + 5.5, 6), 5.5, fc=BLUE, ec="none"))
-    ax.text(x + 5.5, 6, number, ha="center", va="center_baseline", fontsize=LABEL, fontweight="bold", color="white")
-    ax.text(x + 14, 6, title, va="center_baseline", fontsize=30, fontweight="bold")
+def mark(ax, x, y, part):
+    """The design figure's sign for one part of the recipe, centred on (x, y), about 9 mm wide."""
+    if part == "partners":  # the partners that are not its own copy
+        for i, color in enumerate((MIRROR, AQUA, VIOLET)):
+            rounded(ax, x - 6.3 + i * 4.4, y - 1.9, 3.8, 3.8, color, r=0.8)
+    elif part == "guess":
+        rounded(ax, x - 4, y - 4, 8, 8, "white", AQUA, r=1.5, lw=2.5, ls=(0, (3, 2)))
+        ax.text(x, y, "?", ha="center", va="center_baseline", fontsize=SMALL, fontweight="bold", color=TEAL)
+    elif part == "memory":
+        k = [i / 24 for i in range(25)]
+        ax.plot([x - 6 + 12 * t for t in k], [y + 2.6 * math.sin(t * 2.6 * math.pi + 0.4) for t in k], color=BLUE, lw=4, solid_capstyle="round")
 
 
 def lines(ax, x, y, texts):
@@ -98,7 +106,6 @@ def design(n, w=376, h=137):
     left_w, gap, top, th = 240, 5, 13, 50
     unit = (left_w - 2 * gap) / total
     xs = [0, lanes[0] * unit + gap, (lanes[0] + lanes[1]) * unit + 2 * gap]
-    COPY, MIRROR, TEAL = BLUES[3], BLUES[7], "#00826a"
 
     ax.text(0, 5.5, f"Practises in {total} rooms at once, with", va="center_baseline", fontsize=28, fontweight="bold")
     scene(ax, xs[0], top, lanes[0] * unit, th, BLUES[0], (COPY, MIRROR), ways=((-1, COPY), (1, MIRROR)))
@@ -162,26 +169,24 @@ def design(n, w=376, h=137):
 
 def parts(n, w=391, h=89):
     rows = load()
-    # arm in pairs.csv, label, step of the design figure it belongs to; the last one is B with one part
+    # arm in pairs.csv, label, the mark of that part in the design figure; the last one is B with one part
     # taken away, not a rung
-    rungs = [("PL_B", "D  itself only", ""), ("plain", "+ varied partners", "2"), ("nomem", "+ guess", "3"),
-             ("keep", "+ memory = B", "3"), ("nopool", "B, no earlier robots", "")]
+    rungs = [("PL_B", "D  itself only", ""), ("plain", "+ varied partners", "partners"), ("nomem", "+ guess", "guess"),
+             ("keep", "+ memory = B", "memory"), ("nopool", "B, no earlier robots", "")]
     v = {(a, t): list(per_seed(rows, a, t, "partners").values()) for a, _, _ in rungs for t, _ in TASKS}
     assert {len(x) for x in v.values()} == {4}, "four runs each"
     fig, ax = canvas(w, h)
     left, cw, rh, top, plot, full = 108, 95, 14.4, 13, 46, 60  # full: % at the right end of a bar track
     assert max(map(max, v.values())) <= full
     ax.plot([0, w], [top, top], color=INK, lw=2)
-    for i, (arm, label, number) in enumerate(rungs):
+    for i, (arm, label, part) in enumerate(rungs):
         y = top + i * rh + (3 if arm == "nopool" else 0)
         if arm == "keep":
             ax.add_patch(Rectangle((0, y), w, rh, fc=BLUES[0], ec="none", zorder=0))
         if arm == "nopool":
             ax.plot([0, w], [y - 1.5] * 2, color=INK2, lw=1.5, ls=(0, (4, 3)))
         ax.text(2, y + rh / 2, label, va="center_baseline", fontsize=28, fontweight="bold")
-        if number:
-            ax.add_patch(Circle((left - 11, y + rh / 2), 4.6, fc=BLUE, ec="none"))
-            ax.text(left - 11, y + rh / 2, number, ha="center", va="center_baseline", fontsize=SMALL, fontweight="bold", color="white")
+        mark(ax, left - 13, y + rh / 2, part)
         for j, (task, _) in enumerate(TASKS):
             x, m, sd = left + j * cw, statistics.mean(v[arm, task]), statistics.stdev(v[arm, task])
             rank = sorted((statistics.mean(v[a, task]) for a, _, _ in rungs), reverse=True).index(m)
