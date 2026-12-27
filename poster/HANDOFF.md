@@ -476,3 +476,9 @@ each a pill, a date, its 16 rooms as one bar, and two bars with one number each 
 obstacle). One line of words stays, between v2 and B: why the split changed. Gone: the rail with the start robot's steps, the
 partner descriptions under each bar, "+50 M", the reference ticks and the list of changes tried on B. One A0 page, last text
 line at 1173 of 1189 mm.
+
+## 34. Box B's path: no words between the rows, the result bars on tracks (Dec 28, after midnight)
+
+Lucas: no text in the middle, and the bars on the right looked scattered. The line between v2 and B is gone; the four rows are
+evenly spaced; each result bar sits on a grey track of fixed length with its number right-aligned at a fixed place (v1's own-copy
+cell is an empty track with a dash). One A0 page, last text line at 1173 of 1189 mm.

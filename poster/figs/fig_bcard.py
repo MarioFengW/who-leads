@@ -38,7 +38,7 @@ def mark(ax, x, y, part):
         ax.plot([x - 6 + 12 * t for t in k], [y + 2.6 * math.sin(t * 2.6 * math.pi + 0.4) for t in k], color=BLUE, lw=4, solid_capstyle="round")
 
 
-def path(n, w=376, h=112):
+def path(n, w=376, h=110):
     """B's training path: the three versions and the control, each with its 16 practice rooms and what it gave."""
     fig, ax = canvas(w, h)
     rend = fig.canvas.get_renderer()
@@ -51,9 +51,9 @@ def path(n, w=376, h=112):
         return box[1][0]
 
     xr, wr, bh = 62, 186, 14  # the rooms bar
-    cols, per = (262, 322), 0.55  # the two result columns; mm per %
+    cols, per, full = (262, 322), 0.55, 60  # the two result columns; mm per %; % at the end of a track
     OWN, ROBOTS, SCRIPT = BLUE, TEAL, NEUTRAL
-    y_head, y_v1, y_v2, y_why, y_v3, y_d, y_foot = 6, 23, 43, 57, 71, 91, 105.5
+    y_head, y_v1, y_v2, y_v3, y_d, y_foot = 6, 24, 45, 66, 87, 104.5
 
     x = xr
     for name, color in (("its own copy", OWN), ("earlier robots", ROBOTS), ("scripts", SCRIPT)):
@@ -75,20 +75,25 @@ def path(n, w=376, h=112):
                 text(x + k * unit / 2, y, f"{k}×", ha="center", fontsize=28, fontweight="bold", color="white")
             x += k * unit
 
-    def result(y, col, value, control=False, strong=False):
+    def result(y, col, value=None, control=False, strong=False):
+        """One bar on a track of fixed length, its number right-aligned at a fixed place: the columns line up."""
         x = cols[col]
-        ax.add_patch(Rectangle((x, y - 5), float(value) * per, 10, fc="white" if control else (BLUE if col else BLUES[2]),
+        ax.add_patch(Rectangle((x, y - 5), full * per, 10, fc="#eef0f3", ec="none", zorder=0))
+        if value is None:
+            text(x + full * per + 15, y, "–", ha="right", fontsize=28, color=INK2)
+            return
+        assert float(value) <= full, value
+        ax.add_patch(Rectangle((x, y - 5), float(value) * per, 10, fc="white" if control else (BLUE if col else BLUES[3]),
                                ec=BLUE if control else "none", lw=2.5, zorder=1))
-        text(x + float(value) * per + 2.5, y, value, fontsize=28, fontweight="bold" if strong else "normal", right=w)
+        text(x + full * per + 15, y, value, ha="right", fontsize=28, fontweight="bold" if strong else "normal")
 
     lanes = lambda p: [int(n[f"{p}_{k}"]) for k in ("own", "robots", "script")]  # noqa: E731
     version(y_v1, "v1", n["p1_date"], lanes("p1"))  # one obstacle only: its own-copy score is not on the sheet
+    result(y_v1, 0)
     result(y_v1, 1, n["p1_str"])
     version(y_v2, "v2", n["p2_date"], lanes("p2"))  # "v1" in build.py's tokens is this version
     result(y_v2, 0, n["v1_T4_own"])
     result(y_v2, 1, n["v1_T4_str"])
-    assert float(n["v1_T4_own"]) < float(n["ctl_T4_own"]) < float(n["ours_T4_own"])  # what the next line says
-    text(xr, y_why, "own copy fell  →  fewer partner rooms, and a cost on pulling against each other", right=w, color=INK2)
     version(y_v3, "B", n["p3_date"], lanes("b_lanes"))
     result(y_v3, 0, n["ours_T4_own"], strong=True)
     result(y_v3, 1, n["ours_T4_str"], strong=True)
