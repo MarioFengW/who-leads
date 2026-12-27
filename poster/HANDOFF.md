@@ -9,7 +9,7 @@ context first; he is overloaded and asked for less detail and only the important
 
 | Thing | State |
 |---|---|
-| Poster | Draft v0.3 builds to one A0 page: `poster/build.py` -> `poster/out/poster.pdf`. The centre (the arena) is an empty placeholder: **no arena data exists yet**. Marked DRAFT. |
+| Poster | **Now v0.4, see section 9.** Draft v0.3 builds to one A0 page: `poster/build.py` -> `poster/out/poster.pdf`. The centre (the arena) is an empty placeholder: **no arena data exists yet**. Marked DRAFT. |
 | Arena program | Branch `crasni/arena` (pushed at ee24cc6), worktree `~/agent-workbench/worktrees/who-leads/arena`, code in `experiments/arena/`. An independent review **failed** 9b022cb with four findings (section 4). They are fixed in ee24cc6 (checks a to h pass on the laptop, `~/agent-workbench/scratch/who-leads/poster/arena-dev/checks-final3.log`). **Review round 2: PASS** (refs/review/arena-r2 = ee24cc6, orchestrator's mail msg_d8d122f19037, Dec 27 about 04:25). |
 | Arena staging | Done by the work orchestrator on a lab machine (clean folder, own environment, 56 model files, smoke test passed with 1 and 4 workers) at commit 9b022cb. **Key 2026 has not been played.** The copy is now a clean clone of ee24cc6 (folder `arena/repo-ee24cc6` under the project root on the lab machine); smoke test with config_smoke.toml passed: 234 trips, one process and 8 workers byte-identical, aggregate ran. The launch command for the user is in that mail and in the chat page `morning-1227-0430-e19b.html`. Left before launch: Ryan's agreement (section 3) and the written predictions. A config change after Ryan's answer needs a new commit, a new review ref and a new lab copy. |
 | Ryan | Was sent the protocol reply and asked to review `crasni/arena` and confirm three points (section 3). He continues in the morning. |
@@ -106,3 +106,30 @@ The arena section was rehearsed with **simulated** numbers of the real config's 
 poster is one page (section 324 mm, body 1183 of 1189 mm). When the real `arena.csv` arrives: apply the patch, write the real caption,
 change the colour key (an italic number, not a grey cell, marks "another training run of the same robot"), choose which task the strip
 shows, and check Ryan's `met_in_training` lines before hatching.
+
+## 9. Draft v0.4 (Dec 27, afternoon): v0.3 with Ryan's content merged in
+
+This section replaces section 8 and the arena parts of section 5: the old patch and the hand-made placeholder are gone.
+
+**What changed.** New: the three-case picture, the set-up strip (scenes, senses / never sees / success / failure), the boxes A and B with who each
+robot practised with and its own test, the arena in the agreed shape (4 x 4 per task, then ten more partners), bars for Mario and Sean, the live
+demo box (in the header). Removed: the scatter `roles.svg`, the per-partner rows `partners2.svg` (the scripts stay in `figs/`), the third "still open" item.
+
+**Dropping in the real arena.**
+1. Copy `arena.csv`, `arena_meta.json` and `arena_sides.csv` into `poster/data/arena/` and commit them. Never put simulated files there.
+2. Run `build.py`. It calls `figs/fig_arena.py`, fills the cells, and replaces the PENDING line and the note at the top by itself. No patch.
+3. By hand: the slot in "What we learned" (conclusions by Ryan's rule, written before the run), and the takeaway band if the result asks for it. Every
+   number there needs a token. Then check that the page still fits: the build prints where the last line of text ends.
+
+**How the arena figure reads the files.** A cell is the mean over the row's training runs, +- their s.d. (`arena.csv` has no scenes in it, so Ryan's
+"half of the 95% interval over scenes" would need the trip files). Same root comes from the column `same_root`, "met in training" from `arena_meta.json`.
+`R_insists` is read only from `arena_sides.csv` (scenes with a choice); without that file its column stays empty. The lower table is the mean of the three
+tasks (`arena_strip_all`); `arena_strip_T1/T4/T8` are drawn too, change the file name in the source to show one task. The marks of the empty figure
+are in `PLANNED`; with data they are not used.
+
+**Rehearsal.** `python poster/build.py --arena DIR --out DIR2` builds from another folder. Files with `"SIMULATED": true` are refused unless `--out` is
+outside `poster/`, and the sheet is watermarked. Maker of the simulated files and the result: `~/agent-workbench/scratch/who-leads/poster/merge-1227/`
+(`make_fake.py`, `build/`).
+
+**New sources.** B's 10 / 4 / 2 of 16 rooms: the training command, read in `orch/arena_info/ARENA_INFO.md` section 1. A's split of "leads" into 25% firm and 25%
+gentle or tapping: `src/who_leads/rolecarry/partners.py` (pool "axis"), not in `numbers.json`. Trial counts of Mario and Sean: see `NUMBERS_FIXED`.
