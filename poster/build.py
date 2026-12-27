@@ -212,7 +212,7 @@ def check_arena(folder: Path, inside: bool) -> None:
 
 def front_tokens(folder: Path, meta) -> dict[str, str]:
     """Success by who starts at the front end of the bar (figs/arena_front.py; a look made after the results were opened)."""
-    names = ("fr_ab", "fr_ba", "fr_hit_ab", "fr_hit_ba", "fr_scenes", "fr_of", "fr_angle")
+    names = ("fr_ab", "fr_ba", "fr_hit_ab", "fr_hit_ba", "fr_scenes", "fr_of", "fr_angle", "st_B_lo", "st_B_hi", "st_D_lo", "st_D_hi", "st_arr_B", "st_arr_D", "st_m")
     f = folder / "arena_front.json"
     if not meta or not f.exists():
         return {k: "(pending)" for k in names}
@@ -225,7 +225,17 @@ def front_tokens(folder: Path, meta) -> dict[str, str]:
             "fr_scenes": "&nbsp;/&nbsp;".join(str(d["scenes_with_front"][t]) for t in tasks), "fr_of": str(meta["scenes_per_task"]),
             "fr_hit_ab": per(lambda t: d["pairs"][t]["A in front of B"]["front_hit_rate"]),
             "fr_hit_ba": per(lambda t: d["pairs"][t]["B in front of A"]["front_hit_rate"]),
-            "fr_angle": str(round(math.degrees(math.acos(d["along"]))))}
+            "fr_angle": str(round(math.degrees(math.acos(d["along"]))))} | settle_tokens(d, tasks, per)
+
+
+def settle_tokens(d, tasks, per) -> dict[str, str]:
+    """B and its control D with the held-out robots (never met by either): arrivals near the goal, and successes among them."""
+    n = {"st_m": f"{d['arrived_m']:g}"}
+    for x in "BD":
+        row = lambda t: d["settle"][t][f"{x} with Lucas held-out robot"]
+        settled = [round(row(t)["settled_of_arrived"]) for t in tasks]
+        n |= {f"st_{x}_lo": str(min(settled)), f"st_{x}_hi": str(max(settled)), f"st_arr_{x}": per(lambda t: row(t)["arrived_rate"])}
+    return n
 
 
 def arena_tokens(folder: Path, figs: Path) -> dict[str, str]:

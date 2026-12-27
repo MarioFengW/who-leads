@@ -244,3 +244,19 @@ front_tokens()` makes the tokens `fr_*`.
 On the poster: the bullet "Who is in front?" (it took the place of "Score per partner", whose numbers stay in the table's "Worst family"
 column) and the dagger line in the small print. The team's reading of this (B's recipe does not change how B drives from the front; D does the
 same) is for Lucas and Ryan to word.
+
+## 14. Draft v0.9 (Dec 27, evening): what B's recipe changes against D
+
+Second exploratory look (dagger on the poster), from the deep analysis and counted again by the orchestrator: `figs/arena_front.py` now also
+writes a block `settle` into `data/arena/arena_front.json`: for a design with a family of partners, the trips that bring the bar's centre within
+1 m of the goal, and the successes among them; `build.py: settle_tokens()` makes the tokens `st_*`.
+
+- With the held-out robots (never met by B or D): B arrives in 65 / 46 / 23% of the trips and D in 62 / 46 / 23%; collisions 31 / 53 / 73 and
+  33 / 54 / 74. Of the arrivals B ends in success in 79 / 82 / 75%, D in 41 / 14 / 34%. With the practice robots 94 / 91 / 78 against 41 / 34 / 22.
+- With A as the partner there is no such gap (93 / 86 / 82 against 95 / 87 / 75), which is why A with B equals A with D.
+- So what B's recipe buys is coming to rest at the goal with a learned partner that is not its copy; it does not change how often the pair
+  gets there or how often it hits something. 94% of all time-outs in the arena end within 1 m of the goal.
+
+On the poster: the bullet "B's gain" took the place of "Teamwork is not solved" (its numbers stay in the panel "Skill or teamwork?"); the
+dagger line dropped the collision numbers for the arrival shares (the small print has four lines and no room for both).
+The full analysis for Lucas (32 pages, Traditional Chinese) is not in the repo: scratch `orch/arena_deep/report/arena_deep_report_1227.pdf`.

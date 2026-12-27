@@ -13,6 +13,10 @@ out, as in the arena's tables. Every scene is played in both seat orders, so "A 
 are the same scenes and the same robots. The swap moves both robots, so the split says what the pair does with each
 robot in front, not what either robot does alone; and the robot named at a collision is the one that touched, which
 need not be the one that steered there.
+
+Second look, "settle": for a design with a family of partners, how many trips bring the bar's centre within 1 m of the
+goal at one of its recorded points (5 a second), and how many of those end in success (the bar at rest at the goal).
+All 64 scenes, both seat orders.
 """
 
 from __future__ import annotations
@@ -25,6 +29,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ALONG = 0.3
+ARRIVED = 1.0  # m from the goal
 LETTER = {"A Ryan final": "A", "B Lucas final": "B", "C Ryan only-led": "C", "D Lucas self-play": "D"}
 TASKS = ("T1", "T4", "T8")
 
@@ -42,12 +47,15 @@ def main() -> None:
     meta = json.loads(a.meta.read_text())
     key, per_task = meta["manifest"]["key"], meta["scenes_per_task"]
     design = {e["id"]: LETTER[e["group"]] for e in meta["entries"].values() if e["group"] in LETTER}
-    front = {}
+    front, goal = {}, {}
+    family = {e["id"]: e["group"] for e in meta["entries"].values()}
+    settle = defaultdict(lambda: {"trips": 0, "arrived": 0, "success": 0, "collision": 0})  # task, design, partner family
     for task in TASKS:
         for i, sc in enumerate(scenes_of(task, per_task, key)):
             gx, gy = sc.goal[0] - sc.start_center[0], sc.goal[1] - sc.start_center[1]
             c = (gx * math.cos(sc.start_yaw) + gy * math.sin(sc.start_yaw)) / math.hypot(gx, gy)
             front[task, i] = 1 if c > ALONG else 0 if c < -ALONG else None
+            goal[task, i] = sc.goal
     # task, design in front, design at the rear; front_hit = trips that ended with the front robot named at a collision
     pairs = defaultdict(lambda: {"success": 0, "front_hit": 0, "trips": 0})
     hits = defaultdict(lambda: {"hit": 0, "trips": 0})  # task, design, place: trips this robot ended by hitting something
@@ -59,6 +67,14 @@ def main() -> None:
             t = json.loads(line)
             seen += 1
             d = [design.get(x) for x in t["ends"]]
+            gx, gy = goal[t["task"], t["i"]]
+            for robot in (0, 1):
+                if d[robot] and t["ends"][0] != t["ends"][1]:
+                    k = settle[t["task"], d[robot], family[t["ends"][1 - robot]]]
+                    k["trips"] += 1
+                    k["arrived"] += min(math.hypot(x - gx, y - gy) for x, y in t["bar_xy"]) < ARRIVED
+                    k["success"] += t["outcome"] == "success"
+                    k["collision"] += t["outcome"] == "collision"
             at = front[t["task"], t["i"]]
             if None in d or at is None or t["ends"][0] == t["ends"][1]:  # a robot with its own copy is not a pair of runs
                 continue
@@ -75,7 +91,11 @@ def main() -> None:
            "pairs": {t: {f"{x} in front of {y}": v | {"rate": 100 * v["success"] / v["trips"], "front_hit_rate": 100 * v["front_hit"] / v["trips"]}
                          for (tt, x, y), v in sorted(pairs.items()) if tt == t} for t in TASKS},
            "hits": {t: {f"{x} at the {place}": v | {"rate": 100 * v["hit"] / v["trips"]}
-                        for (tt, x, place), v in sorted(hits.items()) if tt == t} for t in TASKS}}
+                        for (tt, x, place), v in sorted(hits.items()) if tt == t} for t in TASKS},
+           "arrived_m": ARRIVED,
+           "settle": {t: {f"{x} with {fam}": v | {"arrived_rate": 100 * v["arrived"] / v["trips"], "settled_of_arrived": 100 * v["success"] / v["arrived"],
+                                                    "collision_rate": 100 * v["collision"] / v["trips"]}
+                          for (tt, x, fam), v in sorted(settle.items()) if tt == t and v["arrived"]} for t in TASKS}}
     a.out.write_text(json.dumps(out, indent=1) + "\n")
     for t in TASKS:
         print(t, out["scenes_with_front"][t], "scenes;", ", ".join(f"{k}: {out['pairs'][t][k]['rate']:.1f}%" for k in ("A in front of B", "B in front of A")))

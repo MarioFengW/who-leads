@@ -483,5 +483,851 @@
     "rate": 6.25
    }
   }
+ },
+ "arrived_m": 1.0,
+ "settle": {
+  "T1": {
+   "A with A Ryan final": {
+    "trips": 1536,
+    "arrived": 1402,
+    "success": 1306,
+    "collision": 40,
+    "arrived_rate": 91.27604166666667,
+    "settled_of_arrived": 93.15263908701854,
+    "collision_rate": 2.6041666666666665
+   },
+   "A with B Lucas final": {
+    "trips": 2048,
+    "arrived": 1831,
+    "success": 1706,
+    "collision": 155,
+    "arrived_rate": 89.404296875,
+    "settled_of_arrived": 93.17312943746586,
+    "collision_rate": 7.568359375
+   },
+   "A with C Ryan only-led": {
+    "trips": 1024,
+    "arrived": 670,
+    "success": 646,
+    "collision": 6,
+    "arrived_rate": 65.4296875,
+    "settled_of_arrived": 96.41791044776119,
+    "collision_rate": 0.5859375
+   },
+   "A with D Lucas self-play": {
+    "trips": 2048,
+    "arrived": 1806,
+    "success": 1708,
+    "collision": 138,
+    "arrived_rate": 88.18359375,
+    "settled_of_arrived": 94.57364341085271,
+    "collision_rate": 6.73828125
+   },
+   "A with Lucas held-out robot": {
+    "trips": 2048,
+    "arrived": 1546,
+    "success": 1382,
+    "collision": 432,
+    "arrived_rate": 75.48828125,
+    "settled_of_arrived": 89.39197930142302,
+    "collision_rate": 21.09375
+   },
+   "A with Lucas practice robot": {
+    "trips": 1024,
+    "arrived": 847,
+    "success": 753,
+    "collision": 132,
+    "arrived_rate": 82.71484375,
+    "settled_of_arrived": 88.90200708382527,
+    "collision_rate": 12.890625
+   },
+   "A with Lucas script": {
+    "trips": 1024,
+    "arrived": 899,
+    "success": 470,
+    "collision": 63,
+    "arrived_rate": 87.79296875,
+    "settled_of_arrived": 52.28031145717464,
+    "collision_rate": 6.15234375
+   },
+   "A with Ryan script": {
+    "trips": 3072,
+    "arrived": 2573,
+    "success": 2252,
+    "collision": 333,
+    "arrived_rate": 83.75651041666667,
+    "settled_of_arrived": 87.52429071123203,
+    "collision_rate": 10.83984375
+   },
+   "B with A Ryan final": {
+    "trips": 2048,
+    "arrived": 1831,
+    "success": 1706,
+    "collision": 155,
+    "arrived_rate": 89.404296875,
+    "settled_of_arrived": 93.17312943746586,
+    "collision_rate": 7.568359375
+   },
+   "B with B Lucas final": {
+    "trips": 1536,
+    "arrived": 1388,
+    "success": 1322,
+    "collision": 136,
+    "arrived_rate": 90.36458333333333,
+    "settled_of_arrived": 95.24495677233429,
+    "collision_rate": 8.854166666666666
+   },
+   "B with C Ryan only-led": {
+    "trips": 1024,
+    "arrived": 644,
+    "success": 597,
+    "collision": 16,
+    "arrived_rate": 62.890625,
+    "settled_of_arrived": 92.70186335403727,
+    "collision_rate": 1.5625
+   },
+   "B with D Lucas self-play": {
+    "trips": 2048,
+    "arrived": 1843,
+    "success": 1258,
+    "collision": 193,
+    "arrived_rate": 89.990234375,
+    "settled_of_arrived": 68.25827455236028,
+    "collision_rate": 9.423828125
+   },
+   "B with Lucas held-out robot": {
+    "trips": 2048,
+    "arrived": 1340,
+    "success": 1063,
+    "collision": 628,
+    "arrived_rate": 65.4296875,
+    "settled_of_arrived": 79.32835820895522,
+    "collision_rate": 30.6640625
+   },
+   "B with Lucas practice robot": {
+    "trips": 1024,
+    "arrived": 770,
+    "success": 721,
+    "collision": 208,
+    "arrived_rate": 75.1953125,
+    "settled_of_arrived": 93.63636363636364,
+    "collision_rate": 20.3125
+   },
+   "B with Lucas script": {
+    "trips": 1024,
+    "arrived": 771,
+    "success": 489,
+    "collision": 225,
+    "arrived_rate": 75.29296875,
+    "settled_of_arrived": 63.42412451361868,
+    "collision_rate": 21.97265625
+   },
+   "B with Ryan script": {
+    "trips": 3072,
+    "arrived": 1541,
+    "success": 1068,
+    "collision": 798,
+    "arrived_rate": 50.162760416666664,
+    "settled_of_arrived": 69.30564568462037,
+    "collision_rate": 25.9765625
+   },
+   "C with A Ryan final": {
+    "trips": 1024,
+    "arrived": 670,
+    "success": 646,
+    "collision": 6,
+    "arrived_rate": 65.4296875,
+    "settled_of_arrived": 96.41791044776119,
+    "collision_rate": 0.5859375
+   },
+   "C with B Lucas final": {
+    "trips": 1024,
+    "arrived": 644,
+    "success": 597,
+    "collision": 16,
+    "arrived_rate": 62.890625,
+    "settled_of_arrived": 92.70186335403727,
+    "collision_rate": 1.5625
+   },
+   "C with D Lucas self-play": {
+    "trips": 1024,
+    "arrived": 647,
+    "success": 615,
+    "collision": 22,
+    "arrived_rate": 63.18359375,
+    "settled_of_arrived": 95.05409582689336,
+    "collision_rate": 2.1484375
+   },
+   "C with Lucas held-out robot": {
+    "trips": 1024,
+    "arrived": 334,
+    "success": 286,
+    "collision": 137,
+    "arrived_rate": 32.6171875,
+    "settled_of_arrived": 85.62874251497006,
+    "collision_rate": 13.37890625
+   },
+   "C with Lucas practice robot": {
+    "trips": 512,
+    "arrived": 186,
+    "success": 178,
+    "collision": 92,
+    "arrived_rate": 36.328125,
+    "settled_of_arrived": 95.6989247311828,
+    "collision_rate": 17.96875
+   },
+   "C with Lucas script": {
+    "trips": 512,
+    "arrived": 272,
+    "success": 156,
+    "collision": 10,
+    "arrived_rate": 53.125,
+    "settled_of_arrived": 57.35294117647059,
+    "collision_rate": 1.953125
+   },
+   "C with Ryan script": {
+    "trips": 1536,
+    "arrived": 602,
+    "success": 577,
+    "collision": 10,
+    "arrived_rate": 39.192708333333336,
+    "settled_of_arrived": 95.84717607973423,
+    "collision_rate": 0.6510416666666666
+   },
+   "D with A Ryan final": {
+    "trips": 2048,
+    "arrived": 1806,
+    "success": 1708,
+    "collision": 138,
+    "arrived_rate": 88.18359375,
+    "settled_of_arrived": 94.57364341085271,
+    "collision_rate": 6.73828125
+   },
+   "D with B Lucas final": {
+    "trips": 2048,
+    "arrived": 1843,
+    "success": 1258,
+    "collision": 193,
+    "arrived_rate": 89.990234375,
+    "settled_of_arrived": 68.25827455236028,
+    "collision_rate": 9.423828125
+   },
+   "D with C Ryan only-led": {
+    "trips": 1024,
+    "arrived": 647,
+    "success": 615,
+    "collision": 22,
+    "arrived_rate": 63.18359375,
+    "settled_of_arrived": 95.05409582689336,
+    "collision_rate": 2.1484375
+   },
+   "D with D Lucas self-play": {
+    "trips": 1536,
+    "arrived": 1366,
+    "success": 1238,
+    "collision": 156,
+    "arrived_rate": 88.93229166666667,
+    "settled_of_arrived": 90.62957540263544,
+    "collision_rate": 10.15625
+   },
+   "D with Lucas held-out robot": {
+    "trips": 2048,
+    "arrived": 1267,
+    "success": 520,
+    "collision": 665,
+    "arrived_rate": 61.865234375,
+    "settled_of_arrived": 41.041831097079715,
+    "collision_rate": 32.470703125
+   },
+   "D with Lucas practice robot": {
+    "trips": 1024,
+    "arrived": 713,
+    "success": 293,
+    "collision": 230,
+    "arrived_rate": 69.62890625,
+    "settled_of_arrived": 41.093969144460026,
+    "collision_rate": 22.4609375
+   },
+   "D with Lucas script": {
+    "trips": 1024,
+    "arrived": 729,
+    "success": 375,
+    "collision": 238,
+    "arrived_rate": 71.19140625,
+    "settled_of_arrived": 51.440329218106996,
+    "collision_rate": 23.2421875
+   },
+   "D with Ryan script": {
+    "trips": 3072,
+    "arrived": 1427,
+    "success": 658,
+    "collision": 872,
+    "arrived_rate": 46.451822916666664,
+    "settled_of_arrived": 46.11072179397337,
+    "collision_rate": 28.385416666666668
+   }
+  },
+  "T4": {
+   "A with A Ryan final": {
+    "trips": 1536,
+    "arrived": 1314,
+    "success": 1158,
+    "collision": 164,
+    "arrived_rate": 85.546875,
+    "settled_of_arrived": 88.12785388127854,
+    "collision_rate": 10.677083333333334
+   },
+   "A with B Lucas final": {
+    "trips": 2048,
+    "arrived": 1569,
+    "success": 1342,
+    "collision": 473,
+    "arrived_rate": 76.611328125,
+    "settled_of_arrived": 85.53218610579987,
+    "collision_rate": 23.095703125
+   },
+   "A with C Ryan only-led": {
+    "trips": 1024,
+    "arrived": 611,
+    "success": 566,
+    "collision": 99,
+    "arrived_rate": 59.66796875,
+    "settled_of_arrived": 92.63502454991817,
+    "collision_rate": 9.66796875
+   },
+   "A with D Lucas self-play": {
+    "trips": 2048,
+    "arrived": 1564,
+    "success": 1359,
+    "collision": 394,
+    "arrived_rate": 76.3671875,
+    "settled_of_arrived": 86.8925831202046,
+    "collision_rate": 19.23828125
+   },
+   "A with Lucas held-out robot": {
+    "trips": 1024,
+    "arrived": 554,
+    "success": 427,
+    "collision": 448,
+    "arrived_rate": 54.1015625,
+    "settled_of_arrived": 77.07581227436823,
+    "collision_rate": 43.75
+   },
+   "A with Lucas practice robot": {
+    "trips": 1024,
+    "arrived": 674,
+    "success": 519,
+    "collision": 309,
+    "arrived_rate": 65.8203125,
+    "settled_of_arrived": 77.00296735905044,
+    "collision_rate": 30.17578125
+   },
+   "A with Lucas script": {
+    "trips": 1024,
+    "arrived": 644,
+    "success": 296,
+    "collision": 347,
+    "arrived_rate": 62.890625,
+    "settled_of_arrived": 45.962732919254655,
+    "collision_rate": 33.88671875
+   },
+   "A with Ryan script": {
+    "trips": 3072,
+    "arrived": 2326,
+    "success": 1900,
+    "collision": 580,
+    "arrived_rate": 75.71614583333333,
+    "settled_of_arrived": 81.68529664660362,
+    "collision_rate": 18.880208333333332
+   },
+   "B with A Ryan final": {
+    "trips": 2048,
+    "arrived": 1569,
+    "success": 1342,
+    "collision": 473,
+    "arrived_rate": 76.611328125,
+    "settled_of_arrived": 85.53218610579987,
+    "collision_rate": 23.095703125
+   },
+   "B with B Lucas final": {
+    "trips": 1536,
+    "arrived": 1042,
+    "success": 952,
+    "collision": 552,
+    "arrived_rate": 67.83854166666667,
+    "settled_of_arrived": 91.36276391554702,
+    "collision_rate": 35.9375
+   },
+   "B with C Ryan only-led": {
+    "trips": 1024,
+    "arrived": 573,
+    "success": 513,
+    "collision": 89,
+    "arrived_rate": 55.95703125,
+    "settled_of_arrived": 89.52879581151832,
+    "collision_rate": 8.69140625
+   },
+   "B with D Lucas self-play": {
+    "trips": 2048,
+    "arrived": 1366,
+    "success": 874,
+    "collision": 755,
+    "arrived_rate": 66.69921875,
+    "settled_of_arrived": 63.98243045387994,
+    "collision_rate": 36.865234375
+   },
+   "B with Lucas held-out robot": {
+    "trips": 1024,
+    "arrived": 471,
+    "success": 385,
+    "collision": 541,
+    "arrived_rate": 45.99609375,
+    "settled_of_arrived": 81.74097664543524,
+    "collision_rate": 52.83203125
+   },
+   "B with Lucas practice robot": {
+    "trips": 1024,
+    "arrived": 545,
+    "success": 493,
+    "collision": 461,
+    "arrived_rate": 53.22265625,
+    "settled_of_arrived": 90.45871559633028,
+    "collision_rate": 45.01953125
+   },
+   "B with Lucas script": {
+    "trips": 1024,
+    "arrived": 517,
+    "success": 296,
+    "collision": 493,
+    "arrived_rate": 50.48828125,
+    "settled_of_arrived": 57.25338491295938,
+    "collision_rate": 48.14453125
+   },
+   "B with Ryan script": {
+    "trips": 3072,
+    "arrived": 1273,
+    "success": 837,
+    "collision": 1178,
+    "arrived_rate": 41.438802083333336,
+    "settled_of_arrived": 65.75019638648861,
+    "collision_rate": 38.346354166666664
+   },
+   "C with A Ryan final": {
+    "trips": 1024,
+    "arrived": 611,
+    "success": 566,
+    "collision": 99,
+    "arrived_rate": 59.66796875,
+    "settled_of_arrived": 92.63502454991817,
+    "collision_rate": 9.66796875
+   },
+   "C with B Lucas final": {
+    "trips": 1024,
+    "arrived": 573,
+    "success": 513,
+    "collision": 89,
+    "arrived_rate": 55.95703125,
+    "settled_of_arrived": 89.52879581151832,
+    "collision_rate": 8.69140625
+   },
+   "C with D Lucas self-play": {
+    "trips": 1024,
+    "arrived": 575,
+    "success": 517,
+    "collision": 106,
+    "arrived_rate": 56.15234375,
+    "settled_of_arrived": 89.91304347826087,
+    "collision_rate": 10.3515625
+   },
+   "C with Lucas held-out robot": {
+    "trips": 512,
+    "arrived": 137,
+    "success": 106,
+    "collision": 85,
+    "arrived_rate": 26.7578125,
+    "settled_of_arrived": 77.37226277372262,
+    "collision_rate": 16.6015625
+   },
+   "C with Lucas practice robot": {
+    "trips": 512,
+    "arrived": 178,
+    "success": 158,
+    "collision": 126,
+    "arrived_rate": 34.765625,
+    "settled_of_arrived": 88.76404494382022,
+    "collision_rate": 24.609375
+   },
+   "C with Lucas script": {
+    "trips": 512,
+    "arrived": 249,
+    "success": 112,
+    "collision": 61,
+    "arrived_rate": 48.6328125,
+    "settled_of_arrived": 44.97991967871486,
+    "collision_rate": 11.9140625
+   },
+   "C with Ryan script": {
+    "trips": 1536,
+    "arrived": 557,
+    "success": 524,
+    "collision": 87,
+    "arrived_rate": 36.263020833333336,
+    "settled_of_arrived": 94.0754039497307,
+    "collision_rate": 5.6640625
+   },
+   "D with A Ryan final": {
+    "trips": 2048,
+    "arrived": 1564,
+    "success": 1359,
+    "collision": 394,
+    "arrived_rate": 76.3671875,
+    "settled_of_arrived": 86.8925831202046,
+    "collision_rate": 19.23828125
+   },
+   "D with B Lucas final": {
+    "trips": 2048,
+    "arrived": 1366,
+    "success": 874,
+    "collision": 755,
+    "arrived_rate": 66.69921875,
+    "settled_of_arrived": 63.98243045387994,
+    "collision_rate": 36.865234375
+   },
+   "D with C Ryan only-led": {
+    "trips": 1024,
+    "arrived": 575,
+    "success": 517,
+    "collision": 106,
+    "arrived_rate": 56.15234375,
+    "settled_of_arrived": 89.91304347826087,
+    "collision_rate": 10.3515625
+   },
+   "D with D Lucas self-play": {
+    "trips": 1536,
+    "arrived": 1020,
+    "success": 826,
+    "collision": 572,
+    "arrived_rate": 66.40625,
+    "settled_of_arrived": 80.98039215686275,
+    "collision_rate": 37.239583333333336
+   },
+   "D with Lucas held-out robot": {
+    "trips": 1024,
+    "arrived": 471,
+    "success": 64,
+    "collision": 551,
+    "arrived_rate": 45.99609375,
+    "settled_of_arrived": 13.588110403397028,
+    "collision_rate": 53.80859375
+   },
+   "D with Lucas practice robot": {
+    "trips": 1024,
+    "arrived": 515,
+    "success": 176,
+    "collision": 466,
+    "arrived_rate": 50.29296875,
+    "settled_of_arrived": 34.1747572815534,
+    "collision_rate": 45.5078125
+   },
+   "D with Lucas script": {
+    "trips": 1024,
+    "arrived": 491,
+    "success": 227,
+    "collision": 500,
+    "arrived_rate": 47.94921875,
+    "settled_of_arrived": 46.23217922606925,
+    "collision_rate": 48.828125
+   },
+   "D with Ryan script": {
+    "trips": 3072,
+    "arrived": 1208,
+    "success": 584,
+    "collision": 1216,
+    "arrived_rate": 39.322916666666664,
+    "settled_of_arrived": 48.34437086092715,
+    "collision_rate": 39.583333333333336
+   }
+  },
+  "T8": {
+   "A with A Ryan final": {
+    "trips": 1536,
+    "arrived": 1126,
+    "success": 934,
+    "collision": 298,
+    "arrived_rate": 73.30729166666667,
+    "settled_of_arrived": 82.94849023090586,
+    "collision_rate": 19.401041666666668
+   },
+   "A with B Lucas final": {
+    "trips": 2048,
+    "arrived": 1115,
+    "success": 910,
+    "collision": 891,
+    "arrived_rate": 54.443359375,
+    "settled_of_arrived": 81.61434977578476,
+    "collision_rate": 43.505859375
+   },
+   "A with C Ryan only-led": {
+    "trips": 1024,
+    "arrived": 492,
+    "success": 424,
+    "collision": 176,
+    "arrived_rate": 48.046875,
+    "settled_of_arrived": 86.17886178861788,
+    "collision_rate": 17.1875
+   },
+   "A with D Lucas self-play": {
+    "trips": 2048,
+    "arrived": 1129,
+    "success": 846,
+    "collision": 874,
+    "arrived_rate": 55.126953125,
+    "settled_of_arrived": 74.93356953055802,
+    "collision_rate": 42.67578125
+   },
+   "A with Lucas held-out robot": {
+    "trips": 1536,
+    "arrived": 545,
+    "success": 377,
+    "collision": 919,
+    "arrived_rate": 35.481770833333336,
+    "settled_of_arrived": 69.1743119266055,
+    "collision_rate": 59.830729166666664
+   },
+   "A with Lucas practice robot": {
+    "trips": 1024,
+    "arrived": 452,
+    "success": 299,
+    "collision": 547,
+    "arrived_rate": 44.140625,
+    "settled_of_arrived": 66.15044247787611,
+    "collision_rate": 53.41796875
+   },
+   "A with Lucas script": {
+    "trips": 1024,
+    "arrived": 368,
+    "success": 131,
+    "collision": 658,
+    "arrived_rate": 35.9375,
+    "settled_of_arrived": 35.59782608695652,
+    "collision_rate": 64.2578125
+   },
+   "A with Ryan script": {
+    "trips": 3072,
+    "arrived": 1972,
+    "success": 1507,
+    "collision": 829,
+    "arrived_rate": 64.19270833333333,
+    "settled_of_arrived": 76.41987829614604,
+    "collision_rate": 26.985677083333332
+   },
+   "B with A Ryan final": {
+    "trips": 2048,
+    "arrived": 1115,
+    "success": 910,
+    "collision": 891,
+    "arrived_rate": 54.443359375,
+    "settled_of_arrived": 81.61434977578476,
+    "collision_rate": 43.505859375
+   },
+   "B with B Lucas final": {
+    "trips": 1536,
+    "arrived": 474,
+    "success": 416,
+    "collision": 1074,
+    "arrived_rate": 30.859375,
+    "settled_of_arrived": 87.76371308016877,
+    "collision_rate": 69.921875
+   },
+   "B with C Ryan only-led": {
+    "trips": 1024,
+    "arrived": 438,
+    "success": 354,
+    "collision": 167,
+    "arrived_rate": 42.7734375,
+    "settled_of_arrived": 80.82191780821918,
+    "collision_rate": 16.30859375
+   },
+   "B with D Lucas self-play": {
+    "trips": 2048,
+    "arrived": 661,
+    "success": 368,
+    "collision": 1416,
+    "arrived_rate": 32.275390625,
+    "settled_of_arrived": 55.6732223903177,
+    "collision_rate": 69.140625
+   },
+   "B with Lucas held-out robot": {
+    "trips": 1536,
+    "arrived": 348,
+    "success": 261,
+    "collision": 1128,
+    "arrived_rate": 22.65625,
+    "settled_of_arrived": 75.0,
+    "collision_rate": 73.4375
+   },
+   "B with Lucas practice robot": {
+    "trips": 1024,
+    "arrived": 291,
+    "success": 227,
+    "collision": 717,
+    "arrived_rate": 28.41796875,
+    "settled_of_arrived": 78.00687285223368,
+    "collision_rate": 70.01953125
+   },
+   "B with Lucas script": {
+    "trips": 1024,
+    "arrived": 223,
+    "success": 122,
+    "collision": 760,
+    "arrived_rate": 21.77734375,
+    "settled_of_arrived": 54.7085201793722,
+    "collision_rate": 74.21875
+   },
+   "B with Ryan script": {
+    "trips": 3072,
+    "arrived": 699,
+    "success": 438,
+    "collision": 1677,
+    "arrived_rate": 22.75390625,
+    "settled_of_arrived": 62.66094420600859,
+    "collision_rate": 54.58984375
+   },
+   "C with A Ryan final": {
+    "trips": 1024,
+    "arrived": 492,
+    "success": 424,
+    "collision": 176,
+    "arrived_rate": 48.046875,
+    "settled_of_arrived": 86.17886178861788,
+    "collision_rate": 17.1875
+   },
+   "C with B Lucas final": {
+    "trips": 1024,
+    "arrived": 438,
+    "success": 354,
+    "collision": 167,
+    "arrived_rate": 42.7734375,
+    "settled_of_arrived": 80.82191780821918,
+    "collision_rate": 16.30859375
+   },
+   "C with D Lucas self-play": {
+    "trips": 1024,
+    "arrived": 482,
+    "success": 393,
+    "collision": 143,
+    "arrived_rate": 47.0703125,
+    "settled_of_arrived": 81.53526970954357,
+    "collision_rate": 13.96484375
+   },
+   "C with Lucas held-out robot": {
+    "trips": 768,
+    "arrived": 120,
+    "success": 101,
+    "collision": 210,
+    "arrived_rate": 15.625,
+    "settled_of_arrived": 84.16666666666667,
+    "collision_rate": 27.34375
+   },
+   "C with Lucas practice robot": {
+    "trips": 512,
+    "arrived": 121,
+    "success": 94,
+    "collision": 148,
+    "arrived_rate": 23.6328125,
+    "settled_of_arrived": 77.68595041322314,
+    "collision_rate": 28.90625
+   },
+   "C with Lucas script": {
+    "trips": 512,
+    "arrived": 215,
+    "success": 79,
+    "collision": 132,
+    "arrived_rate": 41.9921875,
+    "settled_of_arrived": 36.74418604651163,
+    "collision_rate": 25.78125
+   },
+   "C with Ryan script": {
+    "trips": 1536,
+    "arrived": 481,
+    "success": 441,
+    "collision": 141,
+    "arrived_rate": 31.315104166666668,
+    "settled_of_arrived": 91.68399168399168,
+    "collision_rate": 9.1796875
+   },
+   "D with A Ryan final": {
+    "trips": 2048,
+    "arrived": 1129,
+    "success": 846,
+    "collision": 874,
+    "arrived_rate": 55.126953125,
+    "settled_of_arrived": 74.93356953055802,
+    "collision_rate": 42.67578125
+   },
+   "D with B Lucas final": {
+    "trips": 2048,
+    "arrived": 661,
+    "success": 368,
+    "collision": 1416,
+    "arrived_rate": 32.275390625,
+    "settled_of_arrived": 55.6732223903177,
+    "collision_rate": 69.140625
+   },
+   "D with C Ryan only-led": {
+    "trips": 1024,
+    "arrived": 482,
+    "success": 393,
+    "collision": 143,
+    "arrived_rate": 47.0703125,
+    "settled_of_arrived": 81.53526970954357,
+    "collision_rate": 13.96484375
+   },
+   "D with D Lucas self-play": {
+    "trips": 1536,
+    "arrived": 532,
+    "success": 372,
+    "collision": 1032,
+    "arrived_rate": 34.635416666666664,
+    "settled_of_arrived": 69.92481203007519,
+    "collision_rate": 67.1875
+   },
+   "D with Lucas held-out robot": {
+    "trips": 1536,
+    "arrived": 354,
+    "success": 120,
+    "collision": 1141,
+    "arrived_rate": 23.046875,
+    "settled_of_arrived": 33.898305084745765,
+    "collision_rate": 74.28385416666667
+   },
+   "D with Lucas practice robot": {
+    "trips": 1024,
+    "arrived": 295,
+    "success": 66,
+    "collision": 727,
+    "arrived_rate": 28.80859375,
+    "settled_of_arrived": 22.372881355932204,
+    "collision_rate": 70.99609375
+   },
+   "D with Lucas script": {
+    "trips": 1024,
+    "arrived": 244,
+    "success": 95,
+    "collision": 746,
+    "arrived_rate": 23.828125,
+    "settled_of_arrived": 38.9344262295082,
+    "collision_rate": 72.8515625
+   },
+   "D with Ryan script": {
+    "trips": 3072,
+    "arrived": 700,
+    "success": 313,
+    "collision": 1656,
+    "arrived_rate": 22.786458333333332,
+    "settled_of_arrived": 44.714285714285715,
+    "collision_rate": 53.90625
+   }
+  }
  }
 }
