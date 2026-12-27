@@ -468,3 +468,11 @@ value as a tick. B goes on from the same start robot as v2, not from v2: the pic
 - Gone from the box: the room drawings, the time line of the memory, the lines "Trains" and "Control D" (D is now named on the
   rail). The rungs of "What each part adds" say "+ partner guess" and "+ 5 s memory = B".
 - One A0 page, last text line at 1177 of 1189 mm. The print file of section 31 is kept beside the new one as `EV_group8_prev.pdf`.
+
+## 33. Box B's path with far less text (Dec 28, after midnight)
+
+Lucas: "less is more ... concise yet complete picture and clean". `path()` now draws four rows only: v1, v2, B and the control D,
+each a pill, a date, its 16 rooms as one bar, and two bars with one number each (own copy, never met; 4 obstacles, v1 one
+obstacle). One line of words stays, between v2 and B: why the split changed. Gone: the rail with the start robot's steps, the
+partner descriptions under each bar, "+50 M", the reference ticks and the list of changes tried on B. One A0 page, last text
+line at 1173 of 1189 mm.

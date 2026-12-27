@@ -38,8 +38,8 @@ def mark(ax, x, y, part):
         ax.plot([x - 6 + 12 * t for t in k], [y + 2.6 * math.sin(t * 2.6 * math.pi + 0.4) for t in k], color=BLUE, lw=4, solid_capstyle="round")
 
 
-def path(n, w=376, h=117):
-    """B's training path: the start robot, the three versions with their 16 practice rooms, what each gave."""
+def path(n, w=376, h=112):
+    """B's training path: the three versions and the control, each with its 16 practice rooms and what it gave."""
     fig, ax = canvas(w, h)
     rend = fig.canvas.get_renderer()
 
@@ -50,67 +50,52 @@ def path(n, w=376, h=117):
         assert right is None or box[1][0] <= right, (s, box[1][0], right)
         return box[1][0]
 
-    rail, xr, wr = 4, 60, 170  # the rail; the rooms bar
-    xl, xb, per, full = 238, 280, 0.8, 60  # results: label, bar start, mm per %, % at the end of the track
+    xr, wr, bh = 62, 186, 14  # the rooms bar
+    cols, per = (262, 322), 0.55  # the two result columns; mm per %
     OWN, ROBOTS, SCRIPT = BLUE, TEAL, NEUTRAL
-    y_head, y_s1, y_v1, y_s2, y_v2, y_why, y_v3, y_end = 6, 16, 27, 48, 59, 80, 91, 112
-    step = 10
+    y_head, y_v1, y_v2, y_why, y_v3, y_d, y_foot = 6, 23, 43, 57, 71, 91, 105.5
 
-    # header: the key of the rooms, and what the bars on the right are
-    x = text(0, y_head, "16 practice rooms:", fontsize=LABEL, fontweight="bold") + 4
+    x = xr
     for name, color in (("its own copy", OWN), ("earlier robots", ROBOTS), ("scripts", SCRIPT)):
         rounded(ax, x, y_head - 3.2, 6.4, 6.4, color, r=1.2)
-        x = text(x + 8.5, y_head, name, right=xl - 4) + 5
-    text(xl, y_head, "Success %", fontsize=LABEL, fontweight="bold")
-    text(w, y_head, "4 obstacles", ha="right", color=INK2)
+        x = text(x + 8.5, y_head, name, right=cols[0] - 4) + 6
+    text(0, y_head, f"{n['b_lanes']} rooms", fontsize=LABEL, fontweight="bold")
+    for x, name in zip(cols, ("own copy", "never met")):
+        text(x, y_head, name, fontsize=LABEL, fontweight="bold", right=w)
 
-    # the rail: the robot trained with its own copy only (two legs), and the versions that branch off it
-    ax.plot([rail, rail], [y_s1, y_v3], color=INK2, lw=4, solid_capstyle="round", zorder=1)
-    for y, s in ((y_s1, f"From scratch: {n['p_start1']} M steps with its own copy, at most 1 obstacle"),
-                 (y_s2, f"+ {n['p_start2']} M steps with its own copy, now 1, 4 and 8 obstacles. Control D: {n['b_steps']} M more of the same.")):
-        ax.add_patch(Circle((rail, y), 2.4, fc=INK2, ec="none", zorder=3))
-        text(10, y, s, right=w, color=INK2)
-
-    def version(y, name, date, lanes, note, color):
-        ax.plot([rail, 12], [y, y], color=INK2, lw=4, zorder=1)
-        rounded(ax, 11, y - 5, 19, 10, color, r=2)
-        text(20.5, y, name, ha="center", fontsize=LABEL, fontweight="bold", color="white")
-        text(33, y, f"+{n['b_steps']} M", right=xr - 1, color=INK2)
-        text(11, y + step, date, color=INK2)
+    def version(y, name, date, lanes, control=False):
+        rounded(ax, 0, y - 6, 22, 12, "white" if control else (BLUE if name == "B" else NAVY), BLUE if control else "none", r=2.2, lw=3)
+        text(11, y, name, ha="center", fontsize=28, fontweight="bold", color=INK if control else "white")
+        text(26, y, date, right=xr - 1, color=INK2)
         assert sum(lanes) == int(n["b_lanes"]), lanes
         unit, x = wr / sum(lanes), xr
         for k, fc in zip(lanes, (OWN, ROBOTS, SCRIPT)):
-            rounded(ax, x + 0.5, y - 5, k * unit - 1, 10, fc, r=1.5)
-            text(x + k * unit / 2, y, f"{k}×", ha="center", fontsize=LABEL, fontweight="bold", color="white")
+            if k:
+                rounded(ax, x + 0.5, y - bh / 2, k * unit - 1, bh, fc, r=1.8)
+                text(x + k * unit / 2, y, f"{k}×", ha="center", fontsize=28, fontweight="bold", color="white")
             x += k * unit
-        text(xr, y + step, note, right=xl - 3)
 
-    def result(y, label, value, ref, ref_name, color):
-        text(xl, y, label)
-        ax.add_patch(Rectangle((xb, y - 4), float(value) * per, 8, fc=color, ec="none", zorder=1))
-        ax.plot([xb, xb], [y - 5.5, y + 5.5], color=INK2, lw=1.5, zorder=2)
-        ax.plot([xb + float(ref) * per] * 2, [y - 5.5, y + 5.5], color=INK, lw=3.5, zorder=3)
-        text(xb + full * per + 15, y, value, ha="right", fontsize=28, fontweight="bold")
-        text(xb + full * per + 18, y, f"{ref_name} {ref}", right=w, color=INK2)
+    def result(y, col, value, control=False, strong=False):
+        x = cols[col]
+        ax.add_patch(Rectangle((x, y - 5), float(value) * per, 10, fc="white" if control else (BLUE if col else BLUES[2]),
+                               ec=BLUE if control else "none", lw=2.5, zorder=1))
+        text(x + float(value) * per + 2.5, y, value, fontsize=28, fontweight="bold" if strong else "normal", right=w)
 
     lanes = lambda p: [int(n[f"{p}_{k}"]) for k in ("own", "robots", "script")]  # noqa: E731
-    # version 1: one obstacle only
-    version(y_v1, "v1", n["p1_date"], lanes("p1"), f"{n['p1_pool']} earlier robots, {n['p1_kinds']} kinds of script", NAVY)
-    text(xl, y_v1, "1 obstacle only", fontweight="bold")
-    result(y_v1 + step, "never met", n["p1_str"], n["p1_start"], "start", BLUE)
-    # version 2: all three tasks, most rooms with partners ("v1" in build.py's tokens is this version)
-    version(y_v2, "v2", n["p2_date"], lanes("p2"), f"{n['p2_pool']} earlier robots, 1 script (a follower)", NAVY)
-    result(y_v2, "own copy", n["v1_T4_own"], n["ctl_T4_own"], "D", BLUES[2])
-    result(y_v2 + step, "never met", n["v1_T4_str"], n["ctl_T4_str"], "D", BLUE)
+    version(y_v1, "v1", n["p1_date"], lanes("p1"))  # one obstacle only: its own-copy score is not on the sheet
+    result(y_v1, 1, n["p1_str"])
+    version(y_v2, "v2", n["p2_date"], lanes("p2"))  # "v1" in build.py's tokens is this version
+    result(y_v2, 0, n["v1_T4_own"])
+    result(y_v2, 1, n["v1_T4_str"])
     assert float(n["v1_T4_own"]) < float(n["ctl_T4_own"]) < float(n["ours_T4_own"])  # what the next line says
-    text(10, y_why, "Own-copy success fell: too many partner rooms, and no cost on pulling against each other.",
-         right=w, fontweight="bold")
-    # the final version
-    version(y_v3, "B", n["p3_date"], lanes("b_lanes"), "same partners, fewer rooms; that cost back", BLUE)
-    result(y_v3, "own copy", n["ours_T4_own"], n["ctl_T4_own"], "D", BLUES[2])
-    result(y_v3 + step, "never met", n["ours_T4_str"], n["ctl_T4_str"], "D", BLUE)
-    text(0, y_end, "Tried on B, no clear gain: a third robot, a route-planning script, random obstacle counts, unequal sight",
-         right=w, color=INK2)
+    text(xr, y_why, "own copy fell  →  fewer partner rooms, and a cost on pulling against each other", right=w, color=INK2)
+    version(y_v3, "B", n["p3_date"], lanes("b_lanes"))
+    result(y_v3, 0, n["ours_T4_own"], strong=True)
+    result(y_v3, 1, n["ours_T4_str"], strong=True)
+    version(y_d, "D", "control", [int(n["b_lanes"]), 0, 0], control=True)
+    result(y_d, 0, n["ctl_T4_own"], control=True)
+    result(y_d, 1, n["ctl_T4_str"], control=True)
+    text(w, y_foot, "success %, 4 obstacles (v1: 1 obstacle)", ha="right", color=INK2)
     save(fig, "b_path")
 
 
