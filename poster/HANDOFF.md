@@ -154,7 +154,7 @@ gentle or tapping: `src/who_leads/rolecarry/partners.py` (pool "axis"), not in `
 ## 10. Draft v0.5 (Dec 27, about 17:15): the real arena
 
 **Files.** `poster/data/arena/` holds the run's `arena.csv`, `arena_meta.json`, `arena_sides.csv` and the computed `arena_stats.json`
-(107,520 trips, 861 cells, 4000 draws). The trip files stay in `~/agent-workbench/scratch/who-leads/orch/arena_out_2026/trips/` (`--trips` of the stats script points there).
+(107,520 trips, 861 cells, 4000 draws). The trip files are in `poster/data/arena/trips/` since section 11.
 
 **Results** (success %, 1 / 4 / 8 obstacles; all on the poster through tokens).
 - A with B (never met): 83 / 66 / 44. A with A: 85 / 75 / 61. B with B (same root): 86 / 62 / 27. Lowest of the 16 run pairs of A with B: 72 / 52 / 33.
@@ -177,3 +177,27 @@ the family "Lucas's scripts" has different members for A and B. (2) `figs/fig_qu
 
 **Open.** Ryan's prediction file (compare both files with the results, off the poster). The user's and Ryan's reading of the five conclusions. Whether the poster should
 say in words that A scores above B on the common panel (now only as numbers). Small type in the arena section. QR target. Remove "DRAFT" and name the file `EV_group8.pdf`.
+
+## 11. Draft v0.6 (Dec 27, evening): box B redrawn; trip files in the repo; replay and deep analysis under way
+
+**Box B** (`figs/fig_bcard.py`, commits 2e474f3 then c1c492a). `design()` draws `b_design.svg`: the 16 practice rooms as a strip as wide as their
+share (10 / 4 / 2, tokens `b_lanes*`), one colour per kind of partner (own copy light blue, mirror image dark blue, the two earlier robots aqua
+and violet, the follower script a grey outline), each room a top-down scene with the ways round one obstacle; the memory as a time line
+(-5 s to now, the guess of the next 1 s as a dashed box, tokens `b_memory_s`, `b_guess_s`); the own test as bars, B filled and D outline,
+from the tokens `ours_*` / `ctl_*`. `parts()` draws `b_parts.svg`, the ablation with one dot per run. Illustrations, not measurements: the
+two arrows in the room of the two earlier robots, and the time line is not to scale. The first version (three steps in one blue) was
+rejected by Lucas as too much text and too uniform.
+
+**Trip files.** The 861 trip files and `manifest.json` are now in `poster/data/arena/trips/` (commit c3c494e; `SHA256SUMS.txt` beside them),
+so `figs/arena_stats.py --trips poster/data/arena/trips` runs from the repo alone.
+
+**Replay for recording.** Lucas approved one deterministic replay of key 2026 that also records poses, forces, actions and A's role
+estimate at every decision (`experiments/arena/role_trace.py` on `crasni/arena`, commit 1565f20, passed by the independent monitor for this
+use). It makes no new outcomes: `--verify` compares every replayed trip line with the arena's and nothing is used if one differs. Ryan is to
+be told. Traces are not in the repo (about 2 GB).
+
+**Deep analysis.** A separate worker reads the trip files (paths, speeds, endings, who hits); findings are checked by a second
+computation before anything reaches the poster.
+
+**Advisers.** Two independent agents (GPT and Gemini) read the draft for unsupported claims and blind spots; their notes and what was
+done with each point are in the orchestrator's log.
