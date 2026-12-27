@@ -340,14 +340,14 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
     <li><span><b>Each beats its own control:</b> A {{ln_panel_A}}, C {{ln_panel_C}}; B {{ln_panel_B}}, D {{ln_panel_D}}% (same partners).</span></li>
     <li><span><b>First meeting:</b> A with B {{ln_ab}}%; A with B's control D {{ln_ad}}%.</span></li>
     <li><span><b>Who starts in front?&dagger;</b> A with B: if A, {{fr_ab}}%; if B, {{fr_ba}}%.</span></li>
-    <li><span><b>B's gain&dagger;:</b> arrived with held-out robots, B settles in {{st_B_lo}}&ndash;{{st_B_hi}}%, D in {{st_D_lo}}&ndash;{{st_D_hi}}%.</span></li>
+    <li><span><b>B's gain&dagger;:</b> with held-out robots, success after arrival B {{st_B_lo}}&ndash;{{st_B_hi}}%, D {{st_D_lo}}&ndash;{{st_D_hi}}%.</span></li>
     <li><span><b>Whose way?</b> The script's: A {{ln_way_A_lo}}&ndash;{{ln_way_A_hi}}% (trained with it), B {{ln_way_B_lo}}&ndash;{{ln_way_B_hi}}, D {{ln_way_D_lo}}&ndash;{{ln_way_D_hi}}%.</span></li>
   </ul>
 </section>
 </div>
 
 </main>
-<p class="fine">MuJoCo, PPO; the arms are drawn for illustration. B and D continue from one starting robot; A and C start from scratch. B, D: {{val_T1}}, {{val_T4}}, {{val_T8}} held-out robots (1, 4, 8 obstacles) and mirrors, validation scenes ("very different": training-side robots, other scenes, last checkpoint). A, C: scripts, unseen rooms. Test partners stay closed; test scene layouts were used before (self-play ending some runs; six test-side robots, Dec 19-20). Models: TidyBot (MIT), Kinova Gen3 (BSD-3), Robotiq 2F-85 (BSD-2). &dagger;&nbsp;Exploratory. Front = end nearer the goal at the start; ends swapped, same scenes; bar within {{fr_angle}}&deg; of the way ({{fr_scenes}} of {{fr_of}}). Arrived = within {{st_m}} m of the goal: B {{st_arr_B}}%, D {{st_arr_D}}% of trips.</p>
+<p class="fine">MuJoCo, PPO; the arms are drawn for illustration. B and D continue from one starting robot; A and C start from scratch. B, D: {{val_T1}}, {{val_T4}}, {{val_T8}} held-out robots (1, 4, 8 obstacles) and mirrors, validation scenes ("very different": training-side robots, other scenes, last checkpoint). A, C: scripts, unseen rooms. Test partners stay closed; test scene layouts were used before (self-play ending some runs; six test-side robots, Dec 19-20). Models: TidyBot (MIT), Kinova Gen3 (BSD-3), Robotiq 2F-85 (BSD-2). &dagger;&nbsp;Exploratory. Front = end nearer the goal at the start; ends swapped, same scenes; bar within {{fr_angle}}&deg; of the way ({{fr_scenes}} of {{fr_of}}). Arrival = bar within {{st_m}} m of the goal: B {{st_arr_B}}%, D {{st_arr_D}}% of trips.</p>
 
 </body>
 </html>

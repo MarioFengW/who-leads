@@ -254,9 +254,18 @@ writes a block `settle` into `data/arena/arena_front.json`: for a design with a 
 - With the held-out robots (never met by B or D): B arrives in 65 / 46 / 23% of the trips and D in 62 / 46 / 23%; collisions 31 / 53 / 73 and
   33 / 54 / 74. Of the arrivals B ends in success in 79 / 82 / 75%, D in 41 / 14 / 34%. With the practice robots 94 / 91 / 78 against 41 / 34 / 22.
 - With A as the partner there is no such gap (93 / 86 / 82 against 95 / 87 / 75), which is why A with B equals A with D.
-- So what B's recipe buys is coming to rest at the goal with a learned partner that is not its copy; it does not change how often the pair
-  gets there or how often it hits something. 94% of all time-outs in the arena end within 1 m of the goal.
+- Reading, descriptive only: where B and D differ with learned partners is success after arrival; the shares of arrivals and of collisions
+  are alike. These are margins: alike shares can be different trips, a trip can still collide after it arrived (D at 8 obstacles: 354
+  arrivals, 120 successes, 175 time-outs, 57 collisions, 2 detachments), and no cause is shown. The GPT adviser matched scene, partner and
+  seat and kept the cases both reached: 81 / 82 / 78 for B against 42 / 14 / 32 for D. 94% of all time-outs in the arena end within 1 m of the goal.
 
 On the poster: the bullet "B's gain" took the place of "Teamwork is not solved" (its numbers stay in the panel "Skill or teamwork?"); the
 dagger line dropped the collision numbers for the arrival shares (the small print has four lines and no room for both).
 The full analysis for Lucas (32 pages, Traditional Chinese) is not in the repo: scratch `orch/arena_deep/report/arena_deep_report_1227.pdf`.
+
+**Traces, first results (stage 1 and 2 of the replay; not on the poster).** The robot that starts in front stays in front (A 99.8%, B 97.8%,
+D 93.1% of the moving time). In the 3 s before a collision with B or D in front neither seat asks to turn away and the wrists show no tug
+(under 0.3 N; counted once). A's role read-out follows the seat, not the partner: at the rear 0.66 with B, D, another A or C in front; in front
+0.52 with B behind, 0.50 D, 0.59 A, 0.70 C; scripts on the same key (A in front / at the rear): passive 0.14 / 0.15, follows 0.32 / 0.29,
+leads 0.57 / 0.67, insists 0.66 / 0.66. Kept off the poster on the GPT adviser's advice and the orchestrator's own reading: a
+position-sensitive estimate, trained on scripts, with nothing showing that A acts on it; good for the discussion at the poster, with Ryan.
