@@ -396,3 +396,7 @@ orchestrator's, for Lucas and Ryan to check.
 On Lucas's word ("too terse; plain statements as I said them") the three points of the conclusion are full sentences: a design
 holds what stays true of the task whoever the partner is (as a reward does in RL); for carrying together that is when to give way and
 when to lead, the way two people would; what was designed in carried over to strangers, what was left out did not. The line "So" is gone.
+
+## 24. Draft v0.19 (Dec 27, night)
+
+On Lucas's word ("not too long either, ordinary statements") each point of the conclusion is one ordinary sentence on one line.
