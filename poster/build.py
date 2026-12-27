@@ -28,6 +28,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "figs"))
 import fig_arena  # noqa: E402
 import fig_bcard  # noqa: E402
+import fig_inside  # noqa: E402
 import fig_questions  # noqa: E402
 from agg import AUDIT, CONFIRM, EXAM, by_family, load, outcome_mix, per_seed  # noqa: E402
 
@@ -212,7 +213,7 @@ def check_arena(folder: Path, inside: bool) -> None:
 
 def front_tokens(folder: Path, meta) -> dict[str, str]:
     """Success by who starts at the front end of the bar (figs/arena_front.py; a look made after the results were opened)."""
-    names = ("fr_ab", "fr_ba", "fr_hit_ab", "fr_hit_ba", "fr_scenes", "fr_of", "fr_angle", "st_B_lo", "st_B_hi", "st_D_lo", "st_D_hi", "st_arr_B", "st_arr_D", "st_m")
+    names = ("fr_ab", "fr_ba", "fr_hit_ab", "fr_hit_ba", "fr_scenes", "fr_of", "fr_angle", "st_B_lo", "st_B_hi", "st_D_lo", "st_D_hi", "st_arr_B", "st_arr_D", "st_m", "in_near", "in_trips")
     f = folder / "arena_front.json"
     if not meta or not f.exists():
         return {k: "(pending)" for k in names}
@@ -225,7 +226,9 @@ def front_tokens(folder: Path, meta) -> dict[str, str]:
             "fr_scenes": "&nbsp;/&nbsp;".join(str(d["scenes_with_front"][t]) for t in tasks), "fr_of": str(meta["scenes_per_task"]),
             "fr_hit_ab": per(lambda t: d["pairs"][t]["A in front of B"]["front_hit_rate"]),
             "fr_hit_ba": per(lambda t: d["pairs"][t]["B in front of A"]["front_hit_rate"]),
-            "fr_angle": str(round(math.degrees(math.acos(d["along"]))))} | settle_tokens(d, tasks, per)
+            "fr_angle": str(round(math.degrees(math.acos(d["along"])))),
+            # "Looking inside the arena": of all time-outs of the run, the share ending near the goal; the trips read
+            "in_near": str(round(100 * d["timeouts"]["near_goal"] / d["timeouts"]["trips"])), "in_trips": f"{d['trips_read']:,}"} | settle_tokens(d, tasks, per)
 
 
 def settle_tokens(d, tasks, per) -> dict[str, str]:
@@ -242,6 +245,7 @@ def arena_tokens(folder: Path, figs: Path) -> dict[str, str]:
     """Draws the arena figures into `figs`; the texts that depend on whether there is data."""
     meta = fig_arena.draw(folder, figs)
     _, texts = fig_questions.draw(folder, figs)
+    fig_inside.draw(folder, figs)
     n = texts | {"arena_figs": figs.as_uri(), "watermark": "", "arena_state": PENDING, "draft_note": "The arena has no data yet."}
     n |= front_tokens(folder, meta)
     if meta:

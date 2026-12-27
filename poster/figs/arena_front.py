@@ -14,6 +14,10 @@ are the same scenes and the same robots. The swap moves both robots, so the spli
 robot in front, not what either robot does alone; and the robot named at a collision is the one that touched, which
 need not be the one that steered there.
 
+Third look, "ends": how the trips ended (success, collision, detach = the bar torn loose, timeout) by the design in front and
+the design at the rear, on the scenes with a front end; and of all time-outs of the run, how many end with the bar's
+centre within 1 m of the goal ("timeouts").
+
 Second look, "settle": for a design with a family of partners, how many trips bring the bar's centre within 1 m of the
 goal at one of its recorded points (5 a second), and how many of those end in success (the bar at rest at the goal).
 All 64 scenes, both seat orders.
@@ -60,6 +64,8 @@ def main() -> None:
     pairs = defaultdict(lambda: {"success": 0, "front_hit": 0, "trips": 0})
     hits = defaultdict(lambda: {"hit": 0, "trips": 0})  # task, design, place: trips this robot ended by hitting something
     seen = 0
+    ends = defaultdict(lambda: defaultdict(int))  # task, design in front, design at the rear: how the trips ended
+    timeouts = {"trips": 0, "near_goal": 0}  # every time-out of the run; near = the last recorded point within ARRIVED of the goal
     for f in sorted(a.trips.glob("T*__*.jsonl")):
         lines = f.read_text().splitlines()
         assert json.loads(lines[0])["key"] == key, f
@@ -68,6 +74,9 @@ def main() -> None:
             seen += 1
             d = [design.get(x) for x in t["ends"]]
             gx, gy = goal[t["task"], t["i"]]
+            if t["outcome"] == "timeout":
+                timeouts["trips"] += 1
+                timeouts["near_goal"] += math.hypot(t["bar_xy"][-1][0] - gx, t["bar_xy"][-1][1] - gy) < ARRIVED
             for robot in (0, 1):
                 if d[robot] and t["ends"][0] != t["ends"][1]:
                     k = settle[t["task"], d[robot], family[t["ends"][1 - robot]]]
@@ -82,6 +91,8 @@ def main() -> None:
             p["success"] += t["outcome"] == "success"
             p["trips"] += 1
             p["front_hit"] += t["end_event"].startswith("collision") and t["end_event"].endswith(f"robot{at}")
+            ends[t["task"], d[at], d[1 - at]][t["outcome"]] += 1
+            ends[t["task"], d[at], d[1 - at]]["trips"] += 1
             for robot in (0, 1):
                 h = hits[t["task"], d[robot], "front" if robot == at else "rear"]
                 h["trips"] += 1
@@ -92,6 +103,8 @@ def main() -> None:
                          for (tt, x, y), v in sorted(pairs.items()) if tt == t} for t in TASKS},
            "hits": {t: {f"{x} at the {place}": v | {"rate": 100 * v["hit"] / v["trips"]}
                         for (tt, x, place), v in sorted(hits.items()) if tt == t} for t in TASKS},
+           "ends": {t: {f"{x} in front of {y}": dict(sorted(v.items())) for (tt, x, y), v in sorted(ends.items()) if tt == t} for t in TASKS},
+           "timeouts": timeouts,
            "arrived_m": ARRIVED,
            "settle": {t: {f"{x} with {fam}": v | {"arrived_rate": 100 * v["arrived"] / v["trips"], "settled_of_arrived": 100 * v["success"] / v["arrived"],
                                                     "collision_rate": 100 * v["collision"] / v["trips"]}

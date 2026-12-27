@@ -286,3 +286,28 @@ title "Ryan: feel who leads, take the other role"; the four kinds of scripted pa
 - **Both boxes got his header:** a filled band with white letters (A `#b3460c`, B `#1759a8`), and B's title was put in the same form,
   "Lucas: practise with many partners". Nothing else in box B changed.
 - One A0 page, last text line at 1171 of 1189 mm.
+
+## 16. Draft v0.11 (Dec 27, night): the big table first, then "Looking inside the arena"; the small print gone
+
+On Lucas's word ("too much reminder text, use charts and composition"; "the big arena table, then looking inside the arena";
+"no small footnotes unless very important"; the conclusions of the new section are his and Ryan's to agree):
+
+- **Arena box:** the three question panels (How do A and B do together / Skill or teamwork / Whose way) are off the sheet; their
+  figures are still drawn by `fig_questions.py` and their numbers are in the tables. The box now starts with the big table.
+- **New box "Looking inside the arena"** (`figs/fig_inside.py`, data from `arena_front.json`; exploratory, said once in its header):
+  a line of one trip (start, obstacles, goal) over three pictures. 1 at the start, the bar torn loose: C at the rear, C in front,
+  A with B. 2 on the way: A with B by who starts in front, and how often the robot in front itself hits (A, B, D). 3 at the goal:
+  B and D with the held-out robots, trips that arrive and arrivals that succeed; the sentence gives the share of all time-outs
+  that end within 1 m of the goal. `arena_front.py` got two more counts for this ("ends", "timeouts"); its earlier numbers are
+  unchanged (compared key by key).
+- **The band under the three pictures is a draft** ("A first meeting needs (draft): ..."). It is the orchestrator's proposal; Lucas
+  discusses with Ryan which conclusions stand there. The pictures are candidates too.
+- **Taken off as small print:** the whole bottom note (engine, starting robots, held-out counts, "test partners stay closed; test
+  scene layouts were used before", model licences, the definition of front with its scene counts); the caption under the arena
+  tables (the three differences on the common panel with their intervals, "added after the results" for A − B, the trip counts of
+  the side column and its asterisk); box B's "Not comparable with A's test" and "mean ± s.d. over 4 runs"; under "What the varied
+  partners buy" the fresh-scene numbers and the second starting robot; the trial counts under Mario's and Sean's bars. Kept: box A's
+  one line (Ryan's card), one line on what D is, "outside Lucas's registered plan" in the arena header, "exploratory" in the new
+  header. Anything of this that must be on the sheet has to come back as part of a picture or a label, not as a note.
+- "What we learned" holds the two planned results; the three exploratory bullets moved into the new box as pictures.
+- One A0 page, last text line at 1167 of 1189 mm.

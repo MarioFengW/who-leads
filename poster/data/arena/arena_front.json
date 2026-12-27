@@ -484,6 +484,346 @@
    }
   }
  },
+ "ends": {
+  "T1": {
+   "A in front of A": {
+    "collision": 15,
+    "detach": 31,
+    "success": 553,
+    "timeout": 37,
+    "trips": 636
+   },
+   "A in front of B": {
+    "collision": 14,
+    "detach": 8,
+    "success": 783,
+    "timeout": 43,
+    "trips": 848
+   },
+   "A in front of C": {
+    "collision": 1,
+    "detach": 282,
+    "success": 124,
+    "timeout": 17,
+    "trips": 424
+   },
+   "A in front of D": {
+    "collision": 22,
+    "detach": 9,
+    "success": 788,
+    "timeout": 29,
+    "trips": 848
+   },
+   "B in front of A": {
+    "collision": 123,
+    "detach": 32,
+    "success": 630,
+    "timeout": 63,
+    "trips": 848
+   },
+   "B in front of B": {
+    "collision": 66,
+    "detach": 6,
+    "success": 535,
+    "timeout": 29,
+    "trips": 636
+   },
+   "B in front of C": {
+    "collision": 13,
+    "detach": 272,
+    "success": 127,
+    "timeout": 12,
+    "trips": 424
+   },
+   "B in front of D": {
+    "collision": 102,
+    "detach": 20,
+    "success": 463,
+    "timeout": 263,
+    "trips": 848
+   },
+   "C in front of A": {
+    "collision": 3,
+    "detach": 46,
+    "success": 370,
+    "timeout": 5,
+    "trips": 424
+   },
+   "C in front of B": {
+    "collision": 2,
+    "detach": 75,
+    "success": 336,
+    "timeout": 11,
+    "trips": 424
+   },
+   "C in front of C": {
+    "detach": 106,
+    "trips": 106
+   },
+   "C in front of D": {
+    "collision": 2,
+    "detach": 55,
+    "success": 358,
+    "timeout": 9,
+    "trips": 424
+   },
+   "D in front of A": {
+    "collision": 100,
+    "detach": 50,
+    "success": 645,
+    "timeout": 53,
+    "trips": 848
+   },
+   "D in front of B": {
+    "collision": 81,
+    "detach": 5,
+    "success": 544,
+    "timeout": 218,
+    "trips": 848
+   },
+   "D in front of C": {
+    "collision": 18,
+    "detach": 278,
+    "success": 123,
+    "timeout": 5,
+    "trips": 424
+   },
+   "D in front of D": {
+    "collision": 77,
+    "detach": 7,
+    "success": 496,
+    "timeout": 56,
+    "trips": 636
+   }
+  },
+  "T4": {
+   "A in front of A": {
+    "collision": 56,
+    "detach": 12,
+    "success": 463,
+    "timeout": 57,
+    "trips": 588
+   },
+   "A in front of B": {
+    "collision": 75,
+    "detach": 12,
+    "success": 628,
+    "timeout": 69,
+    "trips": 784
+   },
+   "A in front of C": {
+    "collision": 55,
+    "detach": 232,
+    "success": 90,
+    "timeout": 15,
+    "trips": 392
+   },
+   "A in front of D": {
+    "collision": 56,
+    "detach": 15,
+    "success": 640,
+    "timeout": 73,
+    "trips": 784
+   },
+   "B in front of A": {
+    "collision": 303,
+    "detach": 16,
+    "success": 407,
+    "timeout": 58,
+    "trips": 784
+   },
+   "B in front of B": {
+    "collision": 223,
+    "detach": 3,
+    "success": 354,
+    "timeout": 8,
+    "trips": 588
+   },
+   "B in front of C": {
+    "collision": 47,
+    "detach": 239,
+    "success": 98,
+    "timeout": 8,
+    "trips": 392
+   },
+   "B in front of D": {
+    "collision": 307,
+    "detach": 16,
+    "success": 315,
+    "timeout": 146,
+    "trips": 784
+   },
+   "C in front of A": {
+    "collision": 14,
+    "detach": 55,
+    "success": 313,
+    "timeout": 10,
+    "trips": 392
+   },
+   "C in front of B": {
+    "collision": 20,
+    "detach": 84,
+    "success": 279,
+    "timeout": 9,
+    "trips": 392
+   },
+   "C in front of C": {
+    "detach": 98,
+    "trips": 98
+   },
+   "C in front of D": {
+    "collision": 20,
+    "detach": 85,
+    "success": 276,
+    "timeout": 11,
+    "trips": 392
+   },
+   "D in front of A": {
+    "collision": 272,
+    "detach": 43,
+    "success": 417,
+    "timeout": 52,
+    "trips": 784
+   },
+   "D in front of B": {
+    "collision": 285,
+    "detach": 6,
+    "success": 366,
+    "timeout": 127,
+    "trips": 784
+   },
+   "D in front of C": {
+    "collision": 60,
+    "detach": 229,
+    "success": 96,
+    "timeout": 7,
+    "trips": 392
+   },
+   "D in front of D": {
+    "collision": 226,
+    "detach": 5,
+    "success": 314,
+    "timeout": 43,
+    "trips": 588
+   }
+  },
+  "T8": {
+   "A in front of A": {
+    "collision": 102,
+    "detach": 20,
+    "success": 374,
+    "timeout": 80,
+    "trips": 576
+   },
+   "A in front of B": {
+    "collision": 157,
+    "detach": 25,
+    "success": 507,
+    "timeout": 79,
+    "trips": 768
+   },
+   "A in front of C": {
+    "collision": 91,
+    "detach": 242,
+    "success": 43,
+    "timeout": 8,
+    "trips": 384
+   },
+   "A in front of D": {
+    "collision": 145,
+    "detach": 33,
+    "success": 467,
+    "timeout": 123,
+    "trips": 768
+   },
+   "B in front of A": {
+    "collision": 482,
+    "detach": 28,
+    "success": 222,
+    "timeout": 36,
+    "trips": 768
+   },
+   "B in front of B": {
+    "collision": 380,
+    "detach": 11,
+    "success": 175,
+    "timeout": 10,
+    "trips": 576
+   },
+   "B in front of C": {
+    "collision": 78,
+    "detach": 260,
+    "success": 45,
+    "timeout": 1,
+    "trips": 384
+   },
+   "B in front of D": {
+    "collision": 510,
+    "detach": 20,
+    "success": 149,
+    "timeout": 89,
+    "trips": 768
+   },
+   "C in front of A": {
+    "collision": 54,
+    "detach": 58,
+    "success": 253,
+    "timeout": 19,
+    "trips": 384
+   },
+   "C in front of B": {
+    "collision": 61,
+    "detach": 96,
+    "success": 211,
+    "timeout": 16,
+    "trips": 384
+   },
+   "C in front of C": {
+    "collision": 7,
+    "detach": 89,
+    "trips": 96
+   },
+   "C in front of D": {
+    "collision": 40,
+    "detach": 93,
+    "success": 222,
+    "timeout": 29,
+    "trips": 384
+   },
+   "D in front of A": {
+    "collision": 486,
+    "detach": 24,
+    "success": 197,
+    "timeout": 61,
+    "trips": 768
+   },
+   "D in front of B": {
+    "collision": 493,
+    "detach": 10,
+    "success": 162,
+    "timeout": 103,
+    "trips": 768
+   },
+   "D in front of C": {
+    "collision": 79,
+    "detach": 242,
+    "success": 57,
+    "timeout": 6,
+    "trips": 384
+   },
+   "D in front of D": {
+    "collision": 370,
+    "detach": 9,
+    "success": 149,
+    "timeout": 48,
+    "trips": 576
+   }
+  }
+ },
+ "timeouts": {
+  "trips": 12870,
+  "near_goal": 12118
+ },
  "arrived_m": 1.0,
  "settle": {
   "T1": {

@@ -177,11 +177,18 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
 .ry3 div { display: grid; grid-template-columns: auto auto; gap: 3mm; align-items: center; }
 .ry3 .n { font-size: 64pt; line-height: 0.95; color: #b3460c; }
 .ry3 span { font-size: 26pt; line-height: 1.12; color: #46525f; white-space: nowrap; } .ry3 span b { font-size: 27pt; color: var(--ink); }
+.inside { border: 3pt solid var(--navy); border-top-width: 6pt; background: #fbfcfe; padding: 3.5mm 8mm 4mm 8mm; }
+.inside .ask { margin: 0; } .inside .ask p { margin: 1mm 0 0 0; }
+.inside h3 .n { display: inline-grid; place-items: center; width: 14mm; height: 14mm; border-radius: 50%; background: var(--navy); color: #fff; font-size: 30pt; margin-right: 3mm; vertical-align: 1mm; }
+.trip { display: block; width: 776mm; height: 14mm; margin: 0 0 1mm 0; }
+.need { display: flex; justify-content: space-between; gap: 6mm; align-items: center; margin-top: 3mm; background: var(--navy); color: #fff; padding: 2.5mm 6mm; font-size: 29pt; line-height: 1.15; white-space: nowrap; }
+.need b { font-size: 31pt; } .need span { display: grid; grid-template-columns: auto 1fr; gap: 2.5mm; align-items: center; }
+.need i { display: inline-grid; place-items: center; width: 10mm; height: 10mm; border-radius: 50%; background: #fff; color: var(--navy); font-style: normal; font-weight: 900; font-size: 24pt; }
 .wm { position: absolute; left: 0; width: 841mm; text-align: center; font-size: 210pt; font-weight: 900; color: rgba(220,60,61,.13); transform: rotate(-14deg); z-index: 9; }
 </style>
 </head>
 <body>
-<div class="draft">DRAFT v0.10, not for print. {{draft_note}}</div>
+<div class="draft">DRAFT v0.11, not for print. {{draft_note}}</div>
 {{watermark}}
 
 <header>
@@ -270,7 +277,7 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
     <div class="box B">
       <h3><span class="tag">B</span>Lucas: practise with many partners</h3>
       <img src="{{arena_figs}}/b_design.svg" style="width:100%">
-      <p class="cap">D: same starting robot, same training time, its own copy only. Never met = held-out learned robots; mean ± s.d. over {{ours_T1_str_n}} runs. <b>Not comparable with A's test.</b></p>
+      <p class="cap">D: same starting robot and training time, its own copy only.</p>
     </div>
   </div>
 </section>
@@ -278,24 +285,7 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
 <section class="s12 arena">
   <div class="ahead">
     <h2>The arena: every robot meets every partner</h2>
-    <p>{{arena_state}} An extra comparison, outside Lucas's registered plan; its 8 obstacles are not that plan's test.</p>
-  </div>
-  <div class="ask">
-    <div>
-      <h3>How do A and B do together?</h3>
-      <p>Success % when A meets B, next to each design with other runs of itself. Dot = one pair of training runs.</p>
-      <img src="{{arena_figs}}/stranger.svg" style="width:250mm">
-    </div>
-    <div>
-      <h3>Skill or teamwork?</h3>
-      <p>A with B. Thick: scenes both do with own copies (same rule: A with A fails {{ln_team_AA}}%). Thin: all trips.</p>
-      <img src="{{arena_figs}}/teamwork.svg" style="width:250mm">
-    </div>
-    <div>
-      <h3>Whose way?</h3>
-      <p>A script insists on the longer way{{ar_met_short}}. Bar: % of trips going its way. <span class="ring"></span> success. Dot = one run.</p>
-      <img src="{{arena_figs}}/way.svg" style="width:250mm">
-    </div>
+    <p>{{arena_state}} Lower table: mean of the three tasks. An extra comparison, outside Lucas's registered plan.</p>
   </div>
   <img src="{{arena_figs}}/arena4.svg" style="width:776mm">
   <div class="key">
@@ -306,14 +296,50 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
     <span>diagonal (<em>italic</em>): other runs of the same design, a reference</span>
   </div>
   <img src="{{arena_figs}}/arena_strip_all.svg" style="width:776mm;margin-top:2mm">
-  <p class="cap">Lower table: mean of the three tasks; scores of C: both runs. Bands and [ ]: 95% intervals over runs, partners and scenes. Common panel (firm leader and held-out robots, half each), differences in points: {{ar_diff}} *Scenes with a choice of side only: {{ar_trips}} Held-out robots are validation robots.</p>
+</section>
+
+<section class="s12 inside">
+  <div class="ahead">
+    <h2>Looking inside the arena</h2>
+    <p>Where does a first meeting go wrong? Three places on one trip. Looked at after the results (exploratory).</p>
+  </div>
+  <svg class="trip" viewBox="0 0 776 14" xmlns="http://www.w3.org/2000/svg">
+    <line x1="46" y1="7" x2="728" y2="7" stroke="#9aa3b0" stroke-width="1.2" stroke-dasharray="4 3"/>
+    <polygon points="728,3.6 737,7 728,10.4" fill="#9aa3b0"/>
+    <line x1="10" y1="7" x2="38" y2="7" stroke="#191919" stroke-width="2.2"/>
+    <circle cx="10" cy="7" r="4.2" fill="#f47230"/><circle cx="38" cy="7" r="4.2" fill="#257de0"/>
+    <circle cx="352" cy="7" r="5.5" fill="#8a8f98"/><circle cx="392" cy="7" r="5.5" fill="#8a8f98"/><circle cx="432" cy="7" r="5.5" fill="#8a8f98"/>
+    <circle cx="756" cy="7" r="5.6" fill="none" stroke="#0aac23" stroke-width="2.2"/><circle cx="756" cy="7" r="2" fill="#0aac23"/>
+  </svg>
+  <div class="ask">
+    <div>
+      <h3><span class="n">1</span>At the start: do they pull apart?</h3>
+      <img src="{{arena_figs}}/torn.svg" style="width:250mm">
+      <p><b>C only ever led:</b> at the rear it tears the bar loose. A and B hardly ever pull apart.</p>
+    </div>
+    <div>
+      <h3><span class="n">2</span>On the way: who is in front?</h3>
+      <img src="{{arena_figs}}/front.svg" style="width:250mm">
+      <p><b>The front robot steers alone.</b> From the end nearer the goal, B and D hit obstacles whoever is behind.</p>
+    </div>
+    <div>
+      <h3><span class="n">3</span>At the goal: can they stop together?</h3>
+      <img src="{{arena_figs}}/stop.svg" style="width:250mm">
+      <p><b>{{in_near}}% of all time-outs end within {{st_m}}&nbsp;m of the goal.</b> B and D arrive alike; B comes to rest far more often.</p>
+    </div>
+  </div>
+  <div class="need"><b>A first meeting needs (draft):</b>
+    <span><i>1</i>not pulling apart (A yes, C no)</span>
+    <span><i>2</i>steering in front (A yes; B, D no)</span>
+    <span><i>3</i>stopping together (B more than D)</span>
+  </div>
 </section>
 
 <div class="s6 col low">
 <section>
   <h2><span class="tag tB">B</span>What the varied partners buy</h2>
   <img src="{{arena_figs}}/b_parts.svg" style="width:100%">
-  <p class="cap" style="margin:1mm 0 1.5mm 0">Dot = one run; icons as in box B; mean ± s.d. over {{ours_T1_str_n}} runs; bold best, underlined second. On fresh scenes B gets {{ours_T1_str_k9}}% (1 obstacle) and {{ours_T4_str_k9}}% (4), D {{ctl_T1_str_k9}}% and {{ctl_T4_str_k9}}%. From a second starting robot: {{p65_T1_str}}% and {{p65_T4_str}}% with the recipe ({{p65_runs}} runs), {{b65_T1_str}}% and {{b65_T4_str}}% without ({{b65_runs}}).</p>
+  <p class="cap" style="margin:1mm 0 1.5mm 0">Dot = one run; mean ± s.d. over {{ours_T1_str_n}} runs.</p>
   <p style="font-size:30pt;line-height:1.18;margin:0"><b>The average hides the partner:</b> with 1 obstacle B gets {{ours_val_hi}}% with one of the four held-out robots and {{ours_val_lo}}% with another, where D gets {{ctl_val_at_lo}}%.</p>
 </section>
 
@@ -337,14 +363,12 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
       <div class="g">giver comes closer</div>
       <div class="hb" style="--v:{{ho_come_a}}">{{ho_come_a}}%</div><div class="hb after" style="--v:{{ho_come_b}}">{{ho_come_b}}%</div>
       <div class="key"><span><i style="background:#8a8f98"></i>one kind of giver</span><span><i style="background:#6a4ce2"></i>varied givers</span></div>
-      <p class="cap">Trained on demonstrations. {{ho_trips}} trials per bar.</p>
     </div>
     <div>
       <h3>Two arms carry a pot (Sean)</h3>
       <div class="g">mean over eight partners</div>
       <div class="hb" style="--v:{{pot_a}}">{{pot_a}}%</div><div class="hb after" style="--v:{{pot_b}}">{{pot_b}}%</div>
       <div class="key"><span><i style="background:#8a8f98"></i>imitation</span><span><i style="background:#6a4ce2"></i>then RL</span></div>
-      <p class="cap">{{pot_runs}} training runs, {{pot_trips}} trials per bar.</p>
     </div>
   </div>
 </section>
@@ -354,15 +378,11 @@ main { gap: 4mm 14mm; } .col { align-content: start; } .low td, .low th { paddin
   <ul class="tick do">
     <li><span><b>Each beats its own control:</b> A {{ln_panel_A}}, C {{ln_panel_C}}; B {{ln_panel_B}}, D {{ln_panel_D}}% (same partners).</span></li>
     <li><span><b>First meeting:</b> A with B {{ln_ab}}%; A with B's control D {{ln_ad}}%.</span></li>
-    <li><span><b>Who starts in front?&dagger;</b> A with B: if A, {{fr_ab}}%; if B, {{fr_ba}}%.</span></li>
-    <li><span><b>B over D&dagger;:</b> with held-out robots, success after arrival {{st_B_lo}}&ndash;{{st_B_hi}}% vs {{st_D_lo}}&ndash;{{st_D_hi}}%.</span></li>
-    <li><span><b>Whose way?</b> The script's: A {{ln_way_A_lo}}&ndash;{{ln_way_A_hi}}% (trained with it), B {{ln_way_B_lo}}&ndash;{{ln_way_B_hi}}, D {{ln_way_D_lo}}&ndash;{{ln_way_D_hi}}%.</span></li>
   </ul>
 </section>
 </div>
 
 </main>
-<p class="fine">MuJoCo, PPO; the arms are drawn for illustration. B and D continue from one starting robot; A and C start from scratch. B, D: {{val_T1}}, {{val_T4}}, {{val_T8}} held-out robots (1, 4, 8 obstacles) and mirrors, validation scenes ("very different": training-side robots, other scenes, last checkpoint). A, C: scripts, unseen rooms. Test partners stay closed; test scene layouts were used before (self-play ending some runs; six test-side robots, Dec 19-20). Models: TidyBot (MIT), Kinova Gen3 (BSD-3), Robotiq 2F-85 (BSD-2). &dagger;&nbsp;Exploratory. Front = end nearer the goal at the start; ends swapped, same scenes; bar within {{fr_angle}}&deg; of the way ({{fr_scenes}} of {{fr_of}}). Arrival = bar within {{st_m}} m of the goal: B {{st_arr_B}}%, D {{st_arr_D}}% of trips.</p>
 
 </body>
 </html>

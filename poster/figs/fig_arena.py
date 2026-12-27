@@ -33,7 +33,7 @@ TASKS = [("T1", "1 obstacle"), ("T4", "4 obstacles"), ("T8", "8 obstacles")]
 # (heading, [(key, column of arena.csv, label)])
 STRIP = [
     ("Ryan's scripts", [("R_leads", "col_id", "leads"), ("R_passive", "col_id", "passive"), ("R_follows", "col_id", "follows"),
-                        ("R_insists", "col_id", "insists on\nits side*"), ("R_switch_A", "col_id", "insists\nmidway"),
+                        ("R_insists", "col_id", "insists on\nits side"), ("R_switch_A", "col_id", "insists\nmidway"),
                         ("R_switch_B", "col_id", "passive\nmidway")]),
     ("Lucas's scripts", [("L_easy", "col_id", "follower"), ("L_firm", "col_id", "firm\nleader")]),
     ("Lucas's robots", [("Lucas practice robot", "col_group", "practice\nrobots"), ("Lucas held-out robot", "col_group", "held-out\nrobots")]),
