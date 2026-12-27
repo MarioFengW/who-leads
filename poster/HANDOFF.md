@@ -489,3 +489,8 @@ Lucas: "看起來不對齊". The path figure now uses the grid of "What each par
 label column, the rooms bar from the start of the "1 obstacle" column, the two results in the "8 obstacles" column, the last
 number ending at the right edge, the same rule under the header. Rooms and results have the same height and square corners.
 One A0 page, last text line at 1173 of 1189 mm.
+
+## 36. Box B's path: the results as plain numbers (Dec 28, after midnight)
+
+Lucas: "是不是純數字就好了". The two result bars per row are gone; each row ends in two numbers centred under "own copy" and
+"never met" (B's in bold, a dash where v1 has no number). One A0 page, last text line at 1173 of 1189 mm.

@@ -58,10 +58,7 @@ def path(n, w=376, h=109):
     left, cw = GRID["left"], (w - GRID["left"]) / 3
     x3 = left + 2 * cw  # where the third task column starts below
     xr, wr, bh = left, x3 - 14 - left, 12  # the rooms bar
-    track, gap = 24, 17  # a result's track and the room for its number; two results fill the third column
-    cols = (x3, w - gap - track)
-    assert cols[0] + track + gap <= cols[1] - 4
-    full = 60  # % at the end of a track
+    centre = []  # the middle of each result column: the numbers sit under their headings
     OWN, ROBOTS, SCRIPT = BLUE, TEAL, NEUTRAL
     y_head, y_rule, y_foot = 6, 13, 103.5
     rows = [26, 46.5, 67, 87.5]
@@ -71,8 +68,12 @@ def path(n, w=376, h=109):
     for name, color in (("its own copy", OWN), ("earlier robots", ROBOTS), ("scripts", SCRIPT)):
         rounded(ax, x, y_head - 3.2, 6.4, 6.4, color, r=1.2)
         x = text(x + 8.5, y_head, name, right=xr + wr) + 6
-    for x, name in zip(cols, ("own copy", "never met")):
-        text(x, y_head, name, fontsize=LABEL, fontweight="bold", right=w)
+    x = text(x3, y_head, "own copy", fontsize=LABEL, fontweight="bold")
+    centre.append((x3 + x) / 2)
+    t = ax.text(w, y_head, "never met", ha="right", va="center_baseline", fontsize=LABEL, fontweight="bold")
+    x0 = ax.transData.inverted().transform(t.get_window_extent(rend))[0][0]
+    assert x0 >= x + 4
+    centre.append((x0 + w) / 2)
     ax.plot([0, w], [y_rule, y_rule], color=INK, lw=2)
 
     def version(y, name, date, lanes, control=False):
@@ -89,17 +90,8 @@ def path(n, w=376, h=109):
             x += k * unit
 
     def result(y, col, value=None, control=False, strong=False):
-        """One bar on a track of fixed length, its number right-aligned at a fixed place."""
-        x = cols[col]
-        ax.add_patch(Rectangle((x, y - bh / 2), track, bh, fc="#eef0f3", ec="none", zorder=0))
-        if value is None:
-            text(x + track + gap, y, "–", ha="right", fontsize=28, color=INK2)
-            return
-        assert float(value) <= full, value
-        length, e = float(value) / full * track, 0.45 if control else 0  # the outline stays inside the track
-        ax.add_patch(Rectangle((x + e, y - bh / 2 + e), max(length - 2 * e, 0.6), bh - 2 * e, fc="white" if control else (BLUE if col else BLUES[3]),
-                               ec=BLUE if control else "none", lw=2.5, zorder=1))
-        text(x + track + gap, y, value, ha="right", fontsize=28, fontweight="bold" if strong else "normal")
+        text(centre[col], y, value or "–", ha="center", fontsize=32, fontweight="bold" if strong else "normal",
+             color=INK if value else INK2)
 
     lanes = lambda p: [int(n[f"{p}_{k}"]) for k in ("own", "robots", "script")]  # noqa: E731
     version(rows[0], "v1", n["p1_date"], lanes("p1"))  # one obstacle only: its own-copy score is not on the sheet
