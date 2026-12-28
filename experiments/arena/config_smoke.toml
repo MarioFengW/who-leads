@@ -1,0 +1,50 @@
+# Smoke test for the machine that will run the real arena: do Lucas's FINAL models load and play
+# there, next to Ryan's? Key 12 only (already used for tests), 2 scenes per task. Not a result.
+#   run.py experiments/arena/config_smoke.toml --out OUT --models-root DIR
+key = 12
+tasks = ["T1", "T4", "T8"]
+scenes_per_task = 2
+pinned = true  # every model file must have the full sha256 listed at the end
+models_root = "TODO_models_root"
+
+rows = ["P5H_s79", "keep_s1", "PLB_s1"]
+columns = [
+    "P5H_s79", "keep_s1", "PLB_s1", "GB_s50",
+    "R_leads", "R_passive", "R_insists", "R_switch_A", "R_switch_B", "L_firm",
+]
+
+entries = [
+    { id = "P5H_s79", group = "A Ryan final", kind = "ryan_model", run = "79", path = "docs/poster_context/rolecarry/models/P5H_s79.pt" },
+    { id = "keep_s1", group = "B Lucas final", kind = "lucas_model", run = "1", path = "V3_MB_keep_s1/model.zip" },
+    { id = "PLB_s1", group = "D Lucas self-play", kind = "lucas_model", run = "1", path = "V3_MA_PL_B_s1/model.zip" },
+    { id = "GB_s50", group = "Lucas held-out robot", kind = "lucas_model", run = "50", path = "V3_GB_s50/model.zip" },
+    { id = "R_leads", group = "Ryan script", kind = "ryan_script", script = "route" },
+    { id = "R_passive", group = "Ryan script", kind = "ryan_role_script", row = "follower" },
+    { id = "R_insists", group = "Ryan script", kind = "ryan_role_script", row = "detour_strong" },
+    { id = "R_switch_A", group = "Ryan script", kind = "ryan_role_script", row = "F>L>F" },
+    { id = "R_switch_B", group = "Ryan script", kind = "ryan_role_script", row = "L>F>L" },
+    { id = "L_firm", group = "Lucas script", kind = "lucas_script", style = "firm" },
+]
+
+[met_in_training]
+"A Ryan final" = ["Ryan script"]
+"B Lucas final" = ["own copy"]
+"D Lucas self-play" = ["own copy"]
+
+[same_root]  # both continue V3_GP_all_s30
+"s30" = ["B Lucas final", "D Lucas self-play"]
+
+[sha256]  # every model file; Lucas's from the staged copies, Ryan's from this repo
+"docs/poster_context/rolecarry/models/P5H_s79.pt" = "45b2b482cfce96bd86d2f367e6e27e3cc7721ea667e77d8abd60fda16989ef17"
+"V3_MB_keep_s1/model.zip" = "496c1302f421d38e0a095d250e2342111feff9df6ba3eb20db8e290e33377881"
+"V3_MB_keep_s1/vecnormalize.pkl" = "3d4bb1eeec1c012cedd0cc2ff4b8d980c14b5bbb4b6d9045f067b6c59413e7d8"
+"V3_MB_keep_s1/cmd.txt" = "28837af6e7420c23cc3f1b3b4239706475c778095593233c4111320be1d03caa"
+"V3_MB_keep_s1/lineage.json" = "73bde225ba047c045bd6655cc63b53e203f18b05159fb4d6c3329a189023e7c0"
+"V3_MA_PL_B_s1/model.zip" = "40dc3c11826b6b90e88c6c4910d1d21eae3ae08bbe7a77a572209d132c690942"
+"V3_MA_PL_B_s1/vecnormalize.pkl" = "8d1dbc4e4e6314015ddff7bf0e9b77dfe5f320ab04734c44ef80cf31385d405c"
+"V3_MA_PL_B_s1/cmd.txt" = "d995bc9faeb6cd2588eadd38c038c19c6b98563c932f8107ff64a6d2f4f46ddf"
+"V3_MA_PL_B_s1/lineage.json" = "b46cbc4516b4a613ff878d999b81be268f630d66371492b106e2e8b24b8ee91b"
+"V3_GB_s50/model.zip" = "555173cffd4f465fb0cf2e933754bbc583a4a3fbe6d76098b83b783aed3b640b"
+"V3_GB_s50/vecnormalize.pkl" = "df8cff9c5c548875b61f16728686762d05be40917dca6fe2824e452b30457e8f"
+"V3_GB_s50/cmd.txt" = "38479ae6f96b86749da990e81fa102ed1e0098e149f5e3b772da7015f2c5bf25"
+"V3_GB_s50/lineage.json" = "6d5fce583b0a368bc21a331cda5e75fa47f0ef3c52eacc7fe3293b35882e9ae1"

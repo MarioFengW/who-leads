@@ -1,0 +1,156 @@
+# The real arena. Key 2026 has never been played: do not play it for tests.
+key = 2026
+tasks = ["T1", "T4", "T8"]
+scenes_per_task = 64
+# Placeholder: the folder with Lucas's run folders. Give the real one with --models-root DIR.
+pinned = true  # every model file must have the full sha256 listed at the end
+models_root = "TODO_models_root"
+
+rows = [  # policies under test
+    "P5H_s72", "P5H_s73", "P5H_s78", "P5H_s79",
+    "keep_s1", "keep_s2", "keep_s3", "keep_s4",
+    "B640x4_s26", "B640x4_s27",
+    "PLB_s1", "PLB_s2", "PLB_s3", "PLB_s4",
+]
+columns = [  # partners: the same 14, then partners that are not under test
+    "P5H_s72", "P5H_s73", "P5H_s78", "P5H_s79",
+    "keep_s1", "keep_s2", "keep_s3", "keep_s4",
+    "B640x4_s26", "B640x4_s27",
+    "PLB_s1", "PLB_s2", "PLB_s3", "PLB_s4",
+    "R_leads", "R_follows", "R_passive", "R_insists", "R_switch_A", "R_switch_B",
+    "L_easy", "L_firm",
+    "GB_g31", "GP_all_s65",
+    "GB_s50", "GB_s53", "GB_s55", "GB_s57",
+]
+priority = [  # pairs of groups to play first, in this order; the rest follows
+    ["A Ryan final", "B Lucas final"],
+    ["A Ryan final", "A Ryan final"],
+    ["B Lucas final", "B Lucas final"],
+    ["A Ryan final", "Ryan script"],
+    ["B Lucas final", "Ryan script"],
+    ["A Ryan final", "Lucas script"],
+    ["B Lucas final", "Lucas script"],
+    ["A Ryan final", "Lucas held-out robot"],
+    ["B Lucas final", "Lucas held-out robot"],
+]
+
+# run = training seed. path: Ryan's models from the repo root, Lucas's from models_root.
+# root: only where the training seed in the name (s2) looks like a sealed root (also s2); the run's
+# own lineage.json must agree.
+entries = [
+    { id = "P5H_s72", group = "A Ryan final", kind = "ryan_model", run = "72", path = "docs/poster_context/rolecarry/models/P5H_s72.pt" },
+    { id = "P5H_s73", group = "A Ryan final", kind = "ryan_model", run = "73", path = "docs/poster_context/rolecarry/models/P5H_s73.pt" },
+    { id = "P5H_s78", group = "A Ryan final", kind = "ryan_model", run = "78", path = "docs/poster_context/rolecarry/models/P5H_s78.pt" },
+    { id = "P5H_s79", group = "A Ryan final", kind = "ryan_model", run = "79", path = "docs/poster_context/rolecarry/models/P5H_s79.pt" },
+
+    { id = "keep_s1", group = "B Lucas final", kind = "lucas_model", run = "1", path = "V3_MB_keep_s1/model.zip" },
+    { id = "keep_s2", group = "B Lucas final", kind = "lucas_model", run = "2", root = "s30", path = "V3_MB_keep_s2/model.zip" },
+    { id = "keep_s3", group = "B Lucas final", kind = "lucas_model", run = "3", path = "V3_MB_keep_s3/model.zip" },
+    { id = "keep_s4", group = "B Lucas final", kind = "lucas_model", run = "4", path = "V3_MB_keep_s4/model.zip" },
+
+    { id = "B640x4_s26", group = "C Ryan only-led", kind = "ryan_model", run = "26", path = "docs/poster_context/rolecarry/models/B640x4_s26.pt" },
+    { id = "B640x4_s27", group = "C Ryan only-led", kind = "ryan_model", run = "27", path = "docs/poster_context/rolecarry/models/B640x4_s27.pt" },
+
+    { id = "PLB_s1", group = "D Lucas self-play", kind = "lucas_model", run = "1", path = "V3_MA_PL_B_s1/model.zip" },
+    { id = "PLB_s2", group = "D Lucas self-play", kind = "lucas_model", run = "2", root = "s30", path = "V3_MA_PL_B_s2/model.zip" },
+    { id = "PLB_s3", group = "D Lucas self-play", kind = "lucas_model", run = "3", path = "V3_MA_PL_B_s3/model.zip" },
+    { id = "PLB_s4", group = "D Lucas self-play", kind = "lucas_model", run = "4", path = "V3_MA_PL_B_s4/model.zip" },
+
+    { id = "R_leads", group = "Ryan script", kind = "ryan_script", script = "route" },
+    { id = "R_follows", group = "Ryan script", kind = "ryan_script", script = "comply" },
+    # Ryan's passive partner: wants to stand still, lets itself be pulled (row follower of his exam)
+    { id = "R_passive", group = "Ryan script", kind = "ryan_role_script", row = "follower" },
+    { id = "R_insists", group = "Ryan script", kind = "ryan_role_script", row = "detour_strong" },
+    # Ryan's two switching partners (his names switch_A and switch_B)
+    { id = "R_switch_A", group = "Ryan script", kind = "ryan_role_script", row = "F>L>F" },
+    { id = "R_switch_B", group = "Ryan script", kind = "ryan_role_script", row = "L>F>L" },
+
+    { id = "L_easy", group = "Lucas script", kind = "lucas_script", style = "easy" },
+    { id = "L_firm", group = "Lucas script", kind = "lucas_script", style = "firm" },
+
+    { id = "GB_g31", group = "Lucas practice robot", kind = "lucas_model", run = "31", path = "V3_GB_g31/model.zip" },
+    { id = "GP_all_s65", group = "Lucas practice robot", kind = "lucas_model", run = "65", path = "V3_GP_all_s65/model.zip" },
+
+    # tasks: only those the robot passed with its own copy
+    { id = "GB_s50", group = "Lucas held-out robot", kind = "lucas_model", run = "50", tasks = ["T1", "T4", "T8"], path = "V3_GB_s50/model.zip" },
+    { id = "GB_s53", group = "Lucas held-out robot", kind = "lucas_model", run = "53", tasks = ["T1", "T8"], path = "V3_GB_s53/model.zip" },
+    { id = "GB_s55", group = "Lucas held-out robot", kind = "lucas_model", run = "55", tasks = ["T1"], path = "V3_GB_s55/model.zip" },
+    { id = "GB_s57", group = "Lucas held-out robot", kind = "lucas_model", run = "57", tasks = ["T1", "T4", "T8"], path = "V3_GB_s57/model.zip" },
+]
+
+[met_in_training]  # row group -> what it trained with ("own copy", ids, groups); not used here
+# Ryan reviewed his two lines on Dec 27, 2026, and set C's to the two below. His training used scripted
+# partner families, never a learned partner or an own copy; the scripts here are his exam's versions.
+"A Ryan final" = ["Ryan script"]
+"C Ryan only-led" = ["R_passive", "R_follows"]
+"B Lucas final" = ["own copy", "L_easy", "Lucas practice robot"]
+"D Lucas self-play" = ["own copy"]
+
+[same_root]  # root -> entries that continue the same start model; aggregate.py marks their pairs
+# keep (B) and PL_B (D) all continue V3_GP_all_s30, root s30: B with B, B with D and D with D are
+# relatives, not zero-shot pairs.
+"s30" = ["B Lucas final", "D Lucas self-play"]
+
+[sha256]  # every model file; Lucas's from the staged copies, Ryan's from this repo
+"docs/poster_context/rolecarry/models/P5H_s72.pt" = "1b7274e209ccd69f37ffd6045ccacafa67a1de5ce906767921d19794ee00fbc1"
+"docs/poster_context/rolecarry/models/P5H_s73.pt" = "bc4463cf8c4c698662b1d925de55fc82c95a0333b3ca1d0d49394e6809279c9b"
+"docs/poster_context/rolecarry/models/P5H_s78.pt" = "a3036c58bb22b0c9b7504f21e493c7cc3f312a833dafde75a25aa27ecaeb7d2a"
+"docs/poster_context/rolecarry/models/P5H_s79.pt" = "45b2b482cfce96bd86d2f367e6e27e3cc7721ea667e77d8abd60fda16989ef17"
+"V3_MB_keep_s1/model.zip" = "496c1302f421d38e0a095d250e2342111feff9df6ba3eb20db8e290e33377881"
+"V3_MB_keep_s1/vecnormalize.pkl" = "3d4bb1eeec1c012cedd0cc2ff4b8d980c14b5bbb4b6d9045f067b6c59413e7d8"
+"V3_MB_keep_s1/cmd.txt" = "28837af6e7420c23cc3f1b3b4239706475c778095593233c4111320be1d03caa"
+"V3_MB_keep_s1/lineage.json" = "73bde225ba047c045bd6655cc63b53e203f18b05159fb4d6c3329a189023e7c0"
+"V3_MB_keep_s2/model.zip" = "5319a8b94cbd89449ec333fdf288438a29cfa7602ab13531fbf1a3881aeb996c"
+"V3_MB_keep_s2/vecnormalize.pkl" = "ea3f961b8328c84f34ba7e52469d9fb9c447b2cf919cae0f206687c322524968"
+"V3_MB_keep_s2/cmd.txt" = "a93caca693b8c60eae57430923931d9222f7fe91dda9dd5b754013ee403bc886"
+"V3_MB_keep_s2/lineage.json" = "73bde225ba047c045bd6655cc63b53e203f18b05159fb4d6c3329a189023e7c0"
+"V3_MB_keep_s3/model.zip" = "db4d9d9879fca02b9c8ba7cd75db4529e8dcdc0e453f079fc00ecc549883474e"
+"V3_MB_keep_s3/vecnormalize.pkl" = "4044a141661665d2e0ba6069fe8d9de8dfa093d68c439a2277c666a5331c8122"
+"V3_MB_keep_s3/cmd.txt" = "a56c346c357dd0d4db9efe2231361f1b4fd5596389560ace5fd6fbbd70db6756"
+"V3_MB_keep_s3/lineage.json" = "73bde225ba047c045bd6655cc63b53e203f18b05159fb4d6c3329a189023e7c0"
+"V3_MB_keep_s4/model.zip" = "810f3d7bf2bcc3fad38b09b0d479078cedce29df0a3f4134cc1ddc4561044b54"
+"V3_MB_keep_s4/vecnormalize.pkl" = "f8e572f3ae514c4973aa61aa72970ebc7a7c8f685245909bd20ece711f595524"
+"V3_MB_keep_s4/cmd.txt" = "4104a395c5296779d8d7aa10f223b075a90b7d93ba6509ee9345ef32b22d1890"
+"V3_MB_keep_s4/lineage.json" = "73bde225ba047c045bd6655cc63b53e203f18b05159fb4d6c3329a189023e7c0"
+"docs/poster_context/rolecarry/models/B640x4_s26.pt" = "72ab5c8142dd87aa29bf16b3574daf5d015c7adb4e886a3eefa9d3f3cffcca9e"
+"docs/poster_context/rolecarry/models/B640x4_s27.pt" = "9d580d5995a3aa3640eac9c87896ff6d26dbcd43f810d2b525d2a65a5477c04b"
+"V3_MA_PL_B_s1/model.zip" = "40dc3c11826b6b90e88c6c4910d1d21eae3ae08bbe7a77a572209d132c690942"
+"V3_MA_PL_B_s1/vecnormalize.pkl" = "8d1dbc4e4e6314015ddff7bf0e9b77dfe5f320ab04734c44ef80cf31385d405c"
+"V3_MA_PL_B_s1/cmd.txt" = "d995bc9faeb6cd2588eadd38c038c19c6b98563c932f8107ff64a6d2f4f46ddf"
+"V3_MA_PL_B_s1/lineage.json" = "b46cbc4516b4a613ff878d999b81be268f630d66371492b106e2e8b24b8ee91b"
+"V3_MA_PL_B_s2/model.zip" = "d203f67e191112ef7fcacf3fc5723f699cfe1c82b3170967bf3db91c4f3f98f4"
+"V3_MA_PL_B_s2/vecnormalize.pkl" = "221c28e26d8ea2e77fb4a13159798e561ba4ac4eda97c6d7d0eacba7abb1179b"
+"V3_MA_PL_B_s2/cmd.txt" = "7a8bb6b19f1fdf3de665daa6d085a71e3bc5978dcebecb15dbb488dfc7ebb29c"
+"V3_MA_PL_B_s2/lineage.json" = "b46cbc4516b4a613ff878d999b81be268f630d66371492b106e2e8b24b8ee91b"
+"V3_MA_PL_B_s3/model.zip" = "4bf403f76aff21141a1006d0848a8dcee040756e46dda17d887749ff0db59156"
+"V3_MA_PL_B_s3/vecnormalize.pkl" = "3439c69f213b97f609f93e66a9a6bcbd958b48cd14eb1deba47a786eed66a0b3"
+"V3_MA_PL_B_s3/cmd.txt" = "ead9c3952f4a1301d97a404c6bb06019919ca567a1e23e39cf0f766b4e5a2ec5"
+"V3_MA_PL_B_s3/lineage.json" = "b46cbc4516b4a613ff878d999b81be268f630d66371492b106e2e8b24b8ee91b"
+"V3_MA_PL_B_s4/model.zip" = "4d0c166bdb18eda41b7f174c024e91f7ed9f26db6fbac07a2e5336ee38b4bac1"
+"V3_MA_PL_B_s4/vecnormalize.pkl" = "b0398f3e488ff2af9f29275927c489552e7e544c5ed487e5cdb0ff106c11ed25"
+"V3_MA_PL_B_s4/cmd.txt" = "f2490ab918f24b8d4eacc658dfde8cfafcdbd6964dcdebf547fe8be2f04fb947"
+"V3_MA_PL_B_s4/lineage.json" = "b46cbc4516b4a613ff878d999b81be268f630d66371492b106e2e8b24b8ee91b"
+"V3_GB_g31/model.zip" = "54cd3cf29ee2957c3287ff2ca4e0291fc80eda644ed1d6fbabcfaa71d45d6115"
+"V3_GB_g31/vecnormalize.pkl" = "c9f0cc37558e09bda2a301ff6d7ac586c424d6d04d035bcf30bcddc231726d98"
+"V3_GB_g31/cmd.txt" = "8479c5fc8788154f2d61cad87cb4acc9e0584d4b0150ac80479c1a8fbfda6aed"
+"V3_GB_g31/lineage.json" = "1271317b768a49e053046f7044f10050623f6bb9fd8cea7ac940c4fea031836a"
+"V3_GP_all_s65/model.zip" = "a78d6c14566fb51500e1539ff85a4446e592d5091c3384067e0b0c8cd89743eb"
+"V3_GP_all_s65/vecnormalize.pkl" = "3e0fffa90873d961201f493627c9894d143c1fa379b7bab1adcda01a43e90a08"
+"V3_GP_all_s65/cmd.txt" = "f1942e62a32c35f65798e3d80ccca9bcab3295d27d9a91a3b5e57abfbc3ca94a"
+"V3_GP_all_s65/lineage.json" = "6ce082c996170cd01671b87eec19658211702210d7440c0a73ce2d26c2415814"
+"V3_GB_s50/model.zip" = "555173cffd4f465fb0cf2e933754bbc583a4a3fbe6d76098b83b783aed3b640b"
+"V3_GB_s50/vecnormalize.pkl" = "df8cff9c5c548875b61f16728686762d05be40917dca6fe2824e452b30457e8f"
+"V3_GB_s50/cmd.txt" = "38479ae6f96b86749da990e81fa102ed1e0098e149f5e3b772da7015f2c5bf25"
+"V3_GB_s50/lineage.json" = "6d5fce583b0a368bc21a331cda5e75fa47f0ef3c52eacc7fe3293b35882e9ae1"
+"V3_GB_s53/model.zip" = "7e37b08461035897a52916b2ba66bd61325ee85e59b1339da69637ca1f5aa698"
+"V3_GB_s53/vecnormalize.pkl" = "e6f57ae2a5333f54bddeb1b7c4d317fba0d7330adbbf97264ba4f7e46db36b41"
+"V3_GB_s53/cmd.txt" = "54b6a082d9d42b1d3057cdc7d800eafc82fbb3d0d3c1ee618657d68749ee59d0"
+"V3_GB_s53/lineage.json" = "d8c7540f9c6d7fcb4824d28fc61bde646752dda241748e4fd6c8bcfc22c09d33"
+"V3_GB_s55/model.zip" = "a2d89c1eb76735a3e2b162557a778b7b6fef0ca508cb199d51e05e5ef700cdbe"
+"V3_GB_s55/vecnormalize.pkl" = "fa27d452d1c3e0c5c84a530428515c7107db4b7f6badc20c58c7f2bc8fd2112b"
+"V3_GB_s55/cmd.txt" = "07ed418e79ecd24beb1fb77238da3bfb6d544fc7c6c01b67a9b76ce14dad6ca1"
+"V3_GB_s55/lineage.json" = "fdf717283a04e1f4fe8160558c7759e174d2f1bbf82694241a0e73855d073618"
+"V3_GB_s57/model.zip" = "194834e7f418652550692144fa4c2e35aefd77f3e80b8a698fa78cb8fd2cebdb"
+"V3_GB_s57/vecnormalize.pkl" = "dedba7147e31dfcac1bb031bc466405c15f8e61281fe59791543c05a36b819e4"
+"V3_GB_s57/cmd.txt" = "1f3eddf3d33c8fe6ce92f725ccc193c1bb71bb0f4f44620947142d9722d71465"
+"V3_GB_s57/lineage.json" = "b62099b1838b4aa17bbfc33e6c0b0bfc3cab23e042bc98402188441ef3134764"
