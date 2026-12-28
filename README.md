@@ -3,6 +3,8 @@
 Coordination with an unseen partner fails when it is unclear who leads. NTU Robot
 Perception and Learning (Fall 2026), team final project.
 
+**Final poster (Dec 28, 2026):** [`poster/share/EV_group8.pdf`](poster/share/EV_group8.pdf). Its data and how it is built: [`poster/share/README.md`](poster/share/README.md).
+
 ## The question
 
 Two agents carry a shared object in 3D without messages. With a partner they never
